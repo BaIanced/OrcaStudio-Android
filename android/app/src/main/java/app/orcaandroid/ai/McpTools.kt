@@ -8,6 +8,7 @@ import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
+import app.orcaandroid.scad.FitNotes
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
@@ -23,7 +24,6 @@ import app.orcaandroid.ui.preview.SCHEMES
 import app.orcaandroid.ui.Store
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -407,39 +407,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             }
             line(top, 0)
         }
-        return Rendered(header, dims, d.shapes.associate { it.id to block(it) }, fitNotes(d))
-    }
-
-    /**
-     * Text check for parts that float or sit off the bed, from the top-level solids' bounding boxes (holes ignored).
-     * Boxes of rotated shapes are larger than the shape, so "touching" can be a false positive; "apart" never is.
-     */
-    private fun fitNotes(d: ShapeDesign): String {
-        val solids = d.shapes.filter { !it.hole }
-        if (solids.isEmpty()) return ""
-        val boxes = solids.map { d.bounds(it) }
-        fun gap(a: Bounds, b: Bounds): Double {
-            fun g(amin: Double, amax: Double, bmin: Double, bmax: Double) = maxOf(amin - bmax, bmin - amax, 0.0)
-            val x = g(a.min.x, a.max.x, b.min.x, b.max.x)
-            val y = g(a.min.y, a.max.y, b.min.y, b.max.y)
-            val z = g(a.min.z, a.max.z, b.min.z, b.max.z)
-            return sqrt(x * x + y * y + z * z)
-        }
-        val group = IntArray(solids.size) { it }
-        fun root(i: Int): Int { var r = i; while (group[r] != r) r = group[r]; return r }
-        for (i in solids.indices) for (j in i + 1 until solids.size) if (gap(boxes[i], boxes[j]) <= 0.05) group[root(j)] = root(i)
-        val pieces = solids.indices.groupBy { root(it) }.values.toList()
-        val notes = mutableListOf<String>()
-        if (pieces.size > 1) {
-            val names = pieces.joinToString("; ") { p -> p.joinToString(", ") { "#${solids[it].id}" } }
-            val nearest = pieces.indices.flatMap { a -> (a + 1 until pieces.size).map { b ->
-                pieces[a].minOf { i -> pieces[b].minOf { j -> gap(boxes[i], boxes[j]) } } } }.minOrNull() ?: 0.0
-            notes += "${pieces.size} separate pieces, not touching (bounding boxes): $names; closest gap ${n(nearest)} mm"
-        }
-        val low = boxes.minOf { it.min.z }
-        if (low > 0.05) notes += "lowest point is ${n(low)} mm above the bed (nothing to print on)"
-        if (low < -0.05) notes += "lowest point is ${n(-low)} mm below the bed (that part is cut off)"
-        return if (notes.isEmpty()) "Fit check: one connected piece on the bed (bounding boxes)." else notes.joinToString("\n") { "Fit check: $it" }
+        return Rendered(header, dims, d.shapes.associate { it.id to block(it) }, FitNotes.of(d))
     }
 
     /** Renders the editor's design as its preview and reports how it went. */
