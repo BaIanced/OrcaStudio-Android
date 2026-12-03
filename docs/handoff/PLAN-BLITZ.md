@@ -56,13 +56,13 @@ every push, no AI lines in commits, no prints, no main merge, no Fable dispatch)
       One background `gh run watch`.
 
 ## Wave 3 (while CI builds, ~T+50..T+75)
-- [ ] D2 sonnet/medium, WSA VD, debug build of the merged tip: check A1-A4 plus the builder list nobody checked:
+- [x] (see archive 2026-12-03; 4b untested, label nit) D2 sonnet/medium, WSA VD, debug build of the merged tip: check A1-A4 plus the builder list nobody checked:
       Back, sketch, close() flush dialog, saveDraft(now), editMesh in rooms, slider undo, Customizer routing,
       push/pull arrow after faceD reset.
 - [x] (r575 on phone (launched) + WSA; smoke-rel not run) CI green: unzip-check libopenscad.so, install on the phone (launch) and WSA; smoke-rel 8/8 on WSA if time allows.
 
 ## Close-out (keep 10 min, ~T+75)
-- [ ] HANDOFF: verified -> archive (dated, labelled), pending -> backlog, NEXT line rewritten. Push.
+- [x] HANDOFF: verified -> archive (dated, labelled), pending -> backlog, NEXT line rewritten. Push.
 - [ ] One AskUserQuestion, max 4: (1) Pyramid + resize / turn on the new build (phone); (2) batch 8 ruling (ANSWERS 45:
       keep the edge panel as a short list, or drop it); (3) T-074: is "+" the name users know for Add, and should a step's
       x end the guide for good; (4) merge the verified batch to main (main then needs its own `android-openscad.yml` run).
