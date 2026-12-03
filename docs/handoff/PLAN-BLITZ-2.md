@@ -6,9 +6,12 @@ own `-Porca.buildRoot` per agent; WSA one agent at a time; max 8 agents; privacy
 Feature levels follow the spec defaults (`docs/design/FEATURE-LEVELS.md`): the 2a rows and the Standard mesh room wrap
 are built as written (user questions still open; a level change is a one-line registry edit later).
 
+Running agents work in worktrees (`git worktree list`, `.claude/worktrees/`); a fresh session after /clear finds their
+commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
+
 ## Queue (top first; deps in brackets)
 - [~] (running) FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
-- [~] (running) O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
+- [x] (objects-placement-2.html: A2 peek strip, B2 chip popup + long-press menu, E2 strip folds to a chip, AB chip -> drawer, BE chip -> strip, AE edge dots; parse + node --check only, not run in a browser; artifact XypTvDxfmrF1Nd8pm5NFSK) O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
       chip that grows into the strip, chip popup with select / long-press menu), `docs/audit/mockups/objects-placement-2.html`;
       coordinator publishes it as an artifact for hot / cold.
 - [~] (running) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
