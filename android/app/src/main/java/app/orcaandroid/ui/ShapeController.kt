@@ -164,6 +164,10 @@ class ShapeController(private val store: Store, private val scad: ScadController
     /** Push / pull: the face picked in [faceMode]; its arrow drags it. */
     val facePick = kotlinx.coroutines.flow.MutableStateFlow<ScadController.FacePick?>(null)
 
+    // Another design loaded, the builder closed or the design turned into code: the pick (outline, arrow) belongs to the old one.
+    // Edits are handled by [commit] (the picked shape changed), undo / redo above.
+    init { scad.onDesignChanged = { facePick.value = null } }
+
     fun setPushPull(on: Boolean) { faceMode = on; facePick.value = null }
 
     /** Push / pull mode: a main-view tap picks the face under it (a miss clears the pick). */

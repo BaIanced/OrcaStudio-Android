@@ -161,6 +161,9 @@ class ScadController(private val store: Store) {
 
     private val st get() = store.value.design.scad
 
+    /** The open design was replaced, closed or turned into code: what the shape builder picked in it (a face) is stale. */
+    var onDesignChanged: () -> Unit = {}
+
     private fun set(transform: (ScadEditorState) -> ScadEditorState) =
         store.update { s -> s.copy(design = s.design.copy(scad = s.design.scad?.let(transform))) }
 
@@ -294,6 +297,9 @@ class ScadController(private val store: Store) {
         if (ScadDesign.of(obj) != null) { editObject(index).join(); return@launch }
         val inRoom = store.value.workspace.focus != null
         showPlateOf(obj)
+        // The editor may still hold an earlier shape design (and a render of it queued): while the volumes are exported
+        // nothing of it may reach the plate, or it lands there as a stray object. [load] below lifts the hold.
+        if (st != null) { holdBuild(true); previewJob?.cancel(); renderJob?.cancel() }
         val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
         val shapes = try {
             val volumes = engine.exportVolumes(index, tmp.path)
@@ -314,13 +320,14 @@ class ScadController(private val store: Store) {
                 }
             }
         } catch (e: OrcaException) {
+            buildHeld = false
             store.toast(e.message ?: store.str(R.string.shape_import_failed)); return@launch
         } finally {
             withContext(Dispatchers.IO) { tmp.deleteRecursively() }
         }
-        if (shapes.none { !it.hole }) { store.toast(store.str(R.string.shape_import_failed)); return@launch }
+        if (shapes.none { !it.hole }) { buildHeld = false; store.toast(store.str(R.string.shape_import_failed)); return@launch }
         // Done / Back closed the room while the parts were read: the visit is over, the mesh stays as it was.
-        if (inRoom && store.value.workspace.focus == null) return@launch
+        if (inRoom && store.value.workspace.focus == null) { buildHeld = false; return@launch }
         val d = ShapeDesign(shapes, nextId = shapes.size + 1)
         val name = obj.name.substringBeforeLast('.') + ".scad"
         // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
@@ -346,6 +353,7 @@ class ScadController(private val store: Store) {
     private fun load(name: String, file: String, source: String, values: Map<String, Any> = emptyMap(), onPlate: String? = null,
                      shapes: ShapeDesign? = null, onPlateAt: Int? = null) {
         buildHeld = false
+        onDesignChanged()
         // A render or preview queued for the previous design is dropped; one still running keeps its result to itself.
         loadGen++
         renderAgain = false
@@ -396,6 +404,7 @@ class ScadController(private val store: Store) {
     /** Closes the builder at once: a running or queued render is dropped. */
     private fun closeNow(): Job? {
         buildHeld = false
+        onDesignChanged()
         renderAgain = false
         againJob?.cancel()
         renderJob?.cancel()
@@ -443,6 +452,7 @@ class ScadController(private val store: Store) {
 
     /** Turns a shape design into plain code (the shapes are dropped, the code is kept); code is edited with the preview pane. */
     fun detachShapes() {
+        onDesignChanged()
         set { it.copy(shapes = null, selected = emptyList(), loadId = it.loadId + 1) }
         store.update { it.copy(design = it.design.copy(scadOnPlate = false)) }
         saveDraft()
