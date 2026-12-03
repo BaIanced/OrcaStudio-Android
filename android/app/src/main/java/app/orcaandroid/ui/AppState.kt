@@ -482,8 +482,6 @@ data class DeviceState(
     /** Plate types the pickers offer: the visible ones, plus [current] even when hidden. */
     fun bedTypeChoices(current: String?): List<String> = setup?.bedTypes.orEmpty().filter { it !in hiddenBedTypes || it == current }
 
-    val selectedPrinterKeys get() = printers.filter { it.name == printer }.map { printerKey(it.model, it.nozzle) }
-
     val printerInfo: PrinterInfo? get() = printers.firstOrNull { it.name == printer }
 }
 
