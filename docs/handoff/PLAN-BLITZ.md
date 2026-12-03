@@ -23,23 +23,23 @@ every push, no AI lines in commits, no prints, no main merge, no Fable dispatch)
 - At most 8 agents running at once (60 GB RAM; about 4 Gradle compiles at once is fine).
 
 ## Wave 1 (T+0, all at once)
-- [ ] A1 sonnet/high: design_to_plate puts the part at plate x 10.5 (front-left edge; a resize grows it past the plate):
+- [x] A1 (5cbabdb; PlateSpot.nearestCentre, name = only solid shape if unnamed; JVM) sonnet/high: design_to_plate puts the part at plate x 10.5 (front-left edge; a resize grows it past the plate):
       place it at the plate centre or the free-spot finder; the plate object is named "New part.stl" instead of the
       design's name. JVM test for the placement.
-- [ ] A2 sonnet/high: hunt2 #4 (sketch Done resets a resized box) + #19 (Duplicate shares sliders with the original).
-- [ ] A3 sonnet/high: hunt2 #7 / #9 (stale facePick; same-name STL re-import) + backlog: `ScadController.editMesh` ->
+- [x] A2 (6d7807a = #19 Duplicate copies sliders; #4 already fixed by eaf991c setSketch keepScale) sonnet/high: hunt2 #4 (sketch Done resets a resized box) + #19 (Duplicate shares sliders with the original).
+- [x] A3 (201a1f1: facePick cleared on load/close/detach + editMesh holds builds during export; #9 STL + most of #7 already fixed by eaf991c; source-checked) sonnet/high: hunt2 #7 / #9 (stale facePick; same-name STL re-import) + backlog: `ScadController.editMesh` ->
       `open(newDesign=false)` with a stale draft drops a stray object.
-- [ ] A4 sonnet/high: backlog UI: false "N mm below the bed" Fit warning after wrapping a mesh whose origin is mid-height;
+- [x] A4 (12c8e2a fit notes, 269d273 card cap, 3ce4c90 presets collapsed, ef0cdea frame floor; source-checked) sonnet/high: backlog UI: false "N mm below the bed" Fit warning after wrapping a mesh whose origin is mid-height;
       Reshape card covers the lower view on a narrow portrait screen; Settings Experimental section off-screen until
       "Printers & presets" is collapsed; double-tap frame with the panel up should fit the visible plate.
-- [ ] A5 haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers); fold `~/orca-android-tools/smoke-rel.sh`
+- [x] A5 (9b395f3 -> branch; smoke.sh PKG option, smoke-rel.sh = wrapper; both untracked in the tools repo, sh -n only) haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers); fold `~/orca-android-tools/smoke-rel.sh`
       into smoke.sh as a PKG option.
-- [ ] P1 sonnet/high, T-005: `write_preview` (OrcaEngine.cpp) lacks an `m_interrupt` check, so Cancel is ignored
+- [x] P1 (5ac3f74 -> 9412047; fix in android/core/jni/Preview.cpp, app code, no patch; CI compiles) sonnet/high, T-005: `write_preview` (OrcaEngine.cpp) lacks an `m_interrupt` check, so Cancel is ignored
       after ~7 s of a huge slice. Ship it as `android/patches/src-orca/*.patch` (src-orca stays unmodified); done when
       `git apply --check` passes on a clean src-orca. CI compiles it.
-- [ ] P2 sonnet/medium, T-010: confirm the 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md against each dependency's
+- [x] P2 (4ad1c35; 57 confirmed, 11 changed, 2 UNCONFIRMED with reasons; android-v link fallback) sonnet/medium, T-010: confirm the 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md against each dependency's
       licence file (row confirmed, or the reason it can't be).
-- [ ] P3 opus/high, T-003: rebase `0001-paint-depth-layers` onto current upstream (fails at MultiMaterialSegmentation.cpp:1254),
+- [x] P3 (9270415 on branch claude/t003-upstream-bump, parent = bot bump de64e74 -> OrcaSlicer 2aeb1488; all 5 patches apply there and on 77e5424, NOT on the current pin f8dd560 (they already apply there); not merged: adopting the bump is the user's call) opus/high, T-003: rebase `0001-paint-depth-layers` onto current upstream (fails at MultiMaterialSegmentation.cpp:1254),
       then 0002-0005; done = `git apply --check` passes, or the exact conflict is written up. Hard stop at T+55.
 - [ ] D1 sonnet/medium, WSA hidden VD on a debug build of HEAD (`wsa-debug-rebuild.sh`, `TARGET=wsa orca-vd.sh start`,
       stop the release app before MCP): backlog "Workable now" checks, pass/fail with evidence: paint layout C chips,
