@@ -12,6 +12,7 @@ import app.orcaandroid.core.VolumeType
 import app.orcaandroid.render.PreviewMesh
 import app.orcaandroid.scad.PieceMatch
 import app.orcaandroid.scad.PlateShapes
+import app.orcaandroid.scad.PlateSpot
 import app.orcaandroid.scad.ScadClient
 import app.orcaandroid.scad.ScadDeps
 import app.orcaandroid.scad.ScadDesign
@@ -1035,7 +1036,7 @@ class ScadController(private val store: Store) {
         } else {
             // A new object starts from its first solid piece (named after the design), then gets all of them.
             val first = stls.indices.first { !pieces[it].hole && stls[it].length() > 0 }
-            val stem = design.name.substringBeforeLast('.').ifEmpty { "openscad" }
+            val stem = PlateSpot.objectStem(design.name, store.str(R.string.shape_new_name), shapes.shapes.filter { !it.hole }.singleOrNull()?.name)
             val named = File(store.app.cacheDir, "openscad/${System.nanoTime()}/$stem.stl")
             try {
                 withContext(Dispatchers.IO) { stls[first].copyTo(named, overwrite = true) }
@@ -1231,35 +1232,17 @@ class ScadController(private val store: Store) {
     }
 
     /**
-     * Moves the new object [idx] to the free spot of its plate nearest the plate centre (5 mm grid,
-     * 5 mm gap), so it doesn't land inside another; the other objects stay where they are.
+     * Moves the new object [idx] to the plate centre, or the free spot of its plate nearest it (5 mm grid, 5 mm gap,
+     * see [PlateSpot]), wherever the loader dropped it: it doesn't land inside another, and a later resize about its
+     * centre stays on the plate. The other objects stay where they are.
      */
     private suspend fun placeFree(s: Scene, idx: Int): Scene {
         val inst = s.objects[idx].instances.firstOrNull() ?: return s
         val plate = s.plates.getOrNull(inst.plate) ?: return s
-        val gap = 5f
-        val w = inst.size.x
-        val d = inst.size.y
         val others = s.objects.filterIndexed { i, _ -> i != idx }.flatMap { o -> o.instances.filter { it.plate == inst.plate } }
-        fun free(x: Float, y: Float) = others.none { o ->
-            x < o.min.x + o.size.x + gap && x + w + gap > o.min.x && y < o.min.y + o.size.y + gap && y + d + gap > o.min.y
-        }
-        if (free(inst.min.x, inst.min.y) || w > s.plateWidth || d > s.plateDepth) return s
-        val cx = plate.originX + (s.plateWidth - w) / 2
-        val cy = plate.originY + (s.plateDepth - d) / 2
-        var best: Pair<Float, Float>? = null
-        var bestDist = Float.MAX_VALUE
-        var x = plate.originX
-        while (x + w <= plate.originX + s.plateWidth) {
-            var y = plate.originY
-            while (y + d <= plate.originY + s.plateDepth) {
-                val dist = (x - cx) * (x - cx) + (y - cy) * (y - cy)
-                if (dist < bestDist && free(x, y)) { bestDist = dist; best = x to y }
-                y += 5f
-            }
-            x += 5f
-        }
-        val (bx, by) = best ?: return s
+            .map { PlateSpot.Box(it.min.x, it.min.y, it.size.x, it.size.y) }
+        val (bx, by) = PlateSpot.nearestCentre(inst.size.x, inst.size.y, plate.originX, plate.originY, s.plateWidth, s.plateDepth, others) ?: return s
+        if (bx == inst.min.x && by == inst.min.y) return s
         return engine.setTransform(idx, 0, offset = Vec3(inst.offset.x + bx - inst.min.x, inst.offset.y + by - inst.min.y, inst.offset.z))
     }
 
