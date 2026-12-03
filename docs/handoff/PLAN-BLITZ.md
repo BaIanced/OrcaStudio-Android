@@ -1,0 +1,71 @@
+# Blitz run (written 2026-12-03, run it on the next /next; ~80 min of wall time)
+
+Goal: as many verified steps as possible in ~80 minutes, with no user input until the close-out. Speed over usage
+savings, but **no Opus where Sonnet or Haiku does the job as well.** All handoff rules still apply (privacy scan before
+every push, no AI lines in commits, no prints, no main merge, no Fable dispatch).
+
+## Roles
+- **Coordinator = the /next session on Opus** (user OK'd 2026-12-03). It never implements: dispatch, merge the agent
+  branches, settle conflicts, check each `done when`, commit, tick this file. Small reads only (grep, not whole files).
+- **Agents:** sonnet/high = Kotlin and native fixes; sonnet/medium = WSA device checks and licence rows;
+  haiku/low = mechanical edits. **Opus only for P3 (T-003 rebase).**
+
+## Parallelism rules
+- Every code agent: `isolation: worktree`, `run_in_background: true`, **its own build dir**: add
+  `-Porca.buildRoot=C:/Users/Vince/build/orca-wt-<id>` to every gradlew call (the default root is shared, and two
+  builds there clash). Compile: `cd android && JAVA_HOME="/c/Program Files/Java/jdk-22" ANDROID_HOME='D:/android_sdk'
+  ./gradlew --console=plain -q -Porca.buildRoot=... :app:compileReleaseKotlin` (read the exit code). JVM tests: the same
+  env plus `PATH="${PATH//\"/}"`, task `:app:testDebugUnitTest`. Missing `android/local.properties` in the worktree:
+  copy it from the main checkout.
+- Agents commit in their worktree and report the commit hash, cause (file:line), fix, and compile/test results. They
+  never push, never touch the WSA (except D1/D2), never edit `docs/handoff/`.
+- **WSA = one agent at a time** (D1 now, D2 later).
+- At most 8 agents running at once (60 GB RAM; about 4 Gradle compiles at once is fine).
+
+## Wave 1 (T+0, all at once)
+- [ ] A1 sonnet/high: design_to_plate puts the part at plate x 10.5 (front-left edge; a resize grows it past the plate):
+      place it at the plate centre or the free-spot finder; the plate object is named "New part.stl" instead of the
+      design's name. JVM test for the placement.
+- [ ] A2 sonnet/high: hunt2 #4 (sketch Done resets a resized box) + #19 (Duplicate shares sliders with the original).
+- [ ] A3 sonnet/high: hunt2 #7 / #9 (stale facePick; same-name STL re-import) + backlog: `ScadController.editMesh` ->
+      `open(newDesign=false)` with a stale draft drops a stray object.
+- [ ] A4 sonnet/high: backlog UI: false "N mm below the bed" Fit warning after wrapping a mesh whose origin is mid-height;
+      Reshape card covers the lower view on a narrow portrait screen; Settings Experimental section off-screen until
+      "Printers & presets" is collapsed; double-tap frame with the panel up should fit the visible plate.
+- [ ] A5 haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers); fold `~/orca-android-tools/smoke-rel.sh`
+      into smoke.sh as a PKG option.
+- [ ] P1 sonnet/high, T-005: `write_preview` (OrcaEngine.cpp) lacks an `m_interrupt` check, so Cancel is ignored
+      after ~7 s of a huge slice. Ship it as `android/patches/src-orca/*.patch` (src-orca stays unmodified); done when
+      `git apply --check` passes on a clean src-orca. CI compiles it.
+- [ ] P2 sonnet/medium, T-010: confirm the 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md against each dependency's
+      licence file (row confirmed, or the reason it can't be).
+- [ ] P3 opus/high, T-003: rebase `0001-paint-depth-layers` onto current upstream (fails at MultiMaterialSegmentation.cpp:1254),
+      then 0002-0005; done = `git apply --check` passes, or the exact conflict is written up. Hard stop at T+55.
+- [ ] D1 sonnet/medium, WSA hidden VD on a debug build of HEAD (`wsa-debug-rebuild.sh`, `TARGET=wsa orca-vd.sh start`,
+      stop the release app before MCP): backlog "Workable now" checks, pass/fail with evidence: paint layout C chips,
+      failed OpenSCAD run clears the old log, tower "no free spot" message, Measure Alt+click / ring-to-ring / hole rim,
+      bulk filament Shift/Ctrl+click, Assemble "Update on plate", T-044 review fix, force-stop mid-save session (T-018),
+      Undo/Redo look when nothing to undo.
+
+## Wave 2 (as agents finish, ~T+30..T+50)
+- [ ] Coordinator: cherry-pick each finished branch onto `claude/handoff-continuation-rseql3`, settle conflicts,
+      one compile + JVM test run on the merged tip. If a fix failed its check, send it back to the same agent
+      (SendMessage) once; second failure -> one opus/high retry only if the bug is clearly worth it, else backlog.
+- [ ] D1 failures -> one sonnet/high fix agent each (worktree, same rules).
+- [ ] Privacy scan, push, **one** `android-apk.yml` dispatch (must ship libopenscad.so; with P1 and P3 if done).
+      One background `gh run watch`.
+
+## Wave 3 (while CI builds, ~T+50..T+75)
+- [ ] D2 sonnet/medium, WSA VD, debug build of the merged tip: check A1-A4 plus the builder list nobody checked:
+      Back, sketch, close() flush dialog, saveDraft(now), editMesh in rooms, slider undo, Customizer routing,
+      push/pull arrow after faceD reset.
+- [ ] CI green: unzip-check libopenscad.so, install on the phone (launch) and WSA; smoke-rel 8/8 on WSA if time allows.
+
+## Close-out (keep 10 min, ~T+75)
+- [ ] HANDOFF: verified -> archive (dated, labelled), pending -> backlog, NEXT line rewritten. Push.
+- [ ] One AskUserQuestion, max 4: (1) Pyramid + resize / turn on the new build (phone); (2) batch 8 ruling (ANSWERS 45:
+      keep the edge panel as a short list, or drop it); (3) T-074: is "+" the name users know for Add, and should a step's
+      x end the guide for good; (4) merge the verified batch to main (main then needs its own `android-openscad.yml` run).
+
+## Not in this run
+Phone verdict walk (S-04..S-17), batch 8 / pins, T-074 build, printer items, C-12 TLS pinning, rename, history rewrite, Fable gates.
