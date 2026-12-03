@@ -10,13 +10,13 @@ Running agents work in worktrees (`git worktree list`, `.claude/worktrees/`); a 
 commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
 
 ## Queue (top first; deps in brackets)
-- [~] (running) FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
+- [x] (a621c94, cherry-picked from a2072b8; merged tip compileDebugKotlin + testDebugUnitTest green (agent: 471 tests); added FeatureLevel.label, readFeatureLevel(); shared summaries fl_mesh_tools / fl_snap_lock / fl_paint_finish / fl_scad_code; featureLevelAsked getter defaults false) FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
 - [x] (objects-placement-2.html: A2 peek strip, B2 chip popup + long-press menu, E2 strip folds to a chip, AB chip -> drawer, BE chip -> strip, AE edge dots; parse + node --check only, not run in a browser; artifact XypTvDxfmrF1Nd8pm5NFSK) O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
       chip that grows into the strip, chip popup with select / long-press menu), `docs/audit/mockups/objects-placement-2.html`;
       coordinator publishes it as an artifact for hot / cold.
 - [x] (label fix from aa29c43: Viewport.kt label = travel (d - d0); the cancelDrag faceD reset was already in eaf991c; compile + JVM green in the worktree, NOT device-checked. Undo/Redo: already enabled=false everywhere, no change. Duplicate naming SKIPPED: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident (ShapeModel.kt:203) lowercases + _2; needs a decision -> backlog) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
       slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
-- [ ] FL-T2..T5 [FL-T1 merged] in parallel, each cut from the merged tip (T5 opus/high per spec).
+- [ ] NEXT: FL-T2..T5 [FL-T1 merged = a621c94 or later branch tip] in parallel. GOTCHA: Agent worktrees are created at origin/main 566dc0c, not the branch: every agent must `git reset --hard <branch tip>` first and report its base. No `android/local.properties` exists; ANDROID_HOME alone builds. Each cut from the merged tip (T5 opus/high per spec).
 - [ ] D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
 - [ ] CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
 
