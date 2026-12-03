@@ -134,8 +134,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** The lift dot ([ZRail.handle]) shows above the selection box; [liftGrab] while it is dragged (drawn bigger). */
     var liftHandle = false
     var liftGrab = false
-    /** Rotate mode: the rotate gizmo's rings ([RotateGizmo]) round the selection box. */
+    /** Rotate mode: the rotate gizmo's rings ([RotateGizmo]) round the selection box; [ringAxes] the rings shown (X, Y, Z). */
     var rotateGizmo = false
+    var ringAxes = booleanArrayOf(true, true, true)
     /** The ring being dragged (0 X, 1 Y, 2 Z) or -1: only it shows meanwhile, with spokes from [rotateFrom] to its turn. */
     var rotateAxis = -1
     var rotateFrom: app.orcaandroid.core.Vec3? = null
@@ -1194,7 +1195,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         // The gizmos ride along with a move drag, as the box does (user 2026-10-28: they stayed behind until release).
         val moved = FloatArray(6) { box[it] + dragOffset[it % 3] }
         if (gizmo) drawGizmo(moved)
-        if (rotateGizmo) drawRings(moved, occlude = true)
+        if (rotateGizmo) drawRings(moved, occlude = true, axes = ringAxes)
         // The lift dot hides while another handle or ring is dragged.
         if (liftHandle && gizmoGrab == null && rotateMatrix == null) {
             val p = ZRail.handle(app.orcaandroid.core.Vec3(moved[0], moved[1], moved[2]), app.orcaandroid.core.Vec3(moved[3], moved[4], moved[5]))
@@ -1295,9 +1296,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     /**
      * The rotate gizmo's rings ([RotateGizmo]) round [box]'s centre, on top of the scene as the desktop draws them. While one
-     * is dragged only it shows, thicker, with spokes from where the drag started to where it has turned.
+     * is dragged only it shows, thicker, with spokes from where the drag started to where it has turned. [axes]: the rings
+     * shown (null: all).
      */
-    private fun drawRings(box: FloatArray, axisCount: Int = 3, occlude: Boolean = false) {
+    private fun drawRings(box: FloatArray, axisCount: Int = 3, occlude: Boolean = false, axes: BooleanArray? = null) {
         val lo = app.orcaandroid.core.Vec3(box[0], box[1], box[2])
         val hi = app.orcaandroid.core.Vec3(box[3], box[4], box[5])
         val c = RotateGizmo.center(lo, hi)
@@ -1321,6 +1323,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val dark = floatArrayOf(0.1f, 0.1f, 0.1f)
         for (axis in 0 until axisCount) {
             if (grab >= 0 && axis != grab) continue
+            if (axes?.getOrNull(axis) == false) continue
             var ring = RotateGizmo.ring(axis, c, r)
             var mode = GL_LINE_STRIP
             // The selection's rings leave out what the box hides (they can't be grabbed there); a dragged ring shows whole.

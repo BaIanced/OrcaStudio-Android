@@ -202,9 +202,9 @@ fun TemplateGallery(onDismiss: () -> Unit, onPick: (ScadExamples.Example) -> Uni
     )
 }
 
-/** Plain-language tips for the console's errors; "Go to line" jumps into the code. */
+/** Plain-language tips for the console's errors; "Go to line" jumps into the code (none when [onLine] is null). */
 @Composable
-fun HintCards(hints: List<ScadHint>, onLine: (Int) -> Unit) {
+fun HintCards(hints: List<ScadHint>, onLine: ((Int) -> Unit)?) {
     if (hints.isEmpty()) return
     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -217,10 +217,10 @@ fun HintCards(hints: List<ScadHint>, onLine: (Int) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(h.text, *h.args.toTypedArray()), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        h.line?.let { line ->
+                        h.line?.takeIf { onLine != null }?.let { line ->
                             Text(stringResource(R.string.scad_hint_line, line.toString()), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { onLine(line) }.padding(vertical = 2.dp))
+                                modifier = Modifier.clickable { onLine?.invoke(line) }.padding(vertical = 2.dp))
                         }
                     }
                 }

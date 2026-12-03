@@ -804,7 +804,8 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         }
         // A group's scale: a factor, or "<slider> / 100" when bound (its height then follows the slider in the code too).
         val k = if (!s.isGroup) null else f(s, Shape.SCALE, s.x(Shape.SCALE, 100.0)).let { v ->
-            v.toDoubleOrNull()?.let { if (it == 100.0) null else n(max(0.01, it / 100)) } ?: "$v / 100"
+            val num = v.toDoubleOrNull()
+            if (num == null) "$v / 100" else if (num == 100.0) null else n(max(0.01, num / 100))
         }
         val h = if (!s.isGroup) f(s, "size.z", s.size.z)
             else if (k != null && k.toDoubleOrNull() == null) "${n(height(s) / scaleOf(s))} * $k" else n(height(s))
@@ -834,7 +835,9 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         val h = f(s, "size.z", s.size.z)
         val sketch = s.kind == Shape.Kind.SKETCH
         val revolve = sketch && s.x(Shape.REVOLVE, 0.0) != 0.0
+        // A ball edge grows the shrunk shape back by twice its radius: more than half the smallest side would overgrow the box.
         val e = f(s, Shape.EDGE, s.x(Shape.EDGE, 0.0)).takeIf { s.kind in Shape.EDGED && value(s, Shape.EDGE, s.x(Shape.EDGE, 0.0)) > 0 }
+            ?.let { if (sketch) it else clampEdge(it, w, d, h) }
         val chamfer = s.x(Shape.CHAMFER, 0.0) != 0.0
         val t = f(s, Shape.SHELL, s.x(Shape.SHELL, 0.0)).takeIf { s.kind in Shape.SHELLED && !revolve && value(s, Shape.SHELL, s.x(Shape.SHELL, 0.0)) > 0 }
         // A sketch rounds its outline in 2D; other shapes are shrunk by the edge and grown back with a ball (or a
@@ -852,10 +855,53 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         val open = s.x(Shape.OPEN, 0.0) != 0.0
         if (sketch) return "difference() { ${solid(w, d, h, null, e)} translate([0, 0, $t]) " +
             "${solid(w, d, if (open) minus(h, t, 1.0, 0.01) else minus(h, t, 2.0), t, e)} }"
-        val ie = e?.let { edge(it, t, if (chamfer) 2 - sqrt(2.0) else 1.0) }
-        // An open top's cavity reaches past the top by its own edge, so its rounded rim doesn't leave a lip.
-        val ih = if (open) minus(h, t, 1.0, 0.01).let { if (ie == null) it else plus(it, ie) } else minus(h, t, 2.0)
-        return "difference() { ${solid(w, d, h, null, e)} translate([0, 0, $t]) ${solid(minus(w, t, 2.0), minus(d, t, 2.0), ih, null, ie)} }"
+        val cw = minus(w, t, 2.0)
+        val cd = minus(d, t, 2.0)
+        // Clamped to the cavity too: a chamfer's inner edge shrinks by less than the wall.
+        val ie = e?.let { edge(it, t, if (chamfer) 2 - sqrt(2.0) else 1.0) }?.let { clampEdge(it, cw, cd, minus(h, t, 2.0)) }
+        // A round or pointed top can't be reached past: the closed cavity is carried straight up from its middle instead,
+        // the column as wide as the cavity is there (a sphere's widest, a dome's at sqrt(3) / 2, a cone's and pyramid's half).
+        val waist = if (!open) null else when (s.kind) {
+            Shape.Kind.SPHERE -> 1.0
+            Shape.Kind.DOME -> sqrt(0.75)
+            Shape.Kind.CONE -> 0.5.takeIf { s.x(Shape.TOP, 0.0) <= 0.0 }
+            Shape.Kind.PYRAMID -> 0.5
+            else -> null
+        }
+        if (waist != null) {
+            val ch = minus(h, t, 2.0)
+            val mid = times(ch, 0.5)
+            val kw = times(cw, waist)
+            val kd = times(cd, waist)
+            val column = if (s.kind == Shape.Kind.PYRAMID) "translate([${neg(times(kw, 0.5))}, ${neg(times(kd, 0.5))}, $mid]) cube([$kw, $kd, $h]);"
+            else {
+                val sides = s.x(Shape.SIDES, 0.0).toInt()
+                val fn = if (s.kind == Shape.Kind.CONE && sides >= 3) "$sides" else if (s.kind == Shape.Kind.CONE) "sides(max($cw, $cd))"
+                    else "sides(max($cw, $cd, $ch))"
+                "translate([0, 0, $mid]) scale([$kw, $kd, 1]) cylinder(h = $h, d = 1, \$fn = $fn);"
+            }
+            return "difference() { ${solid(w, d, h, null, e)} translate([0, 0, $t]) union() { ${solid(cw, cd, ch, null, ie)} $column } }"
+        }
+        // An open top's cavity reaches past the top by its own edge (a rounded box's by its radius), so its rounded rim
+        // doesn't leave a lip.
+        val rim = ie ?: if (s.kind == Shape.Kind.ROUNDED_BOX) f(s, Shape.RADIUS, s.x(Shape.RADIUS, 2.0)) else null
+        val ih = if (open) minus(h, t, 1.0, 0.01).let { if (rim == null) it else plus(it, rim) } else minus(h, t, 2.0)
+        return "difference() { ${solid(w, d, h, null, e)} translate([0, 0, $t]) ${solid(cw, cd, ih, null, ie)} }"
+    }
+
+    /** [a] x [k]: a number when [a] is one, else an expression. */
+    private fun times(a: String, k: Double): String = a.toDoubleOrNull()?.let { n(it * k) } ?: if (k == 1.0) a else "$a * ${n(k)}"
+
+    /** -[a]: a number when [a] is one, else an expression. */
+    private fun neg(a: String): String = a.toDoubleOrNull()?.let { n(-it) } ?: "-($a)"
+
+    /**
+     * Edge [e] of a [w] x [d] x [h] shape at most half its smallest side (less a hair, so something is left to grow
+     * back), and at least 0.01: a number when all are numbers, else an expression.
+     */
+    private fun clampEdge(e: String, w: String, d: String, h: String): String {
+        val v = listOf(e, w, d, h).map { it.toDoubleOrNull() ?: return "max(0.01, min($e, min($w, $d, $h) / 2 - 0.01))" }
+        return n(max(0.01, min(v[0], min(v[1], min(v[2], v[3])) / 2 - 0.01)))
     }
 
     /** The edge [e] less [k] x [t]; null (sharp) when that leaves nothing, an expression when either is a slider. */
@@ -907,12 +953,13 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
                     "scale([max(0.01, $w - 2 * $t), max(0.01, $d - 2 * $t), 1]) cylinder(h = $h + 0.02, d = 1$fn); }"
             }
             Shape.Kind.WEDGE -> "scale([$w, $d, $h]) rotate([90, 0, 0]) linear_extrude(1, center = true) polygon([[-0.5, 0], [0.5, 0], [-0.5, 1]]);"
-            Shape.Kind.TEXT -> if (s.text.isBlank()) "// (no text)" else
+            // Placeholders are empty statements (";"), so a transform in front of them still has its child.
+            Shape.Kind.TEXT -> if (s.text.isBlank()) "; // (no text)" else
                 "resize([$w, $d, $h]) ${textBody(s.text)}"
             Shape.Kind.SKETCH -> sketch(s, w, d, h, edge, chamfer, inset)
             Shape.Kind.MESH -> {
                 val b = Shape.MESH_BOUNDS.map { s.x(it, 0.0) }
-                if (s.file.isBlank()) "// (no model file)"
+                if (s.file.isBlank()) "; // (no model file)"
                 else "scale([$w / ${n(max(0.01, b[3] - b[0]))}, $d / ${n(max(0.01, b[4] - b[1]))}, $h / ${n(max(0.01, b[5] - b[2]))}]) " +
                     "translate([${n(-(b[0] + b[3]) / 2)}, ${n(-(b[1] + b[4]) / 2)}, ${n(-b[2])}]) " +
                     FaceOps.scad("import(${quote(s.file)}, convexity = 10);", s.faces)
@@ -926,8 +973,9 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
      * Corners are rounded / chamfered by [edge] and the outline inset by [inset] after scaling, so both are in mm.
      */
     private fun sketch(s: Shape, w: String, d: String, h: String, edge: String?, chamfer: Boolean, inset: String?): String {
-        val sk = s.sketch ?: return "// (no sketch)"
-        val (lo, hi) = sk.bounds() ?: return "// (empty sketch)"
+        // Block comments: a hollow sketch puts this inside a one-line difference() { ... }, which a // would cut short.
+        val sk = s.sketch ?: return "; /* (no sketch) */"
+        val (lo, hi) = sk.bounds() ?: return "; /* (empty sketch) */"
         fun mods(code: String): String {
             var c = code
             // Convex corners rounded by offset(r) after a shrink, concave ones by a grow first; a chamfer cuts convex ones.
@@ -953,7 +1001,7 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
                 val joined = if (solids.size == 1) solids[0] else "union() { ${solids.joinToString(" ")} }"
                 return "scale([1, $d / $w, 1]) " + if (holes.isEmpty()) joined else "difference() { $joined ${holes.joinToString(" ")} }"
             }
-            val angle = s.x(Shape.ANGLE, 360.0).coerceIn(1.0, 360.0)
+            val angle = value(s, Shape.ANGLE, s.x(Shape.ANGLE, 360.0)).coerceIn(1.0, 360.0)
             // The profile is scaled to the box before rounding, so the edge stays in mm; depth follows by a y scale.
             return "scale([1, $d / $w, 1]) rotate_extrude(${if (angle < 360.0) "angle = ${n(angle)}, " else ""}\$fn = sides(max($w, $d))) " +
                 "intersection() { square([$w / 2 + 1, $h + 1]); ${mods("scale([$w / ${n(2 * r)}, $h / ${n(nh)}]) ${sk.toScad(P2(0.0, -lo.y))}")} }"
@@ -967,9 +1015,16 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             // Each solid outline lofts to the top one at its position (no 2D offset reaches it: no rounded corners or inset).
             val tw = f(s, Shape.TWIST, s.x(Shape.TWIST, 0.0))
             fun pts(p: List<P2>) = p.joinToString(", ", "[", "]") { "[${n(it.x - c.x)}, ${n(it.y - c.y)}]" }
-            val parts = bottom.zip(upper) { a, b -> "loft(${pts(a)}, ${pts(b)}, $w / ${n(max(0.01, hi.x - lo.x))}, " +
-                "$d / ${n(max(0.01, hi.y - lo.y))}, $h, $tw, ${n(top)});" }
-            return if (parts.size == 1) parts[0] else "union() { ${parts.joinToString(" ")} }"
+            val sx = "$w / ${n(max(0.01, hi.x - lo.x))}"
+            val sy = "$d / ${n(max(0.01, hi.y - lo.y))}"
+            val parts = bottom.zip(upper) { a, b -> "loft(${pts(a)}, ${pts(b)}, $sx, $sy, $h, $tw, ${n(top)});" }
+            val solid = if (parts.size == 1) parts[0] else "union() { ${parts.joinToString(" ")} }"
+            // The base's holes don't loft: each is cut straight up (scaled and turned like the top), a little past both ends.
+            val holes = sk.loops.filter { it.hole && it.pts.size >= 2 }.map { it.polygon() }.filter { it.size >= 3 }.map {
+                "translate([0, 0, -0.01]) linear_extrude($h + 0.02${if (top != 1.0) ", scale = ${n(top)}" else ""}$twist) " +
+                    "scale([$sx, $sy]) polygon(${pts(it)});"
+            }
+            return if (holes.isEmpty()) solid else "difference() { $solid ${holes.joinToString(" ")} }"
         }
         return "linear_extrude($h${if (top != 1.0) ", scale = ${n(top)}" else ""}$twist) " +
             mods("scale([$w / ${n(max(0.01, hi.x - lo.x))}, $d / ${n(max(0.01, hi.y - lo.y))}]) ${sk.toScad(P2(-c.x, -c.y))}")

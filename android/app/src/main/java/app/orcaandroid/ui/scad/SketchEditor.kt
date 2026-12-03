@@ -105,7 +105,7 @@ private data class Pick(val loop: Int, val what: What, val index: Int = 0) {
 
 /** View and edit state of the sketch editor (kept out of composition so the gesture loop sees it live). */
 private class SketchState(initial: Sketch, initialDims: List<Dim>) {
-    var sketch by mutableStateOf(initial)
+    var sketch by mutableStateOf(initial.pruned())
     /** The design's sliders: a side length can follow one; changes go back to the design on Done. */
     var dims by mutableStateOf(initialDims)
     val history = ArrayDeque<Pair<Sketch, List<Dim>>>()
@@ -344,11 +344,12 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
  * Full-screen 2D sketch editor: draw outlines (lines, rectangles, circles), drag corners, bend sides
  * into arcs, mark outlines as holes. Snaps to corners, the grid, and level / plumb lines. [revolve]
  * shows the turning axis (x = 0): the profile on its right is turned about it. [path] draws a sweep path: lines
- * may stay open. [title] replaces the heading.
+ * may stay open. [title] replaces the heading. [holes]: outlines can be marked as holes (not in a loft's top outline,
+ * which cuts none).
  */
 @Composable
 fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: String, path: Boolean = false, title: String? = null,
-                 onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
+                 holes: Boolean = true, onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
     val st = remember { SketchState(initial, dims) }
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
@@ -380,7 +381,7 @@ fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: Strin
                     }
                 }
                 SketchCanvas(st, revolve, focus, Modifier.weight(1f).fillMaxWidth())
-                PickBar(st, name, path)
+                PickBar(st, name, path, holes)
             }
         }
     }
@@ -579,6 +580,7 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
             val tags = constraintTags(st.sketch)
             tags.forEach { (side, items) ->
                 val l = st.sketch.loops.getOrNull(side.loop) ?: return@forEach
+                if (side.i !in l.pts.indices) return@forEach
                 val a = l.pts[side.i]
                 val b = l.pts[(side.i + 1) % l.pts.size]
                 val at = st.toScreen(l.sideMid(side.i) + Loop.right(a, b) * (16.0 / st.scale))
@@ -606,7 +608,7 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
 
 /** Below the drawing: what the tool does, or the picked corner / side / outline's settings. */
 @Composable
-private fun PickBar(st: SketchState, name: String, path: Boolean) {
+private fun PickBar(st: SketchState, name: String, path: Boolean, holes: Boolean) {
     fun n(v: Double) = ShapeDesign.n(v)
     val p = st.pick
     val l = p?.let { st.sketch.loops.getOrNull(it.loop) }
@@ -652,7 +654,7 @@ private fun PickBar(st: SketchState, name: String, path: Boolean) {
                     }
                     TextButton(onClick = st::split) { Text(stringResource(R.string.sketch_split)) }
                 }
-                Pick.What.LOOP -> if (!path) {
+                Pick.What.LOOP -> if (!path && holes) {
                     Text(stringResource(R.string.shape_hole))
                     Switch(l.hole, { h -> st.setLoop(p.loop, { it.copy(hole = h) }) })
                 }

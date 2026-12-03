@@ -1260,7 +1260,15 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val sk = Sketch.of(o)?.takeIf { it.loops.size == loops.length() && it.loops.isNotEmpty() }
             ?: throw ToolError("Each loop needs pts with at least 2 [x, y] points")
         if (sk.loops.any { l -> l.pts.any { !it.x.isFinite() || !it.y.isFinite() } }) throw ToolError("Points must be numbers")
-        if (sk.cons.size != (o.optJSONArray("cons")?.length() ?: 0)) throw ToolError("A constraint is not valid (kind, a [loop, corner], b for equal / parallel)")
+        // Each constraint checked here, so a bad one is an error the caller sees and not silently dropped by Sketch.of.
+        val raw = o.optJSONArray("cons")
+        for (i in 0 until (raw?.length() ?: 0)) {
+            val c = raw?.optJSONObject(i)?.let(app.orcaandroid.scad.Con::of)
+                ?: throw ToolError("Constraint $i is not valid (kind, a [loop, corner], b for equal / parallel)")
+            listOfNotNull(c.a, c.b).firstOrNull { !sk.valid(it) }?.let {
+                throw ToolError("Constraint $i: there is no side [${it.loop}, ${it.i}] (loop 0 to ${sk.loops.size - 1}, corner 0 to its point count - 1, not an open loop's last corner)")
+            }
+        }
         return edit("changed the drawing of #$id") { d ->
             if (d.find(id)?.kind != Shape.Kind.SKETCH) throw ToolError("#$id is not a sketch shape")
             sk.cons.mapNotNull { it.dim }.firstOrNull { d.dim(it) == null }?.let { throw ToolError("Unknown dim '$it'") }

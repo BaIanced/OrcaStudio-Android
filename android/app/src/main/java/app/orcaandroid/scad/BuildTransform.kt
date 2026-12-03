@@ -47,13 +47,28 @@ object BuildTransform {
     /**
      * Whether copy [inst], the groups holding [shapes] ([ShapeDesign.parentFrame]) and every shape in [shapes] lie along
      * the axes, so X, Y and Z can be scaled alone. [copy]: the repeated groups' copies, as in [ShapeDesign.parentFrame].
-     * Never with a group selected: its [Shape.SCALE] is even only.
+     * Never with a group selected: its [Shape.SCALE] is even only. Nor with a circular repeat: [scaled] refuses X and Y
+     * apart there.
      */
     fun axesFree(d: ShapeDesign, inst: Instance, shapes: List<Shape>, copy: Map<Int, Int> = emptyMap()): Boolean {
         val r = RotateGizmo.fromEuler(inst.rotation)
-        return shapes.none { it.isGroup } && axesOf(Array(3) { i -> DoubleArray(3) { j -> r[i * 3 + j].toDouble() } }) != null &&
+        return shapes.none { it.isGroup || ringRepeat(it) } && axesOf(Array(3) { i -> DoubleArray(3) { j -> r[i * 3 + j].toDouble() } }) != null &&
             shapes.all { axesOf(linear(d.parentFrame(it.id, copy))) != null && axesOf(ShapeDesign.matrix(d.rot(it))) != null }
     }
+
+    /**
+     * Which plate axes (X, Y, Z) copy [inst] may turn [shapes] about. A circular repeat turns its copies about its own Z
+     * axis and has no tilt, so a shape with one only turns about that axis: [turned] could not hold a tilted ring.
+     */
+    fun turnAxes(d: ShapeDesign, inst: Instance, shapes: List<Shape>, copy: Map<Int, Int> = emptyMap()): BooleanArray =
+        BooleanArray(3) { axis ->
+            shapes.none { s ->
+                ringRepeat(s) && abs(turnInFrame(d.parentFrame(s.id, copy), designTurn(inst, RotateGizmo.matrix(axis, 90f)))[2][2] - 1.0) > 1e-4
+            }
+        }
+
+    /** [s] repeats in a ring (a circular repeat of more than one copy). */
+    private fun ringRepeat(s: Shape) = s.repeat?.let { it.circular && it.count > 1 } == true
 
     /** Plate point [p] of design point [q] on copy [inst] (offset + R * scale * mirror * q): [toDesign]'s inverse. */
     fun toPlate(inst: Instance, q: D3): Vec3 {

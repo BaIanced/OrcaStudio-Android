@@ -64,14 +64,15 @@ object RotateGizmo {
 
     /**
      * The ring (0 X, 1 Y, 2 Z) whose drawn line passes within [reach] pixels of (x, y), nearest first, or -1; with
-     * [occluded], the parts the box hides ([hidden]) don't count.
+     * [occluded], the parts the box hides ([hidden]) don't count. [axes]: the rings shown (null: all).
      */
-    fun pick(lo: Vec3, hi: Vec3, camera: Camera, x: Float, y: Float, reach: Float, axisCount: Int = 3, occluded: Boolean = false): Int {
+    fun pick(lo: Vec3, hi: Vec3, camera: Camera, x: Float, y: Float, reach: Float, axisCount: Int = 3, occluded: Boolean = false, axes: BooleanArray? = null): Int {
         val c = center(lo, hi)
         val r = radius(lo, hi, camera)
         var best = -1
         var bestD = reach
         for (axis in 0 until axisCount) {
+            if (axes?.getOrNull(axis) == false) continue
             val world = ring(axis, c, r)
             val behind = if (occluded) hidden(world, lo, hi, camera) else null
             val pts = world.map { camera.project(it) }

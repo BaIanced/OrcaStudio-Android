@@ -736,6 +736,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 } else if (faceDrag) {
                     faceDrag = false
                     listener?.onFacePush(faceD.takeIf { moved }, true)
+                    // A push that changed nothing (refused, or back to where it was) brings no new arrow: show the current one.
+                    faceD = faceArrow?.d ?: 0f
                 } else if (liftBox != null) {
                     val dz = liftMm
                     liftBox = null; liftFromDrag = false
@@ -1011,6 +1013,10 @@ class PlateView(context: Context) : GLSurfaceView(context) {
     @Volatile var rotateMode = false
         set(value) { field = value; queueEvent { renderer.rotateGizmo = value } }
 
+    /** The rings (X, Y, Z) that show and can be grabbed in [rotateMode]: a turn the selection can't take has no ring. */
+    @Volatile var rotateAxes = booleanArrayOf(true, true, true)
+        set(value) { field = value; queueEvent { renderer.ringAxes = value } }
+
     /**
      * In [rotateMode], a touch on a ring of the lone selected box starts a turn ([RotateGizmo]) from where the finger landed
      * ([x0], [y0]); ([x], [y]) is where it is now, past the touch slop, so the turn so far isn't lost.
@@ -1020,7 +1026,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         val box = gizmoBox() ?: return false
         // On the object only a touch right on a ring grabs it; the parts of the rings the box hides can't be grabbed at all.
         val reach = (if (onBox(box, x0, y0)) 10f else 24f) * resources.displayMetrics.density
-        val axis = RotateGizmo.pick(box.first, box.second, camera, x0, y0, reach, occluded = true)
+        val axis = RotateGizmo.pick(box.first, box.second, camera, x0, y0, reach, occluded = true, axes = rotateAxes)
         if (axis < 0) return false
         val c = RotateGizmo.center(box.first, box.second)
         val d = RotateGizmo.Drag(axis, c, RotateGizmo.radius(box.first, box.second, camera), camera, x0, y0,
@@ -1120,7 +1126,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         dragCheckId++
         if (dragging || liftBox != null) queueEvent { renderer.dragOffset = floatArrayOf(0f, 0f, 0f); renderer.liftGrab = false; renderer.axisGuide = null }
         liftBox = null; liftFromDrag = false
-        if (faceDrag) { faceDrag = false; listener?.onFacePush(null, true) }
+        if (faceDrag) { faceDrag = false; listener?.onFacePush(null, true); faceD = faceArrow?.d ?: 0f }
         clearDragGuides()
         dragging = false
         dragStart = null
