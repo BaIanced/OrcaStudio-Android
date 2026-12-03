@@ -427,7 +427,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val ys = bedOutline.filterIndexed { i, _ -> i % 2 == 1 }
         val origins = if (index in plateOrigins.indices) listOf(plateOrigins[index]) else plateOrigins
         camera.frame(xs.min() + origins.minOf { it.first }, ys.min() + origins.minOf { it.second },
-            xs.max() + origins.maxOf { it.first }, ys.max() + origins.maxOf { it.second }, top)
+            xs.max() + origins.maxOf { it.first }, ys.max() + origins.maxOf { it.second }, top, SCALE_FLOOR)
+        // The floor now refers to this height (as after a rotation), not to the tallest view before it.
+        if (viewH > 1) maxViewH = viewH
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
