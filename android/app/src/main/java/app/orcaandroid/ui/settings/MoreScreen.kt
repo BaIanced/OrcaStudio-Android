@@ -94,7 +94,8 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             Entry(stringResource(R.string.calibration_tests), stringResource(R.string.calibration_tests_text)) { dialog = "calib" }
             Entry(stringResource(R.string.print_doctor), stringResource(R.string.print_doctor_entry_text)) { dialog = "doctor" }
 
-            Section(stringResource(R.string.printers_and_presets), initiallyOpen = true) {
+            // Collapsed like the sections below it: open, its ~15 entries pushed AI tools ... Experimental off the screen.
+            Section(stringResource(R.string.printers_and_presets), summary = stringResource(R.string.n_printers_selected, state.device.selectedPrinters.size)) {
                 Entry(stringResource(R.string.manage_printers), stringResource(R.string.n_printers_selected, state.device.selectedPrinters.size)) { vm.presets.openPrinterSetup() }
                 Entry(stringResource(R.string.filament_vendors), stringResource(R.string.filament_vendors_text)) { dialog = "vendors" }
                 if (state.device.supportsBedTypes) Entry(stringResource(R.string.plate_types), stringResource(R.string.plate_types_text)) { dialog = "plates" }
