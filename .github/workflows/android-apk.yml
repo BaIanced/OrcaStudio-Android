@@ -24,6 +24,10 @@ on:
         description: Also build the Play App Bundle (.aab) and upload it as an artifact (no store upload)
         type: boolean
         default: false
+      allow_no_openscad:
+        description: Ship the APK even when no OpenSCAD core is cached (builder shapes then never appear)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -213,8 +217,7 @@ jobs:
           key: ${{ steps.corekey.outputs.key }}
 
       # libopenscad.so and its resources come from android-openscad.yml (same key, the
-      # android/openscad tree). Without them the APK still builds; the app then reports OpenSCAD as
-      # missing from the build.
+      # android/openscad tree). Without them the build fails (dispatch input allow_no_openscad overrides).
       - name: OpenSCAD core cache key
         id: scadkey
         run: echo "key=android-openscad-out-$(git rev-parse HEAD:android/openscad | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -232,8 +235,14 @@ jobs:
           out="$BUILD_ROOT/openscad/out"
           rm -rf "$BUILD_ROOT/openscad-jniLibs" "$BUILD_ROOT/openscad-assets"
           if [ ! -f "$out/lib/libopenscad.so" ]; then
-            echo "::warning::No OpenSCAD core for ${{ steps.scadkey.outputs.key }} (run android-openscad.yml on this branch); the APK ships without it."
-            exit 0
+            # An APK without it can't add or show any builder shape (r565 on main shipped that way, 2026-11-15),
+            # so this fails the build unless the dispatch asks for it explicitly.
+            if [ "${{ inputs.allow_no_openscad || 'false' }}" = "true" ]; then
+              echo "::warning::No OpenSCAD core for ${{ steps.scadkey.outputs.key }}; the APK ships without it (allow_no_openscad)."
+              exit 0
+            fi
+            echo "::error::No OpenSCAD core for ${{ steps.scadkey.outputs.key }}: run android-openscad.yml on this branch (after a run of this workflow has saved the deps cache), then build again."
+            exit 1
           fi
           mkdir -p "$BUILD_ROOT/openscad-jniLibs/arm64-v8a" "$BUILD_ROOT/openscad-assets/openscad"
           cp "$out/lib/libopenscad.so" "$BUILD_ROOT/openscad-jniLibs/arm64-v8a/"
