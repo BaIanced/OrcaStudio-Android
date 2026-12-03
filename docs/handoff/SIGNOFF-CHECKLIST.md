@@ -3,7 +3,7 @@ Everything below is built and Claude-verified; only the user's feel is open. One
 Details: grep HANDOFF-ARCHIVE.md. Items 1-5 are the modeling gate (about 15 min).
 
 ## Modeling gate
-- [ ] S-01 Build: add shapes, move/turn/scale gizmos, multi-copy, repeated/nested groups.
+- [x] S-01 (user OK r565 2026-12-02) Build: add shapes, move/turn/scale gizmos, multi-copy, repeated/nested groups.
 - [ ] S-03 Shape builder: W/D/H scrub, proportional lock, drag, rings, end-copy drag.
 - [ ] S-04 Sketch Twist / Rise / Loft / Sweep; Bend / twist / taper; Smooth blend; Hull; truck holes preview, sculpt on cut part.
 - [ ] S-05 Sculpt (More > Sculpt): brushes + symmetry.
