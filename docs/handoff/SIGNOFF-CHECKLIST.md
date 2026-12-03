@@ -3,12 +3,20 @@ Everything below is built and Claude-verified; only the user's feel is open. One
 Details: grep HANDOFF-ARCHIVE.md. Items 1-5 are the modeling gate (about 15 min).
 
 ## Modeling gate
-- [ ] S-01 Build: add shapes, move/turn/scale gizmos, multi-copy, repeated/nested groups.
-- [ ] S-03 Shape builder: W/D/H scrub, proportional lock, drag, rings, end-copy drag.
+- [x] S-01 (user OK r565 2026-12-02) Build: add shapes, move/turn/scale gizmos, multi-copy, repeated/nested groups.
+- [!] S-03 (user 2026-12-02 r565: VERY broken, no detail; Claude to find bugs) Shape builder: W/D/H scrub, proportional lock, drag, rings, end-copy drag.
 - [ ] S-04 Sketch Twist / Rise / Loft / Sweep; Bend / twist / taper; Smooth blend; Hull; truck holes preview, sculpt on cut part.
 - [ ] S-05 Sculpt (More > Sculpt): brushes + symmetry.
 - [ ] S-06 Snapping toggle/hotkey + smart guides + Center/Align.
 - [ ] S-17 OrcaMesh edit M1-M4.
+
+## Edge menu (Batch 8, run 43801779733; first turn on More > Experimental > Edge menu)
+- [ ] S-23 Edge panel: pull it out from the edge handle, open submenus, scrub up/down; "Edge menu on the left" switch.
+- [ ] S-24 Hold menu: long press empty space, slide to an entry, lift runs it; same tree as the panel.
+- [ ] S-25 Shortcuts: pin a tool (pin button on a row), it shows in the dock, Undo snackbar, still there after a restart; long press the dock = edit mode.
+- [ ] S-26 Sculpt brush strip: swipe left/right = brush, up/down = size (ring), fades after lift; feel of the step size, direction, buzz.
+- [ ] S-27 Reshape hold menu: long press off the part (Brush / Mirror / Size / View / Undo / Done).
+- [ ] S-28 Edge handle (r567): orange tab with a chevron, first-use hint; width / height / opacity sliders under More > Experimental > Edge menu and in the design panel Layout tab.
 
 ## Core feel
 - [ ] S-14 Two-finger gestures (pan/zoom/pinch).

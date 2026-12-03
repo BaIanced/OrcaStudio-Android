@@ -185,14 +185,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Done, the room's one exit (the strip's button, Back, Esc, a switch to another screen): lets the builder's pending render
      * land and closes the builder if open, drops the tool, then roomEnd (the visit is one plate step), and leaves the object
-     * selected. Always keeps the work.
+     * selected. Always keeps the work. A tool switch on its way (a wrap reading a big mesh) is finished first, so it can't land
+     * after the visit ended; the builder's close renders an edit not on the plate yet ([ScadController.close]).
      */
     fun closeRoom(): Job = store.launch {
         if (state.value.workspace.focus == null) return@launch
-        if (state.value.design.scad != null) {
-            scad.awaitIdle()
-            scad.close()?.join()
-        }
+        roomRoute?.join()
+        if (state.value.workspace.focus == null) return@launch
+        if (state.value.design.scad != null) scad.close()?.join()
         scene.setTool(Tool.None).join()
         scad.awaitIdle()
         // A visit that only wrapped a mesh (still a plain wrap) leaves nothing: the mesh as at entry, no plate step.
@@ -210,11 +210,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var roomRouting by androidx.compose.runtime.mutableStateOf(false)
         private set
 
+    /** The running tool switch ([roomRouting]); [closeRoom] waits for it. */
+    private var roomRoute: Job? = null
+
     /** Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first. */
     fun setRoomTool(tool: RoomTool) {
         if (state.value.workspace.focus == null || roomRouting) return
         roomRouting = true
-        store.launch {
+        roomRoute = store.launch {
             try {
                 routeRoomTool(tool, confirmed = false)
             } finally {
@@ -289,7 +292,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ask = state.value.workspace.freezeAsk ?: return
         store.update { it.copy(workspace = it.workspace.copy(freezeAsk = null)) }
         roomRouting = true
-        store.launch {
+        roomRoute = store.launch {
             try {
                 if (ask.room != null) routeRoomTool(ask.room, confirmed = true)
                 else {
@@ -508,6 +511,70 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setFocusRoom(on: Boolean) {
         store.settings.focusRoom = on
         store.update { it.copy(chrome = it.chrome.copy(focusRoom = on)) }
+    }
+
+    fun setEdgeMenu(on: Boolean) {
+        store.settings.edgeMenu = on
+        store.update { it.copy(chrome = it.chrome.copy(edgeMenu = on)) }
+    }
+
+    fun setEdgeMenuLeft(on: Boolean) {
+        store.settings.edgeMenuLeft = on
+        store.update { it.copy(chrome = it.chrome.copy(edgeMenuLeft = on)) }
+    }
+
+    /** The edge handle's tab size in dp (whole dp, clamped to the ranges in ViewDefaults). */
+    fun setEdgeHandleSize(width: Float, height: Float) {
+        store.settings.edgeHandleWidth = kotlin.math.round(width)
+        store.settings.edgeHandleHeight = kotlin.math.round(height)
+        store.update { it.copy(chrome = it.chrome.copy(edgeHandleWidth = store.settings.edgeHandleWidth, edgeHandleHeight = store.settings.edgeHandleHeight)) }
+    }
+
+    fun setEdgeHandleAlpha(v: Float) {
+        store.settings.edgeHandleAlpha = v
+        store.update { it.copy(chrome = it.chrome.copy(edgeHandleAlpha = store.settings.edgeHandleAlpha)) }
+    }
+
+    /** The one-time hint beside the edge handle goes for good (closed, or the panel opened). */
+    fun dismissEdgeHint() {
+        if (store.value.chrome.edgeHintSeen) return
+        store.settings.edgeHintSeen = true
+        store.update { it.copy(chrome = it.chrome.copy(edgeHintSeen = true)) }
+    }
+
+    private fun saveShortcuts(ids: List<String>) {
+        store.settings.shortcuts = app.orcaandroid.ui.prepare.Shortcuts.join(ids)
+        store.update { it.copy(chrome = it.chrome.copy(shortcuts = ids)) }
+    }
+
+    /** The pin button of a menu row (spec section 7): adds or removes the shortcut, with a snackbar Undo; refused when full. */
+    fun toggleShortcut(id: String) {
+        val sc = app.orcaandroid.ui.prepare.Shortcuts
+        val cur = store.value.chrome.shortcuts
+        if (id in sc.clean(cur)) removeShortcut(id)
+        else {
+            val next = sc.add(cur, id)
+            if (next == null) { if (sc.known(id)) store.toast(store.str(R.string.shortcut_full)); return }
+            saveShortcuts(next)
+            store.toast(store.str(R.string.shortcut_added), MessageAction(store.str(R.string.undo)) { saveShortcuts(sc.remove(store.value.chrome.shortcuts, id)) })
+        }
+    }
+
+    /** Takes [id] out of the shortcuts; Undo puts it back where it was. */
+    fun removeShortcut(id: String) {
+        val sc = app.orcaandroid.ui.prepare.Shortcuts
+        val cur = sc.clean(store.value.chrome.shortcuts)
+        val at = cur.indexOf(id)
+        if (at < 0) return
+        saveShortcuts(sc.remove(cur, id))
+        store.toast(store.str(R.string.shortcut_removed), MessageAction(store.str(R.string.undo)) {
+            sc.insert(store.value.chrome.shortcuts, id, at)?.let(::saveShortcuts)
+        })
+    }
+
+    /** The dock's [visible] shortcuts in their new order. */
+    fun reorderShortcuts(visible: List<String>) {
+        saveShortcuts(app.orcaandroid.ui.prepare.Shortcuts.reorder(store.value.chrome.shortcuts, visible))
     }
 
     fun setAutoSlice(on: Boolean) {

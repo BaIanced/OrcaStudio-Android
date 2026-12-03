@@ -52,14 +52,14 @@ object FaceOps {
         fun prism(o: FaceOp, from: Double, len: Double, grow: Boolean): String {
             val loops = o.outline.filter { it.size >= 3 }
             var i = 0
-            val pts = loops.flatten().joinToString(", ") { "[${n(it.x)}, ${n(it.y)}]" }
+            val pts = loops.flatten().joinToString(", ") { "[${fine(it.x)}, ${fine(it.y)}]" }
             val paths = loops.joinToString(", ") { l -> l.indices.joinToString(", ", "[", "]") { (i++).toString() } }
             val u = o.u
             val v = o.v
             val m = o.normal
             val g = o.origin
-            val f = "[[${n(u.x)}, ${n(v.x)}, ${n(m.x)}, ${n(g.x)}], [${n(u.y)}, ${n(v.y)}, ${n(m.y)}, ${n(g.y)}], " +
-                "[${n(u.z)}, ${n(v.z)}, ${n(m.z)}, ${n(g.z)}], [0, 0, 0, 1]]"
+            val f = "[[${fine(u.x)}, ${fine(v.x)}, ${fine(m.x)}, ${fine(g.x)}], [${fine(u.y)}, ${fine(v.y)}, ${fine(m.y)}, ${fine(g.y)}], " +
+                "[${fine(u.z)}, ${fine(v.z)}, ${fine(m.z)}, ${fine(g.z)}], [0, 0, 0, 1]]"
             val poly = "polygon([$pts], [$paths]);"
             // A cut grows by the seam too, so its walls don't share planes with the sides of the region it cuts.
             return "multmatrix($f) translate([0, 0, ${n(from)}]) linear_extrude(${n(len)}) ${if (grow) "offset(delta = ${n(SEAM)}) " else ""}$poly"
@@ -71,6 +71,16 @@ object FaceOps {
         if (pushes.isNotEmpty()) code = "union() { $code ${pushes.joinToString(" ")} }"
         if (pulls.isNotEmpty()) code = "difference() { $code ${pulls.joinToString(" ")} }"
         return code
+    }
+
+    /**
+     * [x] to 1e-8, for the prism's frame and outline. [ShapeDesign.n]'s 0.001 tilts a slanted face's frame enough
+     * that, far from its origin, the prism misses the face by more than [SEAM].
+     */
+    fun fine(x: Double): String {
+        val r = Math.round(x * 1e8) / 1e8
+        return if (r == Math.rint(r) && abs(r) < 1e15) r.toLong().toString()
+        else java.math.BigDecimal.valueOf(r).stripTrailingZeros().toPlainString()
     }
 
     /** [file] bounds (min x / y / z, max x / y / z) grown to hold the pushes' prisms. Pulls never grow it. */
@@ -112,47 +122,62 @@ object FaceOps {
     fun region(tris: FloatArray, hit: D3, angle: Double = 0.5, plane: Double = 0.01, tol: Double = 0.05): FaceOp? {
         val count = tris.size / 9
         fun vert(t: Int, k: Int) = D3(tris[t * 9 + k * 3].toDouble(), tris[t * 9 + k * 3 + 1].toDouble(), tris[t * 9 + k * 3 + 2].toDouble())
-        val normals = arrayOfNulls<D3>(count)
+        // Unit normals, 3 numbers per triangle; a degenerate triangle has none.
+        val normals = DoubleArray(count * 3)
+        val hasNormal = BooleanArray(count)
         for (t in 0 until count) {
             val c = FaceOp.cross(vert(t, 1) - vert(t, 0), vert(t, 2) - vert(t, 0))
-            if (FaceOp.dot(c, c) > 1e-18) normals[t] = FaceOp.unit(c)
+            if (FaceOp.dot(c, c) > 1e-18) {
+                val u = FaceOp.unit(c)
+                normals[t * 3] = u.x; normals[t * 3 + 1] = u.y; normals[t * 3 + 2] = u.z
+                hasNormal[t] = true
+            }
         }
+        fun normal(t: Int) = D3(normals[t * 3], normals[t * 3 + 1], normals[t * 3 + 2])
         // The seed: the triangle nearest to the point's plane that holds the point.
         var seed = -1
         var best = tol
         for (t in 0 until count) {
-            val nt = normals[t] ?: continue
+            if (!hasNormal[t]) continue
+            val nt = normal(t)
             val a = vert(t, 0)
             val dist = abs(FaceOp.dot(hit - a, nt))
             if (dist < best && holds(a, vert(t, 1), vert(t, 2), nt, hit, tol)) { best = dist; seed = t }
         }
         if (seed < 0) return null
-        val n = normals[seed]!!
+        val n = normal(seed)
         val off = FaceOp.dot(vert(seed, 0), n)
+        // Only triangles facing the seed's way on its plane can join the region, so only those are welded and linked
+        // (on a big mesh that is a small part of it).
+        val cosMax = cos(Math.toRadians(angle))
+        val flat = BooleanArray(count) { t ->
+            hasNormal[t] && FaceOp.dot(normal(t), n) > cosMax && (0..2).all { k -> abs(FaceOp.dot(vert(t, k), n) - off) < plane }
+        }
+        flat[seed] = true
         // Corners welded to 1e-4 mm, so neighbours are found by shared edges.
         val ids = HashMap<Triple<Long, Long, Long>, Int>()
         val pos = ArrayList<D3>()
         fun id(p: D3) = ids.getOrPut(Triple(Math.round(p.x * 1e4), Math.round(p.y * 1e4), Math.round(p.z * 1e4))) { pos.add(p); pos.size - 1 }
-        val corner = Array(count) { t -> IntArray(3) { id(vert(t, it)) } }
+        val corner = arrayOfNulls<IntArray>(count)
+        for (t in 0 until count) if (flat[t]) corner[t] = IntArray(3) { id(vert(t, it)) }
         val byEdge = HashMap<Long, MutableList<Int>>()
         fun key(a: Int, b: Int) = min(a, b).toLong() shl 32 or max(a, b).toLong()
-        for (t in 0 until count) if (normals[t] != null) for (k in 0..2) byEdge.getOrPut(key(corner[t][k], corner[t][(k + 1) % 3])) { ArrayList(2) }.add(t)
-        val cosMax = cos(Math.toRadians(angle))
-        fun flat(t: Int) = normals[t]?.let { FaceOp.dot(it, n) > cosMax && (0..2).all { k -> abs(FaceOp.dot(vert(t, k), n) - off) < plane } } == true
+        for (t in 0 until count) corner[t]?.let { c -> for (k in 0..2) byEdge.getOrPut(key(c[k], c[(k + 1) % 3])) { ArrayList(2) }.add(t) }
         val inRegion = BooleanArray(count)
         inRegion[seed] = true
         val stack = ArrayDeque(listOf(seed))
         while (stack.isNotEmpty()) {
-            val t = stack.removeLast()
-            for (k in 0..2) for (o in byEdge[key(corner[t][k], corner[t][(k + 1) % 3])].orEmpty())
-                if (!inRegion[o] && flat(o)) { inRegion[o] = true; stack.add(o) }
+            val c = corner[stack.removeLast()]!!
+            for (k in 0..2) for (o in byEdge[key(c[k], c[(k + 1) % 3])].orEmpty())
+                if (!inRegion[o]) { inRegion[o] = true; stack.add(o) }
         }
         // Boundary: region edges no other region triangle shares, kept in their triangle's direction.
         val next = HashMap<Int, MutableList<Int>>()
         var edges = 0
         for (t in 0 until count) if (inRegion[t]) for (k in 0..2) {
-            val a = corner[t][k]
-            val b = corner[t][(k + 1) % 3]
+            val c = corner[t]!!
+            val a = c[k]
+            val b = c[(k + 1) % 3]
             if (byEdge[key(a, b)]!!.count { inRegion[it] } == 1) { next.getOrPut(a) { ArrayList(1) }.add(b); edges++ }
         }
         val loops3 = ArrayList<List<Int>>()

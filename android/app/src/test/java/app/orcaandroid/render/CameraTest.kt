@@ -90,6 +90,22 @@ class CameraTest {
         assertState(p, -60f, 40f, 824.98f, 100f, 50f, 0f)
     }
 
+    @Test fun frameRebasesTheScaleFloorOnTheCurrentHeight() {
+        // A view shortened by the panel (300 px) still holding the floor of the full-height view (600 px) kept the larger
+        // scale, so Frame left the plate overflowing the visible part; the floor now follows the height it frames.
+        val c = Camera()
+        c.setViewport(360, 300)
+        c.minScaleHeight = 600
+        c.frame(0f, 0f, 256f, 256f, scaleFloor = 0.6f)
+        assertEquals(180, c.minScaleHeight)
+        // Without a floor to set, it stays as it was.
+        val k = Camera()
+        k.setViewport(360, 300)
+        k.minScaleHeight = 600
+        k.frame(0f, 0f, 256f, 256f)
+        assertEquals(600, k.minScaleHeight)
+    }
+
     @Test fun fitCentresBoxAndResetsAngles() {
         // Box 0..20 on every axis: centre (10, 10, 10), radius = |(20,20,20)| / 2 = 17.3205.
         // half = tan(35 / 2 deg) * min(1, aspect 2) = 0.31530; distance = 17.3205 / 0.31530 * 1.1 = 60.43.

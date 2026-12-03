@@ -585,6 +585,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     require_printer();
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
+    // A cancel() from before this slice (or from the smooth blend, which shares the flag) must not stop it.
+    m_interrupt = false;
 
     std::unique_ptr<Model> model = plate_model(plate);
     if (model->objects.empty())
@@ -673,10 +675,13 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         throw;
     }
     set_running(nullptr);
+    // Print::cancel() is a no-op once process() returned, so Cancel during the preview is seen through m_interrupt.
+    if (m_interrupt)
+        throw std::runtime_error("Slicing cancelled");
     progress(100, "Done");
     m_slice_configs[plate] = std::make_shared<const DynamicPrintConfig>(config);
 
-    json out = write_preview(result, preview_dir);
+    json out = write_preview(result, preview_dir, &m_interrupt);
 
     json warnings = json::array();
     for (const auto &w : validate_warnings)

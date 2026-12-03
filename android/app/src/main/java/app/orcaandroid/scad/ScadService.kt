@@ -23,6 +23,16 @@ internal object ScadNative {
 }
 
 /**
+ * True when [e] says libopenscad.so itself is not in the APK (the loader couldn't find it), not that it failed to load:
+ * a missing dependency ("libc++_shared.so" not found, needed by libopenscad.so), a missing symbol or a wrong ABI.
+ */
+internal fun libraryMissing(e: Throwable): Boolean {
+    if (e !is UnsatisfiedLinkError) return false
+    val m = e.message.orEmpty()
+    return "\"libopenscad.so\" not found" in m || "couldn't find \"libopenscad.so\"" in m
+}
+
+/**
  * Runs OpenSCAD in the app's ":scad" process (see the manifest): its geometry kernels can crash or
  * run for minutes on a user's design, and the only way to stop them is to end the process, which
  * [ScadClient] does. Requests are serialised on one thread with a large stack (OpenSCAD recurses
@@ -79,7 +89,12 @@ class ScadService : Service() {
             ""
         }.getOrElse { e ->
             Log.w(TAG, "OpenSCAD unavailable", e)
-            if (e is UnsatisfiedLinkError) NOT_IN_BUILD else e.message ?: e.toString()
+            // Only a missing libopenscad.so means "not in this build"; a missing dependency, symbol or wrong ABI says what failed.
+            when {
+                libraryMissing(e) -> NOT_IN_BUILD
+                e is UnsatisfiedLinkError -> getString(app.orcaandroid.R.string.scad_load_failed, e.message ?: e.toString())
+                else -> e.message ?: e.toString()
+            }
         }
         error.also { ready = it }
     }

@@ -1,0 +1,81 @@
+package app.orcaandroid.scad
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** Duplicate gets its own sliders; a sketch Done keeps a resized box's stretch. */
+class DuplicateAndSketchFitTest {
+    private fun box(id: Int, bind: Map<String, String> = emptyMap(), pos: D3 = D3()) =
+        Shape(id, Shape.Kind.BOX, "Box $id", D3(20.0, 20.0, 20.0), pos, bind = bind)
+
+    @Test fun duplicateGetsItsOwnSliders() {
+        val d = ShapeDesign(listOf(box(1, mapOf("size.x" to "w"))), listOf(Dim("w", 20.0, 0.0, 100.0)), 2)
+        val (n, ids) = d.duplicated(listOf(1), D3(10.0, 10.0, 0.0))!!
+        assertEquals(listOf(2), ids)
+        val copy = n.find(2)!!
+        assertEquals("w", n.find(1)!!.bind["size.x"])
+        assertNotEquals("w", copy.bind["size.x"])
+        assertEquals(2, n.dims.size)
+        // Moving the copy's slider leaves the original at 20.
+        val moved = n.withDims(n.dims.map { if (it.name == copy.bind["size.x"]) it.copy(value = 55.0) else it })
+        assertEquals(20.0, moved.size(moved.find(1)!!).x, 1e-9)
+        assertEquals(55.0, moved.size(moved.find(2)!!).x, 1e-9)
+        // ... and the other way round.
+        val moved2 = n.withDims(n.dims.map { if (it.name == "w") it.copy(value = 33.0) else it })
+        assertEquals(33.0, moved2.size(moved2.find(1)!!).x, 1e-9)
+        assertEquals(20.0, moved2.size(moved2.find(2)!!).x, 1e-9)
+    }
+
+    @Test fun duplicateOfDuplicateKeepsNamesUnique() {
+        var d = ShapeDesign(listOf(box(1, mapOf("size.x" to "w"))), listOf(Dim("w", 20.0, 0.0, 100.0)), 2)
+        repeat(3) { d = d.duplicated(listOf(d.shapes.last().id), D3(10.0, 0.0, 0.0))!!.first }
+        assertEquals(4, d.dims.map { it.name }.toSet().size)
+        assertEquals(4, d.shapes.map { it.bind["size.x"] }.toSet().size)
+    }
+
+    @Test fun duplicateCopiesChildrenAndSketchSliders() {
+        val sk = Sketch.START.copy(cons = listOf(Con(Con.Kind.LENGTH, Side(0, 0), value = 20.0, dim = "len")))
+        val g = Shape(1, Shape.Kind.GROUP, "G", D3(), children = listOf(
+            Shape(2, Shape.Kind.SKETCH, "S", D3(20.0, 20.0, 10.0), sketch = sk),
+            box(3, mapOf("size.z" to "h"))), bind = mapOf(Shape.SCALE to "k"))
+        val d = ShapeDesign(listOf(g), listOf(Dim("len", 20.0, 0.0, 100.0), Dim("h", 20.0, 0.0, 100.0), Dim("k", 100.0, 10.0, 200.0)), 4)
+        val (n, ids) = d.duplicated(listOf(1), D3(10.0, 0.0, 0.0))!!
+        val c = n.find(ids[0])!!
+        assertEquals(listOf(4, 5, 6), c.all().map { it.id }.toList())
+        assertEquals(6, n.dims.size)
+        val own = c.all().flatMap { it.bind.values + it.sketch?.cons?.mapNotNull { x -> x.dim }.orEmpty() }.toSet()
+        assertEquals(3, own.size)
+        assertEquals(emptySet<String>(), own.intersect(setOf("len", "h", "k")))
+        assertEquals(own, n.dims.map { it.name }.toSet() - setOf("len", "h", "k"))
+    }
+
+    @Test fun duplicateOfBoundPositionLeavesTheSliderAtItsMovedValue() {
+        val d = ShapeDesign(listOf(box(1, mapOf("pos.x" to "x", "size.x" to "w"), D3(5.0, 0.0, 0.0))),
+            listOf(Dim("x", 5.0, 0.0, 100.0), Dim("w", 20.0, 0.0, 100.0)), 2)
+        val (n, _) = d.duplicated(listOf(1), D3(10.0, 10.0, 0.0))!!
+        assertEquals(5.0, n.pos(n.find(1)!!).x, 1e-9)
+        assertEquals(15.0, n.pos(n.find(2)!!).x, 1e-9)
+        assertEquals(null, n.find(2)!!.bind["pos.x"])
+        // Only the size slider was copied.
+        assertEquals(3, n.dims.size)
+    }
+
+    @Test fun duplicateWithoutSlidersAddsNone() {
+        val d = ShapeDesign(listOf(box(1)), emptyList(), 2)
+        val (n, _) = d.duplicated(listOf(1), D3(10.0, 10.0, 0.0))!!
+        assertEquals(emptyList<Dim>(), n.dims)
+        assertEquals(D3(10.0, 10.0, 0.0), n.find(2)!!.pos)
+        assertNull(d.duplicated(listOf(99), D3()))
+    }
+
+    @Test fun sketchDoneKeepsAResizedBox() {
+        // A sketch shape drawn 20 x 20, then stretched to 40 x 30 x 10 in the builder.
+        val s = Shape(1, Shape.Kind.SKETCH, "S", D3(40.0, 30.0, 10.0), sketch = Sketch.START)
+        // Done without touching the drawing: the size stays.
+        assertEquals(D3(40.0, 30.0, 10.0), ShapeDesign.fitSketch(s, Sketch.START, keepScale = true).size)
+        // The old behaviour (1:1) put it back to the drawing's 20 x 20.
+        assertEquals(D3(20.0, 20.0, 10.0), ShapeDesign.fitSketch(s, Sketch.START).size)
+    }
+}

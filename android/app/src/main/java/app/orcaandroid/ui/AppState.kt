@@ -341,6 +341,16 @@ data class ChromeState(
     val doubleBackToQuit: Boolean = false,
     /** Experimental setting "One place to edit shapes" (the focus room, docs/design/FOCUS-ROOM.md). */
     val focusRoom: Boolean = true,
+    /** Experimental setting "Edge menu" (docs/design/EDGE-MENU.md): no tool column, an edge panel instead; and its side. */
+    val edgeMenu: Boolean = false,
+    val edgeMenuLeft: Boolean = false,
+    /** The edge handle's tab size in dp and opacity, see [app.orcaandroid.core.ViewDefaults]; the one-time hint beside it was seen. */
+    val edgeHandleWidth: Float = app.orcaandroid.core.ViewDefaults.EDGE_HANDLE_WIDTH,
+    val edgeHandleHeight: Float = app.orcaandroid.core.ViewDefaults.EDGE_HANDLE_HEIGHT,
+    val edgeHandleAlpha: Float = app.orcaandroid.core.ViewDefaults.EDGE_HANDLE_ALPHA,
+    val edgeHintSeen: Boolean = true,
+    /** The edge menu's shortcuts: stable menu node ids in dock order (section 7; unknown ids are skipped when shown). */
+    val shortcuts: List<String> = emptyList(),
     val coachDismissed: Boolean = true,
     val filamentChoice: FilamentChoice? = null,
     /** A project file dropped onto a plate with objects: its name while asking open-as-project vs import. */
@@ -471,8 +481,6 @@ data class DeviceState(
 
     /** Plate types the pickers offer: the visible ones, plus [current] even when hidden. */
     fun bedTypeChoices(current: String?): List<String> = setup?.bedTypes.orEmpty().filter { it !in hiddenBedTypes || it == current }
-
-    val selectedPrinterKeys get() = printers.filter { it.name == printer }.map { printerKey(it.model, it.nozzle) }
 
     val printerInfo: PrinterInfo? get() = printers.firstOrNull { it.name == printer }
 }

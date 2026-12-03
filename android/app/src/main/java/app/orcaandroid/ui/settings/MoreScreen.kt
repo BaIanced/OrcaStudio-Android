@@ -94,7 +94,8 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             Entry(stringResource(R.string.calibration_tests), stringResource(R.string.calibration_tests_text)) { dialog = "calib" }
             Entry(stringResource(R.string.print_doctor), stringResource(R.string.print_doctor_entry_text)) { dialog = "doctor" }
 
-            Section(stringResource(R.string.printers_and_presets), initiallyOpen = true) {
+            // Collapsed like the sections below it: open, its ~15 entries pushed AI tools ... Experimental off the screen.
+            Section(stringResource(R.string.printers_and_presets), summary = stringResource(R.string.n_printers_selected, state.device.selectedPrinters.size)) {
                 Entry(stringResource(R.string.manage_printers), stringResource(R.string.n_printers_selected, state.device.selectedPrinters.size)) { vm.presets.openPrinterSetup() }
                 Entry(stringResource(R.string.filament_vendors), stringResource(R.string.filament_vendors_text)) { dialog = "vendors" }
                 if (state.device.supportsBedTypes) Entry(stringResource(R.string.plate_types), stringResource(R.string.plate_types_text)) { dialog = "plates" }
@@ -221,6 +222,12 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             Section(stringResource(R.string.experimental)) {
                 SwitchRow(stringResource(R.string.focus_room_title), state.chrome.focusRoom, onChange = vm::setFocusRoom)
                 Text(stringResource(R.string.focus_room_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SwitchRow(stringResource(R.string.edge_menu_title), state.chrome.edgeMenu, onChange = vm::setEdgeMenu)
+                Text(stringResource(R.string.edge_menu_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.chrome.edgeMenu) {
+                    SwitchRow(stringResource(R.string.edge_menu_left), state.chrome.edgeMenuLeft, onChange = vm::setEdgeMenuLeft)
+                    EdgeHandlePrefs(state, vm)
+                }
             }
 
             Section(stringResource(R.string.about), summary = BuildConfig.VERSION_NAME) { About() }
@@ -601,7 +608,7 @@ private fun About() {
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { open("https://github.com/OrcaSlicer/OrcaSlicer") }) { Text("OrcaSlicer") }
-                TextButton(onClick = { open(BuildConfig.SOURCE_URL + "/tree/android-v" + BuildConfig.VERSION_NAME) }) { Text(stringResource(R.string.source_code)) }
+                TextButton(onClick = { open(BuildConfig.SOURCE_URL + if ("-r" in BuildConfig.VERSION_NAME) "/tree/android-v" + BuildConfig.VERSION_NAME else "") }) { Text(stringResource(R.string.source_code)) }
                 TextButton(onClick = { open("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("AGPL-3.0") }
             }
             TextButton(onClick = { licenses = true }) { Text(stringResource(R.string.licenses), maxLines = 1) }

@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.IconToggleButton
@@ -77,6 +78,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -125,23 +127,27 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
     val d = s.shapes ?: return
     val sh = vm.shapes
     val focus = remember { FocusRequester() }
-    var sketching by remember { mutableStateOf<Int?>(null) }
     var topOf by remember { mutableStateOf<Int?>(null) }
     var pathOf by remember { mutableStateOf<Int?>(null) }
     val stl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(sh::importMesh) }
-    // The Sketch chip (and the focus room's Sketch tool) ask for the drawing through the controller.
-    sh.sketchRequest?.let { id -> LaunchedEffect(id) { sketching = id; sh.sketchRequest = null } }
-    sketching?.let { id ->
+    // The open drawing lives in the controller (the Sketch chip and the focus room's Sketch tool open it there), so a
+    // rebuilt panel shows it again.
+    sh.sketching(s.loadId)?.let { id ->
         val shape = d.find(id)
-        if (shape == null) sketching = null
-        else SketchEditor(shape.sketch ?: Sketch.START, shape.x(Shape.REVOLVE, 0.0) != 0.0, d.dims, shape.name,
-            title = if (shape.path != null && shape.x(Shape.REVOLVE, 0.0) == 0.0) stringResource(R.string.sketch_title_profile) else null,
-            onDone = { s, dims -> sh.setSketch(id, s, dims); sketching = null }, onCancel = { sh.cancelNewSketch(id); sketching = null })
+        if (shape == null) LaunchedEffect(id) { sh.openSketch(null) }
+        else {
+            // Leaving without Done or Cancel (the panel rebuilt or hidden) must not keep the build held.
+            DisposableEffect(id) { sh.sketchShown(id, true); onDispose { sh.sketchShown(id, false) } }
+            SketchEditor(shape.sketch ?: Sketch.START, shape.x(Shape.REVOLVE, 0.0) != 0.0, d.dims, shape.name,
+                title = if (shape.path != null && shape.x(Shape.REVOLVE, 0.0) == 0.0) stringResource(R.string.sketch_title_profile) else null,
+                onDone = { s, dims -> sh.setSketch(id, s, dims); sh.openSketch(null) }, onCancel = { sh.cancelNewSketch(id); sh.openSketch(null) })
+        }
     }
     topOf?.let { id ->
         val shape = d.find(id)
         if (shape == null) topOf = null
-        else SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name,
+        // Only the base's holes are cut through a loft: the top outline has no Hole switch.
+        else SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name, holes = false,
             onDone = { s, dims -> sh.setTop(id, s, dims); topOf = null }, onCancel = { topOf = null })
     }
     pathOf?.let { id ->
@@ -234,7 +240,7 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
         if (one != null) {
             HorizontalDivider(Modifier.padding(top = 8.dp))
             Properties(one, d, vm, filaments) { what ->
-                when (what) { SketchPart.TOP -> topOf = one.id; SketchPart.PATH -> pathOf = one.id; else -> sketching = one.id }
+                when (what) { SketchPart.TOP -> topOf = one.id; SketchPart.PATH -> pathOf = one.id; else -> sh.openSketch(one.id) }
             }
         } else if (s.selected.size > 1) {
             Text(stringResource(R.string.shape_multi, s.selected.size), style = MaterialTheme.typography.bodySmall,
@@ -365,9 +371,11 @@ private fun ShapeRow(shape: Shape, depth: Int, s: ScadEditorState, vm: AppViewMo
 private fun Properties(shape: Shape, d: ShapeDesign, vm: AppViewModel, filaments: List<FilamentSlot>, onEditSketch: (SketchPart) -> Unit) {
     val sh = vm.shapes
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        var name by remember(shape.id) { mutableStateOf(shape.name) }
-        OutlinedTextField(name, { name = it; if (it.isNotBlank()) sh.update(shape.id) { s -> s.copy(name = it) } },
-            label = { Text(stringResource(R.string.shape_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        // Keyed on the model's name too, so an undo shows in the field; a run of keystrokes is one undo step.
+        var name by remember(shape.id, shape.name) { mutableStateOf(shape.name) }
+        OutlinedTextField(name, { name = it; if (it.isNotBlank()) sh.type(shape.id, "name") { s -> s.copy(name = it) } },
+            label = { Text(stringResource(R.string.shape_name)) }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) sh.endTyping() })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(!shape.hole, { sh.update(shape.id) { it.copy(hole = false) } }, SegmentedButtonDefaults.itemShape(0, 2)) {
                 Text(stringResource(R.string.shape_solid))
@@ -385,9 +393,10 @@ private fun Properties(shape: Shape, d: ShapeDesign, vm: AppViewModel, filaments
                 { v -> sh.update(shape.id) { it.copy(filament = v.toInt()) } })
         }
         if (shape.kind == Shape.Kind.TEXT) {
-            var text by remember(shape.id) { mutableStateOf(shape.text) }
-            OutlinedTextField(text, { text = it; sh.update(shape.id) { s -> s.copy(text = it) } },
-                label = { Text(stringResource(R.string.shape_text_value)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            var text by remember(shape.id, shape.text) { mutableStateOf(shape.text) }
+            OutlinedTextField(text, { text = it; sh.type(shape.id, "text") { s -> s.copy(text = it) } },
+                label = { Text(stringResource(R.string.shape_text_value)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) sh.endTyping() })
         }
         if (shape.kind == Shape.Kind.SKETCH) SketchSettings(shape, d, vm, onEditSketch)
         if (!shape.isGroup) {

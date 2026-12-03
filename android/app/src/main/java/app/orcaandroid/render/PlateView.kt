@@ -81,6 +81,11 @@ interface PlateListener {
     /** After a long press opened the menu the finger is still down: it moved to (x, y) ([held] false = it lifted there). */
     fun onLongPressTouch(x: Float, y: Float, held: Boolean) {}
     /**
+     * Paint mode: a right click (pen button), or a long press that began off the part (a camera touch, never a stroke), opens
+     * [onContextMenu] too. On for Reshape with the edge menu.
+     */
+    fun paintMenu(): Boolean = false
+    /**
      * Measure mode: the pointer is at (x, y). [phase] 0 = down, 1 = move, 2 = up (places), 3 = cancel, 4 = hover (shows only).
      * [exact]: a mouse or pen, whose point sits right under the pointer (a finger's sits above it).
      */
@@ -309,6 +314,14 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 longPressed = true
                 loupeOn = true
                 listener?.onMeasureLoupe(e.x, e.y, 0, loupeExact)
+                return
+            }
+            // Reshape with the edge menu: a still press off the part (it only turns the camera) opens the menu; on the part it stays a stroke.
+            if (mode == InteractionMode.PAINT && paintOrbit && !multiTouch && !moved && maxTravel <= touchSlop / 3 && !rightButton && !middleButton &&
+                !penOrbit && penInstant == null && listener?.paintMenu() == true) {
+                longPressed = true
+                listener?.onContextMenu(e.x, e.y)
+                listener?.onLongPressTouch(e.x, e.y, true)
                 return
             }
             if (mode != InteractionMode.NAVIGATE || multiTouch || moved || maxTravel > touchSlop / 3 || rightButton || middleButton || rectangle || penOrbit || penInstant != null) return
@@ -712,7 +725,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                     if (loupeOn) listener?.onMeasureLoupe(loupeX, loupeY, 2, loupeExact)
                     else if (longPressed) listener?.onLongPressTouch(event.x, event.y, false)
                 } else if (rightButton) {
-                    if (!moved && mode == InteractionMode.NAVIGATE) listener?.onContextMenu(event.x, event.y)
+                    if (!moved && (mode == InteractionMode.NAVIGATE || mode == InteractionMode.PAINT && listener?.paintMenu() == true)) listener?.onContextMenu(event.x, event.y)
                 } else if (cutMoving) {
                     cutMoving = false
                     queueEvent { renderer.cutXray = false }
@@ -723,6 +736,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 } else if (faceDrag) {
                     faceDrag = false
                     listener?.onFacePush(faceD.takeIf { moved }, true)
+                    // A push that changed nothing (refused, or back to where it was) brings no new arrow: show the current one.
+                    faceD = faceArrow?.d ?: 0f
                 } else if (liftBox != null) {
                     val dz = liftMm
                     liftBox = null; liftFromDrag = false
@@ -998,6 +1013,10 @@ class PlateView(context: Context) : GLSurfaceView(context) {
     @Volatile var rotateMode = false
         set(value) { field = value; queueEvent { renderer.rotateGizmo = value } }
 
+    /** The rings (X, Y, Z) that show and can be grabbed in [rotateMode]: a turn the selection can't take has no ring. */
+    @Volatile var rotateAxes = booleanArrayOf(true, true, true)
+        set(value) { field = value; queueEvent { renderer.ringAxes = value } }
+
     /**
      * In [rotateMode], a touch on a ring of the lone selected box starts a turn ([RotateGizmo]) from where the finger landed
      * ([x0], [y0]); ([x], [y]) is where it is now, past the touch slop, so the turn so far isn't lost.
@@ -1007,7 +1026,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         val box = gizmoBox() ?: return false
         // On the object only a touch right on a ring grabs it; the parts of the rings the box hides can't be grabbed at all.
         val reach = (if (onBox(box, x0, y0)) 10f else 24f) * resources.displayMetrics.density
-        val axis = RotateGizmo.pick(box.first, box.second, camera, x0, y0, reach, occluded = true)
+        val axis = RotateGizmo.pick(box.first, box.second, camera, x0, y0, reach, occluded = true, axes = rotateAxes)
         if (axis < 0) return false
         val c = RotateGizmo.center(box.first, box.second)
         val d = RotateGizmo.Drag(axis, c, RotateGizmo.radius(box.first, box.second, camera), camera, x0, y0,
@@ -1107,7 +1126,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         dragCheckId++
         if (dragging || liftBox != null) queueEvent { renderer.dragOffset = floatArrayOf(0f, 0f, 0f); renderer.liftGrab = false; renderer.axisGuide = null }
         liftBox = null; liftFromDrag = false
-        if (faceDrag) { faceDrag = false; listener?.onFacePush(null, true) }
+        if (faceDrag) { faceDrag = false; listener?.onFacePush(null, true); faceD = faceArrow?.d ?: 0f }
         clearDragGuides()
         dragging = false
         dragStart = null

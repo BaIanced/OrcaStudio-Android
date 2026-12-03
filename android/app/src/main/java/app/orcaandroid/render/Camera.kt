@@ -50,7 +50,13 @@ class Camera {
         height = max(h, 1)
     }
 
-    @Synchronized fun frame(minX: Float, minY: Float, maxX: Float, maxY: Float, top: Boolean = false) {
+    /**
+     * Frames the plate box. The framing fits the view as it is now, so the scale floor ([minScaleHeight]) is re-based on the
+     * current height: [scaleFloor] (0 = leave it) of it. With the old, taller reference a view shortened by the panel kept the
+     * larger scale and the plate overflowed the visible part (double-tap Frame with the panel up).
+     */
+    @Synchronized fun frame(minX: Float, minY: Float, maxX: Float, maxY: Float, top: Boolean = false, scaleFloor: Float = 0f) {
+        if (scaleFloor > 0f) minScaleHeight = (scaleFloor * height).toInt()
         target[0] = (minX + maxX) / 2
         target[1] = (minY + maxY) / 2
         target[2] = 0f

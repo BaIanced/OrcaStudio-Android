@@ -43,22 +43,31 @@ class ShapeController(private val store: Store, private val scad: ScadController
     private var liveDrag = false
     private var liveStepped = false
 
-    fun live(on: Boolean) { liveDrag = on; liveStepped = false }
+    fun live(on: Boolean) { liveDrag = on; liveStepped = false; lockStart = null }
 
     /** The size row's one proportional lock (W / D / H follow each other); kept for the session, like a tool setting. */
     var sizeLock by androidx.compose.runtime.mutableStateOf(false)
 
-    private fun commit(next: ShapeDesign, sel: List<Int> = selected) {
+    /** The shape and its sizes when the locked size drag began ([setSize] keeps their proportions, not the clamped ones). */
+    private var lockStart: Pair<Int, D3>? = null
+
+    /** What the last change was typing into ([type]): the next keystroke in the same field joins its undo step. */
+    private var lastJoin: Any? = null
+
+    private fun commit(next: ShapeDesign, sel: List<Int> = selected, join: Any? = null) {
         val cur = design ?: return
         if (next == cur && sel == selected) return
+        // A picked face whose shape changed another way (a move, the size row, Customizer) no longer lies where it shows.
+        facePick.value?.let { p -> if (next.find(p.shapeId) != cur.find(p.shapeId)) facePick.value = null }
         // A design loaded from elsewhere starts a fresh history.
-        if (undoOwner !== cur) { undo.clear(); redo.clear(); liveStepped = false }
-        if (next != cur && !(liveDrag && liveStepped)) {
+        if (undoOwner !== cur) { undo.clear(); redo.clear(); liveStepped = false; lastJoin = null }
+        if (next != cur && !(liveDrag && liveStepped) && !(join != null && join == lastJoin)) {
             liveStepped = liveDrag
             undo.addLast(cur to selected)
             if (undo.size > 200) undo.removeFirst()
             redo.clear()
         }
+        lastJoin = join
         undoOwner = next
         scad.setShapes(next, sel)
     }
@@ -69,6 +78,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val (d, sel) = undo.removeLast()
         facePick.value = null
         redo.addLast(cur to selected)
+        // The next change is a step of its own, even inside a drag or typing.
+        liveStepped = false; lastJoin = null
         undoOwner = d
         scad.setShapes(d, sel)
     }
@@ -79,6 +90,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val (d, sel) = redo.removeLast()
         facePick.value = null
         undo.addLast(cur to selected)
+        liveStepped = false; lastJoin = null
         undoOwner = d
         scad.setShapes(d, sel)
     }
@@ -152,6 +164,10 @@ class ShapeController(private val store: Store, private val scad: ScadController
     /** Push / pull: the face picked in [faceMode]; its arrow drags it. */
     val facePick = kotlinx.coroutines.flow.MutableStateFlow<ScadController.FacePick?>(null)
 
+    // Another design loaded, the builder closed or the design turned into code: the pick (outline, arrow) belongs to the old one.
+    // Edits are handled by [commit] (the picked shape changed), undo / redo above.
+    init { scad.onDesignChanged = { facePick.value = null } }
+
     fun setPushPull(on: Boolean) { faceMode = on; facePick.value = null }
 
     /** Push / pull mode: a main-view tap picks the face under it (a miss clears the pick). */
@@ -223,8 +239,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val d = design ?: return
         if (selected.isEmpty() || v == D3()) return
         // A shape inside a group moves in the group's frame (its turn and flip).
-        commit(selected.fold(d) { acc, id -> held(acc, acc.update(id) { s -> s.copy(pos = s.pos + d.toParent(id, v, buildGroupCopies.value)) }, id) })
+        commit(selected.fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, v, buildGroupCopies.value)), id) })
     }
+
+    /** [d] with shape [id] moved by [delta] (its parent's frame); a moved axis bound to a slider leaves it, so only this shape moves. */
+    private fun shifted(d: ShapeDesign, id: Int, delta: D3): ShapeDesign = d.update(id) { shiftedShape(d, it, delta) }
 
     /**
      * Build workspace: the copy the gizmos sit on ([buildCopy]) and the selected shapes, all in one frame: top level, or
@@ -290,7 +309,10 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val f = BuildTransform.designScale(inst, scale)?.let { BuildTransform.scaleInFrame(frame, it) }
             ?: D3(scale.x.toDouble(), scale.x.toDouble(), scale.x.toDouble())
         val p = BuildTransform.inFrame(frame, BuildTransform.toDesign(inst, pivot))
-        commit(sel.fold(d) { acc, s -> acc.find(s.id)?.let { BuildTransform.scaled(acc, it, f, p) }?.let { held(acc, posed(acc, s.id, it), s.id) } ?: acc })
+        // Every pose is worked out on the design as it was, then set in one pass (sliders the shapes share move once).
+        val poses = sel.mapNotNull { s -> BuildTransform.scaled(d, s, f, p)?.let { s.id to it } }
+        if (poses.isEmpty()) return
+        commit(held(d, posed(d, poses), sel.first().id))
     }
 
     /** Build workspace: the main view's rotate gizmo turned the selection [degrees] about plate axis [axis] through plate point [pivot]. */
@@ -300,7 +322,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val frame = d.parentFrame(sel.first().id, buildGroupCopies.value)
         val m = BuildTransform.turnInFrame(frame, BuildTransform.designTurn(inst, RotateGizmo.matrix(axis, degrees)))
         val c = BuildTransform.inFrame(frame, BuildTransform.toDesign(inst, pivot))
-        commit(sel.fold(d) { acc, s -> acc.find(s.id)?.let { held(acc, posed(acc, s.id, BuildTransform.turned(acc, it, m, c)), s.id) } ?: acc })
+        commit(held(d, posed(d, sel.map { it.id to BuildTransform.turned(d, it, m, c) }), sel.first().id))
     }
 
     /** [next] (shape [id] changed from [before]) with the groups holding it moved so their other children stay put ([ShapeDesign.groupShifts]). */
@@ -310,14 +332,42 @@ class ShapeController(private val store: Store, private val scad: ScadController
             (0..2).fold(acc) { a, i -> if (kotlin.math.abs(acc.pos(s)[i] - pos[i]) > 1e-6) withField(a, g, "pos.${"xyz"[i]}", pos[i]) ?: a else a }
         }
 
-    /** [d] with shape [id] at [pose]; only changed fields are set, so a field bound to a dimension moves it only when it changes. */
-    private fun posed(d: ShapeDesign, id: Int, pose: BuildTransform.Pose): ShapeDesign {
-        val s = d.find(id) ?: return d
+    /**
+     * [d] with each shape of [poses] (all worked out on [d]) at its pose, in one pass; only changed fields are set. A slider
+     * the changed fields follow moves once. When they want it at different values, or it also drives a field of these shapes
+     * the pose keeps, those changed fields leave it and take their own values, so nothing grows twice or along an axis the
+     * gizmo did not touch.
+     */
+    private fun posed(d: ShapeDesign, poses: List<Pair<Int, BuildTransform.Pose>>): ShapeDesign {
+        class Write(val id: Int, val field: String, val value: Double)
+        val writes = ArrayList<Write>()
+        val kept = ArrayList<Pair<Int, String>>()
+        for ((id, pose) in poses) {
+            val s = d.find(id) ?: continue
+            for ((name, now, to) in listOf(Triple("pos", d.pos(s), pose.pos), Triple("rot", d.rot(s), pose.rot), Triple("size", d.size(s), pose.size)))
+                for (i in 0..2) {
+                    val field = "$name.${"xyz"[i]}"
+                    if (kotlin.math.abs(now[i] - to[i]) > 1e-6) writes += Write(id, field, to[i]) else kept += id to field
+                }
+            val scale = pose.scale?.takeIf { kotlin.math.abs(d.scaleOf(s) * 100 - it) > 1e-6 }
+            if (scale != null) writes += Write(id, Shape.SCALE, scale) else kept += id to Shape.SCALE
+        }
+        fun dimOf(id: Int, field: String) = d.find(id)?.bind?.get(field)?.takeIf { d.dim(it) != null }
+        val byDim = writes.filter { dimOf(it.id, it.field) != null }.groupBy { dimOf(it.id, it.field)!! }
+        val split = byDim.filter { (dim, ws) ->
+            ws.any { kotlin.math.abs(it.value - ws[0].value) > 1e-6 } || kept.any { (id, f) -> dimOf(id, f) == dim }
+        }.keys
         var next = d
-        for ((name, now, to) in listOf(Triple("pos", d.pos(s), pose.pos), Triple("rot", d.rot(s), pose.rot), Triple("size", d.size(s), pose.size)))
-            for (i in 0..2) if (kotlin.math.abs(now[i] - to[i]) > 1e-6) next = withField(next, id, "$name.${"xyz"[i]}", to[i]) ?: next
-        pose.scale?.let { if (kotlin.math.abs(d.scaleOf(s) * 100 - it) > 1e-6) next = withField(next, id, Shape.SCALE, it) ?: next }
-        return if (pose.repeat != s.repeat) next.update(id) { it.copy(repeat = pose.repeat) } else next
+        for ((dim, ws) in byDim) if (dim !in split) next = withField(next, ws[0].id, ws[0].field, ws[0].value) ?: next
+        for (w in writes) {
+            val dim = dimOf(w.id, w.field)
+            if (dim == null || dim in split) next = next.update(w.id) { setRaw(it, w.field, w.value).copy(bind = it.bind - w.field) }
+        }
+        for ((id, pose) in poses) {
+            val s = d.find(id) ?: continue
+            if (pose.repeat != s.repeat) next = next.update(id) { it.copy(repeat = pose.repeat) }
+        }
+        return next
     }
 
     // --- Adding ------------------------------------------------------------------------------------
@@ -331,8 +381,20 @@ class ShapeController(private val store: Store, private val scad: ScadController
         return shape.id
     }
 
-    /** The sketch shape whose drawing the builder panel should open now (set by [addSketch], taken by the panel). */
-    var sketchRequest by androidx.compose.runtime.mutableStateOf<Int?>(null)
+    /**
+     * The design load ([ScadEditorState.loadId]) and sketch shape whose drawing is open in the builder panel. Kept here, not
+     * in the panel, so a panel that is rebuilt (window resized, tab switched) opens it again.
+     */
+    private var sketchOpen by androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null)
+
+    /** The sketch shape whose drawing is open, when it belongs to design load [loadId]; null when none is. */
+    fun sketching(loadId: Int): Int? = sketchOpen?.takeIf { it.first == loadId }?.second
+
+    /** Opens the drawing of sketch shape [id] in the builder panel (null closes it). */
+    fun openSketch(id: Int?) { sketchOpen = id?.let { (st?.loadId ?: 0) to it } }
+
+    /** The sketch shape whose drawing editor is on screen now ([sketchShown]). */
+    private var editorShown: Int? = null
 
     /** The palette's Sketch chip: adds a sketch shape and opens its drawing (the focus room's Sketch tool calls this too). */
     fun addSketch() {
@@ -340,13 +402,31 @@ class ShapeController(private val store: Store, private val scad: ScadController
         // Its placeholder outline stays off the plate until the drawing is done (it showed as a stray cube, r562).
         scad.holdBuild(true)
         val id = add(Shape.Kind.SKETCH)
-        if (id == null) scad.holdBuild(false)
-        justAdded = id?.let { JustAdded(it, before.first, before.second, design) }
-        sketchRequest = id
+        if (id == null) { scad.holdBuild(false); return }
+        justAdded = JustAdded(id, st?.loadId ?: 0, before.first, before.second, design)
+        openSketch(id)
+        // No editor on screen to let it go (the Shapes tab is not showing): the build goes on, the placeholder shows.
+        store.launch {
+            kotlinx.coroutines.delay(2000)
+            if (justAdded?.id == id && editorShown != id) scad.holdBuild(false)
+        }
     }
 
-    /** A sketch shape [addSketch] added whose drawing was not confirmed yet: the design and selection before it, and after. */
-    private class JustAdded(val id: Int, val before: ShapeDesign?, val selection: List<Int>, val after: ShapeDesign?)
+    /**
+     * The drawing editor of sketch shape [id] came on screen ([shown]) or left it. While a just-added sketch's editor shows,
+     * the build is held; when it goes without Done or Cancel (the panel was rebuilt or hidden), the hold goes with it.
+     */
+    fun sketchShown(id: Int, shown: Boolean) {
+        editorShown = if (shown) id else editorShown?.takeIf { it != id }
+        val j = justAdded?.takeIf { it.id == id && it.load == st?.loadId } ?: return
+        if (shown) return scad.holdBuild(true)
+        scad.holdBuild(false)
+        // The shape itself is gone (undo, design replaced): nothing is left to cancel.
+        if (design?.find(j.id) == null) justAdded = null
+    }
+
+    /** A sketch shape [addSketch] added whose drawing was not confirmed yet: the design load, the design and selection before it, and after. */
+    private class JustAdded(val id: Int, val load: Int, val before: ShapeDesign?, val selection: List<Int>, val after: ShapeDesign?)
     private var justAdded: JustAdded? = null
 
     /**
@@ -355,7 +435,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
      * step). A sketch that was already there, or one with a confirmed drawing ([setSketch]), stays.
      */
     fun cancelNewSketch(id: Int) {
-        val j = justAdded?.takeIf { it.id == id } ?: return
+        // One from an earlier design load is stale: the same id is another shape now.
+        val j = justAdded?.takeIf { it.id == id && it.load == st?.loadId } ?: return
         justAdded = null
         val cur = design ?: return scad.holdBuild(false)
         val before = j.before
@@ -382,10 +463,12 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     /** [g] (numbered from [ShapeDesign.nextId]) beside the others, on the workplane, with sliders [dims]; selected. */
     private fun addGroup(d: ShapeDesign, g: Shape, dims: List<Dim>) {
-        val own = d.bounds(g)
+        // Measured with the part's own sliders, so its bound fields count at their slider values.
+        val m = d.copy(dims = dims)
+        val own = m.bounds(g)
         val z = -own.min.z
         val placed = if (d.shapes.isEmpty()) g.copy(pos = g.pos.with(2, g.pos.z + z)) else {
-            val all = d.shapes.map { d.bounds(it) }.reduce { a, b -> a.union(b) }
+            val all = d.shapes.map { m.bounds(it) }.reduce { a, b -> a.union(b) }
             g.copy(pos = D3(snap(all.max.x + 5 - own.min.x), snap(all.center.y - own.center.y), g.pos.z + z))
         }
         commit(d.copy(shapes = d.shapes + placed, dims = dims, nextId = d.nextId + g.all().count()), listOf(placed.id))
@@ -426,20 +509,22 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     /** Adds a picked STL as a mesh shape, at its own size; the file is kept in files/openscad/meshes. */
     fun importMesh(uri: android.net.Uri) = store.launch {
-        val (file, b) = withContext(Dispatchers.IO) {
+        val (name, file, b) = withContext(Dispatchers.IO) {
             val src = store.resources.importFile(uri, "openscad")
             val dir = File(store.app.filesDir, "openscad/meshes").apply { mkdirs() }
-            var dst = File(dir, src.name)
-            var i = 2
-            while (dst.exists() && dst.length() != src.length()) dst = File(dir, src.nameWithoutExtension + "_" + i++ + "." + src.extension)
-            src.copyTo(dst, overwrite = true)
+            // Named by content: a file is never overwritten under a design (or a cached piece / triangle list) that uses it,
+            // and the same model imported again shares it.
+            val hash = java.security.MessageDigest.getInstance("SHA-1").digest(src.readBytes()).joinToString("") { "%02x".format(it) }.take(16)
+            val dst = File(dir, src.nameWithoutExtension + "-" + hash + (if (src.extension.isEmpty()) "" else "." + src.extension))
+            val fresh = !dst.isFile
+            if (fresh) src.copyTo(dst, overwrite = true)
             src.delete()
-            dst to Stl.bounds(dst)
+            Triple(src.nameWithoutExtension, dst, Stl.bounds(dst).also { if (it == null && fresh) dst.delete() })
         }
-        if (b == null) { file.delete(); store.toast(store.str(R.string.shape_import_failed)); return@launch }
+        if (b == null) { store.toast(store.str(R.string.shape_import_failed)); return@launch }
         val d = design ?: return@launch
         val size = D3(maxOf(0.01, b[3] - b[0]), maxOf(0.01, b[4] - b[1]), maxOf(0.01, b[5] - b[2]))
-        val shape = beside(d, Shape(d.nextId, Shape.Kind.MESH, file.nameWithoutExtension, size, file = file.absolutePath,
+        val shape = beside(d, Shape(d.nextId, Shape.Kind.MESH, name, size, file = file.absolutePath,
             extra = Shape.MESH_BOUNDS.zip(b).toMap()))
         commit(d.copy(shapes = d.shapes + shape, nextId = d.nextId + 1), listOf(shape.id))
     }
@@ -453,33 +538,53 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     // --- Editing ------------------------------------------------------------------------------------
 
+    /** Shape [id] changed by [f]; the groups holding it move so its turned siblings stay put. */
     fun update(id: Int, f: (Shape) -> Shape) {
         val d = design ?: return
-        commit(d.update(id, f))
+        commit(held(d, d.update(id, f), id))
     }
+
+    /**
+     * Typing into text field [key] of shape [id] (its name, a Text shape's text): keystrokes in a row are one undo step,
+     * until [endTyping].
+     */
+    fun type(id: Int, key: String, f: (Shape) -> Shape) {
+        val d = design ?: return
+        commit(held(d, d.update(id, f), id), join = id to key)
+    }
+
+    /** The text field lost focus: the next keystroke starts a new undo step. */
+    fun endTyping() { lastJoin = null }
 
     /** Sets a numeric field; a field bound to a dimension changes the dimension instead. */
     fun setField(id: Int, field: String, value: Double) {
         val d = design ?: return
-        commit(withField(d, id, field, value) ?: return)
+        commit(held(d, withField(d, id, field, value) ?: return, id))
     }
 
-    /** Size [axis] of shape [id] set to [mm]; with [sizeLock] the other two scale by the same factor (one undo step). */
+    /**
+     * Size [axis] of shape [id] set to [mm]; with [sizeLock] the other two scale by the same factor (one undo step), kept to
+     * the proportions the drag ([live]) began with, and no size goes under the 0.01 mm floor.
+     */
     fun setSize(id: Int, axis: Int, mm: Double) {
         val d = design ?: return
         val s = d.find(id) ?: return
         val cur = d.size(s)
-        if (!sizeLock || cur[axis] <= 0.0) return setField(id, "size.${"xyz"[axis]}", mm)
-        val f = mm / cur[axis]
-        commit((0..2).fold(d) { acc, i -> withField(acc, id, "size.${"xyz"[i]}", if (i == axis) mm else cur[i] * f) ?: acc })
+        val start = lockStart?.takeIf { liveDrag && it.first == id }?.second ?: cur
+        if (!sizeLock || (0..2).any { start[it] <= 0.0 }) return setField(id, "size.${"xyz"[axis]}", mm)
+        if (mm <= 0.0) return
+        if (liveDrag) lockStart = id to start
+        val sizes = lockedSizes(start, axis, mm)
+        commit(held(d, (0..2).fold(d) { acc, i -> withField(acc, id, "size.${"xyz"[i]}", sizes[i]) ?: acc }, id))
     }
 
     /** [d] with [field] of shape [id] set to [value]; a field bound to a dimension changes the dimension instead. */
     fun withField(d: ShapeDesign, id: Int, field: String, value: Double): ShapeDesign? {
         val s = d.find(id) ?: return null
         val dim = s.bind[field]?.let { d.dim(it) }
-        if (dim != null) return d.withDims(d.dims.map { if (it.name == dim.name) it.copy(value = value, min = minOf(it.min, value), max = maxOf(it.max, value)) else it })
-        return d.update(id) { sh -> setRaw(sh, field, value) }
+        val v = clampField(field, value)
+        if (dim != null) return d.withDims(d.dims.map { if (it.name == dim.name) it.copy(value = v, min = minOf(it.min, v), max = maxOf(it.max, v)) else it })
+        return d.update(id) { sh -> setRaw(sh, field, v) }
     }
 
     /** Size handle in the preview: the lone selected shape grows by [mm] along [axis], its min side kept (one undo step). */
@@ -512,7 +617,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
     fun setSketch(id: Int, sketch: Sketch, dims: List<Dim>? = null) {
         val d = design ?: return
         if (justAdded?.id == id) { justAdded = null; scad.holdBuild(false) }
-        commit((if (dims != null) d.withDims(dims) else d).update(id) { ShapeDesign.fitSketch(it, sketch) })
+        // A drawing whose bounds did not change (Done without an edit, a constraint added) keeps a resized box's size.
+        commit((if (dims != null) d.withDims(dims) else d).update(id) {
+            val same = it.sketch?.bounds()?.let { b -> b == sketch.bounds() } == true
+            ShapeDesign.fitSketch(it, sketch, keepScale = same)
+        })
     }
 
     /** Sketch shape [id]'s top outline its sides loft to (null = straight extrusion). */
@@ -536,10 +645,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
         commit(d.update(id) { s -> ShapeDesign.fitSketch(s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), s.sketch ?: Sketch.START) })
     }
 
-    private fun setRaw(s: Shape, field: String, v: Double): Shape {
+    private fun setRaw(s: Shape, field: String, value: Double): Shape {
         fun axis(c: Char) = when (c) { 'x' -> 0; 'y' -> 1; else -> 2 }
+        val v = clampField(field, value)
         return when {
-            field.startsWith("size.") -> s.copy(size = s.size.with(axis(field.last()), v.coerceAtLeast(0.01)))
+            field.startsWith("size.") -> s.copy(size = s.size.with(axis(field.last()), v))
             field.startsWith("pos.") -> s.copy(pos = s.pos.with(axis(field.last()), v))
             field.startsWith("rot.") -> s.copy(rot = s.rot.with(axis(field.last()), v))
             else -> s.copy(extra = s.extra + (field to v))
@@ -548,21 +658,22 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     fun delete() {
         val d = design ?: return
-        val ids = selected.toSet()
+        val ids = selected
         if (ids.isEmpty()) return
-        fun prune(list: List<Shape>): List<Shape> = list.filter { it.id !in ids }.map { if (it.isGroup) it.copy(children = prune(it.children)) else it }
-        commit(d.copy(shapes = prune(d.shapes).filter { !it.isGroup || it.children.isNotEmpty() }), emptyList())
+        // One at a time, so the groups that held each one move to keep their other (turned) children where they were.
+        val next = ids.fold(d) { acc, id ->
+            val parent = acc.pathTo(id).dropLast(1).lastOrNull() ?: return@fold acc.copy(shapes = acc.shapes.filter { it.id != id })
+            val pruned = acc.update(parent.id) { g -> g.copy(children = g.children.filter { it.id != id }) }
+            held(acc, pruned, pruned.find(parent.id)?.children?.firstOrNull()?.id ?: parent.id)
+        }
+        commit(next.copy(shapes = next.shapes.filter { !it.isGroup || it.children.isNotEmpty() }), emptyList())
     }
 
-    /** Copies the selected top-level shapes, 10 mm to the right and back. */
+    /** Copies the selected top-level shapes, 10 mm to the right and back (their X / Y leave a slider, so the copy moves). */
     fun duplicate() {
         val d = design ?: return
-        var next = d.nextId
-        fun renumber(s: Shape): Shape = s.copy(id = next++, children = s.children.map(::renumber))
-        val tops = d.shapes.filter { it.id in selected }
-        if (tops.isEmpty()) return
-        val copies = tops.map { renumber(it).copy(pos = it.pos + D3(10.0, 10.0, 0.0)) }
-        commit(d.copy(shapes = d.shapes + copies, nextId = next), copies.map { it.id })
+        val (next, ids) = d.duplicated(selected, D3(10.0, 10.0, 0.0)) ?: return
+        commit(next, ids)
     }
 
     fun setHole(hole: Boolean) {
@@ -614,7 +725,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
                 else -> next.update(parent.id) { g -> g.copy(children = g.children + shape) }.copy(nextId = next.nextId + 1)
             }
         }
-        commit(next, listOf(id))
+        commit(held(d, next, id), listOf(id))
     }
 
     fun mirror(axis: Int) {
@@ -622,11 +733,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
         commit(selected.fold(d) { acc, id -> acc.update(id) { s -> s.copy(mirror = s.mirror.with(axis, if (s.mirror[axis] != 0.0) 0.0 else 1.0)) } })
     }
 
-    /** Moves the selection by [delta] mm (arrow keys, dragging in the preview). */
+    /** Moves the selection by [delta] mm in the design (arrow keys, dragging in the preview); a shape in a group moves in its frame. */
     fun move(delta: D3, ids: List<Int> = selected) {
         val d = design ?: return
         if (ids.isEmpty() || delta == D3()) return
-        commit(ids.fold(d) { acc, id -> acc.update(id) { s -> s.copy(pos = s.pos + delta) } })
+        commit(ids.fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, delta)), id) })
     }
 
     /** Puts the selected shapes' boxes on one line: [mode] -1 = min side, 0 = centre, 1 = max side. */
@@ -640,7 +751,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         var next = d
         shapes.zip(boxes).forEach { (s, b) ->
             val at = when (mode) { -1 -> b.min[axis]; 1 -> b.max[axis]; else -> b.center[axis] }
-            next = next.update(s.id) { it.copy(pos = it.pos.with(axis, it.pos[axis] + target - at)) }
+            next = shifted(next, s.id, D3().with(axis, target - at))
         }
         commit(next)
     }
@@ -649,8 +760,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     fun drop() {
         val d = design ?: return
         commit(selected.mapNotNull { id -> d.shapes.firstOrNull { it.id == id } }.fold(d) { acc, s ->
-            val b = acc.bounds(s)
-            acc.update(s.id) { it.copy(pos = it.pos.with(2, it.pos.z - b.min.z)) }
+            shifted(acc, s.id, D3(0.0, 0.0, -acc.bounds(s).min.z))
         })
     }
 
@@ -671,7 +781,9 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val b = members.map { d.bounds(it) }.reduce { a, c -> a.union(c) }
         val origin = D3(snap(b.center.x), snap(b.center.y), b.min.z)
         val kids = members.map { placed(d, it, d.pos(it) - origin, d.rot(it)) }
-        val g = Shape(d.nextId, Shape.Kind.GROUP, store.str(name) + " " + d.nextId, D3(), origin, children = kids)
+        // Only a top-level shape's filament counts: the group prints in the one its solids share, else the object's.
+        val filament = members.filter { !it.hole }.map { it.filament }.distinct().singleOrNull() ?: 0
+        val g = Shape(d.nextId, Shape.Kind.GROUP, store.str(name) + " " + d.nextId, D3(), origin, children = kids, filament = filament)
         val at = d.shapes.indexOfFirst { it.id in selected }
         val rest = d.shapes.filter { it.id !in selected }.toMutableList()
         rest.add(at.coerceAtMost(rest.size), g)
@@ -700,10 +812,16 @@ class ShapeController(private val store: Store, private val scad: ScadController
         }
     }
 
-    /** Takes the selected groups apart, keeping where their shapes are (the group's turn and mirror go to each shape). */
+    /**
+     * Takes the selected groups apart, keeping where their shapes are (the group's turn, mirror, repeat and filament go to
+     * each shape). A group whose Scale is not 100 %, or whose repeat a child's own repeat cannot be put beside, stays whole.
+     */
     fun ungroup() {
         val d = design ?: return
-        val groups = d.shapes.filter { it.id in selected && it.isGroup }
+        val picked = d.shapes.filter { it.id in selected && it.isGroup }
+        val refused = picked.mapNotNull { s -> ungroupRefusal(d, s)?.let { s to it } }
+        refused.firstOrNull()?.let { (s, why) -> store.toast(store.str(why, s.name)) }
+        val groups = picked - refused.map { it.first }.toSet()
         if (groups.isEmpty()) return
         val out = ArrayList<Shape>()
         val sel = ArrayList<Int>()
@@ -725,15 +843,45 @@ class ShapeController(private val store: Store, private val scad: ScadController
                     ShapeDesign.angles(Array(3) { i -> DoubleArray(3) { j -> (0..2).sumOf { k -> g[i][k] * r[k][j] * sign(k) * sign(j) } } })
                 }
                 fun xor(i: Int) = if ((gm[i] != 0.0) != (c.mirror[i] != 0.0)) 1.0 else 0.0
+                val hole = c.hole || s.hole
                 out += placed(d, c, centre - D3(0.0, 0.0, ch / 2), rot).copy(
                     mirror = D3(xor(0), xor(1), xor(2)),
-                    hole = c.hole || s.hole,
-                    repeat = c.repeat ?: s.repeat,
+                    hole = hole,
+                    repeat = c.repeat?.takeIf { it.count > 1 }?.let { repeatOut(it, gp, gr, gm, h) } ?: s.repeat
+                        ?: c.repeat?.let { repeatOut(it, gp, gr, gm, h) },
+                    // The group's filament was the one in use; a child's own was hidden while it was grouped.
+                    filament = if (hole) 0 else if (s.filament > 0) s.filament else c.filament,
                 )
                 sel += c.id
             }
         }
         commit(d.copy(shapes = out), sel)
+    }
+
+    /** Why group [s] cannot be taken apart as it is (a message naming it), or null when it can. */
+    private fun ungroupRefusal(d: ShapeDesign, s: Shape): Int? {
+        if (kotlin.math.abs(d.scaleOf(s) - 1.0) > 1e-9) return R.string.shape_ungroup_scaled
+        val repeated = s.children.filter { it.repeat?.let { r -> r.count > 1 } == true }
+        if (repeated.isEmpty()) return null
+        if (s.repeat?.let { it.count > 1 } == true) return R.string.shape_ungroup_repeats
+        // A circular repeat turns about the group's Z: outside, that must still be a Z axis.
+        val up = ShapeDesign.rotate(ShapeDesign.flip(D3(0.0, 0.0, 1.0), s.mirror), d.rot(s))
+        if (repeated.any { it.repeat!!.circular } && kotlin.math.abs(kotlin.math.abs(up.z) - 1.0) > 1e-6) return R.string.shape_ungroup_repeats
+        return null
+    }
+
+    /**
+     * Child repeat [r] (in its group's frame) in the frame around the group: the group at [gp], turned [gr], mirrored [gm],
+     * [h] high (it turns about its middle). Rows step along the turned axes; a circle turns about the moved centre, the other
+     * way round when the group turns its Z upside down or mirrors an odd number of axes.
+     */
+    private fun repeatOut(r: Repeat, gp: D3, gr: D3, gm: D3, h: Double): Repeat {
+        fun out(v: D3) = ShapeDesign.rotate(ShapeDesign.flip(v, gm), gr)
+        if (!r.circular) return r.copy(step = out(r.step))
+        val mid = D3(0.0, 0.0, h / 2)
+        val up = out(D3(0.0, 0.0, 1.0)).z
+        val det = (0..2).fold(1.0) { a, i -> if (gm[i] != 0.0) -a else a }
+        return r.copy(center = out(r.center - mid) + mid + gp, angle = r.angle * (if (up < 0) -1.0 else 1.0) * det)
     }
 
     /** [s] at [pos] turned by [rot]; a field bound to a dimension stays bound only while its value is unchanged. */
@@ -778,6 +926,20 @@ class ShapeController(private val store: Store, private val scad: ScadController
         commit(d.withDims(d.dims.map { if (it.name == dim.name) dim else it }))
     }
 
+    /**
+     * The Customizer moved slider [name] of the shape design to [value], through the builder's undo: while [sliding], one
+     * slide is one undo step (end it with live(false)). False when the design has no such slider.
+     */
+    fun slideDim(name: String, value: Double, sliding: Boolean): Boolean {
+        val d = design ?: return false
+        val dim = d.dim(name) ?: return false
+        if (sliding && !liveDrag) live(true)
+        if (!sliding && liveDrag) live(false)
+        scad.dragDim(sliding)
+        setDim(dim.copy(value = value, min = minOf(dim.min, value), max = maxOf(dim.max, value)))
+        return true
+    }
+
     fun removeDim(name: String) {
         val d = design ?: return
         val value = d.dim(name)?.value ?: 0.0
@@ -800,7 +962,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
             field.startsWith("size.") -> s.size["xyz".indexOf(field.last())]
             field.startsWith("pos.") -> s.pos["xyz".indexOf(field.last())]
             field.startsWith("rot.") -> s.rot["xyz".indexOf(field.last())]
-            else -> s.extra[field] ?: 0.0
+            else -> s.extra[field] ?: extraDefault(s, field)
         }
         return d.value(s, field, raw)
     }
@@ -809,6 +971,45 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     companion object {
         fun snap(v: Double, grid: Double = 1.0) = Math.round(v / grid) * grid
+
+        /** The value extra [field] of [s] has when it is not set: what the code it makes uses (an Angle is a full turn). */
+        fun extraDefault(s: Shape, field: String): Double = when (field) {
+            Shape.ANGLE -> 360.0
+            Shape.SCALE -> 100.0
+            Shape.RADIUS -> 2.0
+            Shape.WALL -> 2.0
+            Shape.TUBE -> 5.0
+            Shape.TOP -> if (s.kind == Shape.Kind.SKETCH) 1.0 else 0.0
+            else -> 0.0
+        }
+
+        /** [v] kept to what [field] can hold, the same whether the field is its own or a slider's: a size at least 0.01 mm, a Scale at least 1 %. */
+        fun clampField(field: String, v: Double): Double = when {
+            field.startsWith("size.") -> v.coerceAtLeast(0.01)
+            field == Shape.SCALE -> v.coerceAtLeast(1.0)
+            else -> v
+        }
+
+        /**
+         * The locked size row: size [axis] set to [mm], the other two scaled from [start] by the same factor. [mm] is raised
+         * where needed so no size falls under the 0.01 mm floor (which would lose the proportions).
+         */
+        fun lockedSizes(start: D3, axis: Int, mm: Double): D3 {
+            val m = maxOf(mm, (0..2).maxOf { 0.01 * start[axis] / start[it] })
+            val f = m / start[axis]
+            return D3(if (axis == 0) m else start.x * f, if (axis == 1) m else start.y * f, if (axis == 2) m else start.z * f)
+        }
+
+        /**
+         * Shape [s] (resolved with [d]'s sliders) moved by [delta] in its parent's frame. A moved axis that followed a slider
+         * leaves it at its moved value (the slider and its other shapes stay); an axis that does not move keeps its slider.
+         */
+        fun shiftedShape(d: ShapeDesign, s: Shape, delta: D3): Shape {
+            val moved = (0..2).filter { kotlin.math.abs(delta[it]) > 1e-9 }
+            if (moved.isEmpty()) return s
+            val now = d.pos(s)
+            return s.copy(pos = moved.fold(s.pos) { p, i -> p.with(i, now[i] + delta[i]) }, bind = s.bind - moved.map { "pos.${"xyz"[it]}" }.toSet())
+        }
         fun partName(p: Part) = when (p) {
             Part.WHEEL -> R.string.part_wheel
             Part.FIGURE -> R.string.part_figure
@@ -835,7 +1036,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
             Shape.Kind.GROUP -> R.string.shape_group
         }
 
-        /** World-space bounds of shape [id] (its groups' moves and turns applied; copies ignored). */
+        /** World-space bounds of shape [id] (its groups' moves, turns and Scale applied; copies ignored). */
         fun worldBounds(d: ShapeDesign, id: Int): Bounds? {
             fun path(list: List<Shape>): List<Shape>? {
                 for (s in list) {
@@ -850,9 +1051,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
                 val r = d.rot(g)
                 val gp = d.pos(g)
                 val pivot = D3(0.0, 0.0, d.height(g) / 2)
+                // The group scales its children about its own origin, then turns about its (scaled) middle.
+                val k = d.scaleOf(g)
                 b = Bounds.of((0 until 8).map { i ->
                     val c = D3(if (i and 1 == 0) b.min.x else b.max.x, if (i and 2 == 0) b.min.y else b.max.y, if (i and 4 == 0) b.min.z else b.max.z)
-                    ShapeDesign.rotate(ShapeDesign.flip(c - pivot, g.mirror), r) + pivot + gp
+                    ShapeDesign.rotate(ShapeDesign.flip(D3(c.x * k, c.y * k, c.z * k) - pivot, g.mirror), r) + pivot + gp
                 })
             }
             return b
@@ -860,7 +1063,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
         /**
          * Preview handles for shape [id]: whether its world box is its own size (a plain shape, no
-         * turn, no copies, unturned groups) and its turn pivot in world space (null under a turned group).
+         * turn, no copies, unturned and unscaled groups) and its turn pivot in world space (null under a turned or scaled group).
          */
         fun handles(d: ShapeDesign, id: Int): Pair<Boolean, D3?> {
             fun path(list: List<Shape>): List<Shape>? {
@@ -872,7 +1075,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
             }
             val p = path(d.shapes) ?: return false to null
             val groups = p.dropLast(1)
-            if (groups.any { d.rot(it) != D3() || it.mirror != D3() }) return false to null
+            if (groups.any { d.rot(it) != D3() || it.mirror != D3() || kotlin.math.abs(d.scaleOf(it) - 1.0) > 1e-9 }) return false to null
             val s = p.last()
             val pivot = groups.fold(d.pos(s) + D3(0.0, 0.0, d.height(s) / 2)) { acc, g -> acc + d.pos(g) }
             return (!s.isGroup && s.repeat == null && d.rot(s) == D3()) to pivot

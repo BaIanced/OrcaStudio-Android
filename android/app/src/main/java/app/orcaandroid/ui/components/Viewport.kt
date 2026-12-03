@@ -162,7 +162,18 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     var rectangle by remember { mutableStateOf<FloatArray?>(null) }
     var glView by remember { mutableStateOf<PlateView?>(null) }
     app.orcaandroid.render.GlLifecycle(glView)
-    val dragPending = remember { booleanArrayOf(false) }
+    val livePreview = remember { LivePreview() }
+    /** Holds the preview of a gesture released now ([LivePreview.hold]). */
+    fun holdPreview(v: PlateView, wait: Long) = livePreview.hold(v, vm.state.value.workspace.scene.meshVersion.toLong(), wait)
+    /**
+     * Build workspace: runs the commit [edit] of a released gesture. One that changed nothing (refused, or the same code)
+     * brings no new mesh, so the preview ends at once instead of waiting for its timer.
+     */
+    fun commitBuild(v: PlateView, edit: () -> Unit) {
+        val before = vm.state.value.design.scad?.source
+        edit()
+        if (vm.state.value.design.scad?.source == before) livePreview.end(v)
+    }
     // The plate menu opened from a plate's menu badge: plate, view x, y.
     var plateMenu by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
     val rectangleColor = scheme.primary
@@ -240,9 +251,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                             }
                             resizeLabel = null
                             if (!done || scale == null) { v.onGl { resizeScale = floatArrayOf(1f, 1f, 1f) }; return }
-                            dragPending[0] = true
-                            v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { resizeScale = floatArrayOf(1f, 1f, 1f) } } }, BUILD_RENDER_WAIT)
-                            vm.shapes.resizeOnPlate(scale, pivot)
+                            holdPreview(v, BUILD_RENDER_WAIT)
+                            commitBuild(v) { vm.shapes.resizeOnPlate(scale, pivot) }
                             return
                         }
                         val sel = vm.state.value.workspace.selectedItems.singleOrNull()
@@ -255,8 +265,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         val noScale = floatArrayOf(1f, 1f, 1f)
                         if (!done || scale == null || inst == null) { v.onGl { resizeScale = noScale }; return }
                         // The live scale stays until the scaled mesh is uploaded (cleared there), or after a timeout.
-                        dragPending[0] = true
-                        v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { resizeScale = noScale } } }, 1500)
+                        holdPreview(v, 1500)
                         // World scale about the pivot: it stays put, the offset follows it (x, y; the engine drops onto the bed).
                         // On the copy's own axes, which lie along the world's in some order ([ownAxes]; a uniform scale needs none).
                         val f = floatArrayOf(scale.x, scale.y, scale.z)
@@ -274,16 +283,14 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         }
                         resizeLabel = null
                         if (vm.state.value.buildObject != null && degrees != null && kotlin.math.abs(degrees) >= 0.05f) {
-                            // The Build workspace: the selected shapes turn (new matrices only, no OpenSCAD run).
-                            dragPending[0] = true
-                            v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { rotateMatrix = null } } }, BUILD_RENDER_WAIT)
-                            vm.shapes.turnOnPlate(axis, degrees, pivot)
+                            // The Build workspace: the selected shapes turn (new matrices only, unless a cached piece is missing).
+                            holdPreview(v, BUILD_RENDER_WAIT)
+                            commitBuild(v) { vm.shapes.turnOnPlate(axis, degrees, pivot) }
                             return
                         }
                         if (degrees == null || inst == null || kotlin.math.abs(degrees) < 0.05f) { v.onGl { rotateMatrix = null }; return }
                         // The live turn stays until the turned mesh is uploaded (cleared there), or after a timeout.
-                        dragPending[0] = true
-                        v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { rotateMatrix = null } } }, 1500)
+                        holdPreview(v, 1500)
                         // A world turn about the box centre: the rotation is composed in front of the copy's own
                         // (Rz * Ry * Rx) and the offset turns round the centre; the engine drops the copy onto the bed.
                         val m = RotateGizmo.matrix(axis, degrees)
@@ -311,23 +318,23 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     override fun onMoved(dx: Float, dy: Float) {
                         // The drag offset stays until the moved mesh is uploaded (below); the timer covers a move
                         // that changes nothing or fails.
-                        dragPending[0] = true
                         if (vm.state.value.buildObject != null) {
-                            // The shapes move in the design; the pieces' new places arrive with the next scene mesh.
-                            vm.shapes.moveOnPlate(dx, dy)
-                            v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) } } }, 3000)
+                            // The shapes move in the design; the pieces' new places arrive with the next scene mesh (a
+                            // shape inside a group re-renders its group's piece, so this waits as long as a resize).
+                            holdPreview(v, BUILD_RENDER_WAIT)
+                            commitBuild(v) { vm.shapes.moveOnPlate(dx, dy) }
                             return
                         }
-                        vm.scene.moveSelected(dx, dy)?.invokeOnCompletion {
-                            v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) } } }, 500)
-                        } ?: run { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) } }
+                        val gen = holdPreview(v, BUILD_RENDER_WAIT)
+                        // After the engine's move the mesh is due at once: a short timer covers one that never comes.
+                        vm.scene.moveSelected(dx, dy)?.invokeOnCompletion { v.post { livePreview.expire(v, gen, 500) } }
+                            ?: livePreview.end(v)
                     }
                     override fun onLifted(dz: Float) {
                         // Only the Build workspace shows the lift dot; the offset stays until the lifted mesh arrives.
                         if (vm.state.value.buildObject == null) { v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) }; return }
-                        dragPending[0] = true
-                        vm.shapes.moveOnPlate(0f, 0f, dz)
-                        v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) } } }, 3000)
+                        holdPreview(v, BUILD_RENDER_WAIT)
+                        commitBuild(v) { vm.shapes.moveOnPlate(0f, 0f, dz) }
                     }
                     override fun onFacePush(d: Float?, done: Boolean) {
                         faceTick.longValue++
@@ -336,11 +343,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     }
                     override fun onTowerMoved(plate: Int, dx: Float, dy: Float) {
                         val t = vm.state.value.workspace.scene.plates.getOrNull(plate)?.tower ?: return
-                        dragPending[0] = true
+                        val gen = holdPreview(v, BUILD_RENDER_WAIT)
                         // The engine keeps the position on the bed, so a drop past the edge stops at it.
-                        vm.scene.setWipeTower(plate, (t[0] + dx) to (t[1] + dy)).invokeOnCompletion {
-                            v.postDelayed({ if (dragPending[0]) { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) } } }, 500)
-                        }
+                        vm.scene.setWipeTower(plate, (t[0] + dx) to (t[1] + dy)).invokeOnCompletion { v.post { livePreview.expire(v, gen, 500) } }
                     }
                     private var strokeStart = 0f to 0f
                     override fun onPaint(x: Float, y: Float, newStroke: Boolean, pressure: Float) {
@@ -382,10 +387,16 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     }
 
                     override fun onContextMenu(x: Float, y: Float) {
+                        app.orcaandroid.ui.prepare.HoldTouch.reset()
                         val (o, d) = v.camera.ray(x, y)
                         if (vm.state.value.workspace.tool is Tool.Cut) vm.scene.cutAlignAt(o, d, x, y, v.section.current)
+                        // Reshape (edge menu): the Reshape tree, the selection stays (a pick would change the part being shaped).
+                        else if (paintMenu()) vm.scene.openMenuAt(x, y)
                         else vm.scene.openContextMenu(o, d, x, y, v.section.current)
                     }
+                    override fun paintMenu() = vm.state.value.let { it.chrome.edgeMenu && it.workspace.tool is Tool.Sculpt }
+                    // The hold menu's slide-through (edge menu setting): the finger stays with this view after the long press.
+                    override fun onLongPressTouch(x: Float, y: Float, held: Boolean) = app.orcaandroid.ui.prepare.HoldTouch.touch(v, x, y, held)
 
                     /** This gesture's aim, as an offset from the pointer: a finger's dot sits above it; a picked-up point stays put and moves 1:1. */
                     private var aimOffset = floatArrayOf(0f, 0f)
@@ -772,8 +783,17 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val sculptCursor by vm.scene.sculptCursor.collectAsState()
     val sculptRadius = (state.workspace.tool as? Tool.Sculpt)?.radius
         ?: (state.workspace.tool as? Tool.Paint)?.takeIf { it.shape == "sphere" || it.shape == "circle" }?.radius
-    LaunchedEffect(v, sculptCursor, sculptRadius) {
-        val c = sculptCursor?.takeIf { sculptRadius != null }
+    // Reshape size drag (edge menu brush strip / slider): the ring stays at the last brush point while the finger is down; with
+    // none yet, at the part under the view's centre (no ring when the centre misses the part).
+    val sizing = app.orcaandroid.ui.prepare.BrushSizeDrag.active && state.workspace.tool is Tool.Sculpt
+    val lastCursor = remember(state.workspace.selection?.obj) { arrayOfNulls<Pair<app.orcaandroid.core.Vec3, app.orcaandroid.core.Vec3>>(1) }
+    LaunchedEffect(v, sizing) {
+        if (sizing && lastCursor[0] == null && v.width > 0) vm.scene.sculptHover(v.camera.ray(v.width / 2f, v.height / 2f))
+        else if (!sizing && lastCursor[0] != null && sculptCursor == lastCursor[0]) vm.scene.sculptHover(null)
+    }
+    LaunchedEffect(v, sculptCursor, sculptRadius, sizing) {
+        if (sculptCursor != null) lastCursor[0] = sculptCursor
+        val c = (sculptCursor ?: lastCursor[0]?.takeIf { sizing })?.takeIf { sculptRadius != null }
         val ring = c?.let { (p, n) -> floatArrayOf(p.x, p.y, p.z, n.x, n.y, n.z, sculptRadius!!) }
         v.onGl { brushCursor = ring }
     }
@@ -783,7 +803,13 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val version = scene.meshVersion
         v.onGl { setMesh(mesh, version) }
         // A finished drag: the moved mesh is queued first, so the old offset goes away without a jump back.
-        if (dragPending[0]) { dragPending[0] = false; v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f); resizeScale = floatArrayOf(1f, 1f, 1f); rotateMatrix = null } }
+        livePreview.meshLanded(v, version.toLong())
+    }
+    // Build: a failed render (OpenSCAD missing, a piece error) brings no mesh; the preview ends instead of holding a shape
+    // the plate never shows. The design keeps the change (the editor's status says why the plate did not follow).
+    LaunchedEffect(v) {
+        var seen = vm.scad.buildFailures.value
+        vm.scad.buildFailures.collect { n -> if (n != seen) { seen = n; livePreview.end(v) } }
     }
     // Eye toggle: the OpenSCAD design shown see-through, standing in the middle of the active plate (other objects hidden).
     // A shape design placed as pieces shows its object instead (the Build workspace).
@@ -883,7 +909,11 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.onGl { selectedIds = ids; boxOverride = box; buildCopies = copies }
         // The design pose's box: Build draws and picks the copies there, not where they lie on the plate.
         v.selectedBounds = if (ids.isEmpty()) emptyList() else build.instances.map { it.shown.let { s -> s.min to (s.min + s.size) } }
-        v.resizeAxes = vm.shapes.buildGizmoTarget()?.let { (inst, tops) -> state.design.scad?.shapes?.let { app.orcaandroid.scad.BuildTransform.axesFree(it, inst, tops, buildGroupCopies) } } ?: true
+        val target = vm.shapes.buildGizmoTarget()
+        val shapes = state.design.scad?.shapes
+        v.resizeAxes = target?.let { (inst, tops) -> shapes?.let { app.orcaandroid.scad.BuildTransform.axesFree(it, inst, tops, buildGroupCopies) } } ?: true
+        // Only the rings the commit can take: a ring repeat turns about its own Z only.
+        v.rotateAxes = target?.let { (inst, tops) -> shapes?.let { app.orcaandroid.scad.BuildTransform.turnAxes(it, inst, tops, buildGroupCopies) } } ?: booleanArrayOf(true, true, true)
         v.towerBoxes = emptyList()
         // A body drag sticks the selection's edges and middle to the other shapes' edges and middles.
         v.dragSnap = vm.shapes.buildSnapBoxes()
@@ -900,6 +930,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val insts = items.mapNotNull { s -> scene.objects.getOrNull(s.obj)?.instances?.getOrNull(s.instance) }
         v.selectedBounds = insts.map { it.min to (it.min + it.size) }
         v.resizeAxes = insts.singleOrNull()?.let { ownAxes(it.rotation) != null } ?: true
+        v.rotateAxes = booleanArrayOf(true, true, true)
         // Smart guides: a body drag sticks the selection's edges and middle to the plate's edges and middle and to the other objects' edges and middles.
         v.dragSnap = insts.firstOrNull()?.let { first ->
             val plate = scene.plates.getOrNull(first.plate.takeIf { it >= 0 } ?: state.workspace.activePlate)
@@ -1055,8 +1086,57 @@ private var shopCamera: FloatArray? = null
 /** The plate of the Build workspace's object while it is open (null in the paint shop). */
 private var shopPlate: Int? = null
 
-/** Build workspace: how long a live resize / turn waits for the re-rendered pieces (a resize runs OpenSCAD) before it lets go. */
-private const val BUILD_RENDER_WAIT = 8000L
+/**
+ * How long a released Build move / resize / turn (or an engine move still running) waits for its new mesh before it lets
+ * go. Only a safety net: the mesh, a failed render ([app.orcaandroid.ui.ScadController.buildFailures]) or a commit that
+ * changed nothing end it first.
+ */
+private const val BUILD_RENDER_WAIT = 30_000L
+
+/**
+ * The live preview a released drag leaves on screen (its offset, scale or turn) until its result shows. Each release
+ * [hold]s it under a new number, which drops the earlier gesture's timer, so an old timer never ends a newer preview; it
+ * ends with the first newer mesh, a failed render or the timer ([end]), all three preview fields together. Main thread only.
+ */
+private class LivePreview {
+    private var gen = 0L
+    private var waiting = false
+    /** The scene mesh version when the newest gesture was released: only a newer mesh ends its preview. */
+    private var heldAt = Long.MIN_VALUE
+    private var timer: Runnable? = null
+
+    /**
+     * A gesture was released with scene mesh version [meshVersion]: its preview stays until [end], at most [wait] ms.
+     * Returns the gesture's number, for [expire].
+     */
+    fun hold(v: PlateView, meshVersion: Long, wait: Long): Long {
+        val mine = ++gen
+        waiting = true
+        heldAt = meshVersion
+        restart(v, mine, wait)
+        return mine
+    }
+
+    /** Gesture [mine]'s preview, if still the waiting one, ends after [wait] ms instead (its work is done, the mesh is due). */
+    fun expire(v: PlateView, mine: Long, wait: Long) { if (mine == gen && waiting) restart(v, mine, wait) }
+
+    private fun restart(v: PlateView, mine: Long, wait: Long) {
+        timer?.let { v.removeCallbacks(it) }
+        timer = Runnable { if (gen == mine) end(v) }.also { v.postDelayed(it, wait) }
+    }
+
+    /** A mesh of version [meshVersion] was uploaded: ends the waiting preview when it is newer than the release. */
+    fun meshLanded(v: PlateView, meshVersion: Long) { if (meshVersion > heldAt) end(v) }
+
+    /** Ends the waiting preview now (no mesh is coming, or the render failed). */
+    fun end(v: PlateView) {
+        timer?.let { v.removeCallbacks(it) }
+        timer = null
+        if (!waiting) return
+        waiting = false
+        v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f); resizeScale = floatArrayOf(1f, 1f, 1f); rotateMatrix = null }
+    }
+}
 
 /**
  * For a copy turned [rotation] (degrees, applied X then Y then Z as the engine's Geometry::rotation_transform) only in

@@ -196,8 +196,10 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
             } else Customizer(s, vm, onAddSetting = { addSetting = true })
         }
         HorizontalDivider()
-        HintCards(remember(s.log) { ScadHints.explain(s.log) }, onLine = { tab = codeTab; jump = it })
-        Console(s, onLine = { tab = codeTab; jump = it })
+        // A shape design's log is a failed piece's own code: its line numbers don't point into the code shown.
+        val toLine: ((Int) -> Unit)? = if (s.shapes != null) null else { line -> tab = codeTab; jump = line }
+        HintCards(remember(s.log) { ScadHints.explain(s.log) }, onLine = toLine)
+        Console(s, onLine = toLine)
         Actions(s, vm)
     }
     }
@@ -480,8 +482,12 @@ private fun Customizer(s: ScadEditorState, vm: AppViewModel, onAddSetting: () ->
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (open) params.forEach { p ->
-                Param(p, s.value(p), p.name in s.values, onSlide = { vm.scad.setValue(p, it, dragging = true) }, onSlideEnd = vm.scad::endDrag) {
-                    vm.scad.setValue(p, it)
+                // A shape design's slider goes through the builder, so it is an undo step there (one per slide).
+                fun dim(v: Any, sliding: Boolean) = v is Double && s.shapes?.dim(p.name) != null && vm.shapes.slideDim(p.name, v, sliding)
+                Param(p, s.value(p), p.name in s.values,
+                    onSlide = { if (!dim(it, sliding = true)) vm.scad.setValue(p, it, dragging = true) },
+                    onSlideEnd = { if (s.shapes != null) vm.shapes.live(false); vm.scad.endDrag() }) {
+                    if (!dim(it, sliding = false)) vm.scad.setValue(p, it)
                 }
             }
         }
@@ -586,7 +592,7 @@ private fun ModifiedDot() {
 // --- Console and actions ---------------------------------------------------------------------------
 
 @Composable
-private fun Console(s: ScadEditorState, onLine: (Int) -> Unit) {
+private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?) {
     var open by rememberSaveable { mutableStateOf(false) }
     val hasLog = s.log.isNotBlank()
     val errorLog = s.log.lineSequence().any { it.startsWith("ERROR") }
@@ -629,7 +635,7 @@ private fun Console(s: ScadEditorState, onLine: (Int) -> Unit) {
                                 line.startsWith("WARNING") -> warning
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
-                            modifier = if (ref != null) Modifier.clickable { onLine(ref) } else Modifier,
+                            modifier = if (ref != null && onLine != null) Modifier.clickable { onLine(ref) } else Modifier,
                         )
                     }
                 }

@@ -155,8 +155,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     // The Build workspace edits the design's shapes: the plate tools would act on the whole object.
     if (state.buildObject != null) return
     val sliceOnGrip = sliceOnGrip(state, wide)
+    // Experimental edge menu (EdgePanel.kt): no tool column or row, the view buttons in the top bar.
+    val edge = state.chrome.edgeMenu
     // Tools in a column on the left: wide layouts always, portrait too by default.
-    val column = wide || state.chrome.toolsLeft
+    val column = !edge && (wide || state.chrome.toolsLeft)
     // Portrait with the switcher on the panel grip (AppScaffold): nothing of it over the 3D view.
     val onHandle = state.chrome.platesOnHandle && !wide
     val filmstrip = state.chrome.plates == PlateSwitcher.FILMSTRIP && state.workspace.tool == Tool.None && !onHandle && state.chrome.showPlates
@@ -166,10 +168,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val haptic = LocalHapticFeedback.current
+    // Measured: the top bar moves below a camera hole it can't sit beside (CutoutRow).
+    var bars by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     Box(Modifier.fillMaxSize().padding(8.dp).onSizeChanged { containerSize = it }) {
-        // Measured: the top bar moves below a camera hole it can't sit beside (CutoutRow).
-        var bars by remember { mutableStateOf(0.dp) }
-        val density = LocalDensity.current
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().onSizeChanged { bars = with(density) { it.height.toDp() } },
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TopBar(state, vm, view, viewButtons = !column, onHandle = onHandle)
@@ -198,7 +200,7 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 ScrollCue(scroll, up = true, Modifier.align(Alignment.TopCenter))
                 ScrollCue(scroll, up = false, Modifier.align(Alignment.BottomCenter))
             }
-        } else if (state.workspace.focus == null) {
+        } else if (!edge && state.workspace.focus == null) {
             val defaultY = maxOf(0f, (containerSize.height - rowSize.height - with(density) { 64.dp.roundToPx() }).toFloat())
             val rowScroll = rememberScrollState()
             Row(
@@ -242,9 +244,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             }
         }
         // With the tool column the filmstrip shares the bottom row with the Slice button and takes the space it leaves.
-        val stripWithSlice = filmstrip && column
+        // So does the edge menu (no tool row to keep clear of), from the left edge.
+        val stripWithSlice = filmstrip && (column || edge)
         // On a narrow canvas (less than about two thumbnails left beside it) the strip gets its own row above.
-        if (stripWithSlice) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 60.dp)) {
+        if (stripWithSlice) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = if (column) 60.dp else 0.dp)) {
             if (maxWidth >= 360.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.weight(1f)) }
                 if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier)
@@ -267,11 +270,30 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                     .heightIn(max = (h - 72.dp).coerceAtLeast(96.dp))
                 else Modifier.align(Alignment.BottomStart).padding(bottom = 72.dp).fillMaxWidth().heightIn(max = (h * ToolCardDefaults.MAX_HEIGHT_FRACTION).coerceAtLeast(96.dp)))
         }
-        if (!editing) Column(if (rightPanel) Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp)
-               else Modifier.align(Alignment.BottomStart).padding(start = if (column) 64.dp else 0.dp,
-                   bottom = if (wide) 0.dp else if (column) 72.dp else 116.dp)) {
-            ToolPanel(state, vm)
+        // Reshape with the edge menu (BrushStrip.kt): the brush strip above the bottom row and the size slider opposite the
+        // handle, in place of the Sculpt card.
+        val sculpt = (state.workspace.tool as? Tool.Sculpt)?.takeIf { edge }
+        if (sculpt != null) {
+            ReshapeBar(state, vm, view, sculpt, wide, Modifier.align(Alignment.BottomStart).padding(bottom = 72.dp))
+            val left = state.chrome.edgeMenuLeft
+            BrushSizeSlider(sculpt, vm, labelRight = !left, Modifier.align(androidx.compose.ui.BiasAlignment(if (left) 1f else -1f, -0.1f)))
         }
+        if (!editing && sculpt == null) Column(if (rightPanel) Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp)
+               else Modifier.align(Alignment.BottomStart).padding(start = if (column) 64.dp else 0.dp,
+                   bottom = if (wide) 0.dp else if (column || edge) 72.dp else 116.dp)) {
+            // Shortcut dock (ShortcutDock.kt): end side, 8 dp above the tool card or the bottom row.
+            if (edge && !wide) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
+                ShortcutDock(state, vm, view, vertical = false)
+            }
+            // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
+            ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
+                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified)
+        }
+        // Wide: a column beside the handle (8 dp clear of its touch box, which sits outside this 8 dp inset), above the Slice
+        // button (and above the brush strip in Reshape).
+        if (edge && wide && !editing) ShortcutDock(state, vm, view, vertical = true,
+            Modifier.align(Alignment.BottomEnd).padding(bottom = if (sculpt != null) 136.dp else 72.dp, end = if (state.chrome.edgeMenuLeft) 0.dp
+                else ViewDefaults.edgeHandleTouch(state.chrome.edgeHandleWidth, state.chrome.edgeHandleHeight).first.dp))
         if (ViewDefaults.SLICE_FLOATING) FloatingSlice(state, vm, containerSize)
         else if (!stripWithSlice && !sliceOnGrip) SliceButton(state, vm, Modifier.align(Alignment.BottomEnd))
         // Setup problems (first case: a filament slot of the wrong type): tap opens the panel at the offending setting.
@@ -284,8 +306,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 containerColor = androidx.compose.ui.graphics.Color.Red, contentColor = androidx.compose.ui.graphics.Color.White,
             ) { Icon(Icons.Default.PriorityHigh, label) }
         }
-        ViewContextMenu(state, vm)
+        ViewContextMenu(state, vm, view)
     }
+    // Outside the 8 dp inset: the handle sits on the view's edge. The panel starts below the top bar.
+    if (edge) EdgePanel(state, vm, view, top = bars + 14.dp)
     }
 }
 
@@ -339,16 +363,18 @@ private fun SelectionBanner(state: UiState, vm: AppViewModel) {
 
 /**
  * The 3D view's context menu (right click, long press) at the pointer, as on the desktop: object
- * actions on an object (or on all selected objects), adding things on the empty bed.
+ * actions on an object (or on all selected objects), adding things on the empty bed. With the edge menu on: the menu tree
+ * (HoldMenu.kt). Either way it hosts the add dialogs of the whole overlay.
  */
 @Composable
-private fun ViewContextMenu(state: UiState, vm: AppViewModel) {
+private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) {
     var dialog by remember { mutableStateOf<String?>(null) }
     val importModels = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.files.openModels(it) }
     val at = state.workspace.contextMenu
     // The overlay is inset by 8 dp from the view whose pixels [at] are in.
     val inset = with(LocalDensity.current) { 8.dp.roundToPx() }
-    if (at != null) {
+    if (state.chrome.edgeMenu) HoldMenu(state, vm, view)
+    else if (at != null) {
         val close = vm.scene::closeContextMenu
         Box(Modifier.offset { IntOffset(at.first.toInt() - inset, at.second.toInt() - inset) }) {
             DropdownMenu(expanded = true, onDismissRequest = close) {
@@ -428,7 +454,7 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel) {
 private fun TopBar(state: UiState, vm: AppViewModel, view: PlateView?, viewButtons: Boolean, onHandle: Boolean) {
     val alpha = LocalOverlayAlpha.current
     val bar = MaterialTheme.colorScheme.surface.copy(alpha = alpha)
-    val views: @Composable () -> Unit = { Surface(shape = RoundedCornerShape(20.dp), color = bar) { Row { ViewButtons(state, vm, view, rail = false, undoRedo = state.room == null) } } }
+    val views: @Composable () -> Unit = { Surface(shape = RoundedCornerShape(20.dp), color = bar) { Row { ViewButtons(state, vm, view, rail = false, undoRedo = state.room == null, showView = !state.chrome.edgeMenu) } } }
     // In fullscreen portrait the bar can sit beside the camera hole (CutoutRow). With the switcher on the grip the
     // view buttons take the free start, left of the hole, and File stays right of it (together they didn't fit past it).
     CutoutRow(minStart = 96.dp, start = {
@@ -443,7 +469,8 @@ private fun TopBar(state: UiState, vm: AppViewModel, view: PlateView?, viewButto
     }) {
         UpdatesChip(state, vm)
         if (viewButtons && !onHandle) views()
-        FileButton(state, vm)
+        // No File menu while an object is being edited (room, Reshape, mesh edit): user 2026-11-16.
+        if (state.workspace.focus == null && state.workspace.tool !is Tool.Sculpt && state.workspace.tool !is Tool.MeshEdit) FileButton(state, vm)
     }
 }
 
@@ -477,7 +504,7 @@ private fun PlateChips(state: UiState, vm: AppViewModel, view: PlateView?) {
 
 /** Undo, redo ([undoRedo]) and the view menu: tool-column buttons ([rail]) or plain icons in the top bar. */
 @Composable
-internal fun ViewButtons(state: UiState, vm: AppViewModel, view: PlateView?, rail: Boolean, undoRedo: Boolean = true) {
+internal fun ViewButtons(state: UiState, vm: AppViewModel, view: PlateView?, rail: Boolean, undoRedo: Boolean = true, showView: Boolean = true) {
     var viewMenu by remember { mutableStateOf(false) }
     val button: @Composable (ImageVector, String, Boolean, () -> Unit) -> Unit = { icon, label, enabled, onClick ->
         if (rail) ToolButton(icon, label, enabled = enabled, onClick = onClick)
@@ -488,7 +515,8 @@ internal fun ViewButtons(state: UiState, vm: AppViewModel, view: PlateView?, rai
         button(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo), state.workspace.scene.canUndo, vm.scene::undo)
         button(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo), state.workspace.scene.canRedo, vm.scene::redo)
     }
-    Box {
+    // With the edge menu on, View lives in the menu tree (edge panel and hold menu): no third entry here.
+    if (showView) Box {
         button(Icons.Default.Videocam, stringResource(R.string.view), true) { viewMenu = true }
         DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
             listOf(R.string.view_iso to 0, R.string.view_top to 1, R.string.view_front to 2, R.string.view_left to 3, R.string.view_right to 4).forEach { (label, id) ->

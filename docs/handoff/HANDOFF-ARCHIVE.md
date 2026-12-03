@@ -4530,3 +4530,36 @@ Diff 04be473..7033acb read in full (T-040..T-043). Two T-041 findings fixed in t
 - More > Edit shape on the 20 mm cube: Shapes (wrap) + a hole cylinder, Done -> 104 tris; one plate Undo -> 12 tris and re-entry opens on Push / pull (mesh, no design tag); Redo -> the holed design again.
 - Redo across a discard: with Redo live, Edit shape, Shapes, Done -> mesh unchanged (12 tris), Redo still gives the holed design (no step added by the visit).
 - Seen again: false "10 mm below the bed" Fit check after the wrap (finding 4). Logged: ANSWERS 30, MASTER-PLAN T-055 [x], BASELINE "After batch 5", backlog rows.
+- 2026-11-15 T-080 Menu tree: ef66622, source + JVM-checked (MenuTreeTest 10/10; compile + full unit tests exit 0). Not wired to any UI yet.
+
+## 2026-11-15 T-081 edge panel (device-checked: debug build on the WSA VD)
+- ad9d0eb: setting `edge_menu` (+ `edge_menu_left`), `EdgePanel.kt` handle + drill-down panel on the T-080 tree; tap and slide-through ran Arrange and Object > Cut, Back closes, no tool column with the setting on; setting off = layout identical (4 dumps). Details + deviations: MASTER-PLAN T-081 tick. Untested: hover-open, back-swipe exclusion, phone.
+
+## 2026-11-15 T-082 hold menu (device-checked: debug build on the WSA VD)
+- afbfe7a: with `edge_menu` on, the hold menu is a Popup at the finger on the T-080 tree (start group by hit), slide-through via `onLongPressTouch`, align icon rows, auto-scroll; shared logic in `MenuLevel.kt`. Hold-drag Duplicate, hold-then-tap, align of 2 objects device-checked; right click source-checked only. Setting off: menu dumps identical. Details: MASTER-PLAN T-082 tick.
+
+## 2026-11-15 T-083 shortcuts (device-checked: debug build on the WSA VD)
+- 0358364: pins on menu leaf rows feed a shortcut dock (`ShortcutDock.kt`, `menu_shortcuts`, scoped plate / room / Reshape, max 6, dimmed with a reason, edit mode). All done-when items device-checked; setting off unchanged. Details: MASTER-PLAN T-083 tick.
+
+## 2026-11-15 T-084 brush strip (device-checked: debug build on the WSA VD)
+- 05d6e94: with `edge_menu` on, Reshape shows a brush strip (swipe = brush, vertical = size with a ring, fade after lift, TalkBack actions) + vertical size slider + Reshape hold menu off the part. All done-when items device-checked; setting off unchanged. Details + open points: MASTER-PLAN T-084 tick.
+
+## 2026-11-15 T-087 edge handle (device-checked: debug build on the WSA VD)
+- d91d55c: the handle is `primary` with an inward chevron, not dimmed by the overlay alpha (the old `surfaceContainerHighest` was the 3D view's own background); tab 20 x 96 dp, touch 48 x 112 dp (`ViewDefaults.edgeHandleTouch`, 200 dp cap). Settings `edge_handle_width` 12..40, `edge_handle_height` 48..184, `edge_handle_alpha` 0.3..1 under the Edge menu switch (More > Experimental) and in the design panel's Layout tab; one-time hint (`edge_hint_seen`). Compile + 394 tests + smoke 8/8 off and on; bounds, sliders, hint, light / dark crops device-checked; setting off layout dump diff 0. Untested: design panel rows on a device, wide layout dock gap (now 8 dp from the touch box), left edge with the hint, RTL. Open: what "when nested" meant (ANSWERS 40).
+
+## 2026-11-15 T-060 pin field spec (source-checked, nothing built)
+- `docs/design/PINS.md`: field `W = union of dragged pins' (1 - d²/r²)² times (1 - phi) of every held pin, hold radius clipped to the distance`, world mm, axis lock at 8 degrees (release 12), local refine `max(r/12, 0.4 mm)` cap +200k, live to 150k faces, 60k proxy above, session undo per drag (one plate step after Done), self-intersection snackbar, engine methods `pin*`, shader wash from uniforms, worked numbers (script-checked). Tasks T-061..T-064 in MASTER-PLAN.
+
+## 2026-11-16 T-070 16 KB page-size check (device-checked: CI run 43827283006)
+- `android/scripts/check_page_align.py` + non-blocking CI step (commit 4a07e8a). All 4 native libs in the APK have PT_LOAD align 16384; `ndkVersion` pinned to 28.2.13676358. Play requirement from 2027-02-01 is met for the shipped libs.
+
+## 2026-11-16 T-071 App Bundle job, T-072 store drafts
+- T-071 (device-checked: CI run 43829529200, `bundle=true`): `.aab` artifact r572, 62 MB, test-signed (not Play-uploadable until UA-2 upload key). T-072 (source-checked, drafts): `docs/play/*.md`, 34 CHECK marks to resolve before any listing.
+
+## 2026-12-03 Blitz run (coordinator Opus, 9 agents; plan PLAN-BLITZ.md)
+- Merged to claude/handoff-continuation-rseql3 (tip ce99d97, r575 = run 47176904195 green): 9412047 T-005 Cancel during write_preview (android/core/jni/Preview.cpp, app code, CI-compiled only); 0733519 selectedPrinterKeys removed; 12c8e2a fit notes drop above/below-bed (design z 0 is not the bed); 269d273 tool card height cap + scroll; 3ce4c90 Printers & presets starts collapsed; ef0cdea frame re-bases the scale floor; 5cbabdb new builder part at plate centre / nearest free spot (PlateSpot), unnamed design named after its only solid shape; 6d7807a Duplicate copies its sliders; 4ad1c35 T-010 licences (57 confirmed, 11 changed, 2 UNCONFIRMED: src-orca/resources, plate_decals) + source link fallback; 36bce98 facePick cleared on load / close / detach, editMesh holds builds during the export.
+- Already fixed by eaf991c (agents dropped their fixes): hunt2 #4 sketch Done resize, #9 same-name STL (content-hash names), most of #7 facePick.
+- device-checked (WSA hidden VD, debug build of ce99d97, D2): A1 centre + name ("Wedge.stl"), wide resize stays on the plate; A2 via MCP shape_duplicate (sliders independent); A3 no stale arrow after a new design; A4 a (presets collapsed, Experimental reachable), c (Reshape card at 400x900 leaves the view), d (double-tap frame fits above the panel); builder Back keeps the last edit, sketch open / Done, Done right after an edit lands it (flush dialog not seen), slider undo, Customizer shown first for a .scad with parameters, push/pull drag H 10 -> 20.5.
+- device-checked (WSA hidden VD, debug build, D1): paint layout C chips, failed OpenSCAD run clears the old log, tower "no free spot" (MCP error text), measure ring-to-ring + hole rim, Assemble edits reach the plate, T-044 (Only this direction scales Z only; points cleared), session restore after simulated mid-save cuts, Undo/Redo dim look.
+- T-003: the 5 patches DO apply to the current pin f8dd560 (CI green); the failure was orca-upstream-watch on upstream/orca-main (OrcaSlicer 2aeb1488). Rebased patches on branch claude/t003-upstream-bump (9270415, parent = bot bump de64e74): apply on 2aeb1488 and 77e5424, not on f8dd560; not compiled. Adopting the bump = user's call.
+- Process: agent worktrees were cut from a93fc13 (44 commits old); all rebased. Device agent's worktree is deleted after handback. CI plugin-portal blip -> rerun once.

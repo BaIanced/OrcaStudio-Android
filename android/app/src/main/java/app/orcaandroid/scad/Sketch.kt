@@ -143,8 +143,12 @@ data class Sketch(val loops: List<Loop> = emptyList(), val cons: List<Con> = emp
 
     // --- Constraints ----------------------------------------------------------------------------
 
-    private fun valid(s: Side) = s.loop in loops.indices && s.i in loops[s.loop].pts.indices
+    /** [s] names a side this drawing has (its outline exists and so does the side, an open loop's closing side not). */
+    fun valid(s: Side) = s.loop in loops.indices && s.i in loops[s.loop].sides
     private fun valid(c: Con) = valid(c.a) && c.b?.let(::valid) != false
+
+    /** Without the constraints on sides it doesn't have (e.g. from a hand-edited or corrupted file). */
+    fun pruned(): Sketch = if (cons.all(::valid)) this else copy(cons = cons.filter(::valid))
 
     /** The constraints' targets, a LENGTH's slider value first. */
     private fun length(c: Con, dim: (String) -> Double?) = max(0.01, c.dim?.let(dim) ?: c.value)
@@ -360,10 +364,11 @@ data class Sketch(val loops: List<Loop> = emptyList(), val cons: List<Con> = emp
             return out
         }
 
+        /** The drawing in [o]; constraints on sides it doesn't have are dropped. */
         fun of(o: JSONObject?): Sketch? = o?.optJSONArray("loops")?.let { a ->
             val c = o.optJSONArray("cons")
             Sketch((0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(Loop::of) },
-                (0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.let(Con::of) })
+                (0 until (c?.length() ?: 0)).mapNotNull { c?.optJSONObject(it)?.let(Con::of) }).pruned()
         }
     }
 }

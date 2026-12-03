@@ -8,6 +8,7 @@ import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
+import app.orcaandroid.scad.FitNotes
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
@@ -23,7 +24,6 @@ import app.orcaandroid.ui.preview.SCHEMES
 import app.orcaandroid.ui.Store
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -407,39 +407,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             }
             line(top, 0)
         }
-        return Rendered(header, dims, d.shapes.associate { it.id to block(it) }, fitNotes(d))
-    }
-
-    /**
-     * Text check for parts that float or sit off the bed, from the top-level solids' bounding boxes (holes ignored).
-     * Boxes of rotated shapes are larger than the shape, so "touching" can be a false positive; "apart" never is.
-     */
-    private fun fitNotes(d: ShapeDesign): String {
-        val solids = d.shapes.filter { !it.hole }
-        if (solids.isEmpty()) return ""
-        val boxes = solids.map { d.bounds(it) }
-        fun gap(a: Bounds, b: Bounds): Double {
-            fun g(amin: Double, amax: Double, bmin: Double, bmax: Double) = maxOf(amin - bmax, bmin - amax, 0.0)
-            val x = g(a.min.x, a.max.x, b.min.x, b.max.x)
-            val y = g(a.min.y, a.max.y, b.min.y, b.max.y)
-            val z = g(a.min.z, a.max.z, b.min.z, b.max.z)
-            return sqrt(x * x + y * y + z * z)
-        }
-        val group = IntArray(solids.size) { it }
-        fun root(i: Int): Int { var r = i; while (group[r] != r) r = group[r]; return r }
-        for (i in solids.indices) for (j in i + 1 until solids.size) if (gap(boxes[i], boxes[j]) <= 0.05) group[root(j)] = root(i)
-        val pieces = solids.indices.groupBy { root(it) }.values.toList()
-        val notes = mutableListOf<String>()
-        if (pieces.size > 1) {
-            val names = pieces.joinToString("; ") { p -> p.joinToString(", ") { "#${solids[it].id}" } }
-            val nearest = pieces.indices.flatMap { a -> (a + 1 until pieces.size).map { b ->
-                pieces[a].minOf { i -> pieces[b].minOf { j -> gap(boxes[i], boxes[j]) } } } }.minOrNull() ?: 0.0
-            notes += "${pieces.size} separate pieces, not touching (bounding boxes): $names; closest gap ${n(nearest)} mm"
-        }
-        val low = boxes.minOf { it.min.z }
-        if (low > 0.05) notes += "lowest point is ${n(low)} mm above the bed (nothing to print on)"
-        if (low < -0.05) notes += "lowest point is ${n(-low)} mm below the bed (that part is cut off)"
-        return if (notes.isEmpty()) "Fit check: one connected piece on the bed (bounding boxes)." else notes.joinToString("\n") { "Fit check: $it" }
+        return Rendered(header, dims, d.shapes.associate { it.id to block(it) }, FitNotes.of(d))
     }
 
     /** Renders the editor's design as its preview and reports how it went. */
@@ -662,7 +630,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             append(when (val tool = s.workspace.tool) {
                 app.orcaandroid.ui.Tool.None -> "none"
                 is app.orcaandroid.ui.Tool.Paint -> "paint ${tool.kind} ${tool.shape} (state ${tool.state}, radius ${n(tool.radius.toDouble())} mm)"
-                is app.orcaandroid.ui.Tool.Sculpt -> "sculpt ${tool.brush} (radius ${n(tool.radius.toDouble())} mm, strength ${n(tool.strength.toDouble())}${if (tool.invert) ", inverted" else ""})"
+                is app.orcaandroid.ui.Tool.Sculpt -> "sculpt ${tool.brush} (radius ${n(tool.radius.toDouble())} mm, strength ${n(tool.strength.toDouble())}${if (tool.invert) ", inverted" else ""}" +
+                    "${if (tool.mirror != 0) ", mirror " + "xyz".filterIndexed { i, _ -> tool.mirror and (1 shl i) != 0 } else ""})"
                 is app.orcaandroid.ui.Tool.MeshEdit -> "mesh edit ${tool.kind}${if (tool.triangles) " (triangles)" else ""}"
                 app.orcaandroid.ui.Tool.LayOnFace -> "lay on face"
                 app.orcaandroid.ui.Tool.Measure -> "measure, ${s.workspace.measure.size} point(s)" +
@@ -1259,7 +1228,15 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val sk = Sketch.of(o)?.takeIf { it.loops.size == loops.length() && it.loops.isNotEmpty() }
             ?: throw ToolError("Each loop needs pts with at least 2 [x, y] points")
         if (sk.loops.any { l -> l.pts.any { !it.x.isFinite() || !it.y.isFinite() } }) throw ToolError("Points must be numbers")
-        if (sk.cons.size != (o.optJSONArray("cons")?.length() ?: 0)) throw ToolError("A constraint is not valid (kind, a [loop, corner], b for equal / parallel)")
+        // Each constraint checked here, so a bad one is an error the caller sees and not silently dropped by Sketch.of.
+        val raw = o.optJSONArray("cons")
+        for (i in 0 until (raw?.length() ?: 0)) {
+            val c = raw?.optJSONObject(i)?.let(app.orcaandroid.scad.Con::of)
+                ?: throw ToolError("Constraint $i is not valid (kind, a [loop, corner], b for equal / parallel)")
+            listOfNotNull(c.a, c.b).firstOrNull { !sk.valid(it) }?.let {
+                throw ToolError("Constraint $i: there is no side [${it.loop}, ${it.i}] (loop 0 to ${sk.loops.size - 1}, corner 0 to its point count - 1, not an open loop's last corner)")
+            }
+        }
         return edit("changed the drawing of #$id") { d ->
             if (d.find(id)?.kind != Shape.Kind.SKETCH) throw ToolError("#$id is not a sketch shape")
             sk.cons.mapNotNull { it.dim }.firstOrNull { d.dim(it) == null }?.let { throw ToolError("Unknown dim '$it'") }

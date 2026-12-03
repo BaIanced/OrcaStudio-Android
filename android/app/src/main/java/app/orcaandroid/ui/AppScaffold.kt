@@ -343,10 +343,16 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
             viewport(Modifier.fillMaxSize())
             // Code designs go back to their preview pane; shape designs have only this view.
             if (scad.shapes == null) ScadPlateToggle(onPlate = true, { vm.setScadOnPlate(false) }, Modifier.align(Alignment.TopEnd).then(belowHole).padding(top = 76.dp, end = 12.dp))
-            // A shape design with no solid shape yet isn't on the plate: say how to start.
-            else if (state.buildObject == null && !scad.rendering) Text(stringResource(R.string.shape_start), Modifier.align(Alignment.Center).padding(24.dp),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            // A shape design with no solid shape yet isn't on the plate: say how to start. One with solid shapes that is not
+            // on the plate failed to render (OpenSCAD missing, a shape's error): say why instead of "add a shape".
+            else if (state.buildObject == null && !scad.rendering) {
+                val noSolid = remember(scad.shapes) { scad.shapes.pieces().none { !it.hole } }
+                val error = scad.status?.takeIf { !noSolid && scad.statusError }
+                Text(error ?: stringResource(R.string.shape_start), Modifier.align(Alignment.Center).padding(24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             // The Build workspace: the design's object alone, its shapes picked and dragged in this view.
             if (state.buildObject != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {

@@ -46,6 +46,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -130,7 +133,7 @@ internal object CanvasBounds {
 
 /** Options of the active 3D tool, shown as a small floating card. */
 @Composable
-internal fun ToolPanel(state: UiState, vm: AppViewModel) {
+internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
     val tool = state.workspace.tool
     // Push / pull is the docked MeshEditCard (placed by the overlay).
     if (tool == Tool.None || tool is Tool.MeshEdit) return
@@ -166,7 +169,8 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel) {
             layout(p.width, p.height) { p.place(at.x.roundToInt(), at.y.roundToInt()) }
         }
         .onGloballyPositioned { if (placed[0] != drag) drag = placed[0] }
-        .widthIn(max = 360.dp),
+        .widthIn(max = 360.dp)
+        .then(if (maxHeight.isSpecified) Modifier.heightIn(max = maxHeight) else Modifier),
         shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp, shadowElevation = 2.dp) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.pointerInput(Unit) {
@@ -183,15 +187,19 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel) {
                 // In a room (mode strip) Done is the way out.
                 if (state.room == null) Tip(stringResource(R.string.close)) { IconButton(onClick = { vm.scene.setTool(Tool.None) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Close, stringResource(R.string.close)) } }
             }
-            if (!folded) when (tool) {
-                is Tool.Paint -> PaintOptions(state, vm, tool)
-                is Tool.Sculpt -> SculptOptions(vm, tool)
-                is Tool.MeshEdit -> {}
-                is Tool.Cut -> CutOptions(state, vm, tool)
-                Tool.Measure -> MeasureOptions(state, vm)
-                Tool.LayOnFace -> Text(stringResource(R.string.lay_on_face_hint), style = MaterialTheme.typography.bodySmall)
-                Tool.LayerHeight -> LayerHeightOptions(state, vm)
-                Tool.None -> {}
+            // The body scrolls under the header: a tall card (Reshape: hint, brushes, mirror, size, strength) is capped to
+            // [maxHeight], so it never covers the lower part of a narrow portrait view.
+            if (!folded) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (tool) {
+                    is Tool.Paint -> PaintOptions(state, vm, tool)
+                    is Tool.Sculpt -> SculptOptions(vm, tool)
+                    is Tool.MeshEdit -> {}
+                    is Tool.Cut -> CutOptions(state, vm, tool)
+                    Tool.Measure -> MeasureOptions(state, vm)
+                    Tool.LayOnFace -> Text(stringResource(R.string.lay_on_face_hint), style = MaterialTheme.typography.bodySmall)
+                    Tool.LayerHeight -> LayerHeightOptions(state, vm)
+                    Tool.None -> {}
+                }
             }
         }
     }
