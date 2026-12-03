@@ -7,11 +7,11 @@ Feature levels follow the spec defaults (`docs/design/FEATURE-LEVELS.md`): the 2
 are built as written (user questions still open; a level change is a one-line registry edit later).
 
 ## Queue (top first; deps in brackets)
-- [ ] FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
-- [ ] O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
+- [~] (running) FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
+- [~] (running) O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
       chip that grows into the strip, chip popup with select / long-press menu), `docs/audit/mockups/objects-placement-2.html`;
       coordinator publishes it as an artifact for hot / cold.
-- [ ] L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
+- [~] (running) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
       slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
 - [ ] FL-T2..T5 [FL-T1 merged] in parallel, each cut from the merged tip (T5 opus/high per spec).
 - [ ] D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
