@@ -668,12 +668,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
     /** Copies the selected top-level shapes, 10 mm to the right and back (their X / Y leave a slider, so the copy moves). */
     fun duplicate() {
         val d = design ?: return
-        var next = d.nextId
-        fun renumber(s: Shape): Shape = s.copy(id = next++, children = s.children.map(::renumber))
-        val tops = d.shapes.filter { it.id in selected }
-        if (tops.isEmpty()) return
-        val copies = tops.map { shiftedShape(d, renumber(it), D3(10.0, 10.0, 0.0)) }
-        commit(d.copy(shapes = d.shapes + copies, nextId = next), copies.map { it.id })
+        val (next, ids) = d.duplicated(selected, D3(10.0, 10.0, 0.0)) ?: return
+        commit(next, ids)
     }
 
     fun setHole(hole: Boolean) {

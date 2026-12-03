@@ -279,6 +279,38 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
     }
 
     /**
+     * Copies of the top-level shapes in [ids], [offset] away from the originals (new ids from [nextId]), and the ids of the
+     * copies; null when none of [ids] is a top-level shape. Every slider a copied shape is bound to (or a sketch side follows)
+     * is copied too, under a fresh name, so moving the copy's sliders leaves the original alone. A slider shared by several
+     * of the copied shapes is copied once and the copies share that one. A moved axis that followed a slider leaves it, at
+     * its moved value (the slider and the original stay).
+     */
+    fun duplicated(ids: Collection<Int>, offset: D3): Pair<ShapeDesign, List<Int>>? {
+        val moved = (0..2).filter { abs(offset[it]) > 1e-9 }
+        val tops = shapes.filter { it.id in ids }.map { top ->
+            if (moved.isEmpty()) top else {
+                val now = pos(top)
+                top.copy(pos = moved.fold(top.pos) { p, i -> p.with(i, now[i] + offset[i]) }, bind = top.bind - moved.map { "pos.${"xyz"[it]}" }.toSet())
+            }
+        }
+        if (tops.isEmpty()) return null
+        val used = tops.flatMap { top -> top.all().flatMap { s -> s.bind.values + s.sketch?.cons?.mapNotNull { it.dim }.orEmpty() } }
+            .filter { dim(it) != null }.distinct()
+        val names = dims.mapTo(HashSet()) { it.name }
+        val renamed = used.associateWith { old -> Dim.ident(old) { it in names }.also { names += it } }
+        var next = nextId
+        fun fix(s: Shape): Shape = s.copy(
+            id = next++,
+            bind = s.bind.mapValues { renamed[it.value] ?: it.value },
+            sketch = s.sketch?.let { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { renamed[it] ?: it }) }) },
+            children = s.children.map(::fix),
+        )
+        val copies = tops.map(::fix)
+        val newDims = renamed.map { (old, new) -> dim(old)!!.copy(name = new) }
+        return copy(shapes = shapes + copies, dims = dims + newDims, nextId = next) to copies.map { it.id }
+    }
+
+    /**
      * The design with the sliders [next]: sketches with a side length that follows a changed slider are
      * solved again, their boxes kept to the same scale.
      */
