@@ -285,7 +285,9 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             if (edge && !wide) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
                 ShortcutDock(state, vm, view, vertical = false)
             }
-            ToolPanel(state, vm)
+            // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
+            ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
+                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified)
         }
         // Wide: a column beside the handle (8 dp clear of its touch box, which sits outside this 8 dp inset), above the Slice
         // button (and above the brush strip in Reshape).

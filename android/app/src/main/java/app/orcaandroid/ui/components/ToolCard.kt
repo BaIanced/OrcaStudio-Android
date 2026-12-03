@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 
@@ -46,6 +47,13 @@ object ToolCardDefaults {
     const val MAX_HEIGHT_FRACTION = 0.45f
     val SIDE_WIDTH = 320.dp
     val SIDE_WIDTH_WIDE = 360.dp
+
+    /**
+     * Tallest a floating tool card may be in a [w] x [h] view: all of it above the bottom bar on a wide window (it sits
+     * beside the plate), else [MAX_HEIGHT_FRACTION] of the view, so a narrow portrait view stays usable above the card.
+     */
+    fun floatingMaxHeight(w: Dp, h: Dp): Dp =
+        (if (w >= 600.dp && w > h) h - 72.dp else h * MAX_HEIGHT_FRACTION).coerceAtLeast(96.dp)
 }
 
 /**
