@@ -132,9 +132,7 @@ internal object ProblemFocus {
 fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(ProblemFocus.tick) { if (ProblemFocus.tick > 0) tab = 0 }
-    // Selecting an object in the view jumps to the object tab.
-    val selKey = state.workspace.selection?.obj
-    androidx.compose.runtime.LaunchedEffect(selKey) { if (selKey != null) tab = 1 }
+    // Selecting an object no longer jumps to the object tab (user 2026-12-03, ANSWERS 55: it pulled them off Print).
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_print_settings)) })
