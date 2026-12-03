@@ -159,7 +159,7 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
 
 } // namespace
 
-json write_preview(const GCodeProcessorResult &result, const std::string &dir)
+json write_preview(const GCodeProcessorResult &result, const std::string &dir, const std::atomic<bool> *interrupt)
 {
     boost::filesystem::create_directories(dir);
     FloatWriter extrusions(dir + "/extrusions.bin");
@@ -203,6 +203,9 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir)
     };
 
     for (size_t i = 1; i < result.moves.size(); ++i) {
+        // The FloatWriters drop their .tmp files when this unwinds.
+        if (interrupt && (i & 0x3FF) == 0 && interrupt->load(std::memory_order_relaxed))
+            throw std::runtime_error("Slicing cancelled");
         const auto &m    = result.moves[i];
         const auto &prev = result.moves[i - 1];
         if (m.layer_id != current_layer && m.type == EMoveType::Extrude) {
