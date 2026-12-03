@@ -577,6 +577,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saveShortcuts(app.orcaandroid.ui.prepare.Shortcuts.reorder(store.value.chrome.shortcuts, visible))
     }
 
+    /**
+     * Feature level (docs/design/FEATURE-LEVELS.md section 4): stores it, then lets go of whatever the lower level hides.
+     * A room whose tool is hidden closes (the work stays); else a hidden plate tool is dropped through [SceneController.setTool];
+     * a pending "Keep as a fixed shape?" for a hidden tool is cleared; the builder's Push / pull mode ends when it is hidden.
+     */
+    fun setFeatureLevel(level: FeatureLevel) {
+        store.settings.featureLevel = level
+        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level)) }
+        store.launch {
+            val s = store.value
+            val focus = s.workspace.focus
+            if (focus != null && !s.shows(focus.tool.feature())) closeRoom().join()
+            else if (toolAfterLevelChange(s.workspace.tool, level) == Tool.None && s.workspace.tool != Tool.None) scene.setTool(Tool.None).join()
+            val ask = store.value.workspace.freezeAsk
+            if (ask != null && (ask.tool?.let { !store.value.shows(it) } == true || ask.room?.let { !store.value.shows(it.feature()) } == true)) {
+                store.update { it.copy(workspace = it.workspace.copy(freezeAsk = null)) }
+            }
+            if (shapes.faceMode && !store.value.shows(Feature.PUSH_PULL)) shapes.setPushPull(false)
+        }
+    }
+
+    /** The onboarding picker's Continue: sets the level and records that the picker was answered, so it never comes back. */
+    fun chooseFeatureLevel(level: FeatureLevel) {
+        store.settings.featureLevelAsked = true
+        store.update { it.copy(chrome = it.chrome.copy(featureLevelAsked = true)) }
+        setFeatureLevel(level)
+    }
+
     fun setAutoSlice(on: Boolean) {
         store.settings.autoSlice = on
         store.update { it.copy(slicing = it.slicing.copy(autoSlice = on)) }

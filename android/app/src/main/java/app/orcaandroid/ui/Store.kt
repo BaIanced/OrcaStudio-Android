@@ -75,6 +75,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
                 themeSpec = settings.themeSpec,
                 doubleBackToQuit = settings.doubleBackToQuit,
                 focusRoom = settings.focusRoom,
+                featureLevel = settings.featureLevel,
+                featureLevelAsked = settings.featureLevelAsked,
                 edgeMenu = settings.edgeMenu,
                 edgeMenuLeft = settings.edgeMenuLeft,
                 edgeHandleWidth = settings.edgeHandleWidth,
