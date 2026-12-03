@@ -608,7 +608,7 @@ private fun About() {
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { open("https://github.com/OrcaSlicer/OrcaSlicer") }) { Text("OrcaSlicer") }
-                TextButton(onClick = { open(BuildConfig.SOURCE_URL + "/tree/android-v" + BuildConfig.VERSION_NAME) }) { Text(stringResource(R.string.source_code)) }
+                TextButton(onClick = { open(BuildConfig.SOURCE_URL + if ("-r" in BuildConfig.VERSION_NAME) "/tree/android-v" + BuildConfig.VERSION_NAME else "") }) { Text(stringResource(R.string.source_code)) }
                 TextButton(onClick = { open("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("AGPL-3.0") }
             }
             TextButton(onClick = { licenses = true }) { Text(stringResource(R.string.licenses), maxLines = 1) }
