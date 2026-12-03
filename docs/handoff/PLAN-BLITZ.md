@@ -41,25 +41,25 @@ every push, no AI lines in commits, no prints, no main merge, no Fable dispatch)
       licence file (row confirmed, or the reason it can't be).
 - [x] P3 (9270415 on branch claude/t003-upstream-bump, parent = bot bump de64e74 -> OrcaSlicer 2aeb1488; all 5 patches apply there and on 77e5424, NOT on the current pin f8dd560 (they already apply there); not merged: adopting the bump is the user's call) opus/high, T-003: rebase `0001-paint-depth-layers` onto current upstream (fails at MultiMaterialSegmentation.cpp:1254),
       then 0002-0005; done = `git apply --check` passes, or the exact conflict is written up. Hard stop at T+55.
-- [ ] D1 sonnet/medium, WSA hidden VD on a debug build of HEAD (`wsa-debug-rebuild.sh`, `TARGET=wsa orca-vd.sh start`,
+- [x] D1 (PASS: paint C chips, failed-run log clear, tower no-free-spot, ring-to-ring + hole rim, Assemble update (button effect unobserved: edits apply live), T-044, mid-save cut restore (simulated), Undo/Redo dim look (visual only, no enabled=false). BLOCKED: Alt+click, Shift/Ctrl+click (adb can't inject modifiers on a mouse)) sonnet/medium, WSA hidden VD on a debug build of HEAD (`wsa-debug-rebuild.sh`, `TARGET=wsa orca-vd.sh start`,
       stop the release app before MCP): backlog "Workable now" checks, pass/fail with evidence: paint layout C chips,
       failed OpenSCAD run clears the old log, tower "no free spot" message, Measure Alt+click / ring-to-ring / hole rim,
       bulk filament Shift/Ctrl+click, Assemble "Update on plate", T-044 review fix, force-stop mid-save session (T-018),
       Undo/Redo look when nothing to undo.
 
 ## Wave 2 (as agents finish, ~T+30..T+50)
-- [ ] Coordinator: cherry-pick each finished branch onto `claude/handoff-continuation-rseql3`, settle conflicts,
+- [x] (merged tip ce99d97: compile + JVM green before 36bce98; agent worktrees were cut from a93fc13, all rebased) Coordinator: cherry-pick each finished branch onto `claude/handoff-continuation-rseql3`, settle conflicts,
       one compile + JVM test run on the merged tip. If a fix failed its check, send it back to the same agent
       (SendMessage) once; second failure -> one opus/high retry only if the bug is clearly worth it, else backlog.
-- [ ] D1 failures -> one sonnet/high fix agent each (worktree, same rules).
-- [ ] Privacy scan, push, **one** `android-apk.yml` dispatch (must ship libopenscad.so; with P1 and P3 if done).
+- [x] (none) D1 failures -> one sonnet/high fix agent each (worktree, same rules).
+- [x] (r575 = run 47176904195, green on rerun after a plugin-portal blip; libopenscad.so in) Privacy scan, push, **one** `android-apk.yml` dispatch (must ship libopenscad.so; with P1 and P3 if done).
       One background `gh run watch`.
 
 ## Wave 3 (while CI builds, ~T+50..T+75)
 - [ ] D2 sonnet/medium, WSA VD, debug build of the merged tip: check A1-A4 plus the builder list nobody checked:
       Back, sketch, close() flush dialog, saveDraft(now), editMesh in rooms, slider undo, Customizer routing,
       push/pull arrow after faceD reset.
-- [ ] CI green: unzip-check libopenscad.so, install on the phone (launch) and WSA; smoke-rel 8/8 on WSA if time allows.
+- [x] (r575 on phone (launched) + WSA; smoke-rel not run) CI green: unzip-check libopenscad.so, install on the phone (launch) and WSA; smoke-rel 8/8 on WSA if time allows.
 
 ## Close-out (keep 10 min, ~T+75)
 - [ ] HANDOFF: verified -> archive (dated, labelled), pending -> backlog, NEXT line rewritten. Push.
