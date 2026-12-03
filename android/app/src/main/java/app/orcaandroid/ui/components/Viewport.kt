@@ -647,7 +647,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             drawCircle(color, 4.dp.toPx(), base)
             // A typed Move shows its own label (below, a node of its own).
             if (typedMm != null) return@Canvas
-            val mm = d * normal.length()
+            // Travel from the arrow's base (the face's current distance), so a pushed face reads 0.0 again.
+            val mm = (d - d0) * normal.length()
             val t = measurer.measure((if (mm > 0f) "+" else "") + "%.1f mm".format(mm), labelStyle)
             val pad = 4.dp.toPx()
             val tl = tip + dir * (t.size.height.toFloat()) - androidx.compose.ui.geometry.Offset(t.size.width / 2f, t.size.height / 2f)

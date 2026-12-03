@@ -14,7 +14,7 @@ commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
 - [x] (objects-placement-2.html: A2 peek strip, B2 chip popup + long-press menu, E2 strip folds to a chip, AB chip -> drawer, BE chip -> strip, AE edge dots; parse + node --check only, not run in a browser; artifact XypTvDxfmrF1Nd8pm5NFSK) O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
       chip that grows into the strip, chip popup with select / long-press menu), `docs/audit/mockups/objects-placement-2.html`;
       coordinator publishes it as an artifact for hot / cold.
-- [~] (running) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
+- [x] (label fix from aa29c43: Viewport.kt label = travel (d - d0); the cancelDrag faceD reset was already in eaf991c; compile + JVM green in the worktree, NOT device-checked. Undo/Redo: already enabled=false everywhere, no change. Duplicate naming SKIPPED: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident (ShapeModel.kt:203) lowercases + _2; needs a decision -> backlog) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
       slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
 - [ ] FL-T2..T5 [FL-T1 merged] in parallel, each cut from the merged tip (T5 opus/high per spec).
 - [ ] D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
