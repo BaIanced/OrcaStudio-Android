@@ -1,0 +1,22 @@
+# Blitz 2 (dynamic workflow; user asked 2026-12-03 "Dynamic workflow blitz"; run it on the next /next)
+
+Same roles, parallelism and close-out rules as `PLAN-BLITZ.md` (coordinator on Opus never implements; worktree +
+own `-Porca.buildRoot` per agent; WSA one agent at a time; max 8 agents; privacy scan before push; no main merge).
+"Dynamic" = the coordinator refills free slots from the queue below as agents finish, instead of fixed waves.
+Feature levels follow the spec defaults (`docs/design/FEATURE-LEVELS.md`): the 2a rows and the Standard mesh room wrap
+are built as written (user questions still open; a level change is a one-line registry edit later).
+
+## Queue (top first; deps in brackets)
+- [ ] FL-T1 sonnet/high: feature levels T1 (registry, setting, migration, drop behaviour, tests). Alone first in its files.
+- [ ] O2 sonnet/medium: Objects placement round 2 mockup (variants of A left pull-out, B plate chip, E chip strip; e.g. one
+      chip that grows into the strip, chip popup with select / long-press menu), `docs/audit/mockups/objects-placement-2.html`;
+      coordinator publishes it as an artifact for hot / cold.
+- [ ] L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
+      slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
+- [ ] FL-T2..T5 [FL-T1 merged] in parallel, each cut from the merged tip (T5 opus/high per spec).
+- [ ] D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
+- [ ] CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
+
+## Close-out questions (one AskUserQuestion, max 4)
+Spec 2a rows hot / cold; Standard mesh room wrap OK; Objects round 2 hot / cold; merge to main (then the main OpenSCAD
+chain, ANSWERS 53).
