@@ -7,10 +7,13 @@ import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.ui.ChromeState
+import app.orcaandroid.ui.FeatureLevel
 import app.orcaandroid.ui.SceneState
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.featureOfMenuId
+import app.orcaandroid.ui.shows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -162,6 +165,69 @@ class MenuTreeTest {
         val reshape = state(listOf(obj(0)), sel = Selection(0), tool = Tool.Sculpt(brush = "draw"))
         assertEquals(0, holdMenuTop(reshape).group)
         assertEquals(menuRoots(reshape).map { it.id }, holdMenuTop(reshape).rows.map { it.id })
+    }
+
+    // --- Feature levels (docs/design/FEATURE-LEVELS.md section 7) -----------------------------------------------------------
+
+    private fun levelState(level: FeatureLevel, objects: List<SceneObject>, sel: Selection? = null, multi: List<Selection> = emptyList(),
+                           tool: Tool = Tool.None, work: SceneState.() -> SceneState = { this }) =
+        UiState(workspace = SceneState(scene = Scene(objects = objects), selection = sel, multiSelection = multi, tool = tool).work(),
+            chrome = ChromeState(focusRoom = true, featureLevel = level))
+
+    private fun contexts(level: FeatureLevel, work: SceneState.() -> SceneState = { this }) = listOf(
+        levelState(level, emptyList(), work = work),
+        levelState(level, listOf(obj(0)), work = work),
+        levelState(level, listOf(obj(0)), sel = Selection(0), work = work),
+        levelState(level, listOf(designObj), sel = Selection(0), work = work),
+        levelState(level, listOf(obj(0), obj(1)), multi = listOf(Selection(0), Selection(1)), work = work),
+    )
+
+    @Test fun simpleAndStandardShowNoHiddenNode() {
+        for (level in listOf(FeatureLevel.SIMPLE, FeatureLevel.STANDARD)) for (s in contexts(level)) {
+            // A toggle that is on stays (the bounding box is on by default), so only the unchecked ones count.
+            val hidden = flattenShown(s).filter { n -> featureOfMenuId(n.id)?.let { !s.shows(it) } == true && n.checked?.invoke(s, null) != true }.map { it.id }
+            assertTrue("$level shows hidden nodes: $hidden", hidden.isEmpty())
+        }
+    }
+
+    @Test fun simpleDropsTheEditBranchStandardKeepsSplit() {
+        val simple = levelState(FeatureLevel.SIMPLE, listOf(obj(0)), sel = Selection(0))
+        assertTrue(flattenShown(simple).none { it.id.startsWith("plate.edit") })
+        val std = levelState(FeatureLevel.STANDARD, listOf(obj(0)), sel = Selection(0))
+        val ids = flattenShown(std).map { it.id }
+        assertTrue("plate.edit" in ids && "plate.edit.split" in ids)
+        assertTrue(ids.none { it == "plate.edit.reshape" || it == "plate.edit.push_pull" || it.startsWith("plate.edit.volume") || it.startsWith("plate.edit.mesh.b") })
+        // Repair and Check are Standard.
+        assertTrue("plate.edit.mesh.repair" in ids)
+    }
+
+    @Test fun simpleKeepsTheBasics() {
+        val s = levelState(FeatureLevel.SIMPLE, listOf(obj(0)), sel = Selection(0))
+        val keys = reachable(s)
+        assertTrue(keys.containsAll(setOf("launcher.import", "dialog.primitive", "dialog.text", "dialog.samples", "scene.arrange", "scene.auto_orient",
+            "scene.select_mode", "scene.duplicate", "scene.delete", "scene.center", "scene.resize", "scene.rotate", "view.iso", "view.fit")))
+        assertTrue(keys.none { it == "tool.cut" || it == "tool.paint" || it == "dialog.svg" || it == "dialog.calib" || it == "view.section" })
+    }
+
+    @Test fun aToggleThatIsOnStaysShown() {
+        val locked = contexts(FeatureLevel.SIMPLE) { copy(moveLock = 0, snapPrepare = true, realistic = true) }
+        for (s in locked) {
+            val ids = flattenShown(s).map { it.id }
+            assertTrue(ids.toString(), "plate.arrange.move_lock" in ids || s.workspace.scene.objects.isEmpty())
+        }
+        val s = locked[1]
+        val ids = flattenShown(s).map { it.id }.toSet()
+        assertTrue(setOf("plate.arrange.move_lock", "plate.arrange.snap", "view.realistic").all { it in ids })
+        // Off again: they go.
+        val off = flattenShown(levelState(FeatureLevel.SIMPLE, listOf(obj(0)))).map { it.id }.toSet()
+        assertTrue(off.none { it == "plate.arrange.move_lock" || it == "plate.arrange.snap" || it == "view.realistic" })
+    }
+
+    @Test fun everythingIsTheDefaultAndShowsTheSameAsBefore() {
+        val default = state(listOf(obj(0)), sel = Selection(0))
+        val everything = levelState(FeatureLevel.EVERYTHING, listOf(obj(0)), sel = Selection(0))
+        assertEquals(flattenShown(default).map { it.id }, flattenShown(everything).map { it.id })
+        assertTrue(flattenShown(default).any { it.id == "plate.edit.reshape" })
     }
 
     @Test fun idsAreUniqueAndScoped() {

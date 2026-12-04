@@ -72,7 +72,7 @@ internal fun ShortcutDock(state: UiState, vm: AppViewModel, view: PlateView?, ve
     val reshaping = state.workspace.tool is Tool.Sculpt
     if (state.workspace.focus != null && !reshaping) return
     val all = state.chrome.shortcuts
-    val shown = Shortcuts.forContext(all, reshaping)
+    val shown = Shortcuts.forState(state, all, reshaping)
     val curShown by rememberUpdatedState(shown)
     val curState by rememberUpdatedState(state)
     val curView by rememberUpdatedState(view)

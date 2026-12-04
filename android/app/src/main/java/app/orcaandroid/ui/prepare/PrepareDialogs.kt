@@ -61,6 +61,8 @@ import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.VolumeType
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
@@ -79,14 +81,16 @@ internal fun AddMenu(state: UiState, vm: AppViewModel, open: Boolean, onDismiss:
             onClick = { onDismiss(); onDialog("primitive") })
         DropdownMenuItem(text = { Text(stringResource(R.string.add_text)) }, leadingIcon = { Icon(Icons.Default.TextFields, null) },
             onClick = { onDismiss(); onDialog("text") })
-        DropdownMenuItem(text = { Text(stringResource(R.string.add_svg)) }, leadingIcon = { Icon(Icons.Default.Category, null) },
+        if (state.shows(Feature.ADD_SVG)) DropdownMenuItem(text = { Text(stringResource(R.string.add_svg)) }, leadingIcon = { Icon(Icons.Default.Category, null) },
             onClick = { onDismiss(); onDialog("svg") })
         DesignEntries(state, vm, onDismiss)
         DropdownMenuItem(text = { Text(stringResource(R.string.sample_models)) }, leadingIcon = { Icon(Icons.Default.Toys, null) },
             onClick = { onDismiss(); onDialog("samples") })
-        HorizontalDivider()
-        DropdownMenuItem(text = { Text(stringResource(R.string.calibration)) }, leadingIcon = { Icon(Icons.Default.Science, null) },
-            onClick = { onDismiss(); onDialog("calib") }, enabled = state.workspace.calibration == null)
+        if (state.shows(Feature.CALIBRATION)) {
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text(stringResource(R.string.calibration)) }, leadingIcon = { Icon(Icons.Default.Science, null) },
+                onClick = { onDismiss(); onDialog("calib") }, enabled = state.workspace.calibration == null)
+        }
     }
 }
 

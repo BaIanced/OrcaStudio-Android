@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orcaandroid.R
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.UiState
 
 /** The small yellow "CAD" tag on the rows that open the design builder. */
@@ -35,6 +37,7 @@ fun CadBadge() {
 fun DesignEntries(state: UiState, vm: AppViewModel, close: () -> Unit) {
     val room = state.chrome.focusRoom
     if (room && state.workspace.focus != null) return
+    if (!state.shows(Feature.SHAPE_BUILDER)) return
     DropdownMenuItem(text = { Text(stringResource(R.string.add_design)) }, leadingIcon = { Icon(Icons.Default.Architecture, null) },
         trailingIcon = { CadBadge() }, onClick = { close(); if (room) vm.makePart() else vm.scad.newShapes() })
 }
