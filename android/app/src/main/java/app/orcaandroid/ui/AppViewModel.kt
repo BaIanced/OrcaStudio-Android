@@ -136,11 +136,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * "Edit shape": the engine's roomBegin first (the visit becomes one plate step), then the room on object [obj] with the
-     * default tool, which today's calls open (the builder for a design, Push / pull for a mesh).
+     * default tool, which today's calls open (the builder for a design, Push / pull for a mesh). Below the level that shows
+     * Push / pull a mesh opens on Shapes through the toolbar's own wrap ([setRoomTool]); a visit that only wrapped is
+     * discarded at Done ([leavesNothing]), so the mesh stays as it was unless shapes were added.
      */
     fun openRoom(obj: Int) {
         val s = state.value
-        if (!s.chrome.focusRoom || s.workspace.focus != null || roomOpening) return
+        if (!s.chrome.focusRoom || !s.shows(Feature.SHAPE_BUILDER) || s.workspace.focus != null || roomOpening) return
         val o = s.workspace.scene.objects.getOrNull(obj)?.takeIf(::hasRoom) ?: return
         val kind = roomKind(o)
         roomOpening = true
@@ -150,15 +152,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 roomOpening = false
             }
+            val tool = defaultRoomTool(kind, store.value.chrome.featureLevel)
             store.update { st ->
                 st.copy(workspace = st.workspace.copy(
-                    focus = FocusRoom(obj, o.name, defaultRoomTool(kind), wrapOnly = kind == RoomKind.MESH),
+                    focus = FocusRoom(obj, o.name, tool, wrapOnly = kind == RoomKind.MESH),
                     selection = st.workspace.selection?.takeIf { it.obj == obj }?.copy(volume = -1) ?: Selection(obj),
                     multiSelection = emptyList(), contextMenu = null))
             }
-            when (kind) {
-                RoomKind.DESIGN -> scad.editObject(obj)
-                RoomKind.MESH -> scene.setTool(Tool.MeshEdit(kind = "face"))
+            when {
+                kind == RoomKind.DESIGN -> scad.editObject(obj)
+                tool == RoomTool.PUSH_PULL -> scene.setTool(Tool.MeshEdit(kind = "face"))
+                // The focus is set above, so the wrap runs in the room (its own plate step, then roomFloor) and Done waits for it.
+                else -> setRoomTool(RoomTool.SHAPES)
             }
         }
     }
@@ -213,9 +218,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The running tool switch ([roomRouting]); [closeRoom] waits for it. */
     private var roomRoute: Job? = null
 
-    /** Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first. */
+    /**
+     * Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first.
+     * A tool the feature level hides does nothing.
+     */
     fun setRoomTool(tool: RoomTool) {
-        if (state.value.workspace.focus == null || roomRouting) return
+        if (state.value.workspace.focus == null || roomRouting || !state.value.shows(tool.feature())) return
         roomRouting = true
         roomRoute = store.launch {
             try {

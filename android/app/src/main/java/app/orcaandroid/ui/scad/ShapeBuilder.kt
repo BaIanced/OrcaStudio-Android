@@ -100,7 +100,9 @@ import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.scad.Sketch
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.ShapeController
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.ui.components.NumberField
@@ -181,24 +183,26 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
             }
         }.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
     ) {
-        val room = vm.state.collectAsState().value.workspace.focus
+        val ui = vm.state.collectAsState().value
+        val room = ui.workspace.focus
         room?.takeIf { it.wrapNote }?.let {
             Text(stringResource(R.string.room_wrap_note), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Push / pull is on (the room's tool or the Shape panel's chip): its card replaces the Add palette, so the switch
-        // shows at once (r562: with the palette up, nothing visible happened).
-        if (sh.faceMode) PushPullCard {
+        // shows at once (r562: with the palette up, nothing visible happened). Below its feature level it never shows.
+        val faceMode = sh.faceMode && ui.shows(Feature.PUSH_PULL)
+        if (faceMode) PushPullCard {
             if (room != null) vm.setRoomTool(app.orcaandroid.ui.RoomTool.SHAPES) else sh.setPushPull(false)
         }
-        if (!sh.faceMode) Text(stringResource(R.string.shape_add), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        if (!faceMode) Text(stringResource(R.string.shape_add), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, top = 8.dp))
-        if (!sh.faceMode) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!faceMode) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PALETTE.forEach { k ->
                 AssistChip(onClick = { if (k == Shape.Kind.SKETCH) sh.addSketch() else sh.add(k); runCatching { focus.requestFocus() } }, label = { Text(stringResource(ShapeController.kindName(k))) },
                     leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(16.dp)) })
             }
-            AssistChip(onClick = { stl.launch(arrayOf("model/stl", "application/sla", "application/vnd.ms-pki.stl", "application/octet-stream", "*/*")) },
+            if (ui.shows(Feature.BUILDER_IMPORT_STL)) AssistChip(onClick = { stl.launch(arrayOf("model/stl", "application/sla", "application/vnd.ms-pki.stl", "application/octet-stream", "*/*")) },
                 label = { Text(stringResource(R.string.shape_import)) }, leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(16.dp)) })
             Box {
                 var parts by remember { mutableStateOf(false) }
@@ -507,12 +511,16 @@ private fun PushPullCard(onDone: () -> Unit) {
     }
 }
 
-/** Push / pull on a MESH shape: the mode switch (a tap in the main view picks a flat face) and the face edits made so far. */
+/**
+ * Push / pull on a MESH shape: the mode switch (a tap in the main view picks a flat face) and the face edits made so far.
+ * The switch follows the feature level; face edits already made are project data and always show.
+ */
 @Composable
 private fun FaceEditor(shape: Shape, vm: AppViewModel) {
     val sh = vm.shapes
-    androidx.compose.material3.FilterChip(sh.faceMode, { sh.setPushPull(!sh.faceMode) }, { Text(stringResource(R.string.shape_push_pull)) })
-    if (sh.faceMode) Text(stringResource(R.string.shape_push_pull_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val pushPull = vm.state.collectAsState().value.shows(Feature.PUSH_PULL)
+    if (pushPull) androidx.compose.material3.FilterChip(sh.faceMode, { sh.setPushPull(!sh.faceMode) }, { Text(stringResource(R.string.shape_push_pull)) })
+    if (pushPull && sh.faceMode) Text(stringResource(R.string.shape_push_pull_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (shape.faces.isEmpty()) return
     Text(stringResource(R.string.shape_face_edits), style = MaterialTheme.typography.labelLarge)
     shape.faces.forEachIndexed { i, op ->

@@ -22,6 +22,7 @@ import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.ModeStrip
 import app.orcaandroid.ui.components.Room
+import app.orcaandroid.ui.shows
 
 /** Painting of every kind (colour, supports, seam, fuzzy skin) opens the paint shop: a workspace of its own instead of a card over the plate (user plan 2026-10-21, all kinds 2026-10-29). */
 internal val UiState.inPaintShop get() = chrome.screen == Screen.PREPARE && workspace.tool is Tool.Paint
@@ -73,7 +74,9 @@ internal fun PaintShopDock(state: UiState, vm: AppViewModel, side: Boolean, modi
         Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("color" to (R.string.paint_color to 2), "support" to (R.string.paint_supports to 1),
-                    "seam" to (R.string.paint_seam to 1), "fuzzy" to (R.string.paint_fuzzy to 1)).forEach { (kind, p) ->
+                    "seam" to (R.string.paint_seam to 1), "fuzzy" to (R.string.paint_fuzzy to 1))
+                    // Only the kinds the feature level shows (seam and fuzzy skin are Everything).
+                    .filter { (kind, _) -> state.shows(tool.copy(kind = kind)) }.forEach { (kind, p) ->
                     FilterChip(tool.kind == kind, { if (tool.kind != kind) vm.scene.openPaint(kind, p.second) }, label = { Text(stringResource(p.first)) })
                 }
             }

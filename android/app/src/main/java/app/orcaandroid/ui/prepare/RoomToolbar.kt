@@ -36,11 +36,12 @@ import app.orcaandroid.R
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.RoomTool
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.roomTools
 import app.orcaandroid.ui.theme.TouchTarget
 
 private class RoomToolEntry(val tool: RoomTool, val label: Int, val icon: ImageVector)
 
-/** The five shape tools of the focus room, in the spec's fixed order (docs/design/FOCUS-ROOM.md section 5). */
+/** The five shape tools of the focus room, in the spec's fixed order (docs/design/FOCUS-ROOM.md section 5); [roomTools] picks those the level shows. */
 private val ROOM_TOOLS = listOf(
     RoomToolEntry(RoomTool.SHAPES, R.string.room_tool_shapes, Icons.Default.Category),
     RoomToolEntry(RoomTool.PUSH_PULL, R.string.room_tool_push_pull, Icons.Default.Height),
@@ -50,8 +51,8 @@ private val ROOM_TOOLS = listOf(
 )
 
 /**
- * The focus room's toolbar under the mode strip: Shapes, Push / pull, Reshape, Mesh edit, Sketch, always all five, each at
- * least 48 dp high. It takes the place of the plate's tool column while the room is open. A tool of the other family
+ * The focus room's toolbar under the mode strip: Shapes, Push / pull, Reshape, Mesh edit, Sketch, those the feature level
+ * shows ([roomTools]: Shapes and Sketch at Standard, all five at Everything), each at least 48 dp high. It takes the place of the plate's tool column while the room is open. A tool of the other family
  * converts the object first ([AppViewModel.setRoomTool]). Reshape and Mesh edit wait for the first shape of a new part.
  */
 @Composable
@@ -62,7 +63,8 @@ internal fun RoomToolbar(state: UiState, vm: AppViewModel, modifier: Modifier = 
         // A switch that converts the object (a big mesh's wrap) takes a while; taps meanwhile are ignored, so show it.
         if (vm.roomRouting) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            ROOM_TOOLS.forEach { e ->
+            val shown = roomTools(state.chrome.featureLevel)
+            ROOM_TOOLS.filter { it.tool in shown }.forEach { e ->
                 val selected = focus.tool == e.tool
                 val enabled = focus.obj >= 0 || e.tool == RoomTool.SHAPES || e.tool == RoomTool.SKETCH || e.tool == RoomTool.PUSH_PULL
                 val ink = if (!enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
