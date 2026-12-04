@@ -1470,4 +1470,12 @@
     <string name="fl_design_mode">design mode</string>
     <string name="fl_tuning">tuning</string>
     <string name="fl_experimental">experimental settings</string>
+    <string name="feature_level_title">Tools to show</string>
+    <string name="feature_level_note">Hidden tools leave the menus. Your projects keep everything, and you can switch back any time.</string>
+    <string name="feature_level_shows">Shows: %1$s</string>
+    <string name="feature_level_adds">Adds: %1$s</string>
+    <string name="feature_level_hides">Hides: %1$s</string>
+    <string name="feature_level_dialog_title">How many tools do you want to see?</string>
+    <string name="feature_level_dialog_hint">You can change this later in More &gt; Tools to show.</string>
+    <string name="feature_level_continue">Continue</string>
 </resources>

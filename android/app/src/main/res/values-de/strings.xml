@@ -779,4 +779,12 @@
     <string name="fl_design_mode">Design-Modus</string>
     <string name="fl_tuning">Feinabstimmung</string>
     <string name="fl_experimental">Experimentelle Einstellungen</string>
+    <string name="feature_level_title">Angezeigte Werkzeuge</string>
+    <string name="feature_level_note">Ausgeblendete Werkzeuge verschwinden aus den Menüs. Deine Projekte behalten alles, und du kannst jederzeit zurückwechseln.</string>
+    <string name="feature_level_shows">Zeigt: %1$s</string>
+    <string name="feature_level_adds">Dazu kommen: %1$s</string>
+    <string name="feature_level_hides">Blendet aus: %1$s</string>
+    <string name="feature_level_dialog_title">Wie viele Werkzeuge möchtest du sehen?</string>
+    <string name="feature_level_dialog_hint">Das kannst du später unter Mehr &gt; Angezeigte Werkzeuge ändern.</string>
+    <string name="feature_level_continue">Weiter</string>
 </resources>
