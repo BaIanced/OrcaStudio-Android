@@ -18,9 +18,9 @@ commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
       slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
 - [x] (2026-12-04: T2 cd5c88c, T3 dfe77fb, T4 c0cf77c, T5 08918a8 (opus; wrap path traced OK; extra SHAPE_BUILDER check in openRoom; one-tab editor row hidden) cherry-picked clean; merged tip 97659a4 compileDebugKotlin + testDebugUnitTest green, 481 tests 0 fail; NOT device-checked) FL-T2..T5.
 - [x] (6d89a79; compileReleaseKotlin + 481 JVM green; diff reviewed; NOT device-checked) FU haiku/low (before D3): gate the 2 add-plate "+" in ui/prepare/OverlayParts.kt (PlateTabs ~192, filmstrip ~317) by PLATES; BrushStrip.kt:181 forContext -> Shortcuts.forState. Compile + JVM.
-- [ ] D3 extra checks (T5 report): mesh wrap failing at entry leaves the room on Shapes with no builder, Done = roomEnd(discard=false); "now made of shapes" note shows on opening a mesh room at Standard; bounding-box view row shows at Simple (on by default).
-- [ ] (DISPATCHED 2026-12-04 on 6d89a79; extra checks folded into its prompt) D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
-- [ ] CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
+- [x] (in D3) D3 extra checks (T5 report): mesh wrap failing at entry leaves the room on Shapes with no builder, Done = roomEnd(discard=false); "now made of shapes" note shows on opening a mesh room at Standard; bounding-box view row shows at Simple (on by default).
+- [x] (2026-12-04, debug of 73b10a7, WSA VD: 1-4, 5d, 6-10 PASS; 5a-c BLOCKED (drop branch unreachable from UI, backlog); 11 = bounding box shows at Simple (user call, backlog); no gating bugs) D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
+- [ ] (DISPATCHING 2026-12-04) CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
 
 ## Close-out questions (one AskUserQuestion, max 4)
 Spec 2a rows hot / cold; Standard mesh room wrap OK; Objects round 2 hot / cold; merge to main (then the main OpenSCAD

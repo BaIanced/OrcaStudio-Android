@@ -66,3 +66,9 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
 - T-003 upstream bump: decide whether to move src-orca to OrcaSlicer 2aeb1488 with branch claude/t003-upstream-bump (needs a CI build of that branch first).
+
+## Blitz 2 (2026-12-04) leftovers
+- Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; a JVM / debug-hook test would cover it (D3 check 5a-c BLOCKED).
+- Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
+- Design tag survives `object_sculpt` / `object_deform` (MCP): a sculpted design object still opens the room on the original shape, so "Update on plate" could overwrite the sculpt. Not level-related; unchecked in the UI path.
+- Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
