@@ -59,6 +59,7 @@ import app.orcaandroid.render.ViewColors
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.buildObject
+import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.isolated
 import app.orcaandroid.ui.measureLockColor
 import app.orcaandroid.ui.Selection
@@ -394,7 +395,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         else if (paintMenu()) vm.scene.openMenuAt(x, y)
                         else vm.scene.openContextMenu(o, d, x, y, v.section.current)
                     }
-                    override fun paintMenu() = vm.state.value.let { it.chrome.edgeMenu && it.workspace.tool is Tool.Sculpt }
+                    override fun paintMenu() = vm.state.value.let { it.edgeMenuOn && it.workspace.tool is Tool.Sculpt }
                     // The hold menu's slide-through (edge menu setting): the finger stays with this view after the long press.
                     override fun onLongPressTouch(x: Float, y: Float, held: Boolean) = app.orcaandroid.ui.prepare.HoldTouch.touch(v, x, y, held)
 

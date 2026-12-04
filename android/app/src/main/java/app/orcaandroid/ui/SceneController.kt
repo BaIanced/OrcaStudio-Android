@@ -453,6 +453,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     fun setTool(tool: Tool) = store.launch {
+        // Feature levels: a tool the level hides cannot be opened (keys, menus, shortcuts); before the freeze question.
+        if (!store.value.shows(tool)) return@launch
         if (!freezeGuard(tool)) return@launch
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }

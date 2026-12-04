@@ -143,7 +143,10 @@ import app.orcaandroid.ui.components.PickerDialog
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.framePlate
 import app.orcaandroid.ui.buildObject
+import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.canEditShape
+import app.orcaandroid.ui.edgeMenuOn
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.roomOwnsShapes
 import app.orcaandroid.ui.components.showPlate
 
@@ -156,7 +159,7 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     if (state.buildObject != null) return
     val sliceOnGrip = sliceOnGrip(state, wide)
     // Experimental edge menu (EdgePanel.kt): no tool column or row, the view buttons in the top bar.
-    val edge = state.chrome.edgeMenu
+    val edge = state.edgeMenuOn
     // Tools in a column on the left: wide layouts always, portrait too by default.
     val column = !edge && (wide || state.chrome.toolsLeft)
     // Portrait with the switcher on the panel grip (AppScaffold): nothing of it over the 3D view.
@@ -373,7 +376,7 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
     val at = state.workspace.contextMenu
     // The overlay is inset by 8 dp from the view whose pixels [at] are in.
     val inset = with(LocalDensity.current) { 8.dp.roundToPx() }
-    if (state.chrome.edgeMenu) HoldMenu(state, vm, view)
+    if (state.edgeMenuOn) HoldMenu(state, vm, view)
     else if (at != null) {
         val close = vm.scene::closeContextMenu
         Box(Modifier.offset { IntOffset(at.first.toInt() - inset, at.second.toInt() - inset) }) {
@@ -392,7 +395,7 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
                         onClick = { close(); vm.scene.centerSelected() })
                 if (state.workspace.multiSelection.size >= 2) {
                     // Left to right, then front to back (top view: back is up).
-                    Row(Modifier.padding(horizontal = 8.dp)) {
+                    if (state.shows(Feature.ALIGN)) Row(Modifier.padding(horizontal = 8.dp)) {
                         listOf(
                             Triple(AlignKind.LEFT, Icons.Default.AlignHorizontalLeft, R.string.align_left),
                             Triple(AlignKind.CENTER_X, Icons.Default.AlignHorizontalCenter, R.string.align_center_x),
@@ -404,31 +407,35 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
                             Tip(stringResource(label)) { IconButton(onClick = { close(); vm.scene.alignSelected(kind) }) { Icon(icon, stringResource(label)) } }
                         }
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.assemble)) }, leadingIcon = { Icon(Icons.Default.CallMerge, null) },
-                        onClick = { close(); vm.scene.assemble() })
+                    if (state.shows(Feature.ASSEMBLE))
+                        DropdownMenuItem(text = { Text(stringResource(R.string.assemble)) }, leadingIcon = { Icon(Icons.Default.CallMerge, null) },
+                            onClick = { close(); vm.scene.assemble() })
                 }
                 if (sel != null) {
                     // Every object opens in the builder: a design as itself, a plain mesh as one MESH shape per part.
-                    if (!state.roomOwnsShapes(sel.obj))
+                    if (!state.roomOwnsShapes(sel.obj) && state.shows(Feature.SHAPE_BUILDER))
                         DropdownMenuItem(text = { Text(stringResource(R.string.edit_in_builder)) }, leadingIcon = { Icon(Icons.Default.Architecture, null) },
                             trailingIcon = { CadBadge() }, onClick = { close(); vm.scad.editMesh(sel.obj) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.select_multiple)) }, leadingIcon = { Icon(Icons.Default.SelectAll, null) },
                         onClick = { close(); vm.scene.setSelectMode(true) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.lay_on_face)) }, leadingIcon = { Icon(Icons.Default.VerticalAlignBottom, null) },
-                        onClick = { close(); vm.scene.setTool(Tool.LayOnFace) })
+                    if (state.shows(Feature.LAY_ON_FACE))
+                        DropdownMenuItem(text = { Text(stringResource(R.string.lay_on_face)) }, leadingIcon = { Icon(Icons.Default.VerticalAlignBottom, null) },
+                            onClick = { close(); vm.scene.setTool(Tool.LayOnFace) })
                     if (state.workspace.multiSelection.isEmpty())
                         DropdownMenuItem(text = { Text(stringResource(if (state.workspace.resizing) R.string.resize_done else R.string.resize)) },
                             leadingIcon = { Icon(Icons.Default.OpenInFull, null) }, onClick = { close(); vm.scene.toggleResize() })
                     if (state.workspace.multiSelection.isEmpty())
                         DropdownMenuItem(text = { Text(stringResource(if (state.workspace.rotating) R.string.rotate_done else R.string.rotate)) },
                             leadingIcon = { Icon(Icons.Default.Rotate90DegreesCcw, null) }, onClick = { close(); vm.scene.toggleRotate() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.add_modifier)) },
-                        onClick = { close(); vm.scene.addVolume(VolumeType.MODIFIER, "box") })
-                    if ((state.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.count { it.type == VolumeType.PART } ?: 0) >= 2)
+                    if (state.shows(Feature.VOLUMES))
+                        DropdownMenuItem(text = { Text(stringResource(R.string.add_modifier)) },
+                            onClick = { close(); vm.scene.addVolume(VolumeType.MODIFIER, "box") })
+                    if (state.shows(Feature.MESH_BOOLEAN) && (state.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.count { it.type == VolumeType.PART } ?: 0) >= 2)
                         DropdownMenuItem(text = { Text(stringResource(R.string.mesh_boolean)) },
                             onClick = { close(); dialog = "boolean" })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.object_settings_title)) },
-                        onClick = { close(); vm.presets.openEditor(EditorTarget.Object(sel.obj)) })
+                    if (state.shows(Feature.OBJECT_SETTINGS))
+                        DropdownMenuItem(text = { Text(stringResource(R.string.object_settings_title)) },
+                            onClick = { close(); vm.presets.openEditor(EditorTarget.Object(sel.obj)) })
                 } else if (state.workspace.multiSelection.isEmpty()) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.import_model)) }, leadingIcon = { Icon(Icons.Default.FileOpen, null) },
                         onClick = { close(); importModels.launch(arrayOf("*/*")) })
@@ -436,8 +443,9 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
                         onClick = { close(); dialog = "primitive" })
                     DropdownMenuItem(text = { Text(stringResource(R.string.add_text)) }, leadingIcon = { Icon(Icons.Default.TextFields, null) },
                         onClick = { close(); dialog = "text" })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.add_svg)) }, leadingIcon = { Icon(Icons.Default.Category, null) },
-                        onClick = { close(); dialog = "svg" })
+                    if (state.shows(Feature.ADD_SVG))
+                        DropdownMenuItem(text = { Text(stringResource(R.string.add_svg)) }, leadingIcon = { Icon(Icons.Default.Category, null) },
+                            onClick = { close(); dialog = "svg" })
                     DesignEntries(state, vm, close)
                     if (!state.workspace.scene.isEmpty)
                         DropdownMenuItem(text = { Text(stringResource(R.string.arrange)) }, leadingIcon = { Icon(Icons.Default.AutoAwesomeMosaic, null) },
@@ -454,7 +462,7 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
 private fun TopBar(state: UiState, vm: AppViewModel, view: PlateView?, viewButtons: Boolean, onHandle: Boolean) {
     val alpha = LocalOverlayAlpha.current
     val bar = MaterialTheme.colorScheme.surface.copy(alpha = alpha)
-    val views: @Composable () -> Unit = { Surface(shape = RoundedCornerShape(20.dp), color = bar) { Row { ViewButtons(state, vm, view, rail = false, undoRedo = state.room == null, showView = !state.chrome.edgeMenu) } } }
+    val views: @Composable () -> Unit = { Surface(shape = RoundedCornerShape(20.dp), color = bar) { Row { ViewButtons(state, vm, view, rail = false, undoRedo = state.room == null, showView = !state.edgeMenuOn) } } }
     // In fullscreen portrait the bar can sit beside the camera hole (CutoutRow). With the switcher on the grip the
     // view buttons take the free start, left of the hole, and File stays right of it (together they didn't fit past it).
     CutoutRow(minStart = 96.dp, start = {
@@ -481,7 +489,7 @@ private fun PlateChips(state: UiState, vm: AppViewModel, view: PlateView?) {
     // Unselected chips are transparent by default and vanish against the canvas; use the bar colour.
     val bar = MaterialTheme.colorScheme.surface.copy(alpha = LocalOverlayAlpha.current)
     PlateRow(state, vm, Modifier, 4.dp, Alignment.CenterVertically, add = {
-        AssistChip(onClick = vm.scene::addPlate, label = { Text("+") }, colors = AssistChipDefaults.assistChipColors(containerColor = bar))
+        if (state.shows(Feature.PLATES)) AssistChip(onClick = vm.scene::addPlate, label = { Text("+") }, colors = AssistChipDefaults.assistChipColors(containerColor = bar))
     }) { plate, _ ->
         val plateName = stringResource(R.string.plate_n, plate.index + 1)
         Box {
@@ -519,48 +527,50 @@ internal fun ViewButtons(state: UiState, vm: AppViewModel, view: PlateView?, rai
     if (showView) Box {
         button(Icons.Default.Videocam, stringResource(R.string.view), true) { viewMenu = true }
         DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
+            // Each extra stays while it is on, so a level drop never leaves a view setting with no way to switch it off.
+            val extras = state.shows(Feature.VIEW_EXTRAS)
+            // The selection's bounding box (corner brackets): the same bit as More > Selection style > Box.
+            val boxOn = state.workspace.selectionStyle and app.orcaandroid.render.SelectionStyle.BOX != 0
             listOf(R.string.view_iso to 0, R.string.view_top to 1, R.string.view_front to 2, R.string.view_left to 3, R.string.view_right to 4).forEach { (label, id) ->
                 DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { viewMenu = false; view?.camera?.preset(id) })
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.view_fit)) }, onClick = { viewMenu = false; view?.framePlate(state.workspace.activePlate) },
                 leadingIcon = { Icon(Icons.Default.CenterFocusStrong, null) })
             // The desktop's canvas toolbar button: toggles the cut and opens its panel.
-            DropdownMenuItem(text = { Text(stringResource(R.string.section_view)) },
+            if (state.shows(Feature.VIEW_SECTION) || view?.section?.active == true) DropdownMenuItem(text = { Text(stringResource(R.string.section_view)) },
                 onClick = { viewMenu = false; view?.section?.let { it.toggle(); it.panelOpen = it.active } },
                 leadingIcon = { Icon(Icons.Default.ContentCut, null) },
                 trailingIcon = { if (view?.section?.active == true) Icon(Icons.Default.Check, null) })
             // Physically based shading with a studio environment (in the spirit of Google's Filament renderer); the plain look stays the default.
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_realistic)) },
+            if (extras || state.workspace.realistic) DropdownMenuItem(text = { Text(stringResource(R.string.view_realistic)) },
                 onClick = { viewMenu = false; vm.setRealistic(!state.workspace.realistic) },
                 leadingIcon = { Icon(Icons.Default.AutoAwesome, null) },
                 trailingIcon = { if (state.workspace.realistic) Icon(Icons.Default.Check, null) })
             // Printed layer lines on the models, from the print preset's layer heights.
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_layer_lines)) },
+            if (extras || state.workspace.layerLines) DropdownMenuItem(text = { Text(stringResource(R.string.view_layer_lines)) },
                 onClick = { viewMenu = false; vm.setLayerLines(!state.workspace.layerLines) },
                 leadingIcon = { Icon(Icons.Default.Reorder, null) },
                 trailingIcon = { if (state.workspace.layerLines) Icon(Icons.Default.Check, null) })
             // Dark lines along the sharp edges of every model (the Regions paint view draws the same lines for one copy).
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_edge_outline)) },
+            if (extras || state.workspace.edgeOutline) DropdownMenuItem(text = { Text(stringResource(R.string.view_edge_outline)) },
                 onClick = { viewMenu = false; vm.setEdgeOutline(!state.workspace.edgeOutline) },
                 leadingIcon = { Icon(Icons.Default.BorderOuter, null) },
                 trailingIcon = { if (state.workspace.edgeOutline) Icon(Icons.Default.Check, null) })
             // Godot's wireframe shading: the triangle edges of every model.
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_wireframe)) },
+            if (extras || state.workspace.wireframe) DropdownMenuItem(text = { Text(stringResource(R.string.view_wireframe)) },
                 onClick = { viewMenu = false; vm.setWireframe(!state.workspace.wireframe) },
                 leadingIcon = { Icon(Icons.Default.GridOn, null) },
                 trailingIcon = { if (state.workspace.wireframe) Icon(Icons.Default.Check, null) })
             // Drag the key light on a ball (the light angles, live).
-            DropdownMenuItem(text = { Text(stringResource(R.string.light_direction)) },
+            if (extras || state.workspace.lightPanel) DropdownMenuItem(text = { Text(stringResource(R.string.light_direction)) },
                 onClick = { viewMenu = false; vm.setLightPanel(!state.workspace.lightPanel) },
                 leadingIcon = { Icon(Icons.Default.WbSunny, null) },
                 trailingIcon = { if (state.workspace.lightPanel) Icon(Icons.Default.Check, null) })
-            // The selection's bounding box (corner brackets): the same bit as More > Selection style > Box.
-            val boxOn = state.workspace.selectionStyle and app.orcaandroid.render.SelectionStyle.BOX != 0
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_bounding_box)) },
+            if (extras || boxOn) DropdownMenuItem(text = { Text(stringResource(R.string.view_bounding_box)) },
                 onClick = { viewMenu = false; vm.setSelectionStyle(state.workspace.selectionStyle xor app.orcaandroid.render.SelectionStyle.BOX) },
                 leadingIcon = { Icon(Icons.Default.Crop, null) },
                 trailingIcon = { if (boxOn) Icon(Icons.Default.Check, null) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.view_dimensions)) },
+            if (extras || state.workspace.dimensions) DropdownMenuItem(text = { Text(stringResource(R.string.view_dimensions)) },
                 onClick = { viewMenu = false; vm.setDimensions(!state.workspace.dimensions) },
                 leadingIcon = { Icon(Icons.Default.Straighten, null) },
                 trailingIcon = { if (state.workspace.dimensions) Icon(Icons.Default.Check, null) })
@@ -580,7 +590,9 @@ internal fun PlateMenu(state: UiState, vm: AppViewModel, plate: Int, onDismiss: 
             DropdownMenuItem(text = { Text(stringResource(R.string.plate_type) + ": " + vm.translator.plate(state.bedTypeOf(plate).orEmpty())) },
                 onClick = { bedPicker = true })
         }
-        DropdownMenuItem(text = { Text(stringResource(R.string.layer_gcodes)) }, onClick = { gcodes = true })
+        // Layer G-codes already on the plate stay reachable at every level.
+        if (state.shows(Feature.LAYER_GCODES) || state.workspace.scene.plates.getOrNull(plate)?.layerGcodes?.isNotEmpty() == true)
+            DropdownMenuItem(text = { Text(stringResource(R.string.layer_gcodes)) }, onClick = { gcodes = true })
         if (state.workspace.scene.plates.size > 1)
             // No confirm: the plate's objects stay as floaters, like on the desktop (user, 2026-10-13).
             DropdownMenuItem(text = { Text(stringResource(R.string.delete_plate)) }, onClick = { onDismiss(); vm.scene.deletePlate(plate) })
@@ -667,37 +679,59 @@ private fun ToolButtons(
         ToolButton(Icons.Default.SelectAll, stringResource(R.string.select_multiple), active = state.workspace.selectMode, enabled = !state.workspace.scene.isEmpty) {
             vm.scene.setSelectMode(!state.workspace.selectMode)
         }
-        ToolButton(SnapIcon, stringResource(R.string.snap_toggle), active = state.workspace.snapPrepare, enabled = !state.workspace.scene.isEmpty) { vm.toggleSnap() }
-        ToolButton(Icons.Default.OpenWith, stringResource(R.string.move_lock), enabled = !state.workspace.scene.isEmpty,
-            face = { MoveLockFace(state.workspace.moveLock) }) { vm.cycleMoveLock() }
+        // Snap and move lock stay while on, so a level drop never leaves a locked axis with no button to unlock it.
+        if (state.shows(Feature.SNAP) || state.workspace.snapPrepare)
+            ToolButton(SnapIcon, stringResource(R.string.snap_toggle), active = state.workspace.snapPrepare, enabled = !state.workspace.scene.isEmpty) { vm.toggleSnap() }
+        if (state.shows(Feature.MOVE_LOCK) || state.workspace.moveLock >= 0)
+            ToolButton(Icons.Default.OpenWith, stringResource(R.string.move_lock), enabled = !state.workspace.scene.isEmpty,
+                face = { MoveLockFace(state.workspace.moveLock) }) { vm.cycleMoveLock() }
         if (state.workspace.multiSelection.isNotEmpty()) {
             ToolButton(Icons.Default.ContentCopy, stringResource(R.string.duplicate)) { vm.scene.duplicate(1) }
-            ToolButton(Icons.Default.CallMerge, stringResource(R.string.assemble), enabled = state.workspace.multiSelection.size >= 2) { vm.scene.assemble() }
+            if (state.shows(Feature.ASSEMBLE))
+                ToolButton(Icons.Default.CallMerge, stringResource(R.string.assemble), enabled = state.workspace.multiSelection.size >= 2) { vm.scene.assemble() }
             ToolButton(Icons.Default.Delete, stringResource(R.string.delete)) { vm.scene.deleteSelected() }
         } else if (selected) {
-            ToolButton(Icons.Default.VerticalAlignBottom, stringResource(R.string.lay_on_face), active = state.workspace.tool == Tool.LayOnFace) {
-                vm.scene.setTool(if (state.workspace.tool == Tool.LayOnFace) Tool.None else Tool.LayOnFace)
-            }
-            ToolButton(Icons.Default.ContentCut, stringResource(R.string.cut), active = state.workspace.tool is Tool.Cut) {
-                if (state.workspace.tool is Tool.Cut) vm.scene.setTool(Tool.None) else vm.scene.startCut()
-            }
-            ToolButton(Icons.Default.Gesture, stringResource(R.string.sculpt), active = state.workspace.tool is Tool.Sculpt) {
-                if (state.workspace.tool is Tool.Sculpt) vm.scene.setTool(Tool.None) else vm.scene.openReshape()
-            }
-            ToolButton(Icons.Default.Brush, stringResource(R.string.paint), active = state.workspace.tool is Tool.Paint) { vm.scene.openPaint("color", 2) }
-            ToolButton(Icons.Default.Layers, stringResource(R.string.variable_layer_height), active = state.workspace.tool == Tool.LayerHeight) {
-                vm.scene.setTool(if (state.workspace.tool == Tool.LayerHeight) Tool.None else Tool.LayerHeight)
-            }
+            if (state.shows(Feature.LAY_ON_FACE))
+                ToolButton(Icons.Default.VerticalAlignBottom, stringResource(R.string.lay_on_face), active = state.workspace.tool == Tool.LayOnFace) {
+                    vm.scene.setTool(if (state.workspace.tool == Tool.LayOnFace) Tool.None else Tool.LayOnFace)
+                }
+            if (state.shows(Feature.CUT))
+                ToolButton(Icons.Default.ContentCut, stringResource(R.string.cut), active = state.workspace.tool is Tool.Cut) {
+                    if (state.workspace.tool is Tool.Cut) vm.scene.setTool(Tool.None) else vm.scene.startCut()
+                }
+            if (state.shows(Feature.SCULPT))
+                ToolButton(Icons.Default.Gesture, stringResource(R.string.sculpt), active = state.workspace.tool is Tool.Sculpt) {
+                    if (state.workspace.tool is Tool.Sculpt) vm.scene.setTool(Tool.None) else vm.scene.openReshape()
+                }
+            if (state.shows(Feature.PAINT_COLOR))
+                ToolButton(Icons.Default.Brush, stringResource(R.string.paint), active = state.workspace.tool is Tool.Paint) { vm.scene.openPaint("color", 2) }
+            if (state.shows(Feature.LAYER_HEIGHT))
+                ToolButton(Icons.Default.Layers, stringResource(R.string.variable_layer_height), active = state.workspace.tool == Tool.LayerHeight) {
+                    vm.scene.setTool(if (state.workspace.tool == Tool.LayerHeight) Tool.None else Tool.LayerHeight)
+                }
             ToolButton(Icons.Default.ContentCopy, stringResource(R.string.duplicate)) { vm.scene.duplicate(1) }
             ToolButton(Icons.Default.Delete, stringResource(R.string.delete)) { vm.scene.deleteSelected() }
-            Box {
+            if (state.shows(Feature.SPLIT)) Box {
                 ToolButton(Icons.Default.CallSplit, stringResource(R.string.split)) { splitMenu = true }
                 DropdownMenu(expanded = splitMenu, onDismissRequest = { splitMenu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.split_objects)) }, onClick = { splitMenu = false; vm.scene.split(false) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.split_parts)) }, onClick = { splitMenu = false; vm.scene.split(true) })
                 }
             }
-            Box {
+            // The More rows the level shows; no button when none is left (Simple).
+            val editShape = state.canEditShape && state.workspace.selection != null
+            val volumes = state.shows(Feature.VOLUMES)
+            val meshRows = listOf(
+                Triple(R.string.mesh_boolean, Feature.MESH_BOOLEAN, "boolean"), Triple(R.string.simplify, Feature.MESH_SIMPLIFY, "simplify"),
+                Triple(R.string.deform, Feature.MESH_DEFORM, "deform"), Triple(R.string.blend, Feature.MESH_BLEND, "blend"),
+                Triple(R.string.hollow, Feature.MESH_HOLLOW, "hollow"), Triple(R.string.repair, Feature.MESH_REPAIR, "repair"),
+                Triple(R.string.check_mesh, Feature.MESH_REPAIR, "check"),
+            ).filter { state.shows(it.second) }
+            val roomTools = !state.roomOwnsShapes(state.workspace.selection?.obj ?: -1)
+            val sculptRow = roomTools && state.shows(Feature.SCULPT)
+            val meshEditRow = roomTools && state.shows(Feature.MESH_EDIT)
+            val measureRow = state.shows(Feature.MEASURE)
+            if (editShape || volumes || meshRows.isNotEmpty() || sculptRow || meshEditRow || measureRow) Box {
                 ToolButton(Icons.Default.MoreVert, stringResource(R.string.more)) { moreMenu = true }
                 // Two collapsible groups (one open at a time) keep the menu short: 4 rows closed instead of 14.
                 DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false; moreGroup = null }) {
@@ -709,34 +743,26 @@ private fun ToolButtons(
                         DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { moreGroup = if (open) null else id },
                             trailingIcon = { Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) })
                     }
-                    if (state.canEditShape && state.workspace.selection != null) EditShapeItem(vm, state.workspace.selection.obj) { moreMenu = false; moreGroup = null }
-                    groupHeader("volume", R.string.more_add_volume)
-                    if (moreGroup == "volume") listOf(
+                    if (editShape) EditShapeItem(vm, state.workspace.selection!!.obj) { moreMenu = false; moreGroup = null }
+                    if (volumes) groupHeader("volume", R.string.more_add_volume)
+                    if (volumes && moreGroup == "volume") listOf(
                         R.string.add_part to VolumeType.PART, R.string.add_modifier to VolumeType.MODIFIER,
                         R.string.add_support_blocker to VolumeType.SUPPORT_BLOCKER, R.string.add_support_enforcer to VolumeType.SUPPORT_ENFORCER,
                         R.string.add_negative_volume to VolumeType.NEGATIVE,
                     ).forEach { (label, type) -> item(label) { vm.scene.addVolume(type, "box") } }
-                    groupHeader("mesh", R.string.more_mesh_tools)
-                    if (moreGroup == "mesh") {
-                        item(R.string.mesh_boolean) { dialog = "boolean" }
-                        item(R.string.simplify) { dialog = "simplify" }
-                        item(R.string.deform) { dialog = "deform" }
-                        item(R.string.blend) { dialog = "blend" }
-                        item(R.string.hollow) { dialog = "hollow" }
-                        item(R.string.repair) { vm.scene.repair() }
-                        item(R.string.check_mesh) { dialog = "check" }
+                    if (meshRows.isNotEmpty()) groupHeader("mesh", R.string.more_mesh_tools)
+                    if (meshRows.isNotEmpty() && moreGroup == "mesh") meshRows.forEach { (label, _, id) ->
+                        item(label) { if (id == "repair") vm.scene.repair() else dialog = id }
                     }
-                    HorizontalDivider()
+                    if (sculptRow || meshEditRow || measureRow) HorizontalDivider()
                     // The focus room has these two (Reshape, Push / pull) in its own toolbar.
-                    if (!state.roomOwnsShapes(state.workspace.selection?.obj ?: -1)) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.sculpt)) }, onClick = { moreMenu = false; vm.scene.openReshape() })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.mesh_edit)) }, onClick = { moreMenu = false; vm.scene.setTool(Tool.MeshEdit()) })
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.measure)) }, onClick = { moreMenu = false; vm.scene.setTool(Tool.Measure) },
+                    if (sculptRow) DropdownMenuItem(text = { Text(stringResource(R.string.sculpt)) }, onClick = { moreMenu = false; vm.scene.openReshape() })
+                    if (meshEditRow) DropdownMenuItem(text = { Text(stringResource(R.string.mesh_edit)) }, onClick = { moreMenu = false; vm.scene.setTool(Tool.MeshEdit()) })
+                    if (measureRow) DropdownMenuItem(text = { Text(stringResource(R.string.measure)) }, onClick = { moreMenu = false; vm.scene.setTool(Tool.Measure) },
                         leadingIcon = { Icon(Icons.Default.Straighten, null) })
                 }
             }
-        } else if (!state.workspace.scene.isEmpty) {
+        } else if (!state.workspace.scene.isEmpty && state.shows(Feature.MEASURE)) {
             ToolButton(Icons.Default.Straighten, stringResource(R.string.measure), active = state.workspace.tool == Tool.Measure) {
                 vm.scene.setTool(if (state.workspace.tool == Tool.Measure) Tool.None else Tool.Measure)
             }
