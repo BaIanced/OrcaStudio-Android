@@ -17,9 +17,9 @@ commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
 - [x] (label fix from aa29c43: Viewport.kt label = travel (d - d0); the cancelDrag faceD reset was already in eaf991c; compile + JVM green in the worktree, NOT device-checked. Undo/Redo: already enabled=false everywhere, no change. Duplicate naming SKIPPED: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident (ShapeModel.kt:203) lowercases + _2; needs a decision -> backlog) L1 haiku/low: blitz leftovers: push/pull label stays "+10.5 mm" after a drag (render/PlateView.kt ~740); Duplicate
       slider name `W` -> `W_2`; Undo/Redo enabled=false when nothing to undo. (No FL-T3/T4 files: check before cutting.)
 - [x] (2026-12-04: T2 cd5c88c, T3 dfe77fb, T4 c0cf77c, T5 08918a8 (opus; wrap path traced OK; extra SHAPE_BUILDER check in openRoom; one-tab editor row hidden) cherry-picked clean; merged tip 97659a4 compileDebugKotlin + testDebugUnitTest green, 481 tests 0 fail; NOT device-checked) FL-T2..T5.
-- [ ] FU haiku/low (before D3): gate the 2 add-plate "+" in ui/prepare/OverlayParts.kt (PlateTabs ~192, filmstrip ~317) by PLATES; BrushStrip.kt:181 forContext -> Shortcuts.forState. Compile + JVM.
+- [x] (6d89a79; compileReleaseKotlin + 481 JVM green; diff reviewed; NOT device-checked) FU haiku/low (before D3): gate the 2 add-plate "+" in ui/prepare/OverlayParts.kt (PlateTabs ~192, filmstrip ~317) by PLATES; BrushStrip.kt:181 forContext -> Shortcuts.forState. Compile + JVM.
 - [ ] D3 extra checks (T5 report): mesh wrap failing at entry leaves the room on Shapes with no builder, Done = roomEnd(discard=false); "now made of shapes" note shows on opening a mesh room at Standard; bounding-box view row shows at Simple (on by default).
-- [ ] D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
+- [ ] (DISPATCHED 2026-12-04 on 6d89a79; extra checks folded into its prompt) D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
 - [ ] CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
 
 ## Close-out questions (one AskUserQuestion, max 4)
