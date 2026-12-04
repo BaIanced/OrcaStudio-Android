@@ -178,7 +178,7 @@ internal object BrushSizeDrag {
 @Composable
 internal fun ReshapeBar(state: UiState, vm: AppViewModel, view: PlateView?, tool: Tool.Sculpt, wide: Boolean, modifier: Modifier = Modifier) {
     if (wide) { BrushStrip(tool, vm, modifier.fillMaxWidth()); return }
-    val docked = Shortcuts.forContext(state.chrome.shortcuts, reshaping = true).size
+    val docked = Shortcuts.forState(state, state.chrome.shortcuts, reshaping = true).size
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // 48 dp buttons 4 dp apart in a 4 dp padded row.
         val dock = (docked * 52 + 4).dp
