@@ -20,8 +20,8 @@ commits there (FL-T1 build dir orca-wt-flt1, L1 orca-wt-l1).
 - [x] (6d89a79; compileReleaseKotlin + 481 JVM green; diff reviewed; NOT device-checked) FU haiku/low (before D3): gate the 2 add-plate "+" in ui/prepare/OverlayParts.kt (PlateTabs ~192, filmstrip ~317) by PLATES; BrushStrip.kt:181 forContext -> Shortcuts.forState. Compile + JVM.
 - [x] (in D3) D3 extra checks (T5 report): mesh wrap failing at entry leaves the room on Shapes with no builder, Done = roomEnd(discard=false); "now made of shapes" note shows on opening a mesh room at Standard; bounding-box view row shows at Simple (on by default).
 - [x] (2026-12-04, debug of 73b10a7, WSA VD: 1-4, 5d, 6-10 PASS; 5a-c BLOCKED (drop branch unreachable from UI, backlog); 11 = bounding box shows at Simple (user call, backlog); no gating bugs) D3 sonnet/medium [FL-T2..T5 merged]: W4 check list (spec section 9) on the WSA hidden VD.
-- [ ] (DISPATCHING 2026-12-04) CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
+- [x] (r577 = run 47298617726 on 0de9788, green on rerun after the plugin-portal blip; libopenscad.so in; installed on WSA (release); PHONE NOT CONNECTED (the :5555 adb entry is the TV), install it when the phone is back) CI [D3 pass]: one `android-apk.yml` dispatch, install on phone (launch) + WSA.
 
-## Close-out questions (one AskUserQuestion, max 4)
+## Close-out questions (one AskUserQuestion, max 4) - ASKED 2026-12-04, answers -> ANSWERS + here
 Spec 2a rows hot / cold; Standard mesh room wrap OK; Objects round 2 hot / cold; merge to main (then the main OpenSCAD
 chain, ANSWERS 53).
