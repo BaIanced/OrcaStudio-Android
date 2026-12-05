@@ -27,9 +27,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **FIRST: second-opinion ruling DONE (ANSWERS 58, all four recommended). Step 1 DONE 2026-12-05: rows PAINT_SEAM / PAINT_FUZZY /
   LAYER_GCODES -> Standard, bounding box ungated, mesh room note reworded, label 'pause or color change at a layer' (compileReleaseKotlin
-  clean, JVM 481/481; NOT device-checked). NEXT: (2) APK run 47500386581 (e1a22a2) dispatched 2026-12-05: when green, install on the phone (r577 not there yet; phone was
-  offline), Edit shape at Standard on the 830k-tri mesh (`weirdThingImadeSculpting.stl`, /sdcard/Download) on the phone: does it hang?
-  (it hung once while a slice ran); ask the user to keep Standard on for a few days and say what they miss. (3) Ask to merge levels
+  clean, JVM 481/481; NOT device-checked). (2) DONE 2026-12-05: r578 = run 47500386581 (e1a22a2), green, installed on the phone; level set to Standard there (prefs). Device-checked (phone VD, release r578, Standard, focus room switched on for the test then back off = user's setting): stand-in 829k-tri STL (`/sdcard/Download/dense830k.stl`; the original 830k file is gone from every device) -> More > Edit shape: design editor open <7 s, mesh wrapped, no ANR, preview 0.6 s; no slice was running (the old hang was during a slice: not retried). Session restored from `/data/local/tmp/phone-session-pre578.3mf`. Note: the user's phone has focus room OFF, so Edit shape never shows there. NEXT: ask the user to keep Standard on for a few days and say what they miss. (3) Ask to merge levels
   to main, then the main OpenSCAD chain (ANSWERS 53). (4) Object list round: build B2 (plate count chip + popup: tap selects,
   long-press = SceneController.openMenuAt) + 'Details...' opening the selected-object editor (PreparePanel.kt:592-650); one variant,
   no style setting, no left drawer; plus 'More tools: More > Tools to show' line at the end of More (review).**
