@@ -566,7 +566,8 @@ internal fun ViewButtons(state: UiState, vm: AppViewModel, view: PlateView?, rai
                 onClick = { viewMenu = false; vm.setLightPanel(!state.workspace.lightPanel) },
                 leadingIcon = { Icon(Icons.Default.WbSunny, null) },
                 trailingIcon = { if (state.workspace.lightPanel) Icon(Icons.Default.Check, null) })
-            if (extras || boxOn) DropdownMenuItem(text = { Text(stringResource(R.string.view_bounding_box)) },
+            // Simple too (it is the selection's corner brackets, on by default).
+            DropdownMenuItem(text = { Text(stringResource(R.string.view_bounding_box)) },
                 onClick = { viewMenu = false; vm.setSelectionStyle(state.workspace.selectionStyle xor app.orcaandroid.render.SelectionStyle.BOX) },
                 leadingIcon = { Icon(Icons.Default.Crop, null) },
                 trailingIcon = { if (boxOn) Icon(Icons.Default.Check, null) })

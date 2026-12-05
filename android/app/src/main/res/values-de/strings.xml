@@ -773,7 +773,7 @@
     <string name="fl_scad_code">OpenSCAD-Code</string>
     <string name="fl_builder_import_stl">STL-Import im Baukasten</string>
     <string name="fl_filament_mix">Filament-Mischungen</string>
-    <string name="fl_layer_gcodes">G-Code bei einer Schicht</string>
+    <string name="fl_layer_gcodes">Pause oder Farbwechsel bei einer Schicht</string>
     <string name="fl_python_plugins">Plugins</string>
     <string name="fl_edge_menu">Rand-Menü</string>
     <string name="fl_design_mode">Design-Modus</string>

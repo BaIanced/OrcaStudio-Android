@@ -180,7 +180,7 @@
     <string name="room_tool_reshape">Reshape</string>
     <string name="room_tool_mesh_edit">Mesh edit</string>
     <string name="room_tool_sketch">Sketch</string>
-    <string name="room_wrap_note">This model is now made of shapes. You can add shapes and holes to it.</string>
+    <string name="room_wrap_note">You can add shapes and holes. The model stays as it was unless you add something.</string>
     <string name="freeze_title">Keep as a fixed shape?</string>
     <string name="freeze_text">Reshape and Mesh edit change the surface directly. The sizes and holes of \"%1$s\" can\'t be edited as shapes afterwards.</string>
     <string name="freeze_keep">Keep as a fixed shape</string>
@@ -1464,7 +1464,7 @@
     <string name="fl_scad_code">OpenSCAD code</string>
     <string name="fl_builder_import_stl">STL import in the builder</string>
     <string name="fl_filament_mix">filament mixes</string>
-    <string name="fl_layer_gcodes">G-code at a layer</string>
+    <string name="fl_layer_gcodes">pause or color change at a layer</string>
     <string name="fl_python_plugins">plugins</string>
     <string name="fl_edge_menu">edge menu</string>
     <string name="fl_design_mode">design mode</string>

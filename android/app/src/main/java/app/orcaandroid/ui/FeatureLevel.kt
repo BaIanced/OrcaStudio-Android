@@ -58,6 +58,9 @@ enum class Feature(val level: FeatureLevel, @StringRes val summary: Int) {
     CALIBRATION(FeatureLevel.STANDARD, R.string.fl_calibration),
     MESH_REPAIR(FeatureLevel.STANDARD, R.string.fl_mesh_repair),
     AI_TOOLS(FeatureLevel.STANDARD, R.string.fl_ai_tools),
+    PAINT_SEAM(FeatureLevel.STANDARD, R.string.fl_paint_finish),
+    PAINT_FUZZY(FeatureLevel.STANDARD, R.string.fl_paint_finish),
+    LAYER_GCODES(FeatureLevel.STANDARD, R.string.fl_layer_gcodes),
 
     // Everything
     SCULPT(FeatureLevel.EVERYTHING, R.string.fl_sculpt),
@@ -69,13 +72,10 @@ enum class Feature(val level: FeatureLevel, @StringRes val summary: Int) {
     MESH_BLEND(FeatureLevel.EVERYTHING, R.string.fl_mesh_tools),
     MESH_HOLLOW(FeatureLevel.EVERYTHING, R.string.fl_mesh_tools),
     VOLUMES(FeatureLevel.EVERYTHING, R.string.fl_volumes),
-    PAINT_SEAM(FeatureLevel.EVERYTHING, R.string.fl_paint_finish),
-    PAINT_FUZZY(FeatureLevel.EVERYTHING, R.string.fl_paint_finish),
     SCAD_CODE(FeatureLevel.EVERYTHING, R.string.fl_scad_code),
     SCAD_CUSTOMIZER(FeatureLevel.EVERYTHING, R.string.fl_scad_code),
     BUILDER_IMPORT_STL(FeatureLevel.EVERYTHING, R.string.fl_builder_import_stl),
     FILAMENT_MIX(FeatureLevel.EVERYTHING, R.string.fl_filament_mix),
-    LAYER_GCODES(FeatureLevel.EVERYTHING, R.string.fl_layer_gcodes),
     PYTHON_PLUGINS(FeatureLevel.EVERYTHING, R.string.fl_python_plugins),
     EDGE_MENU(FeatureLevel.EVERYTHING, R.string.fl_edge_menu),
     DESIGN_MODE(FeatureLevel.EVERYTHING, R.string.fl_design_mode),
@@ -150,7 +150,6 @@ private val MENU_EXACT: Map<String, Feature> = mapOf(
     "view.edge_outline" to Feature.VIEW_EXTRAS,
     "view.wireframe" to Feature.VIEW_EXTRAS,
     "view.light" to Feature.VIEW_EXTRAS,
-    "view.bounding_box" to Feature.VIEW_EXTRAS,
     "view.dimensions" to Feature.VIEW_EXTRAS,
 )
 

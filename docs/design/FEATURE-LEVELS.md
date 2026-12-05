@@ -4,6 +4,9 @@ Input: `docs/handoff/PREPLAN-FEATURE-LEVELS.md`, `docs/design/FEATURE-LEVELS-INV
 binding. Every file:line was checked against tip 8e03fd7. Paths are relative to `android/app/src/main/java/app/orcaandroid/`.
 Short names are the same as in the inventory (PO, PD, MT, TP, PP, MS, VM, SB, SE).
 
+**Changed 2026-12-05 (ANSWERS 58, second opinion):** PAINT_SEAM, PAINT_FUZZY, LAYER_GCODES moved to Standard (now Simple 14 /
+Standard 25 / Everything 18); the bounding box toggle is ungated (Simple); mesh room note reworded. Lists below are the 12-03 state.
+
 ## 1. Decisions this spec builds on
 
 - Three levels, **Simple < Standard < Everything**; each feature id has one minimum level. Hidden means gone (no greyed list).

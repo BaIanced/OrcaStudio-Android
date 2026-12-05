@@ -23,8 +23,8 @@ class FeatureLevelTest {
 
     @Test fun theRegistryHasTheSpecifiedCounts() {
         assertEquals(14, Feature.entries.count { it.level == FeatureLevel.SIMPLE })
-        assertEquals(22, Feature.entries.count { it.level == FeatureLevel.STANDARD })
-        assertEquals(21, Feature.entries.count { it.level == FeatureLevel.EVERYTHING })
+        assertEquals(25, Feature.entries.count { it.level == FeatureLevel.STANDARD })
+        assertEquals(18, Feature.entries.count { it.level == FeatureLevel.EVERYTHING })
     }
 
     @Test fun showsFollowsTheLevel() {
@@ -126,7 +126,7 @@ class FeatureLevelTest {
         "view" to null, "view.iso" to null, "view.top" to null, "view.front" to null, "view.left" to null, "view.right" to null,
         "view.fit" to null, "view.section" to Feature.VIEW_SECTION,
         "view.realistic" to Feature.VIEW_EXTRAS, "view.layer_lines" to Feature.VIEW_EXTRAS, "view.edge_outline" to Feature.VIEW_EXTRAS,
-        "view.wireframe" to Feature.VIEW_EXTRAS, "view.light" to Feature.VIEW_EXTRAS, "view.bounding_box" to Feature.VIEW_EXTRAS,
+        "view.wireframe" to Feature.VIEW_EXTRAS, "view.light" to Feature.VIEW_EXTRAS, "view.bounding_box" to null,
         "view.dimensions" to Feature.VIEW_EXTRAS,
     )
 
@@ -179,8 +179,12 @@ class FeatureLevelTest {
                 assertEquals("$tool at $level", want, toolAfterLevelChange(tool, level))
             }
         }
-        assertEquals(Tool.None, toolAfterLevelChange(Tool.Paint("seam", 2, 1f), FeatureLevel.STANDARD))
-        assertEquals(Tool.None, toolAfterLevelChange(Tool.Paint("fuzzy", 2, 1f), FeatureLevel.STANDARD))
+        val seam = Tool.Paint("seam", 2, 1f)
+        assertEquals(seam, toolAfterLevelChange(seam, FeatureLevel.STANDARD))
+        assertEquals(Tool.None, toolAfterLevelChange(seam, FeatureLevel.SIMPLE))
+        val fuzzy = Tool.Paint("fuzzy", 2, 1f)
+        assertEquals(fuzzy, toolAfterLevelChange(fuzzy, FeatureLevel.STANDARD))
+        assertEquals(Tool.None, toolAfterLevelChange(fuzzy, FeatureLevel.SIMPLE))
         val support = Tool.Paint("support", 2, 1f)
         assertEquals(support, toolAfterLevelChange(support, FeatureLevel.STANDARD))
         assertEquals(Tool.None, toolAfterLevelChange(support, FeatureLevel.SIMPLE))

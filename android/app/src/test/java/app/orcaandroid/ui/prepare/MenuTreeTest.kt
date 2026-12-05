@@ -184,7 +184,7 @@ class MenuTreeTest {
 
     @Test fun simpleAndStandardShowNoHiddenNode() {
         for (level in listOf(FeatureLevel.SIMPLE, FeatureLevel.STANDARD)) for (s in contexts(level)) {
-            // A toggle that is on stays (the bounding box is on by default), so only the unchecked ones count.
+            // A toggle that is on stays, so only the unchecked ones count.
             val hidden = flattenShown(s).filter { n -> featureOfMenuId(n.id)?.let { !s.shows(it) } == true && n.checked?.invoke(s, null) != true }.map { it.id }
             assertTrue("$level shows hidden nodes: $hidden", hidden.isEmpty())
         }
