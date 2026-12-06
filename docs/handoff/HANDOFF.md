@@ -30,7 +30,16 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
   -> (c) APK run on main (must contain libopenscad.so: unzip check) -> install on the phone. Each main APK run publishes a prerelease.
   THEN: object list round (ANSWERS 58 (3)): build B2 (plate count chip + popup: tap selects, long-press = SceneController.openMenuAt)
   + 'Details...' opening the selected-object editor (PreparePanel.kt:592-650); one variant, no style setting, no left drawer; plus
-  'More tools: More > Tools to show' line at the end of More (review).
+  'More tools: More > Tools to show' line at the end of More (review). **B2 plan (Claude's calls, deviations pre-approved; mockup
+  `docs/audit/mockups/objects-placement-2.html` B2 shows the sheet with only a Print tab):** (1) chip "N objects ▾" in the plate
+  top bar (PrepareOverlay.kt:461-480, beside the plate switcher), hidden on an empty scene, at every level (project data);
+  (2) popup (DropdownMenu): header with the outside-the-plate warning (scene.outsideCount), one row per object (name, selected
+  highlight); tap = same as today's ObjectsTab card (PreparePanel.kt:545-548, select mode toggles), long-press = select + 
+  vm.scene.openMenuAt(row screen pos) -> existing ViewContextMenu (PrepareOverlay.kt:373); (3) ViewContextMenu gains "Details..."
+  (one object selected) -> panel shows an object page instead of Print: header "< name" (back closes; system Back too) +
+  ObjectDetails / MultiSelectionCard (PreparePanel.kt:525-650 moved, not rewritten); (4) Objects tab removed from PreparePanel
+  (D cold); check phone-ui / mcpao scripts and tests that look for the "Objects" pane title; (5) "More tools: More > Tools to
+  show" line at the end of More. Sonnet subagent, compileReleaseKotlin + JVM tests, then WSA VD check, then r579 on the phone.
 - Feature levels DONE + merged 2026-12-06 (PR #90; history: archive "2026-12-06 Feature levels close-out", `PREPLAN-FEATURE-LEVELS.md`). Logged for later: one-switch "Show advanced tools" (ANSWERS 52).
 - **Objects tab (ANSWERS 55):** select no longer jumps the sheet to Objects (PreparePanel.kt, compileReleaseKotlin clean, NOT device-checked, rides the next build). Sketch round PUBLISHED: artifact KgyGMucJViaHhAxaoHKr3Y (local `docs/audit/mockups/objects-placement.html`; A left pull-out, B plate chip, C File menu, D today, E chip strip); verdicts (ANSWERS 56): A, B, E warm, C + D cold; no hot. NEXT: round 2 = A + B + E variants, hot / cold again, then build (D cold = moving the list off the bottom sheet is wanted).
 - Blitz closed 2026-12-03 (archive "2026-12-03 Blitz run"; PR #89 merged, main 92da59e). **Main `android-openscad.yml` run 47186538224 FAILED: no deps cache on main. User (ANSWERS 53): fix with the next merge** (chain: APK run on main with allow_no_openscad -> OpenSCAD run -> APK run; each APK run on main publishes a prerelease). Still open: T-003 upstream bump (branch `claude/t003-upstream-bump`, user's call, CI build first); edge panel short list (batch 8, ANSWERS 49); T-074 word label for "+" (propose one, ANSWERS 50). Blitz leftovers: backlog "Blitz 2026-12-03".
