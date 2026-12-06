@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
 - **FIRST (2026-12-06, ANSWERS 59): Standard trial SKIPPED; feature levels MERGED: PR #90, main = 54a93b0.** Main OpenSCAD chain
-  running: (a) APK run 47623371063 on main with allow_no_openscad (saves the deps cache) -> (b) dispatch `android-openscad.yml` on main
+  running: (a) APK run 47623371063 on main with allow_no_openscad: GREEN -> (b) `android-openscad.yml` on main = run 47626088422 (dispatched 2026-12-06)
   -> (c) APK run on main (must contain libopenscad.so: unzip check) -> install on the phone. Each main APK run publishes a prerelease.
   THEN: object list round (ANSWERS 58 (3)): build B2 (plate count chip + popup: tap selects, long-press = SceneController.openMenuAt)
   + 'Details...' opening the selected-object editor (PreparePanel.kt:592-650); one variant, no style setting, no left drawer; plus
