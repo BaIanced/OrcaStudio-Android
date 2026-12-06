@@ -3,6 +3,7 @@ package app.orcaandroid.core
 import android.content.Context
 import android.content.SharedPreferences
 import app.orcaandroid.net.PrinterConnection
+import app.orcaandroid.ui.FeatureLevel
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,7 +18,8 @@ class AppSettings(context: Context) {
     /** Printer connection keys and the MCP token live here, excluded from cloud backup and device transfer. */
     private val secure = context.getSharedPreferences("secure_settings", Context.MODE_PRIVATE)
 
-    init { migrateSecrets() }
+    // Before migrateSecrets: a file that held only ai_token would look empty after that move and read as a new install.
+    init { migrateFeatureLevelPrefs(prefs); migrateSecrets() }
 
     /** One-way move of secrets from app_settings to secure_settings: copy when missing there, then remove the old copy. */
     private fun migrateSecrets() {
@@ -219,6 +221,19 @@ class AppSettings(context: Context) {
     var shortcuts: String
         get() = prefs.getString("menu_shortcuts", "") ?: ""
         set(value) = prefs.edit().putString("menu_shortcuts", value).apply()
+
+    /**
+     * How many tools the UI shows (More > Tools to show). An unknown stored value reads as EVERYTHING: never hide by accident.
+     * [migrateFeatureLevelPrefs] always writes a real value, so the fallback only covers a corrupt file.
+     */
+    var featureLevel: FeatureLevel
+        get() = readFeatureLevel(prefs)
+        set(value) = prefs.edit().putString("feature_level", value.name).apply()
+
+    /** The one-time level picker was answered. The migration sets it on an install that existed before feature levels; a new install starts unasked. */
+    var featureLevelAsked: Boolean
+        get() = prefs.getBoolean("feature_level_asked", false)
+        set(value) = prefs.edit().putBoolean("feature_level_asked", value).apply()
 
     /** The first-run "print in 3 taps" strip on Prepare was closed (or the first print was sent). */
     var coachDismissed: Boolean
@@ -467,6 +482,26 @@ const val AI_TOOLS_PORT = 8765
 /** A stored plate switcher name; unknown or the retired CHIPS give TABS. */
 internal fun parsePlateSwitcher(name: String?): PlateSwitcher =
     runCatching { PlateSwitcher.valueOf(name!!) }.getOrNull()?.takeIf { it != PlateSwitcher.CHIPS } ?: ViewDefaults.PLATES
+
+/** The stored feature level; an unknown or missing value reads as EVERYTHING (never hide by accident). */
+internal fun readFeatureLevel(prefs: SharedPreferences): FeatureLevel =
+    runCatching { FeatureLevel.valueOf(prefs.getString("feature_level", null)!!) }.getOrDefault(FeatureLevel.EVERYTHING)
+
+/**
+ * One-time choice of the starting feature level. Nothing to do once `feature_level` exists. Else an empty file is a new install:
+ * Standard, and the picker still has to be asked. Any other file is an install from before feature levels (or a restored old
+ * backup): Everything, so nothing it already shows disappears, and no picker. Runs first in [AppSettings] init.
+ */
+internal fun migrateFeatureLevelPrefs(prefs: SharedPreferences) {
+    if (prefs.contains("feature_level")) return
+    val edit = prefs.edit()
+    if (prefs.all.isEmpty()) {
+        edit.putString("feature_level", FeatureLevel.STANDARD.name)
+    } else {
+        edit.putString("feature_level", FeatureLevel.EVERYTHING.name).putBoolean("feature_level_asked", true)
+    }
+    edit.apply()
+}
 
 /**
  * [AppSettings.migrateOldLayout] on any preferences file: the retired Layout lab's `layout_lab` JSON becomes the individual

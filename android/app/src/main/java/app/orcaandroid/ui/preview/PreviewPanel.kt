@@ -65,6 +65,8 @@ import app.orcaandroid.core.SliceResult
 import app.orcaandroid.render.PreviewData
 import app.orcaandroid.render.Shaders
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.UploadState
@@ -269,8 +271,10 @@ private fun Legend(state: UiState, vm: AppViewModel, r: SliceResult) {
 private fun LayerTools(state: UiState, vm: AppViewModel, r: SliceResult) {
     var dialog by remember { mutableStateOf(false) }
     val layer = r.layers.getOrNull(state.slicing.preview.layerHigh) ?: return
-    HorizontalDivider()
     val count = state.workspace.scene.plates.getOrNull(state.slicing.previewPlate)?.layerGcodes?.size ?: 0
+    // G-codes the plate already holds are project data: the button stays while there are any.
+    if (count == 0 && !state.shows(Feature.LAYER_GCODES)) return
+    HorizontalDivider()
     TextButton(onClick = { dialog = true }) {
         Text(stringResource(R.string.add_gcode_at_layer, layer.z) + if (count > 0) " ($count)" else "")
     }

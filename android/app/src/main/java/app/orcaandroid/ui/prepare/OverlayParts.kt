@@ -65,8 +65,10 @@ import app.orcaandroid.R
 import app.orcaandroid.core.Plate
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.showPlate
+import app.orcaandroid.ui.shows
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -188,8 +190,10 @@ private fun Modifier.plateClicks(state: UiState, vm: AppViewModel, view: PlateVi
 fun PlateTabs(state: UiState, vm: AppViewModel, view: PlateView?, modifier: Modifier = Modifier) {
     var plateMenu by remember { mutableStateOf<Int?>(null) }
     PlateRow(state, vm, modifier, 0.dp, Alignment.CenterVertically, add = {
-        Tip(stringResource(R.string.add_plate)) {
-            IconButton(onClick = vm.scene::addPlate) { Icon(Icons.Default.Add, stringResource(R.string.add_plate)) }
+        if (state.shows(Feature.PLATES)) {
+            Tip(stringResource(R.string.add_plate)) {
+                IconButton(onClick = vm.scene::addPlate) { Icon(Icons.Default.Add, stringResource(R.string.add_plate)) }
+            }
         }
     }) { plate, picks ->
             val active = plate.index == state.workspace.activePlate
@@ -313,10 +317,12 @@ fun Filmstrip(state: UiState, vm: AppViewModel, view: PlateView?, modifier: Modi
     val alpha = LocalOverlayAlpha.current
     val scheme = MaterialTheme.colorScheme
     PlateRow(state, vm, modifier, 8.dp, Alignment.Bottom, add = {
-        Tip(stringResource(R.string.add_plate)) {
-            Surface(onClick = vm.scene::addPlate, shape = RoundedCornerShape(8.dp), color = scheme.surfaceContainerHigh.copy(alpha = alpha * 0.6f),
-                border = BorderStroke(1.dp, scheme.outlineVariant), modifier = Modifier.size(52.dp, 44.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, stringResource(R.string.add_plate), tint = scheme.onSurfaceVariant) }
+        if (state.shows(Feature.PLATES)) {
+            Tip(stringResource(R.string.add_plate)) {
+                Surface(onClick = vm.scene::addPlate, shape = RoundedCornerShape(8.dp), color = scheme.surfaceContainerHigh.copy(alpha = alpha * 0.6f),
+                    border = BorderStroke(1.dp, scheme.outlineVariant), modifier = Modifier.size(52.dp, 44.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, stringResource(R.string.add_plate), tint = scheme.onSurfaceVariant) }
+                }
             }
         }
     }) { plate, picks ->

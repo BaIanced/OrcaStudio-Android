@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,12 +103,15 @@ import app.orcaandroid.scad.ScadHints
 import app.orcaandroid.scad.ScadParam
 import app.orcaandroid.scad.ScadSnippets
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
 import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.appIsDark
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import app.orcaandroid.ui.prepare.Tip
 
 private val CODE_STYLE = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
@@ -135,7 +139,11 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     }
     // Shape designs get a Shapes tab first; the code is generated (read only).
     val builder = s.shapes != null
-    val tabs = if (builder) listOf("shapes", "code", "custom") else listOf("code", "custom")
+    val level by remember(vm) { vm.state.map { it.chrome.featureLevel }.distinctUntilChanged() }
+        .collectAsState(vm.state.value.chrome.featureLevel)
+    // A shape design's code and file actions follow the feature level; a code design was opened on purpose and keeps them.
+    val codeTools = !builder || level >= Feature.SCAD_CODE.level
+    val tabs = scadTabs(builder, code = level >= Feature.SCAD_CODE.level, customizer = level >= Feature.SCAD_CUSTOMIZER.level)
     val current = tabs.getOrElse(tab) { tabs[0] }
     val codeTab = tabs.indexOf("code")
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-openscad")) { it?.let(vm.scad::save) }
@@ -151,17 +159,19 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
             when {
                 e.key == Key.F5 || (e.isCtrlPressed && e.key == Key.Enter) -> { vm.scad.preview(); true }
                 e.key == Key.F6 -> { vm.scad.render(); true }
-                e.isCtrlPressed && e.key == Key.S -> { save.launch(saveName); true }
+                e.isCtrlPressed && e.key == Key.S && codeTools -> { save.launch(saveName); true }
                 else -> false
             }
         },
     ) {
-        Header(s, vm, onHide, onOpen = { open.launch(arrayOf("*/*")) }, onSave = { save.launch(saveName) }, onNew = { templates = true })
+        if (codeTools) Header(s, onHide, onOpen = { open.launch(arrayOf("*/*")) }, onSave = { save.launch(saveName) }, onNew = { templates = true })
+        else Header(s, onHide)
         // Without the embedded preview (the design is on the main canvas or the plate) only the auto-render switch stays.
         // Shape designs on the plate have no preview: every edit goes to the object (Build workspace).
         if (embeddedPreview || s.shapes == null) PreviewBar(s, vm, previewOpen, toggle = embeddedPreview) { previewOpen = !previewOpen }
         if (embeddedPreview && previewOpen) ScadPreviewPane(s, vm, Modifier.fillMaxWidth().height(previewHeight))
-        PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
+        // A single tab (a shape design below Everything) needs no tab row.
+        if (tabs.size > 1) PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
             tabs.forEachIndexed { i, t ->
                 Tab(current == t, { tab = i }, text = {
                     Text(when (t) {
@@ -203,7 +213,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
         Actions(s, vm)
     }
     }
-    if (templates) TemplateGallery(onDismiss = { templates = false }, onPick = { templates = false; vm.scad.loadExample(it) },
+    if (templates && codeTools) TemplateGallery(onDismiss = { templates = false }, onPick = { templates = false; vm.scad.loadExample(it) },
         onShapes = { templates = false; vm.scad.newShapes() })
     if (addSetting) AddSettingDialog(onDismiss = { addSetting = false }) { label, mm, value, min, max, step ->
         addSetting = false
@@ -238,17 +248,26 @@ private fun PreviewBar(s: ScadEditorState, vm: AppViewModel, open: Boolean, togg
     }
 }
 
+/**
+ * The panel's tabs. A shape design ([builder]) has Shapes, then Code only when [code] shows and Customizer only when
+ * [customizer] shows (its dims are in the Shapes tab). A code design keeps both: it was opened on purpose from a file,
+ * and the list is never empty.
+ */
+internal fun scadTabs(builder: Boolean, code: Boolean, customizer: Boolean): List<String> =
+    if (builder) listOfNotNull("shapes", "code".takeIf { code }, "custom".takeIf { customizer }) else listOf("code", "custom")
+
+/** Title row; New / Open / Save show only when their callbacks are given (a shape design below Everything has none). */
 @Composable
-private fun Header(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)?, onOpen: () -> Unit, onSave: () -> Unit, onNew: () -> Unit) {
+private fun Header(s: ScadEditorState, onHide: (() -> Unit)?, onOpen: (() -> Unit)? = null, onSave: (() -> Unit)? = null, onNew: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.Code, null, tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(if (s.shapes != null) stringResource(R.string.shape_builder) else "OpenSCAD", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Tip(stringResource(R.string.scad_new)) { IconButton(onClick = onNew) { Icon(Icons.Default.Add, stringResource(R.string.scad_new)) } }
-        Tip(stringResource(R.string.scad_open)) { IconButton(onClick = onOpen) { Icon(Icons.Default.FolderOpen, stringResource(R.string.scad_open)) } }
-        Tip(stringResource(R.string.scad_save)) { IconButton(onClick = onSave) { Icon(Icons.Default.Save, stringResource(R.string.scad_save)) } }
+        if (onNew != null) Tip(stringResource(R.string.scad_new)) { IconButton(onClick = onNew) { Icon(Icons.Default.Add, stringResource(R.string.scad_new)) } }
+        if (onOpen != null) Tip(stringResource(R.string.scad_open)) { IconButton(onClick = onOpen) { Icon(Icons.Default.FolderOpen, stringResource(R.string.scad_open)) } }
+        if (onSave != null) Tip(stringResource(R.string.scad_save)) { IconButton(onClick = onSave) { Icon(Icons.Default.Save, stringResource(R.string.scad_save)) } }
         if (onHide != null) Tip(stringResource(R.string.scad_hide_editor)) { IconButton(onClick = onHide) { Icon(Icons.Default.VerticalAlignBottom, stringResource(R.string.scad_hide_editor)) } }
     }
 }

@@ -59,10 +59,16 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - [Sonnet] `ScadController.editMesh` calls `open(newDesign=false)`; a stale shape draft makes `placeShapes()` drop a stray object on the plate (found T-053, 2026-11-14).
 
 ## Blitz 2026-12-03 leftovers
-- Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
+- (FIXED blitz 2, source-checked) Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
 - Unchecked on a device: A1 nearest-free-spot (centre taken), on-screen Duplicate button, A4b wrap of a mid-origin raw mesh (no "below the bed"), close() flush dialog, T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
-- Duplicate names the copy's slider by case only (`W` -> `w`): pick a clearer name (e.g. `W_2`).
-- Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
+- (L1 2026-12-03: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident ShapeModel.kt:203 lowercases and adds _2. Decide: copies get own sliders? case rule?) Duplicate names the copy's slider by case only (`W` -> `w`): pick a clearer name (e.g. `W_2`).
+- (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
 - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
 - T-003 upstream bump: decide whether to move src-orca to OrcaSlicer 2aeb1488 with branch claude/t003-upstream-bump (needs a CI build of that branch first).
+
+## Blitz 2 (2026-12-04) leftovers
+- Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; a JVM / debug-hook test would cover it (D3 check 5a-c BLOCKED).
+- Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
+- Design tag survives `object_sculpt` / `object_deform` (MCP): a sculpted design object still opens the room on the original shape, so "Update on plate" could overwrite the sculpt. Not level-related; unchecked in the UI path.
+- Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.

@@ -45,6 +45,7 @@ import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.framePlate
 import app.orcaandroid.ui.canEditShape
 import app.orcaandroid.ui.roomOwnsShapes
+import app.orcaandroid.ui.showsMenu
 
 /**
  * The one menu tree behind the edge panel, the hold menu and the shortcuts (docs/design/EDGE-MENU.md section 4).
@@ -107,8 +108,12 @@ class MenuNode(
 ) {
     val isLeaf get() = children.isEmpty()
 
-    /** Visible itself, and a branch only while one of its children is. */
-    fun shown(state: UiState): Boolean = visible(state) && (isLeaf || children.any { it.shown(state) })
+    /**
+     * Visible itself, its level shows it (a toggle that is on stays, so a level drop never strands a lock), and a branch only
+     * while one of its children is. The edge menu has no tool buttons, so this is the only level gate there.
+     */
+    fun shown(state: UiState): Boolean = visible(state) && (state.showsMenu(id) || checked?.invoke(state, null) == true) &&
+        (isLeaf || children.any { it.shown(state) })
 
     fun shownChildren(state: UiState): List<MenuNode> = children.filter { it.shown(state) }
 }

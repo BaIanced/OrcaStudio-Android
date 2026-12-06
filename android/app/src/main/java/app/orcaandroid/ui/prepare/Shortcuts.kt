@@ -2,6 +2,7 @@ package app.orcaandroid.ui.prepare
 
 import app.orcaandroid.R
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.showsMenu
 
 /** Most shortcuts the dock shows in one context (docs/design/EDGE-MENU.md section 7). */
 const val MAX_SHORTCUTS = 6
@@ -30,6 +31,10 @@ object Shortcuts {
 
     /** What the dock shows in a context, in order. */
     fun forContext(ids: List<String>, reshaping: Boolean): List<String> = clean(ids).filter { inContext(it, reshaping) }
+
+    /** What the dock shows: [forContext] minus the ids the feature level hides. The stored list is not changed, so they return at Everything. */
+    fun forState(state: UiState, ids: List<String>, reshaping: Boolean): List<String> =
+        forContext(ids, reshaping).filter { state.showsMenu(it) }
 
     /** A new shortcut for [id] fits: a known leaf, not there yet, and no context it shows in is full. */
     fun canAdd(ids: List<String>, id: String): Boolean =

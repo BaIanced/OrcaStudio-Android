@@ -136,11 +136,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * "Edit shape": the engine's roomBegin first (the visit becomes one plate step), then the room on object [obj] with the
-     * default tool, which today's calls open (the builder for a design, Push / pull for a mesh).
+     * default tool, which today's calls open (the builder for a design, Push / pull for a mesh). Below the level that shows
+     * Push / pull a mesh opens on Shapes through the toolbar's own wrap ([setRoomTool]); a visit that only wrapped is
+     * discarded at Done ([leavesNothing]), so the mesh stays as it was unless shapes were added.
      */
     fun openRoom(obj: Int) {
         val s = state.value
-        if (!s.chrome.focusRoom || s.workspace.focus != null || roomOpening) return
+        if (!s.chrome.focusRoom || !s.shows(Feature.SHAPE_BUILDER) || s.workspace.focus != null || roomOpening) return
         val o = s.workspace.scene.objects.getOrNull(obj)?.takeIf(::hasRoom) ?: return
         val kind = roomKind(o)
         roomOpening = true
@@ -150,15 +152,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 roomOpening = false
             }
+            val tool = defaultRoomTool(kind, store.value.chrome.featureLevel)
             store.update { st ->
                 st.copy(workspace = st.workspace.copy(
-                    focus = FocusRoom(obj, o.name, defaultRoomTool(kind), wrapOnly = kind == RoomKind.MESH),
+                    focus = FocusRoom(obj, o.name, tool, wrapOnly = kind == RoomKind.MESH),
                     selection = st.workspace.selection?.takeIf { it.obj == obj }?.copy(volume = -1) ?: Selection(obj),
                     multiSelection = emptyList(), contextMenu = null))
             }
-            when (kind) {
-                RoomKind.DESIGN -> scad.editObject(obj)
-                RoomKind.MESH -> scene.setTool(Tool.MeshEdit(kind = "face"))
+            when {
+                kind == RoomKind.DESIGN -> scad.editObject(obj)
+                tool == RoomTool.PUSH_PULL -> scene.setTool(Tool.MeshEdit(kind = "face"))
+                // The focus is set above, so the wrap runs in the room (its own plate step, then roomFloor) and Done waits for it.
+                else -> setRoomTool(RoomTool.SHAPES)
             }
         }
     }
@@ -213,9 +218,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The running tool switch ([roomRouting]); [closeRoom] waits for it. */
     private var roomRoute: Job? = null
 
-    /** Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first. */
+    /**
+     * Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first.
+     * A tool the feature level hides does nothing.
+     */
     fun setRoomTool(tool: RoomTool) {
-        if (state.value.workspace.focus == null || roomRouting) return
+        if (state.value.workspace.focus == null || roomRouting || !state.value.shows(tool.feature())) return
         roomRouting = true
         roomRoute = store.launch {
             try {
@@ -575,6 +583,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The dock's [visible] shortcuts in their new order. */
     fun reorderShortcuts(visible: List<String>) {
         saveShortcuts(app.orcaandroid.ui.prepare.Shortcuts.reorder(store.value.chrome.shortcuts, visible))
+    }
+
+    /**
+     * Feature level (docs/design/FEATURE-LEVELS.md section 4): stores it, then lets go of whatever the lower level hides.
+     * A room whose tool is hidden closes (the work stays); else a hidden plate tool is dropped through [SceneController.setTool];
+     * a pending "Keep as a fixed shape?" for a hidden tool is cleared; the builder's Push / pull mode ends when it is hidden.
+     */
+    fun setFeatureLevel(level: FeatureLevel) {
+        store.settings.featureLevel = level
+        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level)) }
+        store.launch {
+            val s = store.value
+            val focus = s.workspace.focus
+            if (focus != null && !s.shows(focus.tool.feature())) closeRoom().join()
+            else if (toolAfterLevelChange(s.workspace.tool, level) == Tool.None && s.workspace.tool != Tool.None) scene.setTool(Tool.None).join()
+            val ask = store.value.workspace.freezeAsk
+            if (ask != null && (ask.tool?.let { !store.value.shows(it) } == true || ask.room?.let { !store.value.shows(it.feature()) } == true)) {
+                store.update { it.copy(workspace = it.workspace.copy(freezeAsk = null)) }
+            }
+            if (shapes.faceMode && !store.value.shows(Feature.PUSH_PULL)) shapes.setPushPull(false)
+        }
+    }
+
+    /** The onboarding picker's Continue: sets the level and records that the picker was answered, so it never comes back. */
+    fun chooseFeatureLevel(level: FeatureLevel) {
+        store.settings.featureLevelAsked = true
+        store.update { it.copy(chrome = it.chrome.copy(featureLevelAsked = true)) }
+        setFeatureLevel(level)
     }
 
     fun setAutoSlice(on: Boolean) {

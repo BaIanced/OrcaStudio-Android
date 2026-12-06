@@ -6,6 +6,7 @@ import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
+import app.orcaandroid.ui.scad.scadTabs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,10 +51,49 @@ class FocusRoomTest {
     }
 
     @Test fun defaultToolIsShapesForADesignAndPushPullForAMesh() {
-        assertEquals(RoomTool.SHAPES, defaultRoomTool(RoomKind.DESIGN))
-        assertEquals(RoomTool.PUSH_PULL, defaultRoomTool(RoomKind.MESH))
-        assertEquals(RoomTool.SHAPES, defaultRoomTool(roomKind(design(shapes))))
-        assertEquals(RoomTool.PUSH_PULL, defaultRoomTool(roomKind(obj())))
+        val all = FeatureLevel.EVERYTHING
+        assertEquals(RoomTool.SHAPES, defaultRoomTool(RoomKind.DESIGN, all))
+        assertEquals(RoomTool.PUSH_PULL, defaultRoomTool(RoomKind.MESH, all))
+        assertEquals(RoomTool.SHAPES, defaultRoomTool(roomKind(design(shapes)), all))
+        assertEquals(RoomTool.PUSH_PULL, defaultRoomTool(roomKind(obj()), all))
+    }
+
+    @Test fun meshOpensOnShapesBelowEverything() {
+        assertEquals(RoomTool.SHAPES, defaultRoomTool(RoomKind.MESH, FeatureLevel.STANDARD))
+        assertEquals(RoomTool.SHAPES, defaultRoomTool(RoomKind.MESH, FeatureLevel.SIMPLE))
+        assertEquals(RoomTool.PUSH_PULL, defaultRoomTool(RoomKind.MESH, FeatureLevel.EVERYTHING))
+        FeatureLevel.entries.forEach { assertEquals(RoomTool.SHAPES, defaultRoomTool(RoomKind.DESIGN, it)) }
+        // The tool a visit opens on is always one the toolbar shows at that level (Simple has no room at all).
+        listOf(FeatureLevel.STANDARD, FeatureLevel.EVERYTHING).forEach { level ->
+            RoomKind.entries.forEach { assertTrue(defaultRoomTool(it, level) in roomTools(level)) }
+        }
+    }
+
+    @Test fun roomToolsPerLevel() {
+        assertEquals(emptyList<RoomTool>(), roomTools(FeatureLevel.SIMPLE))
+        assertEquals(listOf(RoomTool.SHAPES, RoomTool.SKETCH), roomTools(FeatureLevel.STANDARD))
+        assertEquals(listOf(RoomTool.SHAPES, RoomTool.PUSH_PULL, RoomTool.RESHAPE, RoomTool.MESH_EDIT, RoomTool.SKETCH),
+            roomTools(FeatureLevel.EVERYTHING))
+    }
+
+    @Test fun editShapeNeedsTheShapeBuilderLevel() {
+        val objects = listOf(obj(0, "a"), design(shapes).copy(index = 1, name = "d"))
+        fun state(level: FeatureLevel, sel: Int) = UiState(
+            workspace = SceneState(scene = Scene(objects = objects), selection = Selection(sel)),
+            chrome = ChromeState(focusRoom = true, featureLevel = level))
+        assertFalse(state(FeatureLevel.SIMPLE, 0).canEditShape)
+        assertFalse(state(FeatureLevel.SIMPLE, 1).canEditShape)
+        assertTrue(state(FeatureLevel.STANDARD, 0).canEditShape)
+        assertTrue(state(FeatureLevel.STANDARD, 1).canEditShape)
+        assertTrue(state(FeatureLevel.EVERYTHING, 0).canEditShape)
+    }
+
+    @Test fun scadTabsFollowTheLevelForShapeDesignsOnly() {
+        assertEquals(listOf("shapes"), scadTabs(builder = true, code = false, customizer = false))
+        assertEquals(listOf("shapes", "code", "custom"), scadTabs(builder = true, code = true, customizer = true))
+        // A code design keeps both tabs at every level: never an empty list (the panel reads tabs[0]).
+        assertEquals(listOf("code", "custom"), scadTabs(builder = false, code = false, customizer = false))
+        assertEquals(listOf("code", "custom"), scadTabs(builder = false, code = true, customizer = true))
     }
 
     @Test fun kindFollowsTheObjectWhenUndoChangesIt() {

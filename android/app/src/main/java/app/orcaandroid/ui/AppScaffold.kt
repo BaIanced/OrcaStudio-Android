@@ -187,6 +187,8 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
         }
     }
     if (askQuit) QuitDialog(onQuit = { askQuit = false; (context as? android.app.Activity)?.finish() }, onDismiss = { askQuit = false })
+    // First run (a new install, after the printer setup): how many tools to show. Migrated installs have it answered already.
+    if (state.chrome.phase == Phase.READY && !state.chrome.featureLevelAsked) app.orcaandroid.ui.settings.FeatureLevelDialog(state.chrome.featureLevel, vm::chooseFeatureLevel)
     // Tab bar / rail colours (design mode); the rail keeps its own default background unless changed.
     val colors = LocalAppColors.current
     val navBar = colors.color(Region.NAV, NAV_BAR)

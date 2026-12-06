@@ -1,4 +1,9 @@
-# Preplan: feature levels (less clutter, advanced tools optional) — written 2026-12-03, not started
+# Preplan: feature levels (less clutter, advanced tools optional) — written 2026-12-03, RUNNING
+
+**Status 2026-12-03:** questions answered (ANSWERS 52: 3 levels; Standard also gets Split, Assemble, layer height,
+Calibration; hidden = gone; new Standard / old Everything; slicer mode separate; one-switch toggle logged for later).
+W0 skipped. W1 done: `docs/design/FEATURE-LEVELS-INVENTORY.md` (94 rows, 25 gate points). W2 spec dispatched (opus):
+`docs/design/FEATURE-LEVELS.md`. Next: review W2, then W3 build.
 
 User ask (2026-12-03): "three levels of UI / features, OR if better a setting that makes sculpt / other UI clutter
 advanced features optional; maybe a big task, come up with a preplan first." This is the preplan: the next /next run

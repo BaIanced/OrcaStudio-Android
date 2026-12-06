@@ -53,9 +53,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-/** Orca Cloud account (More screen): sign in / out, and the plugins the account subscribed to. */
+/**
+ * Orca Cloud account (More screen): sign in / out, and the plugins the account subscribed to. [showPlugins] (the PYTHON_PLUGINS
+ * level) hides the plugin list and its button; the sign-in rows stay.
+ */
 @Composable
-internal fun OrcaCloudSection() {
+internal fun OrcaCloudSection(showPlugins: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<OrcaCloud.User?>(null) }
@@ -91,7 +94,7 @@ internal fun OrcaCloudSection() {
         if (user == null) {
             OutlinedButton(onClick = { showLogin = true }, enabled = !busy) { Text(stringResource(R.string.orca_cloud_sign_in)) }
         } else {
-            OutlinedButton(onClick = {
+            if (showPlugins) OutlinedButton(onClick = {
                 busy = true
                 message = null
                 scope.launch {
@@ -115,7 +118,7 @@ internal fun OrcaCloudSection() {
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     runtimeError?.let { Text("✗ $it", style = MaterialTheme.typography.bodySmall) }
     // Installed plugins and their pages (Pages capabilities).
-    installed.forEach { p ->
+    if (showPlugins) installed.forEach { p ->
         Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Text(p.name + if (p.version.isNotEmpty()) " ${p.version}" else "", style = MaterialTheme.typography.bodyMedium)
             if (p.error.isNotEmpty()) Text("✗ ${p.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -144,7 +147,7 @@ internal fun OrcaCloudSection() {
         },
         onLogin = ::signIn,
     )
-    plugins?.let { list ->
+    if (showPlugins) plugins?.let { list ->
         AlertDialog(
             onDismissRequest = { plugins = null },
             title = { Text(stringResource(R.string.orca_cloud_plugins)) },

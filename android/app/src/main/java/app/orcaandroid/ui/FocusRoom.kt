@@ -57,15 +57,22 @@ fun isCodeDesign(obj: SceneObject?): Boolean = ScadDesign.of(obj).let { it != nu
 /** Objects the room can open on: any object that is not a code design. */
 fun hasRoom(obj: SceneObject?): Boolean = obj != null && !isCodeDesign(obj)
 
-/** The tool a visit starts with: Shapes for a design, Push / pull for a mesh (user answer 13b). */
-fun defaultRoomTool(kind: RoomKind): RoomTool = if (kind == RoomKind.DESIGN) RoomTool.SHAPES else RoomTool.PUSH_PULL
+/**
+ * The tool a visit starts with: Shapes for a design, Push / pull for a mesh (user answer 13b). Below the level that shows
+ * Push / pull a mesh opens on Shapes, through the wrap (docs/design/FEATURE-LEVELS.md section 5).
+ */
+fun defaultRoomTool(kind: RoomKind, level: FeatureLevel): RoomTool =
+    if (kind == RoomKind.MESH && level >= RoomTool.PUSH_PULL.feature().level) RoomTool.PUSH_PULL else RoomTool.SHAPES
+
+/** The room tools [level] shows, in the toolbar's order: Shapes and Sketch at Standard, all five at Everything. */
+fun roomTools(level: FeatureLevel): List<RoomTool> = RoomTool.entries.filter { level >= it.feature().level }
 
 /** The room's name check: the scene no longer has the object the room was opened on. */
 fun roomGone(focus: FocusRoom?, objects: List<SceneObject>): Boolean =
     focus != null && focus.obj >= 0 && objects.getOrNull(focus.obj)?.name != focus.name
 
-/** The setting is on and one object that has a room is selected, outside a room: "Edit shape" is offered. */
-val UiState.canEditShape: Boolean get() = chrome.focusRoom && workspace.focus == null && workspace.multiSelection.isEmpty() &&
+/** The setting is on, the level shows the shape builder and one object that has a room is selected, outside a room: "Edit shape" is offered. */
+val UiState.canEditShape: Boolean get() = chrome.focusRoom && shows(Feature.SHAPE_BUILDER) && workspace.focus == null && workspace.multiSelection.isEmpty() &&
     hasRoom(workspace.selection?.let { workspace.scene.objects.getOrNull(it.obj) })
 
 /**

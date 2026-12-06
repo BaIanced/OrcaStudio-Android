@@ -4,6 +4,7 @@ import app.orcaandroid.R
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.SceneObject
 import app.orcaandroid.ui.ChromeState
+import app.orcaandroid.ui.FeatureLevel
 import app.orcaandroid.ui.SceneState
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.UiState
@@ -98,6 +99,21 @@ class ShortcutsTest {
     private fun obj(i: Int) = SceneObject(i, "part$i", 12, emptyMap(), emptyList(), emptyList(), emptyList(), false, "")
     private fun state(objects: List<SceneObject>, sel: Selection? = null) =
         UiState(workspace = SceneState(scene = Scene(objects = objects), selection = sel), chrome = ChromeState(focusRoom = true))
+
+    @Test fun theDockDropsLevelHiddenIdsButTheStoredListKeepsThem() {
+        fun at(level: FeatureLevel) = UiState(chrome = ChromeState(focusRoom = true, featureLevel = level))
+        val stored = listOf("object.cut", "plate.edit.reshape", "view.iso", "view.realistic", "plate.edit.push_pull", "object.rotate", "reshape.brush.draw")
+        assertEquals(stored.dropLast(1), Shortcuts.forState(at(FeatureLevel.EVERYTHING), stored, reshaping = false))
+        assertEquals(listOf("object.cut", "view.iso", "view.realistic", "object.rotate"), Shortcuts.forState(at(FeatureLevel.STANDARD), stored, reshaping = false))
+        assertEquals(listOf("view.iso", "object.rotate"), Shortcuts.forState(at(FeatureLevel.SIMPLE), stored, reshaping = false))
+        // The Reshape brushes go with Reshape; the view ids stay.
+        assertEquals(listOf("view.iso", "view.realistic", "reshape.brush.draw"), Shortcuts.forState(at(FeatureLevel.EVERYTHING), stored, reshaping = true))
+        assertEquals(listOf("view.iso", "view.realistic"), Shortcuts.forState(at(FeatureLevel.STANDARD), stored, reshaping = true))
+        // Filtering is for display only: the stored list is untouched and everything is back at Everything.
+        assertEquals(7, stored.size)
+        assertEquals(stored, Shortcuts.clean(stored))
+        assertEquals(Shortcuts.forContext(stored, false), Shortcuts.forState(at(FeatureLevel.EVERYTHING), stored, reshaping = false))
+    }
 
     @Test fun blockedShortcutsSayWhy() {
         assertEquals(R.string.shortcut_need_object, Shortcuts.blockedReason(state(listOf(obj(0))), "object.cut"))

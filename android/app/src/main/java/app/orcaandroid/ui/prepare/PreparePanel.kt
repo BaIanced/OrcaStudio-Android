@@ -91,6 +91,8 @@ import app.orcaandroid.core.Volume
 import app.orcaandroid.core.VolumeType
 import app.orcaandroid.net.HostType
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.EditorTarget
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.UiState
@@ -132,9 +134,7 @@ internal object ProblemFocus {
 fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(ProblemFocus.tick) { if (ProblemFocus.tick > 0) tab = 0 }
-    // Selecting an object in the view jumps to the object tab.
-    val selKey = state.workspace.selection?.obj
-    androidx.compose.runtime.LaunchedEffect(selKey) { if (selKey != null) tab = 1 }
+    // Selecting an object no longer jumps to the object tab (user 2026-12-03, ANSWERS 55: it pulled them off Print).
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_print_settings)) })
@@ -302,8 +302,8 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
     var newMix by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick = vm.presets::addFilament) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.add_filament)) }
-        if (state.device.filaments.count { !Mix.isMixed(it) } >= 2) OutlinedButton(onClick = { newMix = true }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.add_mix)) }
-        if (state.device.filaments.size > 1) TextButton(onClick = { flushDialog = true }) { Text(stringResource(R.string.flushing_volumes)) }
+        if (state.shows(Feature.FILAMENT_MIX) && state.device.filaments.count { !Mix.isMixed(it) } >= 2) OutlinedButton(onClick = { newMix = true }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.add_mix)) }
+        if (state.shows(Feature.MULTI_FILAMENT) && state.device.filaments.size > 1) TextButton(onClick = { flushDialog = true }) { Text(stringResource(R.string.flushing_volumes)) }
     }
     if (flushDialog) FlushDialog(state, vm) { flushDialog = false }
     if (newMix) MixDialog(state.device.filaments, state.device.filaments.size, state.device.value(PresetType.PRINT, "enable_mixed_color_sublayer") == "1",
@@ -312,7 +312,9 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
     if (state.device.connection?.type == HostType.BAMBU || state.device.connection?.type == HostType.BAMBU_SIGNED) {
         OutlinedButton(onClick = vm.presets::syncFilamentsFromPrinter) { Icon(Icons.Default.Sync, null); Text(stringResource(R.string.sync_filaments)) }
     }
-    if (state.device.filaments.size > 1) WipeTowerRow(state, vm)
+    // A prime tower position already set on the plate is project data: it stays at every level.
+    val towerSet = state.workspace.scene.plates.getOrNull(state.workspace.activePlate)?.wipeTower != null
+    if (state.device.filaments.size > 1 && (towerSet || state.shows(Feature.MULTI_FILAMENT))) WipeTowerRow(state, vm)
 }
 
 /** "Bambu PLA Basic @BBL A1M" -> "PLA Basic": the brand word and the printer suffix are noise on a narrow tile. */
@@ -474,7 +476,8 @@ private fun QuickSettings(state: UiState, vm: AppViewModel) {
     }
     SwitchRow(vm.translator.tr("Enable support"), state.device.value(t, "enable_support") == "1") { vm.presets.setOption(t, "enable_support", if (it) "1" else "0") }
     // What the threshold angle means: the faces it would support go red in the view, live while the slider moves.
-    if (state.device.value(t, "enable_support") == "1" || state.workspace.overhangView) num("support_threshold_angle")?.let { saved ->
+    // The chip stays while the overhang view is on, so a level drop cannot strand it.
+    if ((state.shows(Feature.OVERHANG_VIEW) && state.device.value(t, "enable_support") == "1") || state.workspace.overhangView) num("support_threshold_angle")?.let { saved ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(state.workspace.overhangView, { vm.scene.setOverhangView(!state.workspace.overhangView) }, label = { Text(stringResource(R.string.show_overhangs)) })
             if (state.workspace.overhangView) {
@@ -617,7 +620,7 @@ private fun ObjectDetails(state: UiState, vm: AppViewModel, objIndex: Int) {
                 state.device.filaments.mapIndexed { i, f -> PickerItem((i + 1).toString(), "${i + 1}: ${f.preset}", color = f.color.orEmpty()) },
                 { vm.scene.setObjectSetting(objIndex, -1, "extruder", it) })
         }
-        FilledTonalButton(onClick = { vm.presets.openEditor(EditorTarget.Object(objIndex)) }, modifier = Modifier.fillMaxWidth()) {
+        if (state.shows(Feature.OBJECT_SETTINGS)) FilledTonalButton(onClick = { vm.presets.openEditor(EditorTarget.Object(objIndex)) }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Tune, null); Text(" " + stringResource(R.string.object_settings, o.settings.overrides.size))
         }
 
@@ -638,8 +641,12 @@ private fun ObjectDetails(state: UiState, vm: AppViewModel, objIndex: Int) {
             }
         }
 
-        HorizontalDivider()
-        LayerRanges(vm, objIndex, o.layerRanges, inst.size.z)
+        // Height ranges are project data: the block stays while the object has any, and its "+" needs LAYER_HEIGHT.
+        val addRange = state.shows(Feature.LAYER_HEIGHT)
+        if (addRange || o.layerRanges.isNotEmpty()) {
+            HorizontalDivider()
+            LayerRanges(vm, objIndex, o.layerRanges, inst.size.z, addRange)
+        }
     }
 }
 
@@ -669,10 +676,10 @@ private fun volumeLabel(t: VolumeType) = stringResource(
 
 /** Height ranges with their own settings (desktop: "Height range modifier"). */
 @Composable
-private fun LayerRanges(vm: AppViewModel, obj: Int, ranges: List<LayerRange>, height: Float) {
+private fun LayerRanges(vm: AppViewModel, obj: Int, ranges: List<LayerRange>, height: Float, canAdd: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.height_ranges), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        Tip(stringResource(R.string.add)) { IconButton(onClick = {
+        if (canAdd) Tip(stringResource(R.string.add)) { IconButton(onClick = {
             val from = ranges.maxOfOrNull { it.to } ?: 0f
             vm.scene.setLayerRanges(obj, ranges + LayerRange(from, (from + 2f).coerceAtMost(height.coerceAtLeast(from + 0.2f)), emptyMap()))
         }) { Icon(Icons.Default.Add, stringResource(R.string.add)) } }

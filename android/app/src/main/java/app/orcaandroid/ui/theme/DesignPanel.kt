@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.edgeMenuOn
 import kotlin.math.roundToInt
 import app.orcaandroid.ui.prepare.Tip
 
@@ -146,7 +147,7 @@ fun ThemeDesignPanel(state: UiState, vm: AppViewModel, floating: Boolean, onFloa
             } else {
                 app.orcaandroid.ui.settings.LayoutPrefs(state, vm)
                 // The edge handle's look next to the other layout values (user 2026-11-15: "in settings or the design tab").
-                if (state.chrome.edgeMenu) app.orcaandroid.ui.settings.EdgeHandlePrefs(state, vm)
+                if (state.edgeMenuOn) app.orcaandroid.ui.settings.EdgeHandlePrefs(state, vm)
             }
         }
     }

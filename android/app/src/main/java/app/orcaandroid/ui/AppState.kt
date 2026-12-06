@@ -341,6 +341,10 @@ data class ChromeState(
     val doubleBackToQuit: Boolean = false,
     /** Experimental setting "One place to edit shapes" (the focus room, docs/design/FOCUS-ROOM.md). */
     val focusRoom: Boolean = true,
+    /** How many tools the UI shows (docs/design/FEATURE-LEVELS.md). The defaults keep tests and the old UI on Everything. */
+    val featureLevel: FeatureLevel = FeatureLevel.EVERYTHING,
+    /** The one-time level picker was answered; false only on a new install until it is. */
+    val featureLevelAsked: Boolean = true,
     /** Experimental setting "Edge menu" (docs/design/EDGE-MENU.md): no tool column, an edge panel instead; and its side. */
     val edgeMenu: Boolean = false,
     val edgeMenuLeft: Boolean = false,

@@ -61,7 +61,10 @@ import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.ThemeMode
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.EditorTarget
+import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.edgeMenuOn
+import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.components.SectionTitle
 import app.orcaandroid.ui.prepare.CalibrationDialog
 import app.orcaandroid.ui.prepare.SwitchRow
@@ -90,9 +93,16 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 }
             }
 
-            SectionTitle(stringResource(R.string.calibration))
-            Entry(stringResource(R.string.calibration_tests), stringResource(R.string.calibration_tests_text)) { dialog = "calib" }
-            Entry(stringResource(R.string.print_doctor), stringResource(R.string.print_doctor_entry_text)) { dialog = "doctor" }
+            // Always open (feature levels): how many tools the menus show; the first-run dialog has the same picker.
+            SectionTitle(stringResource(R.string.feature_level_title))
+            FeatureLevelPicker(state.chrome.featureLevel, vm::setFeatureLevel)
+            Text(stringResource(R.string.feature_level_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (state.shows(Feature.CALIBRATION)) {
+                SectionTitle(stringResource(R.string.calibration))
+                Entry(stringResource(R.string.calibration_tests), stringResource(R.string.calibration_tests_text)) { dialog = "calib" }
+                Entry(stringResource(R.string.print_doctor), stringResource(R.string.print_doctor_entry_text)) { dialog = "doctor" }
+            }
 
             // Collapsed like the sections below it: open, its ~15 entries pushed AI tools ... Experimental off the screen.
             Section(stringResource(R.string.printers_and_presets), summary = stringResource(R.string.n_printers_selected, state.device.selectedPrinters.size)) {
@@ -125,10 +135,13 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 ProfileUpdatesCard(state, vm)
             }
 
-            Section(stringResource(R.string.ai_tools), summary = stringResource(if (state.chrome.aiTools) R.string.on else R.string.off)) { AiToolsSection(state, vm) }
+            // Also at any level while the server is on: its off switch must stay reachable.
+            if (state.shows(Feature.AI_TOOLS) || state.chrome.aiTools) {
+                Section(stringResource(R.string.ai_tools), summary = stringResource(if (state.chrome.aiTools) R.string.on else R.string.off)) { AiToolsSection(state, vm) }
+            }
 
             Section(stringResource(R.string.orca_cloud)) {
-                OrcaCloudSection()
+                OrcaCloudSection(showPlugins = state.shows(Feature.PYTHON_PLUGINS))
                 Entry(stringResource(R.string.sync_orca_cloud_presets), stringResource(R.string.sync_orca_cloud_presets_text)) { vm.presets.syncOrcaCloudPresets() }
                 Entry(stringResource(R.string.upload_orca_cloud_presets), stringResource(R.string.upload_orca_cloud_presets_text)) { vm.presets.uploadOrcaCloudPresets() }
             }
@@ -145,7 +158,7 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             }
 
             // Feel knobs (user 2026-10-27), also over MCP: tuning_get / tuning_set.
-            Section(stringResource(R.string.tuning), summary = stringResource(R.string.tuning_summary)) { TuningSection() }
+            if (state.shows(Feature.TUNING)) Section(stringResource(R.string.tuning), summary = stringResource(R.string.tuning_summary)) { TuningSection() }
 
             Section(stringResource(R.string.appearance)) {
                 LayoutPrefs(state, vm)
@@ -177,7 +190,7 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                             label = { Text(stringResource(label)) })
                     }
                 }
-                Entry(stringResource(R.string.design_mode), stringResource(R.string.design_mode_text)) { vm.setDesignMode(true) }
+                if (state.shows(Feature.DESIGN_MODE)) Entry(stringResource(R.string.design_mode), stringResource(R.string.design_mode_text)) { vm.setDesignMode(true) }
                 val custom = state.chrome.themeSpec.customCount(true) + state.chrome.themeSpec.customCount(false)
                 if (custom > 0) Entry(stringResource(R.string.reset_colors), pluralStringResource(R.plurals.n_custom_colors, custom, custom)) { dialog = "reset_colors" }
             }
@@ -219,12 +232,12 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             }
 
             // Collapsed: unfinished features that are off by default.
-            Section(stringResource(R.string.experimental)) {
+            if (state.shows(Feature.EXPERIMENTAL)) Section(stringResource(R.string.experimental)) {
                 SwitchRow(stringResource(R.string.focus_room_title), state.chrome.focusRoom, onChange = vm::setFocusRoom)
                 Text(stringResource(R.string.focus_room_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SwitchRow(stringResource(R.string.edge_menu_title), state.chrome.edgeMenu, onChange = vm::setEdgeMenu)
                 Text(stringResource(R.string.edge_menu_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.chrome.edgeMenu) {
+                if (state.edgeMenuOn) {
                     SwitchRow(stringResource(R.string.edge_menu_left), state.chrome.edgeMenuLeft, onChange = vm::setEdgeMenuLeft)
                     EdgeHandlePrefs(state, vm)
                 }
