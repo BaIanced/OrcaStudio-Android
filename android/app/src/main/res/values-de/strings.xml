@@ -200,6 +200,12 @@
         <item quantity="one">%d Objekt außerhalb der Platten</item>
         <item quantity="other">%d Objekte außerhalb der Platten</item>
     </plurals>
+    <plurals name="objects_chip">
+        <item quantity="one">%d Objekt ▾</item>
+        <item quantity="other">%d Objekte ▾</item>
+    </plurals>
+    <string name="details">Details…</string>
+    <string name="more_tools_hint">Mehr Werkzeuge: Mehr &gt; Angezeigte Werkzeuge</string>
     <string name="ok">OK</string>
     <string name="only_changed">Nur geänderte</string>
     <string name="open_project">Öffnen…</string>
@@ -333,7 +339,6 @@
     <string name="step">Schritt</string>
     <string name="tab_device">Gerät</string>
     <string name="tab_more">Mehr</string>
-    <string name="tab_objects">Objekte</string>
     <string name="tab_prepare">Vorbereiten</string>
     <string name="tab_preview">Vorschau</string>
     <string name="tab_print_settings">Druck</string>

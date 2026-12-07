@@ -168,6 +168,8 @@ data class SceneState(
     val freezeAsk: FreezeAsk? = null,
     /** Where the 3D view's context menu is open (view pixels), or null. */
     val contextMenu: Pair<Float, Float>? = null,
+    /** The Prepare panel shows the selection's details page (Details in the context menu) in place of the print settings. */
+    val detailsOpen: Boolean = false,
     /**
      * The copy whose box corners resize it (Resize in the context menu, Ctrl+T or S); off again once the
      * selection changes, so a drag can't resize by accident (user, 2026-10-19).

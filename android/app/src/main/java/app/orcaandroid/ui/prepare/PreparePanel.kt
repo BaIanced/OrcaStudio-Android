@@ -1,8 +1,6 @@
 package app.orcaandroid.ui.prepare
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +20,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -46,11 +45,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,7 +73,6 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -132,17 +128,29 @@ internal object ProblemFocus {
 /** Side panel (tablet) / bottom sheet (phone) of the Prepare screen. */
 @Composable
 fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(ProblemFocus.tick) { if (ProblemFocus.tick > 0) tab = 0 }
-    // Selecting an object no longer jumps to the object tab (user 2026-12-03, ANSWERS 55: it pulled them off Print).
+    // The print settings, or the details page of the selection (Details... in the 3D view's menu) in their place.
+    // The object list lives in the plate chip's popup (PrepareOverlay.kt).
+    val ws = state.workspace
+    val multi = ws.multiSelection.isNotEmpty()
+    val obj = if (multi) null else ws.selection?.let { ws.scene.objects.getOrNull(it.obj) }
+    val page = ws.detailsOpen && (multi || obj != null)
+    // The page closes by itself once the selection is gone; a problem badge tap goes back to the print settings it points at.
+    androidx.compose.runtime.LaunchedEffect(ws.detailsOpen, page) { if (ws.detailsOpen && !page) vm.scene.closeDetails() }
+    val seenTick = remember { ProblemFocus.tick }
+    androidx.compose.runtime.LaunchedEffect(ProblemFocus.tick) { if (ProblemFocus.tick != seenTick) vm.scene.closeDetails() }
+    androidx.activity.compose.BackHandler(enabled = page) { vm.scene.closeDetails() }
+    val title = if (multi) stringResource(R.string.n_selected, ws.selectedItems.size) else obj?.name.orEmpty()
+    val paneName = if (page) title else stringResource(R.string.tab_print_settings)
     Column(Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_print_settings)) })
-            Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.tab_objects) + if (state.workspace.scene.objects.isNotEmpty()) " (${state.workspace.scene.objects.size})" else "") })
+        if (page) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tip(stringResource(R.string.back)) { IconButton(onClick = vm.scene::closeDetails) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } }
+            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
-        val paneName = stringResource(if (tab == 0) R.string.tab_print_settings else R.string.tab_objects)
-        Column(Modifier.fillMaxSize().semantics { paneTitle = paneName }.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (tab == 0) PresetsTab(state, vm) else ObjectsTab(state, vm)
+        // Keyed: the settings and the page don't share a scroll position.
+        androidx.compose.runtime.key(page) {
+            Column(Modifier.fillMaxSize().semantics { paneTitle = paneName }.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!page) PresetsTab(state, vm) else if (multi) MultiSelectionCard(state, vm) else ObjectDetails(state, vm, ws.selection!!.obj)
+            }
         }
     }
 }
@@ -522,48 +530,7 @@ private fun WipeTowerRow(state: UiState, vm: AppViewModel) {
     }
 }
 
-// --- Objects -------------------------------------------------------------------------------------
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ObjectsTab(state: UiState, vm: AppViewModel) {
-    val scene = state.workspace.scene
-    if (scene.isEmpty) {
-        Text(stringResource(R.string.no_objects_hint), style = MaterialTheme.typography.bodyMedium)
-        return
-    }
-    if (scene.outsideCount > 0) Text(pluralStringResource(R.plurals.objects_outside, scene.outsideCount, scene.outsideCount), color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall)
-    if (state.workspace.multiSelection.isNotEmpty()) MultiSelectionCard(state, vm)
-    scene.objects.forEach { o ->
-        val selected = state.workspace.selectedItems.any { it.obj == o.index }
-        Card(
-            // Long press, or a tap in select mode, adds the object to the selection or removes it.
-            Modifier.fillMaxWidth().combinedClickable(
-                onClick = {
-                    if (state.workspace.selectMode) vm.scene.toggleObject(o.index)
-                    else vm.scene.select(if (selected && state.workspace.selection?.volume == -1) null else Selection(o.index))
-                },
-                onLongClick = { vm.scene.setSelectMode(true); vm.scene.toggleObject(o.index) },
-            ),
-            shape = RoundedCornerShape(12.dp),
-            colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(o.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                        val plates = o.instances.map { it.plate }.distinct().joinToString { if (it < 0) "–" else "${it + 1}" }
-                        Text(stringResource(R.string.object_info, o.instances.size, plates, o.triangles), style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (o.settings.overrides.isNotEmpty()) Icon(Icons.Default.Tune, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
-                }
-                // In select mode the rows stay compact, so taps keep hitting the row they aim at.
-                if (state.workspace.selection?.obj == o.index && !state.workspace.selectMode) ObjectDetails(state, vm, o.index)
-            }
-        }
-    }
-}
+// --- Object details (the panel's page for the selection) ------------------------------------------
 
 /** Actions on all selected objects: their filament, duplicate, delete. */
 @Composable

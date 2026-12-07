@@ -299,6 +299,12 @@ private fun Workspace(state: UiState, vm: AppViewModel, wide: Boolean) {
         if (PanelSize.height < 360f) PanelSize.height = 360f
         if (state.chrome.panelTucked) vm.setPanelTucked(false)
     }
+    // Details... in the 3D view's menu puts the object's page in the panel: same as above, slide it up or bring it back.
+    LaunchedEffect(state.workspace.detailsOpen) {
+        if (!state.workspace.detailsOpen) return@LaunchedEffect
+        if (PanelSize.height < 360f) PanelSize.height = 360f
+        if (state.chrome.panelTucked) vm.setPanelTucked(false)
+    }
     val room = state.room
     val viewport: @Composable (Modifier) -> Unit = { m ->
         Box(m.then(app.orcaandroid.ui.components.roomFrame(room))) {

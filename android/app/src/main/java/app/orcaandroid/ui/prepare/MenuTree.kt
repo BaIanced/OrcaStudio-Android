@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Interests
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.OpenInFull
@@ -219,6 +220,7 @@ private val ADD = MenuNode(
 private val OBJECT = MenuNode(
     "object", R.string.menu_object, { Icons.Default.Interests }, visible = { it.plateCtx && it.oneSelected },
     children = listOf(
+        MenuNode("object.details", R.string.details, { Icons.Default.Info }, action = call("scene.details") { it.vm.scene.openDetails() }),
         MenuNode("object.edit_shape", R.string.edit_shape, { Icons.Default.Architecture }, visible = { it.canEditShape },
             action = call("room.open") { e -> e.sel()?.let { e.vm.openRoom(it.obj) } }),
         MenuNode("object.lay_on_face", R.string.lay_on_face, { Icons.Default.VerticalAlignBottom },
@@ -243,6 +245,7 @@ private val OBJECT = MenuNode(
 private val SELECTION = MenuNode(
     "selection", R.string.menu_selection, { Icons.Default.SelectAll }, visible = { it.plateCtx && it.manySelected },
     children = listOf(
+        MenuNode("selection.details", R.string.details, { Icons.Default.Info }, action = call("scene.details") { it.vm.scene.openDetails() }),
         MenuNode("selection.duplicate", R.string.duplicate, { Icons.Default.ContentCopy }, action = call("scene.duplicate") { it.vm.scene.duplicate(1) }),
         MenuNode("selection.delete", R.string.delete, { Icons.Default.Delete }, action = call("scene.delete") { it.vm.scene.deleteSelected() }),
         MenuNode("selection.center", R.string.center_on_plate, { Icons.Default.CenterFocusStrong }, action = call("scene.center") { it.vm.scene.centerSelected() }),

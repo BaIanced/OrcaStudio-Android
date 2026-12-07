@@ -148,7 +148,7 @@ class MenuTreeTest {
 
         val many = state(listOf(obj(0), obj(1)), multi = listOf(Selection(0), Selection(1)))
         val multiTop = holdMenuTop(many)
-        assertEquals(listOf("selection.duplicate", "selection.delete", "selection.center", "selection.align", "selection.assemble"),
+        assertEquals(listOf("selection.details", "selection.duplicate", "selection.delete", "selection.center", "selection.align", "selection.assemble"),
             multiTop.rows.take(multiTop.group).map { it.id })
         assertTrue(findMenuNode("selection.align")!!.iconRow)
         assertEquals(reachable(many), reachableFrom(many))
