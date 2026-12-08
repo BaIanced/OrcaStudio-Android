@@ -29,6 +29,16 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
   no OpenSCAD, prerelease android-v0.1.2-r580 = ships WITHOUT OpenSCAD) -> OpenSCAD run 47626088422 green -> r581 (run 47626812611,
   libopenscad.so in the APK, unzip-checked; prerelease android-v0.1.2-r581) installed + launched on the phone. Maybe delete the r580
   prerelease (user's call).
+- **RUN 2026-12-08 (dynamic workflow, user asked; coordinator rules `PLAN-BLITZ.md`/`PLAN-BLITZ-2.md`):** debug of c7d8815 built + on WSA.
+  PC port 8765 is now the user's own server (schedule-helper `serve.py`; never kill it): tools move to `${MCP_PORT:-8775}`.
+  DEV-B2 DONE (device-checked, WSA VD, debug c7d8815): a-k PASS (chip count project-wide, popup select/toggle, long-press menu at the row,
+  Details + header back + system Back, multi Details, no Objects tab, More hint, chip vs File no overlap at 411 dp with 4 plates, no app
+  crash); NOT tested: MenuTree object.details route (no Object menu on phone layout), switcher on grip, >4 plates. Tools commit 2c75816
+  (MCP_PORT) + script fixes; b2-ab-shots.sh still fails 05 clean start (import_stl) and 08-11/13 (More below tool-column scroll).
+  One unexplained: chip tap after an off-plate move opened the design editor once (not reproduced). NITS DONE = d5f1206 (cherry-pick of
+  ee8e545; popup row 2nd line = size W x D x H + red "off the plate"; count once; de strings; compile + res EXIT 0, agent JVM 481/0).
+  Queue: DEV-B2 pass -> r582 dispatch ->
+  phone install. Later candidates: edge panel short list (ANSWERS 49, needs a spec of what "short list" means).
 - **IN PROGRESS 2026-12-07: B2 CODED (Sonnet subagent), committed on the branch, source-checked only: compileReleaseKotlin + mergeReleaseResources EXIT 0, JVM 481/481. NOT device-checked.** State: `SceneState.detailsOpen` + `SceneController.openDetails/closeDetails`; chip `ObjectsChip` (PrepareOverlay.kt, TopBar start slot, every switcher mode); long-press menu pos = chip window pos - CanvasBounds + row/chip screen delta; Details also in MenuTree (object.details, selection.details); AppScaffold raises the sheet on detailsOpen; Objects tab + `tab_objects` gone; `more_tools_hint` last line of MoreScreen; tools script `b2-ab-shots.sh` step 05 now taps the chip. **NEXT: WSA VD check (debug build: chip count, popup tap/select mode, long-press menu lands at the row, Details page + back arrow + system Back, sheet comes up, More hint), watch the chip vs File width on a narrow phone with the switcher on the grip; then dispatch r582 and install it on the phone.** Known nits: MultiSelectionCard repeats 'n selected' under the header; popup rows show the name only.
 - **NEXT: object list round (ANSWERS 58 (3)): build B2 (plate count chip + popup: tap selects, long-press = SceneController.openMenuAt)
   + 'Details...' opening the selected-object editor (PreparePanel.kt:592-650); one variant, no style setting, no left drawer; plus
