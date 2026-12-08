@@ -549,7 +549,18 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
                             },
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    Text(o.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                    Column {
+                        Text(o.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                        // Second line from the scene already in the state: the first copy's size, and a marker when a copy is off the plates.
+                        val size = o.instances.firstOrNull()?.size
+                        val off = o.instances.any { it.plate < 0 }
+                        if (size != null || off) {
+                            val dims = size?.let { stringResource(R.string.object_size_mm, Math.round(it.x), Math.round(it.y), Math.round(it.z)) }
+                            val note = listOfNotNull(dims, if (off) stringResource(R.string.object_off_plate) else null).joinToString(" · ")
+                            Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                                color = if (off) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

@@ -337,6 +337,8 @@
     <string name="nozzle_mismatch">The printer reports a %1$s mm nozzle; this preset is for another size.</string>
     <string name="use_printer">Use %1$s</string>
     <string name="n_selected">%d selected</string>
+    <string name="object_size_mm">%1$d × %2$d × %3$d mm</string>
+    <string name="object_off_plate">off the plate</string>
     <string name="select_all">Select all</string>
     <string name="select_mode_hint">Tap objects to select them</string>
     <string name="select_multiple">Select multiple</string>

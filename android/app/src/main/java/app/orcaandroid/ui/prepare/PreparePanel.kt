@@ -538,7 +538,7 @@ private fun MultiSelectionCard(state: UiState, vm: AppViewModel) {
     val objs = state.workspace.selectedItems.map { it.obj }.distinct().mapNotNull { state.workspace.scene.objects.getOrNull(it) }
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.n_selected, state.workspace.selectedItems.size), style = MaterialTheme.typography.bodyLarge)
+            // The count is in the Details page header.
             if (state.device.filaments.size > 1) {
                 // Shown when all selected objects share it; picking sets it on all of them.
                 val ext = objs.map { it.settings["extruder"] ?: "1" }.distinct().singleOrNull() ?: ""
