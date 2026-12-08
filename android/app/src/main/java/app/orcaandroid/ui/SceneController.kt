@@ -570,6 +570,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Opens the menu at (x, y) without picking (Reshape: the selection is the part being shaped). */
     fun openMenuAt(x: Float, y: Float) = store.update { it.copy(workspace = it.workspace.copy(contextMenu = x to y)) }
 
+    /** The Prepare panel's details page for the selection (Details... in the context menu); it closes itself when nothing is selected. */
+    fun openDetails() = store.update { it.copy(workspace = it.workspace.copy(detailsOpen = true)) }
+    fun closeDetails() = store.update { if (it.workspace.detailsOpen) it.copy(workspace = it.workspace.copy(detailsOpen = false)) else it }
+
     fun setMeasureSnap(on: Boolean) = store.update { it.copy(workspace = it.workspace.copy(measureSnap = on)) }
     fun setMeasureAxes(on: Boolean) = store.update { it.copy(workspace = it.workspace.copy(measureAxes = on)) }
     fun setMeasureSteps(on: Boolean) = store.update { it.copy(workspace = it.workspace.copy(measureSteps = on)) }

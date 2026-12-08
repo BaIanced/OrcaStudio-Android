@@ -337,6 +337,8 @@
     <string name="nozzle_mismatch">The printer reports a %1$s mm nozzle; this preset is for another size.</string>
     <string name="use_printer">Use %1$s</string>
     <string name="n_selected">%d selected</string>
+    <string name="object_size_mm">%1$d × %2$d × %3$d mm</string>
+    <string name="object_off_plate">off the plate</string>
     <string name="select_all">Select all</string>
     <string name="select_mode_hint">Tap objects to select them</string>
     <string name="select_multiple">Select multiple</string>
@@ -447,6 +449,12 @@
         <item quantity="one">%d object outside the plates</item>
         <item quantity="other">%d objects outside the plates</item>
     </plurals>
+    <plurals name="objects_chip">
+        <item quantity="one">%d object ▾</item>
+        <item quantity="other">%d objects ▾</item>
+    </plurals>
+    <string name="details">Details…</string>
+    <string name="more_tools_hint">More tools: More &gt; Tools to show</string>
     <string name="ok">OK</string>
     <string name="setting_key_fmt">Setting: %1$s</string>
     <string name="only_changed">Changed only</string>
@@ -703,7 +711,6 @@
     <string name="step">Step</string>
     <string name="tab_device">Device</string>
     <string name="tab_more">More</string>
-    <string name="tab_objects">Objects</string>
     <string name="tab_prepare">Prepare</string>
     <string name="tab_preview">Preview</string>
     <string name="tab_print_settings">Print</string>

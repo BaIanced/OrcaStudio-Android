@@ -127,6 +127,8 @@
     <string name="nozzle_mismatch">Der Drucker meldet eine %1$s-mm-Düse; dieses Profil ist für eine andere Größe.</string>
     <string name="use_printer">%1$s verwenden</string>
     <string name="n_selected">%d ausgewählt</string>
+    <string name="object_size_mm">%1$d × %2$d × %3$d mm</string>
+    <string name="object_off_plate">außerhalb der Platte</string>
     <string name="select_all">Alle auswählen</string>
     <string name="select_mode_hint">Tippe auf Objekte, um sie auszuwählen</string>
     <string name="select_multiple">Mehrere auswählen</string>
@@ -200,6 +202,12 @@
         <item quantity="one">%d Objekt außerhalb der Platten</item>
         <item quantity="other">%d Objekte außerhalb der Platten</item>
     </plurals>
+    <plurals name="objects_chip">
+        <item quantity="one">%d Objekt ▾</item>
+        <item quantity="other">%d Objekte ▾</item>
+    </plurals>
+    <string name="details">Details…</string>
+    <string name="more_tools_hint">Mehr Werkzeuge: Mehr &gt; Angezeigte Werkzeuge</string>
     <string name="ok">OK</string>
     <string name="only_changed">Nur geänderte</string>
     <string name="open_project">Öffnen…</string>
@@ -333,7 +341,6 @@
     <string name="step">Schritt</string>
     <string name="tab_device">Gerät</string>
     <string name="tab_more">Mehr</string>
-    <string name="tab_objects">Objekte</string>
     <string name="tab_prepare">Vorbereiten</string>
     <string name="tab_preview">Vorschau</string>
     <string name="tab_print_settings">Druck</string>

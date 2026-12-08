@@ -2,6 +2,9 @@ package app.orcaandroid.ui.prepare
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +97,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.style.TextOverflow
+import app.orcaandroid.ui.Selection
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -385,6 +396,9 @@ private fun ViewContextMenu(state: UiState, vm: AppViewModel, view: PlateView?) 
                 // Focus room (setting on): "Edit shape" first; the old builder row below goes, except for code designs (no room).
                 if (state.canEditShape && sel != null) EditShapeItem(vm, sel.obj, close)
                 if (state.workspace.selectedItems.isNotEmpty()) {
+                    // One object, or several (the page then has their shared actions): the Prepare panel's details page.
+                    DropdownMenuItem(text = { Text(stringResource(R.string.details)) }, leadingIcon = { Icon(Icons.Default.Info, null) },
+                        onClick = { close(); vm.scene.openDetails() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
                         onClick = { close(); vm.scene.duplicate(1) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, leadingIcon = { Icon(Icons.Default.Delete, null) },
@@ -465,20 +479,91 @@ private fun TopBar(state: UiState, vm: AppViewModel, view: PlateView?, viewButto
     val views: @Composable () -> Unit = { Surface(shape = RoundedCornerShape(20.dp), color = bar) { Row { ViewButtons(state, vm, view, rail = false, undoRedo = state.room == null, showView = !state.edgeMenuOn) } } }
     // In fullscreen portrait the bar can sit beside the camera hole (CutoutRow). With the switcher on the grip the
     // view buttons take the free start, left of the hole, and File stays right of it (together they didn't fit past it).
+    // The object list chip ("N objects") sits after the switcher in every mode, also when the switcher is hidden or on the grip.
     CutoutRow(minStart = 96.dp, start = {
-        if (onHandle) { if (viewButtons) views() }
-        else if (state.chrome.showPlates) PlateScale(state.chrome.plateScale) {
-            when (state.chrome.plates) {
-                PlateSwitcher.TABS -> Surface(shape = RoundedCornerShape(20.dp), color = bar) { PlateTabs(state, vm, view, Modifier.padding(start = 4.dp)) }
-                PlateSwitcher.FILMSTRIP -> if (ViewDefaults.PLATE_LABEL) Surface(shape = RoundedCornerShape(20.dp), color = bar) { PlateLabel(state, vm) }
-                PlateSwitcher.CHIPS -> PlateChips(state, vm, view)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.weight(1f, fill = false)) {
+                if (onHandle) { if (viewButtons) views() }
+                else if (state.chrome.showPlates) PlateScale(state.chrome.plateScale) {
+                    when (state.chrome.plates) {
+                        PlateSwitcher.TABS -> Surface(shape = RoundedCornerShape(20.dp), color = bar) { PlateTabs(state, vm, view, Modifier.padding(start = 4.dp)) }
+                        PlateSwitcher.FILMSTRIP -> if (ViewDefaults.PLATE_LABEL) Surface(shape = RoundedCornerShape(20.dp), color = bar) { PlateLabel(state, vm) }
+                        PlateSwitcher.CHIPS -> PlateChips(state, vm, view)
+                    }
+                }
             }
+            ObjectsChip(state, vm, bar)
         }
     }) {
         UpdatesChip(state, vm)
         if (viewButtons && !onHandle) views()
         // No File menu while an object is being edited (room, Reshape, mesh edit): user 2026-11-16.
         if (state.workspace.focus == null && state.workspace.tool !is Tool.Sculpt && state.workspace.tool !is Tool.MeshEdit) FileButton(state, vm)
+    }
+}
+
+/**
+ * "N objects" chip in the top bar: its popup is the object list (it used to be the panel's Objects tab). Tap a row selects the
+ * object (select mode: adds or removes it, the popup stays open); long press selects it and opens the 3D view's context menu at the row.
+ * Project data, so it shows at every feature level; hidden on an empty plate set.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.ui.graphics.Color) {
+    val scene = state.workspace.scene
+    if (scene.isEmpty) return
+    var open by remember { mutableStateOf(false) }
+    var chip by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Box(Modifier.onGloballyPositioned { chip = it }) {
+        AssistChip(onClick = { open = true }, label = { Text(pluralStringResource(R.plurals.objects_chip, scene.objects.size, scene.objects.size), maxLines = 1) },
+            colors = AssistChipDefaults.assistChipColors(containerColor = bar))
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (scene.outsideCount > 0) Text(pluralStringResource(R.plurals.objects_outside, scene.outsideCount, scene.outsideCount),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            scene.objects.forEach { o ->
+                val selected = state.workspace.selectedItems.any { it.obj == o.index }
+                var row by remember(o.index) { mutableStateOf<LayoutCoordinates?>(null) }
+                Box(
+                    Modifier.fillMaxWidth().widthIn(min = 160.dp).background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                        .onGloballyPositioned { row = it }
+                        .combinedClickable(
+                            onClick = {
+                                if (state.workspace.selectMode) vm.scene.toggleObject(o.index)
+                                else {
+                                    vm.scene.select(if (selected && state.workspace.selection?.volume == -1) null else Selection(o.index))
+                                    open = false
+                                }
+                            },
+                            onLongClick = {
+                                val r = row
+                                val c = chip
+                                vm.scene.select(Selection(o.index))
+                                open = false
+                                if (r != null && c != null && r.isAttached && c.isAttached) {
+                                    // The menu's position is in the 3D view's pixels. The row is in the popup's window and the chip in
+                                    // the main one: their on-screen difference, from the chip's place in the view (the overlay fills it).
+                                    val view = CanvasBounds.rect?.topLeft ?: Offset.Zero
+                                    val at = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen()) + Offset(r.size.width / 2f, r.size.height / 2f)
+                                    vm.scene.openMenuAt(at.x, at.y)
+                                }
+                            },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Column {
+                        Text(o.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                        // Second line from the scene already in the state: the first copy's size, and a marker when a copy is off the plates.
+                        val size = o.instances.firstOrNull()?.size
+                        val off = o.instances.any { it.plate < 0 }
+                        if (size != null || off) {
+                            val dims = size?.let { stringResource(R.string.object_size_mm, Math.round(it.x), Math.round(it.y), Math.round(it.z)) }
+                            val note = listOfNotNull(dims, if (off) stringResource(R.string.object_off_plate) else null).joinToString(" · ")
+                            Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                                color = if (off) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
