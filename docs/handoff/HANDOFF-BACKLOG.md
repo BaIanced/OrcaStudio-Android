@@ -4,6 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
+- (2026-12-08, B2) Objects popup long-press opens the object menu at the row centre, "Edit shape" 32-48 px under the finger: a quick second tap opens the editor by accident (suspected cause of one unexplained sighting). Open the menu beside the popup instead. Also MultiSelect/MenuTree `object.details` route untested on a layout that shows it.
 - Paint layout C "Straight" chips: one layout check on the VD (strings only, shipped).
 - Failed OpenSCAD run should clear the old log: force a failing run on the VD.
 - Tower "no free spot" message: committed (OrcaEngine.cpp), needs one device check.

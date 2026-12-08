@@ -38,8 +38,12 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
   One unexplained: chip tap after an off-plate move opened the design editor once (not reproduced). NITS DONE = d5f1206 (cherry-pick of
   ee8e545; popup row 2nd line = size W x D x H + red "off the plate"; count once; de strings; compile + res EXIT 0, agent JVM 481/0).
   r582 = run 48062083778 (a5bd6bf), GREEN, libopenscad.so in (unzip); INSTALLED on the phone (not launched: another app had focus;
-  phone now on the 10.x mDNS address). REPRO agent (sonnet/medium, WSA: chip-opens-editor repro + b2-ab-shots.sh 05/08-11 fixes) running.
-  Then: offer the user a merge of B2 (B2 + nits, device-checked WSA). Old queue: DEV-B2 pass -> r582 dispatch ->
+  phone now on the 10.x mDNS address). REPRO DONE (WSA VD, debug a5bd6bf): chip-opens-editor NOT reproduced in ~45 variants;
+  likely cause = long-press menu opens at the row centre with "Edit shape" first, 32-48 px below the finger, so a second tap there opens
+  the editor (backlog idea: open the menu beside the popup, not under the finger). Popup 2nd lines device-checked (shot showed size +
+  red off-plate). b2-ab-shots.sh = tools 82e1b9a: all 13 states, steps 08-11/13 renamed to today's menus (08 reshape-prompt,
+  09 more-shape-tools); still prints "app did not close" (Back no longer closes the app on the VD).
+  NEXT: ask the user to merge B2 (c7d8815 + d5f1206) to main. Old queue: DEV-B2 pass -> r582 dispatch ->
   phone install. Later candidates: edge panel short list (ANSWERS 49, needs a spec of what "short list" means).
 - **IN PROGRESS 2026-12-07: B2 CODED (Sonnet subagent), committed on the branch, source-checked only: compileReleaseKotlin + mergeReleaseResources EXIT 0, JVM 481/481. NOT device-checked.** State: `SceneState.detailsOpen` + `SceneController.openDetails/closeDetails`; chip `ObjectsChip` (PrepareOverlay.kt, TopBar start slot, every switcher mode); long-press menu pos = chip window pos - CanvasBounds + row/chip screen delta; Details also in MenuTree (object.details, selection.details); AppScaffold raises the sheet on detailsOpen; Objects tab + `tab_objects` gone; `more_tools_hint` last line of MoreScreen; tools script `b2-ab-shots.sh` step 05 now taps the chip. **NEXT: WSA VD check (debug build: chip count, popup tap/select mode, long-press menu lands at the row, Details page + back arrow + system Back, sheet comes up, More hint), watch the chip vs File width on a narrow phone with the switcher on the grip; then dispatch r582 and install it on the phone.** Known nits: MultiSelectionCard repeats 'n selected' under the header; popup rows show the name only.
 - **NEXT: object list round (ANSWERS 58 (3)): build B2 (plate count chip + popup: tap selects, long-press = SceneController.openMenuAt)
