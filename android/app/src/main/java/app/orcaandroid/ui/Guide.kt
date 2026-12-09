@@ -1,5 +1,7 @@
 package app.orcaandroid.ui
 
+import androidx.annotation.StringRes
+import app.orcaandroid.R
 import app.orcaandroid.core.GuideSample
 import app.orcaandroid.render.HoleFinder
 import kotlin.math.abs
@@ -77,3 +79,26 @@ fun guideHole(holes: List<HoleFinder.Hole>): HoleFinder.Hole? {
 
 /** A slice of the plate [plate] is running (a Running status for another plate does not count). */
 fun guideSlicing(status: SliceStatus, plate: Int?) = plate != null && status is SliceStatus.Running && status.plate == plate
+
+/** The line shown for [step]; [GuideStep.OFF_SIZE] takes the measured diameter ([guideDiameterText]), [GuideStep.ROOM_OFF] the room setting's title. */
+@StringRes
+fun guideStepText(step: GuideStep): Int = when (step) {
+    GuideStep.GONE -> R.string.guide_gone
+    GuideStep.SELECT -> R.string.guide_select
+    GuideStep.OPEN -> R.string.guide_open
+    GuideStep.ROOM_OFF -> R.string.guide_room_off
+    GuideStep.TOOL -> R.string.guide_tool
+    GuideStep.FACE -> R.string.guide_face
+    GuideStep.PICK -> R.string.guide_pick
+    GuideStep.WRONG_PICK -> R.string.guide_wrong_pick
+    GuideStep.TYPE -> R.string.guide_type
+    GuideStep.OFF_SIZE -> R.string.guide_off_size
+    GuideStep.LEAVE_ROOM -> R.string.guide_leave_room
+    GuideStep.SLICE -> R.string.guide_slice
+    GuideStep.SLICING -> R.string.guide_slicing_auto
+    GuideStep.SLICE_FAILED -> R.string.guide_slice_failed
+    GuideStep.FINISHED -> R.string.guide_finish
+}
+
+/** The measured diameter for the text: 2 decimals, trailing zeros cut (as the dimension overlay shows it). */
+fun guideDiameterText(d: Float): String = String.format(java.util.Locale.ROOT, "%.2f", d).trimEnd('0').trimEnd('.')

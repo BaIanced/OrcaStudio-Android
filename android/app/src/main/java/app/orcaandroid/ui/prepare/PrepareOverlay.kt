@@ -97,6 +97,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
@@ -198,8 +199,15 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 }
             }
             if (state.showSelectionBanner) SelectionBanner(state, vm)
-            if (!state.chrome.coachDismissed && state.workspace.calibration == null && state.design.scad == null) CoachStrip(state, vm)
+            // The guided first part (GuideBar.kt): the guide itself, or on an empty plate its offer (until done) or the one-line hint.
+            val emptyPlate = state.workspace.scene.isEmpty && state.design.scad == null && state.workspace.focus == null
+            if (state.workspace.calibration == null) when {
+                state.chrome.guide -> GuideBar(state, vm)
+                emptyPlate && !state.chrome.guideDone -> GuideOffer(vm)
+                emptyPlate -> SkipperHint()
+            }
         }
+        GuideWatch(state, vm, view)
         if (column) {
             // Below the top bar (and the banners): the column scrolls instead of covering the plate selector.
             val top = maxOf(bars + 12.dp, 60.dp + (if (state.workspace.calibration != null) 50.dp else 0.dp) + (if (state.showSelectionBanner) 50.dp else 0.dp))
@@ -324,36 +332,6 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     }
     // Outside the 8 dp inset: the handle sits on the view's edge. The panel starts below the top bar.
     if (edge) EdgePanel(state, vm, view, top = bars + 14.dp)
-    }
-}
-
-/** First run: the next of the three taps to a print (add a model, Slice, send), with a button for it; closes for good with x. */
-@Composable
-private fun CoachStrip(state: UiState, vm: AppViewModel) {
-    // With auto-slice the result arrives by itself, so step 2 stays up until it has: no jump from 1 to 3 (U-18).
-    val step = when {
-        state.workspace.scene.isEmpty -> 1
-        state.slicing.results.isEmpty() || state.slicing.slice is SliceStatus.Running -> 2
-        else -> 3
-    }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-        Column {
-            Row(Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(when (step) {
-                    1 -> R.string.coach_add
-                    2 -> if (state.slicing.autoSlice) R.string.coach_slice_auto else R.string.coach_slice
-                    else -> R.string.coach_send
-                }), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall)
-                when (step) {
-                    1 -> androidx.compose.material3.TextButton(onClick = { vm.scad.addShapeDesign("cube", app.orcaandroid.core.Vec3(25f, 25f, 25f), 0f) }) { Text(stringResource(R.string.coach_add_button)) }
-                    3 -> androidx.compose.material3.TextButton(onClick = { vm.setScreen(Screen.DEVICE) }) { Text(stringResource(R.string.coach_send_button)) }
-                }
-                androidx.compose.material3.IconButton(onClick = vm::dismissCoach) { Icon(Icons.Default.Close, stringResource(R.string.coach_close)) }
-            }
-            // The other way in (+ > Make a part, or select a model and use its menu).
-            if (step == 1) Text(stringResource(R.string.coach_make), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
     }
 }
 
@@ -764,7 +742,8 @@ private fun ToolButtons(
     } else Modifier
 
     Box(addModifier) {
-        ToolButton(Icons.Default.Add, stringResource(R.string.add), active = false, tip = onAddDrag == null) {
+        // The plus carries its word (the guide and the empty-plate hint name the button "Add").
+        ToolButton(Icons.Default.Add, stringResource(R.string.add), active = false, tip = onAddDrag == null, face = { AddFace() }) {
             if (onAddDrag == null) addMenu = true
         }
         AddMenu(state, vm, addMenu, onDismiss = { addMenu = false }, onDialog = { dialog = it })
@@ -865,6 +844,15 @@ private fun ToolButtons(
         }
     }
     AddDialogs(state, vm, dialog) { dialog = null }
+}
+
+/** The Add button's face: the plus over the word "Add" (10 sp, one line; the word fits the 48 dp button in English and German). */
+@Composable
+private fun AddFace() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Default.Add, stringResource(R.string.add), Modifier.size(20.dp))
+        Text(stringResource(R.string.add_short), fontSize = 10.sp, lineHeight = 10.sp, maxLines = 1, softWrap = false)
+    }
 }
 
 @Composable

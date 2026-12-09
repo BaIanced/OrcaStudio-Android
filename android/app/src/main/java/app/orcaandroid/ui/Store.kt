@@ -84,7 +84,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
                 edgeHandleAlpha = settings.edgeHandleAlpha,
                 edgeHintSeen = settings.edgeHintSeen,
                 shortcuts = Shortcuts.parse(settings.shortcuts),
-                coachDismissed = settings.coachDismissed,
+                guideDone = settings.guideDone,
                 interfaceSize = settings.interfaceSize,
                 showPlates = settings.showPlates,
                 panelTucked = settings.panelTucked,

@@ -42,9 +42,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val files = FileController(store, presets, scene, slicing)
     val scad = ScadController(store)
     val shapes = ShapeController(store, scad)
+    /** The guided first part (docs/design/GUIDED-FIRST-PART.md). */
+    val guide = GuideController(store, scene)
 
     /** MCP server for AI clients (Settings > AI tools); runs while this view model lives and the switch is on. */
-    private val aiTools = McpTools(store, scad, shapes, presets, slicing)
+    private val aiTools = McpTools(store, scad, shapes, presets, slicing, guide)
     private val mcp = McpServer(AI_TOOLS_PORT, { store.settings.aiToken }, aiTools)
 
     /** Desktop translations of option labels for the device language. */
@@ -120,11 +122,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun awaitReady() = state.first { it.chrome.phase == Phase.READY }
 
     // --- App-wide UI state ---------------------------------------------------------------------------
-
-    fun dismissCoach() {
-        store.settings.coachDismissed = true
-        store.update { it.copy(chrome = it.chrome.copy(coachDismissed = true)) }
-    }
 
     fun setScreen(screen: Screen) {
         if (screen != Screen.PREPARE && state.value.workspace.focus != null) closeRoom()

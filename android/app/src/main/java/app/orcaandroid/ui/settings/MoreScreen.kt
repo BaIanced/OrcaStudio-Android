@@ -243,6 +243,14 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 }
             }
 
+            // The guided first part (docs/design/GUIDED-FIRST-PART.md): start it again after it was stopped or finished.
+            Section(stringResource(R.string.guide_help_title)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.guide_help_row), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { vm.guide.start(); vm.setScreen(app.orcaandroid.ui.Screen.PREPARE) }) { Text(stringResource(R.string.guide_start)) }
+                }
+            }
+
             Section(stringResource(R.string.about), summary = BuildConfig.VERSION_NAME) { About() }
 
             Text(stringResource(R.string.more_tools_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

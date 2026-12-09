@@ -235,10 +235,13 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("feature_level_asked", false)
         set(value) = prefs.edit().putBoolean("feature_level_asked", value).apply()
 
-    /** The first-run "print in 3 taps" strip on Prepare was closed (or the first print was sent). */
-    var coachDismissed: Boolean
-        get() = prefs.getBoolean("coach_dismissed", false)
-        set(value) = prefs.edit().putBoolean("coach_dismissed", value).apply()
+    /**
+     * The guided first part (docs/design/GUIDED-FIRST-PART.md) is not offered again: finished, stopped, declined, or a print was sent.
+     * Without its own value it takes the old "print in 3 taps" strip's key (closed or a print sent), which stays in the prefs unread.
+     */
+    var guideDone: Boolean
+        get() = prefs.getBoolean("guide_done", prefs.getBoolean("coach_dismissed", false))
+        set(value) = prefs.edit().putBoolean("guide_done", value).apply()
 
     var autoSlice: Boolean
         get() = prefs.getBoolean("auto_slice", true)

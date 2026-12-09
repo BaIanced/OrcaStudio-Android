@@ -357,7 +357,10 @@ data class ChromeState(
     val edgeHintSeen: Boolean = true,
     /** The edge menu's shortcuts: stable menu node ids in dock order (section 7; unknown ids are skipped when shown). */
     val shortcuts: List<String> = emptyList(),
-    val coachDismissed: Boolean = true,
+    /** The guided first part is not offered (see [app.orcaandroid.core.AppSettings.guideDone]). */
+    val guideDone: Boolean = true,
+    /** The guided first part is running (session only: process death ends it). */
+    val guide: Boolean = false,
     val filamentChoice: FilamentChoice? = null,
     /** A project file dropped onto a plate with objects: its name while asking open-as-project vs import. */
     val projectOrImport: String? = null,

@@ -195,7 +195,7 @@ class DeviceController(private val store: Store) {
             throw PrinterFailure(e)
         }
         logSent(file, name, startPrint)
-        if (!store.value.chrome.coachDismissed) { store.settings.coachDismissed = true; store.update { it.copy(chrome = it.chrome.copy(coachDismissed = true)) } }
+        if (!store.value.chrome.guideDone) { store.settings.guideDone = true; store.update { it.copy(chrome = it.chrome.copy(guideDone = true)) } }
         store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
         if (startPrint) monitorPrinter()
     }

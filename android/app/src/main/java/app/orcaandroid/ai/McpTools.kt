@@ -37,7 +37,7 @@ import org.json.JSONObject
  * the plate waits for the user's Allow on screen.
  */
 class McpTools(private val store: Store, private val scad: ScadController, private val shapes: ShapeController, presets: PresetController,
-               private val slicing: SliceController) {
+               private val slicing: SliceController, private val guide: app.orcaandroid.ui.GuideController) {
 
     /** [run] returns the reply text, or a ready-made `content` [JSONArray] (e.g. an image) for [reply]. */
     internal class Tool(val name: String, val description: String, val schema: JSONObject, val run: suspend (JSONObject) -> Any)
@@ -574,6 +574,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 (if (s.workspace.selectMode) "; select mode" else "") + (if (s.workspace.resizing) "; resizing" else "") + ".")
             appendLine("Design mode ${if (s.chrome.designMode) "on" else "off"}; undo limit ${s.chrome.undoLimit}; auto-save " +
                 (if (s.chrome.autoSaveSeconds > 0) "${s.chrome.autoSaveSeconds} s" else "off") + ".")
+            appendLine("guide: " + guide.report(s))
             appendLine("3D view: " + (app.orcaandroid.render.PlateView.active?.get()?.let { viewState(it) } ?: "none on screen."))
             val crash = java.io.File(ctx.filesDir, "crash_report.txt")
             append(memory() + "; " + if (crash.isFile) "crash report waiting: " + crash.readLines().firstOrNull().orEmpty().take(200)
