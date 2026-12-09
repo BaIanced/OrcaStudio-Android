@@ -108,3 +108,12 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - C5 (run 48251939310) FAILED later: plugins compile now; orca_jni API drift (OrcaExtras.cpp:168-174 PrimitiveParams /
   make_primitive gone; OrcaScene.cpp:1415 ModelInstance::auto_drop gone). C6 (same agent) fixing + redispatch.
 - C6 -> c3836cea pushed (local make_brep_primitive via BRepPrimAPI; auto_drop now on ModelObject). C7 = run 48255744662.
+- F3b DONE -> 32c6b304 (patch 0006-slice-cancel-per-layer: TriangleMeshSlicer.cpp:1629/:1689 mask `line_idx & 0x0ffff`
+  only checked layer 0; apply --check OK, native UNTESTED), 1740a402 + ec53250f (Kotlin: engineStuck notice "Slicing will
+  not stop yet" + Restart app via RestartActivity in a :restart process; session saved before every slice). Device-checked
+  (WSA VD, 830k file): plain Cancel ALSO took ~8 min (pre-existing native gap, not F3); notice + restart + session restore
+  PASS. Not tested: patched cancel latency, Edit shape mid-slice on a patched build. Risks: auto-slice on dense meshes
+  blocks edits (size cap idea -> backlog), restart can lose edits after the last save.
+  C7 (bump branch) = run 48255744662, watched in background before the /clear: re-check with `gh run view 48255744662`.
+  NEXT: D6 (sonnet/medium, WSA, debug of the branch tip): guide walk + FX1 items (R1 fixes) + F3b notice; then merged-tip
+  compile + JVM, privacy scan, push, APK dispatch (unzip-check libopenscad.so, F3b patch check on device), phone install.
