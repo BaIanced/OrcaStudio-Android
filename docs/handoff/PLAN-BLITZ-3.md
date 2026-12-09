@@ -97,3 +97,6 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   NEXT F3b (sonnet/high, WSA): does the plain Cancel button during "Slicing mesh" wedge the same way (pre-existing
   native cancel gap vs the F3 repeat-cancel loop)? Then fix: native interrupt check in the slicing-mesh stage (patch) or
   stop re-sending cancel; and make "still stopping" recoverable (no edit lock). Phone repro if WSA-only.
+- C3 (run 48242318713): Android deps BUILT (FreeType fix works; deps cache should be saved); native core fails:
+  `src-orca/src/slic3r/GUI/I18N.hpp:1:10: 'wx/string.h' not found` (an upstream file the core now compiles pulls in a
+  GUI header). NEXT C4 sonnet/high on the bump branch: find the including source (log of this run), stub or drop it.
