@@ -27,9 +27,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **IN PROGRESS 2026-12-08: edge panel short list (ANSWERS 60 = selection-based, max 6 rows, no submenus, no View; spec
   = EDGE-MENU.md section 5a, written by the agent).** User: run it as a workflow (subagents), decide what is verifiably logical,
-  don't report verification back. Sonnet agent coding it on the branch (`edgeShortList()` in MenuTree.kt, const
-  `EDGE_SHORT_LIST` in EdgePanel.kt, JVM test). If its commit is in `git log` and the session was cleared: check compile +
-  JVM, then a Sonnet agent device-checks on the WSA VD (debug build, edge menu on: rows per context, toggles keep the panel
+  don't report verification back. CODED 6086c9e (source-checked: compileReleaseKotlin clean, JVM 568/0; empty list hides the handle;
+  Resize / Rotate / Measure close the panel like before). NOW: a Sonnet agent device-checks on the WSA VD (debug build, edge menu on: rows per context, toggles keep the panel
   open, slide-through, no back row), then dispatch `android-apk.yml` (r585) and install + launch on the phone.
 - **FIRST (2026-12-06, ANSWERS 59): feature levels MERGED (PR #90, main 54a93b0); main OpenSCAD chain DONE:** r580 (run 47623371063,
   no OpenSCAD, prerelease android-v0.1.2-r580 = ships WITHOUT OpenSCAD) -> OpenSCAD run 47626088422 green -> r581 (run 47626812611,
