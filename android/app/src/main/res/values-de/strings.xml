@@ -796,4 +796,5 @@
     <string name="feature_level_dialog_title">Wie viele Werkzeuge möchtest du sehen?</string>
     <string name="feature_level_dialog_hint">Das kannst du später unter Mehr &gt; Angezeigte Werkzeuge ändern.</string>
     <string name="feature_level_continue">Weiter</string>
+    <string name="shape_render_failed">Das letzte Rendern dieser Form ist fehlgeschlagen</string>
 </resources>

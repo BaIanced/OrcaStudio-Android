@@ -1149,6 +1149,7 @@
     <string name="shape_name">Name</string>
     <string name="shape_solid">Solid</string>
     <string name="shape_hole">Hole</string>
+    <string name="shape_render_failed">The last render of this shape failed</string>
     <string name="shape_fit_title">Hole for...</string>
     <string name="shape_fit_through">Through</string>
     <string name="shape_fit_tapping">Tapping</string>

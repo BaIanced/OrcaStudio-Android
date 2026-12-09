@@ -153,6 +153,18 @@ class ScadController(private val store: Store) {
     /** Counts shape-builder renders that failed (also with OpenSCAD missing), so the view can show the error. */
     val buildFailures: StateFlow<Int> = failures.asStateFlow()
 
+    private val available = MutableStateFlow(true)
+
+    /** False once a render found the build without libopenscad.so ([ScadUnavailable.notInBuild]); nothing can render then. */
+    val openscadAvailable: StateFlow<Boolean> = available.asStateFlow()
+
+    private val failedShapes = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** Ids of the shapes whose piece failed in the last shape-builder render (all of them when OpenSCAD is missing). */
+    val shapeFailures: StateFlow<Set<Int>> = failedShapes.asStateFlow()
+
+    private fun noteUnavailable(e: ScadUnavailable) { if (e.notInBuild) available.value = false }
+
     /**
      * Bumped by each [load]: a render started for an earlier design still lands on the plate, but must not write its
      * object name, status or preview into the design loaded since.
@@ -353,6 +365,7 @@ class ScadController(private val store: Store) {
     private fun load(name: String, file: String, source: String, values: Map<String, Any> = emptyMap(), onPlate: String? = null,
                      shapes: ShapeDesign? = null, onPlateAt: Int? = null) {
         buildHeld = false
+        failedShapes.value = emptySet()
         onDesignChanged()
         // A render or preview queued for the previous design is dropped; one still running keeps its result to itself.
         loadGen++
@@ -730,6 +743,7 @@ class ScadController(private val store: Store) {
                 update { it.copy(status = message(e), statusError = true) }
                 if (s.shapes != null) {
                     failures.value++
+                    if (e is ScadUnavailable) { noteUnavailable(e); failedShapes.value = s.shapes.shapes.map { it.id }.toSet() }
                     // Without OpenSCAD no shape can reach the plate: say so plainly, not only in the console line.
                     if (e is ScadUnavailable && e.notInBuild) store.toast(store.str(R.string.scad_not_in_build))
                 }
@@ -887,6 +901,7 @@ class ScadController(private val store: Store) {
         var rendered = 0
         // Why pieces were left off, each naming its shape; the first failed render's log goes to the console.
         val failed = mutableListOf<String>()
+        val failedIds = mutableSetOf<Int>()
         var failLog: String? = null
         fun shapeName(p: ShapeDesign.Piece) = shapes.shapes.firstOrNull { it.id == p.shapeId }?.name.orEmpty()
         for ((piece, stl) in pieces.zip(stls).distinctBy { it.second.path }) {
@@ -897,6 +912,7 @@ class ScadController(private val store: Store) {
                 if (piece.scad.startsWith(ShapeDesign.BLEND_TAG)) {
                     val t0 = System.currentTimeMillis()
                     val t = blend(piece.scad, part) { failed += it }
+                    if (t == null) failedIds += piece.shapeId
                     millis += System.currentTimeMillis() - t0; rendered++
                     if (t != null) triangles += t
                     withContext(Dispatchers.IO) {
@@ -914,6 +930,7 @@ class ScadController(private val store: Store) {
                     else -> null
                 }
                 if (why != null) {
+                    failedIds += piece.shapeId
                     failed += store.str(why, shapeName(piece))
                     if (failLog == null && why != R.string.shape_piece_empty) failLog = r.log
                 }
@@ -929,6 +946,7 @@ class ScadController(private val store: Store) {
         if (mine()) {
             failLog?.let { log -> set { it.copy(log = log) } }
             if (why != null) failures.value++
+            failedShapes.value = failedIds
         }
         if (pieces.indices.none { !pieces[it].hole && stls[it].length() > 0 }) { problem(why ?: store.str(R.string.scad_empty)); return null }
         val files = withContext(Dispatchers.IO) { ScadDeps.collect(s.source, s.file) }
@@ -955,6 +973,7 @@ class ScadController(private val store: Store) {
         try {
             renderPieces(ScadEditorState(name = name, file = draftFile.path, source = design.toScad(), shapes = design), design, asNew = true, quiet = true)
         } catch (e: ScadUnavailable) {
+            noteUnavailable(e)
             // The error dialog shows the app's own (translated) sentence, not OpenSCAD's English one.
             throw Exception(message(e), e)
         }

@@ -748,8 +748,10 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val buildGroupCopies by vm.shapes.buildGroupCopies.collectAsState()
     val buildGizmo = if (!building) null else remember(state.workspace.scene, state.design.scad?.selected, state.design.scad?.shapes, buildCopy, buildGroupCopies) { vm.shapes.buildGizmoTarget() }
     LaunchedEffect(v, building) { v.gizmoOnMesh = building }
-    LaunchedEffect(v, state.workspace.resizing, showPreview, building, buildGizmo) {
-        v.resizeMode = if (building) buildGizmo != null else state.workspace.resizing && !showPreview
+    // Without OpenSCAD in the build a resize can't render, so its handles stay away.
+    val openscadAvailable by vm.scad.openscadAvailable.collectAsState()
+    LaunchedEffect(v, state.workspace.resizing, showPreview, building, buildGizmo, openscadAvailable) {
+        v.resizeMode = if (building) buildGizmo != null && openscadAvailable else state.workspace.resizing && !showPreview
     }
     // Build: the lift dot above the selection moves the shapes up or down.
     LaunchedEffect(v, building, buildGizmo) { v.liftMode = building && buildGizmo != null }
