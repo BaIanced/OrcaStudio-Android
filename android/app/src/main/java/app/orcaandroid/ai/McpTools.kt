@@ -308,7 +308,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             app.orcaandroid.ui.models.ModelBrowser.active?.get()?.humanCheck()
                 ?: throw ToolError("The Models browser isn't open yet: open the Models tab in the app")
         },
-    ) + presetTools.tools
+    ) + presetTools.tools + GestureTool.tools() // debug builds only: src/debug adds debug_gesture, src/release is empty
 
     fun list(): JSONArray = JSONArray().apply {
         tools.forEach { put(JSONObject().put("name", it.name).put("description", it.description).put("inputSchema", it.schema)) }
