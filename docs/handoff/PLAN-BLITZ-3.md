@@ -102,3 +102,6 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   GUI header: plugin/PluginFsUtils.cpp + PluginLoader.cpp, as C2 predicted). NEXT C4 sonnet/high on the bump branch: find the including source (log of this run), stub or drop it.
 - 2026-12-09: F3b sonnet/high (WSA, worktree, base b2601929) + C4 sonnet/high (c2-bump worktree, pushes + redispatches) running.
   D6 waits for F3b (WSA).
+- C4 -> 049f6de5 pushed to claude/t003-upstream-bump (gui_stub I18N/format.hpp for orca_plugins; Android replacements for
+  PluginHostPresets/PluginHostTools; new GUI-free upstream plugin sources added; audit API renames). Static only.
+  C5 = run 48251939310. Predicted next: compile errors in new plugin files / PythonScriptRunner, orca_jni API drift, link.
