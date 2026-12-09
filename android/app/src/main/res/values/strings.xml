@@ -659,6 +659,8 @@
     <string name="preview_plate_n">Preview plate %d</string>
     <string name="auto_slicing">Slicing in the background…</string>
     <string name="nothing_to_slice">Nothing to slice: add a model to this plate first.</string>
+    <string name="slicing_stopped_to_edit">Slicing stopped to edit the shape</string>
+    <string name="slicing_still_stopping">Slicing is still stopping. Try again in a moment.</string>
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>

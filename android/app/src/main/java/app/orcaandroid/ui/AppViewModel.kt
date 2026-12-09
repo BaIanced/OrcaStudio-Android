@@ -148,6 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomOpening = true
         store.launch {
             try {
+                // A running slice holds the engine thread (minutes on a dense mesh): stopped first, then the room opens.
+                if (!store.stopSliceForEdit()) return@launch
                 store.applyScene(store.engine.roomBegin(), dirty = false)
             } finally {
                 roomOpening = false
@@ -174,6 +176,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomOpening = true
         store.launch {
             try {
+                if (!store.stopSliceForEdit()) return@launch
                 store.applyScene(store.engine.roomBegin(), dirty = false)
             } finally {
                 roomOpening = false

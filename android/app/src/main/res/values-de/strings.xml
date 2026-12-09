@@ -305,6 +305,8 @@
     <string name="slice_plate">Platte slicen</string>
     <string name="slice_plate_n">Platte %d slicen</string>
     <string name="nothing_to_slice">Nichts zu slicen: zuerst ein Modell auf diese Platte legen.</string>
+    <string name="slicing_stopped_to_edit">Slicen angehalten, um die Form zu bearbeiten</string>
+    <string name="slicing_still_stopping">Das Slicen wird noch angehalten. Gleich nochmal versuchen.</string>
     <string name="slicing">Slicen</string>
     <string name="smooth">Glätten</string>
     <string name="source_code">Quellcode</string>

@@ -123,6 +123,34 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun toast(message: String, action: MessageAction? = null) = update { it.copy(chrome = it.chrome.copy(message = message, messageAction = action)) }
 
     /**
+     * Frees the single engine thread for an entry that needs it at once (the focus room's roomBegin, a mesh edit or sculpt
+     * tool): a running slice or G-code read is stopped through the Cancel path ([container].cancelSlice, which also marks it as
+     * the user's so no error badge shows), then this waits, bounded, until the engine is idle. Without it the entry queued
+     * behind the slice, which took minutes on a dense mesh. Returns false (and says so) when the engine is still busy after
+     * [STOP_WAIT_MS]; the caller then does not enter. A background auto-slice is stopped silently.
+     */
+    suspend fun stopSliceForEdit(): Boolean {
+        val running = value.slicing.slice as? SliceStatus.Running ?: return true
+        if (!running.background) toast(str(R.string.slicing_stopped_to_edit))
+        val deadline = android.os.SystemClock.elapsedRealtime() + STOP_WAIT_MS
+        while (value.slicing.slice != SliceStatus.Idle) {
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                toast(str(R.string.slicing_still_stopping))
+                return false
+            }
+            // Repeated: a cancel that comes before the native slice has started does nothing (Engine.slice).
+            container.cancelSlice?.invoke() ?: engine.cancel()
+            kotlinx.coroutines.delay(STOP_POLL_MS)
+        }
+        return true
+    }
+
+    private companion object {
+        const val STOP_WAIT_MS = 20_000L
+        const val STOP_POLL_MS = 250L
+    }
+
+    /**
      * Runs [block], showing [busy] (if any) and turning exceptions into an error dialog. With [cancel] the busy
      * dialog gets a Cancel button; the failure the cancelled operation throws then shows no error.
      */

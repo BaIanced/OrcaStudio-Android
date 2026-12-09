@@ -478,6 +478,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
         // Feature levels: a tool the level hides cannot be opened (keys, menus, shortcuts); before the freeze question.
         if (!store.value.shows(tool)) return@launch
         if (!freezeGuard(tool)) return@launch
+        // Sculpt and Edit mesh send engine calls at once: a running slice is stopped first, not waited for.
+        val entering = (tool is Tool.Sculpt || tool is Tool.MeshEdit) && store.value.workspace.tool::class != tool::class
+        if (entering && !store.stopSliceForEdit()) return@launch
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
