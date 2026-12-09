@@ -48,3 +48,9 @@ short list + this run); T-074 "Add" + x rule OK; bounding box at Simple; adopt t
 
 ## Not in this run
 Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable gates, Opus-tagged core items.
+
+## Run log
+- 2026-12-08 T+0: C1 = run 48237892967 (bump branch's older workflow has no allow_no_openscad input; dispatched plain).
+  Running agents (worktrees under `.claude/worktrees/`, build dirs orca-wt-<id>): G1 (sonnet/high), F1 (sonnet/medium),
+  F2 (sonnet/high), F3 (sonnet/high), F5 (haiku/low), D4 (sonnet/medium, WSA), F4 (sonnet/medium). Waiting: T1, O1, L1
+  (L1 after M1: G1 and F3 add de strings). After /clear: find their commits with `git worktree list` + `git log -3` there.
