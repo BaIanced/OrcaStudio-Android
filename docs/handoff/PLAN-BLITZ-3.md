@@ -99,4 +99,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   stop re-sending cancel; and make "still stopping" recoverable (no edit lock). Phone repro if WSA-only.
 - C3 (run 48242318713): Android deps BUILT (FreeType fix works; deps cache should be saved); native core fails:
   `src-orca/src/slic3r/GUI/I18N.hpp:1:10: 'wx/string.h' not found` (an upstream file the core now compiles pulls in a
-  GUI header). NEXT C4 sonnet/high on the bump branch: find the including source (log of this run), stub or drop it.
+  GUI header: plugin/PluginFsUtils.cpp + PluginLoader.cpp, as C2 predicted). NEXT C4 sonnet/high on the bump branch: find the including source (log of this run), stub or drop it.
