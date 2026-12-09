@@ -81,3 +81,8 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - C2 -> 57608771 pushed to claude/t003-upstream-bump (inline FREETYPE recipe; expat dropped from core deps_src loop);
   C3 = run 48242318713. Expected next failures: deps (OpenCV 4.14, CGAL 6.2.1, OCCT patches), then plugins.cmake
   (7 new upstream plugin sources, Android plugin replacements vs new headers).
+- FX1 -> aa0bfa28 f60a7563 (G1 2+3), f89eb93e (reserved slider names), 02cef13d (chip menu by CanvasBounds), b2601929
+  (R1 1/2/3/6: tag drop only for mutating ops + undone on failure; reveal waits for the GL plate; stopSliceForEdit first).
+  Agent: 523 JVM 0 fail, compile release + debug 0. New: ray-less mutating MCP mesh_edit on a design object -> ToolError.
+  D5 (WSA, debug d2a7a8ae: gestures, plate shrink, F1/F3/F4/O1) running; L1 haiku (base b2601929) running.
+  NEXT: D6 on WSA [D5 done] = guide walk + FX1 items on the tip; then push + APK dispatch + phone install.
