@@ -514,6 +514,9 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
     if (scene.isEmpty) return
     var open by remember { mutableStateOf(false) }
     var chip by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = LocalDensity.current.density
+    // Real pixels: the overlay's density carries the floating-controls scale, the configuration's dp would not match it.
+    val screenWidth = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels.toFloat()
     Box(Modifier.onGloballyPositioned { chip = it }) {
         AssistChip(onClick = { open = true }, label = { Text(pluralStringResource(R.plurals.objects_chip, scene.objects.size, scene.objects.size), maxLines = 1) },
             colors = AssistChipDefaults.assistChipColors(containerColor = bar))
@@ -543,8 +546,15 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
                                     // The menu's position is in the 3D view's pixels. The row is in the popup's window and the chip in
                                     // the main one: their on-screen difference, from the chip's place in the view (the overlay fills it).
                                     val view = CanvasBounds.rect?.topLeft ?: Offset.Zero
-                                    val at = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen()) + Offset(r.size.width / 2f, r.size.height / 2f)
-                                    vm.scene.openMenuAt(at.x, at.y)
+                                    val topLeft = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen())
+                                    // The menu goes beside the popup, level with the row, so no entry is under the finger (a quick
+                                    // second tap would hit "Edit shape"): right of the popup's edge, left when the right has no room
+                                    // for a menu (max 280 dp wide; DropdownMenu clamps it vertically to the screen).
+                                    val menuMax = 280 * density
+                                    val screenRight = screenWidth - view.x
+                                    val right = topLeft.x + r.size.width
+                                    val x = if (screenRight - right >= menuMax || topLeft.x < screenRight - right) right else topLeft.x - menuMax
+                                    vm.scene.openMenuAt(x, topLeft.y)
                                 }
                             },
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
