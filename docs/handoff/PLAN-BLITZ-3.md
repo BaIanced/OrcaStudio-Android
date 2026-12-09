@@ -54,3 +54,6 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   Running agents (worktrees under `.claude/worktrees/`, build dirs orca-wt-<id>): G1 (sonnet/high), F1 (sonnet/medium),
   F2 (sonnet/high), F3 (sonnet/high), F5 (haiku/low), D4 (sonnet/medium, WSA), F4 (sonnet/medium). Waiting: T1, O1, L1
   (L1 after M1: G1 and F3 add de strings). After /clear: find their commits with `git worktree list` + `git log -3` there.
+- C1 FAILED (run 48237892967): deps configure, `src-orca/deps/FREETYPE/FREETYPE.cmake` gone at 2aeb1488 (Android deps
+  CMakeLists.txt:143). C2 sonnet/high running: adapt the Android deps CMake on the bump branch (static check), then
+  coordinator pushes + redispatches.
