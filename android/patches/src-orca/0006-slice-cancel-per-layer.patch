@@ -1,0 +1,26 @@
+diff --git a/src/libslic3r/TriangleMeshSlicer.cpp b/src/libslic3r/TriangleMeshSlicer.cpp
+--- a/src/libslic3r/TriangleMeshSlicer.cpp
++++ b/src/libslic3r/TriangleMeshSlicer.cpp
+@@ -1626,8 +1626,9 @@
+         tbb::blocked_range<size_t>(0, lines.size()),
+         [&lines, &layers, &coplanar_edges, &params, throw_on_cancel](const tbb::blocked_range<size_t> &range) {
+             for (size_t line_idx = range.begin(); line_idx < range.end(); ++ line_idx) {
+-                if ((line_idx & 0x0ffff) == 0)
+-                    throw_on_cancel();
++                // Android: line_idx is a layer index, so the face-loop test (idx & 0xffff) == 0 only ever checked layer 0;
++                // a Cancel waited for every layer's loops (minutes on a dense sculpted mesh).
++                throw_on_cancel();
+ 
+                 Polygons &polygons = layers[line_idx];
+                 polygons = make_loops(lines[line_idx], coplanar_edges);
+@@ -1686,8 +1687,8 @@
+         tbb::blocked_range<int>(0, int(lines.at_slice.size())),
+         [&lines, num_edges, &layers, throw_on_cancel](const tbb::blocked_range<int> &range) {
+             for (int line_idx = range.begin(); line_idx < range.end(); ++ line_idx) {
+-                if ((line_idx & 0x0ffff) == 0)
+-                    throw_on_cancel();
++                // Android: per layer, see make_loops().
++                throw_on_cancel();
+                 IntersectionLines in;
+                 size_t nlines          = lines.between_slices[line_idx].size();
+                 int    slice_below     = ProjectionFromTop ? line_idx : line_idx - 1;
