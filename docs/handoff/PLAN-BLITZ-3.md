@@ -71,3 +71,13 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   `mcpao.sh 'debug_gesture:{"kind":"pinch","from_span":200,"to_span":400}'`; 6 JVM tests in src/testDebug). D5 waits on WSA.
 - O1 -> picked (ScadController.openscadAvailable flips false on the first notInBuild render: resize handles hidden;
   per-shape shapeFailures -> ShapeRow error icon + Tip; 490 JVM 0 fail).
+- D4 DONE (WSA VD, debug e998671): 1 nearest free spot + design name PASS (via "Add as new"); 2 Duplicate PASS; 3 mid-origin
+  wrap no "below the bed" PASS; 4 close() flush dialog PARTIAL (render 0.2 s, dialog never caught); 5 Update on plate =
+  forced re-render, scale kept PASS; 6 edge short list PASS ("Shape" label, not "Add shape"); 7 smoke-rel r577 8/8 on retry.
+- R1 review: 6 findings (tag dropped on failed/no-op ops; reveal vs lastDelete + GL race; stopSliceForEdit too late in
+  setTool/confirmFreeze/dropDesignTag; chip menu width source; Dim.ident `PI`; dropDesignTag name match).
+- G1 DONE in worktree (bfb5128a, 28bda520, 3c8ce9dc; 511 JVM 0 fail; "Add" label, German "Neu"). bfb5128a -> d2a7a8ae;
+  28bda520 conflicts in values-de: FX1 sonnet/high (base d2a7a8ae) picks G1 2+3 and fixes R1 1-6. Then D5/D6 combined.
+- C2 -> 57608771 pushed to claude/t003-upstream-bump (inline FREETYPE recipe; expat dropped from core deps_src loop);
+  C3 = run 48242318713. Expected next failures: deps (OpenCV 4.14, CGAL 6.2.1, OCCT patches), then plugins.cmake
+  (7 new upstream plugin sources, Android plugin replacements vs new headers).
