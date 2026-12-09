@@ -69,3 +69,5 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   kept). R1 sonnet/high read-only review of e998671..cbd77a06 running.
 - T1 -> picked (debug-only MCP `debug_gesture` pinch/pan2/twist, src/debug + release stub; call:
   `mcpao.sh 'debug_gesture:{"kind":"pinch","from_span":200,"to_span":400}'`; 6 JVM tests in src/testDebug). D5 waits on WSA.
+- O1 -> picked (ScadController.openscadAvailable flips false on the first notInBuild render: resize handles hidden;
+  per-shape shapeFailures -> ShapeRow error icon + Tip; 490 JVM 0 fail).
