@@ -199,6 +199,21 @@ class Camera {
         changed()
     }
 
+    /**
+     * Looks at the box [min]..[max] (the yaw kept) from [pitch] degrees up and pans so the box's centre lands [heightFraction]
+     * (0 = top edge, 1 = bottom edge) of the way down the view, clear of whatever bars sit above and below it.
+     */
+    @Synchronized fun aimAt(min: Vec3, max: Vec3, pitch: Float, heightFraction: Float) {
+        fit(min, max, keepAngles = true)
+        aim(pitch = pitch)
+        val centre = (min + max) * 0.5f
+        // Perspective bends the pan a little: a second pass lands it.
+        repeat(2) {
+            val (_, y) = project(centre) ?: return
+            pan(0f, heightFraction * height - y)
+        }
+    }
+
     /** View preset: 0 iso, 1 top, 2 front, 3 left, 4 right, 5 bottom, 6 rear. */
     @Synchronized fun preset(view: Int) {
         when (view) {

@@ -738,6 +738,17 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     }
     LaunchedEffect(v, state.workspace.pinchSpeed) { v.pinchSpeed = state.workspace.pinchSpeed }
     LaunchedEffect(v) { v.orbitInertia = ViewDefaults.ORBIT_INERTIA }
+    // The guided first part: aim at the bracket's hole (a 14 mm box, 60 degrees up, 40 % down the view between the guide bar and
+    // the tool card) once the room's own fit has landed. The user's pinch and orbit afterwards are theirs.
+    LaunchedEffect(v) {
+        vm.guide.aimRequest.collect { box ->
+            if (box == null) return@collect
+            var tries = 0
+            while (v.renderer.fitPending != null && tries++ < 40) kotlinx.coroutines.delay(50)
+            v.camera.aimAt(box.first, box.second, pitch = 60f, heightFraction = 0.4f)
+            vm.guide.aimRequest.value = null
+        }
+    }
     LaunchedEffect(v, state.workspace.wheelSpeed) { v.wheelSpeed = state.workspace.wheelSpeed }
     LaunchedEffect(v, state.workspace.perspective) { v.camera.perspective = state.workspace.perspective }
     LaunchedEffect(v, state.workspace.pen) { v.pen = state.workspace.pen }

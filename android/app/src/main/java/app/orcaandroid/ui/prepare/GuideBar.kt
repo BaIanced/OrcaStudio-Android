@@ -63,6 +63,7 @@ fun GuideBar(state: UiState, vm: AppViewModel) {
         when (step) {
             GuideStep.GONE -> TextButton(onClick = { vm.guide.putBack() }) { Text(stringResource(R.string.guide_put_back)) }
             GuideStep.ROOM_OFF -> TextButton(onClick = { vm.setFocusRoom(true) }) { Text(stringResource(R.string.guide_turn_on)) }
+            GuideStep.PICK, GuideStep.WRONG_PICK -> TextButton(onClick = { vm.guide.pickForMe() }) { Text(stringResource(R.string.guide_pick_for_me)) }
             GuideStep.FINISHED -> TextButton(onClick = { vm.setScreen(Screen.DEVICE) }) { Text(stringResource(R.string.guide_open_device)) }
             else -> {}
         }

@@ -2,13 +2,13 @@ package app.orcaandroid.ui
 
 import app.orcaandroid.R
 import app.orcaandroid.core.GuideSample
+import app.orcaandroid.core.Vec3
 import app.orcaandroid.render.HoleFinder
 import app.orcaandroid.render.INSTANCE_ID_STRIDE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,14 +22,43 @@ class GuideController(private val store: Store, private val scene: SceneControll
     /** The bracket's vertical round hole as measured on the scene mesh by the 3D view ([app.orcaandroid.ui.prepare.GuideWatch]); null when none. */
     val measured = MutableStateFlow<HoleFinder.Hole?>(null)
 
+    /** The 14 mm box round the hole the 3D view should aim at (low corner, high corner), or null; the view clears it once done. */
+    val aimRequest = MutableStateFlow<Pair<Vec3, Vec3>?>(null)
+
+    /** The aim was asked for in this room visit (once per visit). */
+    private var aimed = false
+
     init {
-        // Reaching the finish ends the offer for good, even if the user leaves the Prepare tab before closing the bar.
         store.scope.launch {
             combine(store.state, measured) { s, hole -> s to hole }
-                .map { (s, hole) -> s.chrome.guide && !s.chrome.guideDone && guideStep(inputs(s, null, hole?.diameter)) == GuideStep.FINISHED }
-                .distinctUntilChanged()
-                .collect { if (it) markDone() }
+                .collect { (s, hole) -> watch(s, hole) }
         }
+    }
+
+    private fun watch(s: UiState, hole: HoleFinder.Hole?) {
+        if (s.workspace.focus == null) aimed = false
+        if (!s.chrome.guide) return
+        val step = guideStep(inputs(s, scene.meshEditSel.value, hole?.diameter))
+        // Reaching the finish ends the offer for good, even if the user leaves the Prepare tab before closing the bar.
+        if (step == GuideStep.FINISHED && !s.chrome.guideDone) markDone()
+        // The hole wall needs a close-up to hit: when the pick starts in a room visit, the view aims at the hole once, after the room's own fit.
+        if (step == GuideStep.PICK && hole != null && !aimed) {
+            aimed = true
+            val centre = (hole.lo + hole.hi) * 0.5f
+            store.scope.launch {
+                delay(AIM_DELAY_MS)
+                aimRequest.value = (centre - Vec3(AIM_BOX_MM, AIM_BOX_MM, AIM_BOX_MM)) to (centre + Vec3(AIM_BOX_MM, AIM_BOX_MM, AIM_BOX_MM))
+            }
+        }
+    }
+
+    /**
+     * "Pick it for me": the tap a finger would make, from the hole's axis outward along X. From inside the hole the first hit is
+     * the wall facing the axis, so the selection is the round wall exactly as a tap on it would make.
+     */
+    fun pickForMe() {
+        val hole = measured.value ?: return
+        scene.meshEditTap((hole.lo + hole.hi) * 0.5f, Vec3(1f, 0f, 0f), null) { 0.5f }
     }
 
     /** Index of the bracket on the plate (the last object of its name), or null. */
@@ -95,6 +124,13 @@ class GuideController(private val store: Store, private val scene: SceneControll
         markDone()
         measured.value = null
         store.update { it.copy(chrome = it.chrome.copy(guide = false)) }
+    }
+
+    private companion object {
+        /** The aim waits this long after the pick step starts, so the room's own fit lands first. */
+        const val AIM_DELAY_MS = 300L
+        /** Half the side of the box (mm) the aim fits: 14 mm round the hole's centre. */
+        const val AIM_BOX_MM = 7f
     }
 
     private fun markDone() {
