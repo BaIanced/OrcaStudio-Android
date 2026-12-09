@@ -117,3 +117,6 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   C7 (bump branch) = run 48255744662, watched in background before the /clear: re-check with `gh run view 48255744662`.
   NEXT: D6 (sonnet/medium, WSA, debug of the branch tip): guide walk + FX1 items (R1 fixes) + F3b notice; then merged-tip
   compile + JVM, privacy scan, push, APK dispatch (unzip-check libopenscad.so, F3b patch check on device), phone install.
+- C7 (run 48255744662) FAILED: OrcaProject.cpp:479 call needs 5 args now; generated OptionTogglesGenerated.cpp (toggle
+  extractor vs new upstream ConfigManipulation: wxString, BELT_BRIM_*_TILT_DEG, 4-arg toggle calls). NEXT C8 sonnet/high on
+  the bump branch (worktree agent-a882a914c430397fa, branch c2-bump): fix the toggle generator + OrcaProject.cpp, redispatch.
