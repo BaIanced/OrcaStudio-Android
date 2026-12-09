@@ -306,8 +306,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun dropDesignTag(obj: Int): Boolean {
         val o = state.value.workspace.scene.objects.getOrNull(obj)
         if (!carriesDesign(o)) return false
+        // The tag step is queued on the engine thread behind a running slice: stopped first (throws when it will not stop).
+        if (!store.stopSliceForEdit()) throw SliceStillStopping()
         val ed = state.value.design.scad
-        if (state.value.workspace.focus?.obj == obj || ed != null && (ed.onPlateAt == obj || ed.onPlate == o?.name)) freezeObject(obj)
+        // The open builder is this object's when it was opened on it; the name only counts for one opened without a place.
+        val builderIsThis = ed != null && (if (ed.onPlateAt != null) ed.onPlateAt == obj else ed.onPlate == o?.name)
+        if (state.value.workspace.focus?.obj == obj || builderIsThis) freezeObject(obj)
         else store.applyScene(store.engine.setObjectModule(obj, "", undo = true))
         return true
     }
@@ -319,6 +323,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomRouting = true
         roomRoute = store.launch {
             try {
+                // setObjectModule (the freeze) queues behind a running slice on the engine thread: stopped first.
+                if (!store.stopSliceForEdit()) return@launch
                 if (ask.room != null) routeRoomTool(ask.room, confirmed = true)
                 else {
                     freezeObject(ask.obj)

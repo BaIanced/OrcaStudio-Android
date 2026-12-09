@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
+class SliceStillStopping : CancellationException("Slicing is still stopping")
+
 /**
  * The UI state and the helpers every controller needs: the app services, a coroutine launcher
  * that turns failures into the error dialog, and adopting a new scene from the engine.
@@ -131,7 +134,6 @@ class Store(val app: Application, val scope: CoroutineScope) {
      */
     suspend fun stopSliceForEdit(): Boolean {
         val running = value.slicing.slice as? SliceStatus.Running ?: return true
-        if (!running.background) toast(str(R.string.slicing_stopped_to_edit))
         val deadline = android.os.SystemClock.elapsedRealtime() + STOP_WAIT_MS
         while (value.slicing.slice != SliceStatus.Idle) {
             if (android.os.SystemClock.elapsedRealtime() >= deadline) {
@@ -142,6 +144,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
             container.cancelSlice?.invoke() ?: engine.cancel()
             kotlinx.coroutines.delay(STOP_POLL_MS)
         }
+        // Said once the slice is down: on a timeout only "still stopping" shows.
+        if (!running.background) toast(str(R.string.slicing_stopped_to_edit))
         return true
     }
 

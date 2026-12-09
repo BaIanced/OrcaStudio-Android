@@ -67,8 +67,13 @@ import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.prepare.PlateMenu
 import app.orcaandroid.ui.prepare.inPaintShop
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private const val REVEAL_TRIES = 40
+private const val REVEAL_RETRY_MS = 50L
 
 /** Parses "#RRGGBB" into 0..1 RGB. */
 fun hexToRgb(hex: String?): FloatArray {
@@ -891,7 +896,20 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.onGl { if (!plateInView(plate)) frame(plate) }
     }
     // Undo / redo that changed another plate than the shown one: frame it, so the change is seen (a plate in view keeps the camera).
-    LaunchedEffect(v) { vm.scene.revealPlate.collect { plate -> v.onGl { if (!plateInView(plate)) frame(plate) } } }
+    // The plate may be new to the view (an undo that brings a deleted plate back): the view learns the plates with the scene
+    // (the setBed effect above), so this asks again on the next frame until it knows the plate, else frame() would show all.
+    LaunchedEffect(v) {
+        vm.scene.revealPlate.collect { plate ->
+            repeat(REVEAL_TRIES) {
+                val known = CompletableDeferred<Boolean>()
+                v.onGl {
+                    if (plateOriginsCount > plate) { if (!plateInView(plate)) frame(plate); known.complete(true) } else known.complete(false)
+                }
+                if (known.await()) return@collect
+                delay(REVEAL_RETRY_MS)
+            }
+        }
+    }
     LaunchedEffect(v, state.device.filaments) {
         val cols = state.device.filaments.map { hexToRgb(it.color ?: "#FF7F27") }
         val mats = state.device.filaments.map { FilamentMaterial.entries.firstOrNull { m -> m.name == it.look } ?: FilamentMaterial.of(it.preset, it.overrides["filament_type"]) }
