@@ -19,6 +19,14 @@ class DimIdentTest {
         assertEquals("w", Dim.ident("w") { it == "W" })
     }
 
+    @Test fun aReservedNameGetsASuffix() {
+        assertEquals("PI_2", Dim.ident("PI") { false })
+        assertEquals("PI_3", Dim.ident("PI") { it == "PI_2" })
+        assertEquals("pi", Dim.ident("pi") { false })
+        assertEquals("for_2", Dim.ident("for") { false })
+        assertEquals("true_2", Dim.ident(" true ") { false })
+    }
+
     @Test fun badCharactersBecomeUnderscoresAndDigitsGetAPrefix() {
         assertEquals("Size", Dim.ident("  Size!  ") { false })
         assertEquals("d_1Top", Dim.ident("1Top") { false })

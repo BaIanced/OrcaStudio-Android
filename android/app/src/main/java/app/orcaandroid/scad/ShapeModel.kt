@@ -201,16 +201,21 @@ data class Dim(val name: String, val value: Double, val min: Double, val max: Do
 
         /**
          * An OpenSCAD name made from [label] that isn't [taken] yet, case kept ("Box 1 width" -> Box_1_width); a taken name
-         * gets a numeric suffix ("W" -> W_2, then W_3 when W_2 is taken too).
+         * gets a numeric suffix ("W" -> W_2, then W_3 when W_2 is taken too). A reserved name ([RESERVED]: "PI" would replace
+         * the constant the prelude's sides() uses, a keyword would not parse) counts as taken ("PI" -> PI_2).
          */
         fun ident(label: String, taken: (String) -> Boolean): String {
             val base = label.trim().replace(Regex("[^A-Za-z0-9_]+"), "_").trim('_')
                 .let { if (it.isEmpty() || it[0].isDigit()) "d_$it" else it }
             var name = base
             var i = 2
-            while (taken(name)) name = base + "_" + i++
+            while (name in RESERVED || taken(name)) name = base + "_" + i++
             return name
         }
+
+        /** Names a global slider variable must not take: the constant the prelude uses and OpenSCAD's keywords and literals. */
+        val RESERVED = setOf("PI", "module", "function", "if", "else", "for", "let", "each", "true", "false", "undef",
+            "include", "use", "echo", "assert", "intersection_for")
 
         /** A new slider for a length of [v] mm (or a position / angle when [signed]; an edge or wall, in 0.1 mm steps, when [small]). */
         fun forLength(name: String, v: Double, signed: Boolean = false, angle: Boolean = false, small: Boolean = false) =
