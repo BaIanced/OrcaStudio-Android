@@ -61,3 +61,5 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   plate selects + frames it; SceneController.revealPlate), F3 -> 9e17da2 (Store.stopSliceForEdit before roomBegin /
   makePart / Sculpt + Edit mesh; 20 s bound), F5 -> d67e6cd (Dim.ident keeps case, W -> W_2; drop-branch JVM test
   skipped: AndroidViewModel, pure part already covered). Launched T1 (sonnet/high, base 9e17da2), O1 (sonnet/medium).
+- F1 -> 0e8eb248 (long-press menu anchored at the popup edge, level with the row, side with 280 dp room; MenuTree
+  object.details read OK, unchanged). Next after G1: R1 sonnet/medium review of e998671..tip for bugs, then L1, then D6.
