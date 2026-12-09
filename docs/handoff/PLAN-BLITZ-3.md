@@ -87,3 +87,13 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   D5 (WSA, debug d2a7a8ae: gestures, plate shrink, F1/F3/F4/O1) running; L1 haiku (base b2601929) running.
   NEXT: D6 on WSA [D5 done] = guide walk + FX1 items on the tip; then push + APK dispatch + phone install.
 - L1 stopped (user: no German strings).
+- D5 DONE (WSA VD, debug d2a7a8ae): 1 debug_gesture PASS (pinch/pan2 move the camera; twist = no camera change);
+  2 plate shrink PASS (panel up, perspective + ortho, double-tap frames the visible plate, landscape side panel);
+  3 F4 PASS (undo on off-view plate 2 switches + frames it; undo on the visible plate keeps the camera);
+  4 F1 PASS (menu beside the popup, nothing under the finger); 6 O1 PASS.
+  **5 F3 FAIL:** weirdThingImadeSculpting.stl (830k tris), Slice, Edit shape ~20 s in: toast "Slicing stopped..." but the
+  slice stayed at "Slicing mesh 5 %" 7+ min (~1400 % CPU, then 0 %); orca-engine still in OrcaNative.slice
+  (Engine.kt:342, state S, slic3r_tbb idle; WSA libhoudini); "still stopping" forever, edits blocked, force-stop needed.
+  NEXT F3b (sonnet/high, WSA): does the plain Cancel button during "Slicing mesh" wedge the same way (pre-existing
+  native cancel gap vs the F3 repeat-cancel loop)? Then fix: native interrupt check in the slicing-mesh stage (patch) or
+  stop re-sending cancel; and make "still stopping" recoverable (no edit lock). Phone repro if WSA-only.
