@@ -100,3 +100,5 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - C3 (run 48242318713): Android deps BUILT (FreeType fix works; deps cache should be saved); native core fails:
   `src-orca/src/slic3r/GUI/I18N.hpp:1:10: 'wx/string.h' not found` (an upstream file the core now compiles pulls in a
   GUI header: plugin/PluginFsUtils.cpp + PluginLoader.cpp, as C2 predicted). NEXT C4 sonnet/high on the bump branch: find the including source (log of this run), stub or drop it.
+- 2026-12-09: F3b sonnet/high (WSA, worktree, base b2601929) + C4 sonnet/high (c2-bump worktree, pushes + redispatches) running.
+  D6 waits for F3b (WSA).
