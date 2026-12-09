@@ -1,0 +1,50 @@
+# Blitz 3 (dynamic workflow; user asked 2026-12-08: "knock out as much as possible to hit our 5 hour cap")
+
+Same roles, parallelism and close-out rules as `PLAN-BLITZ.md` (coordinator on Opus never implements; every code agent in a
+worktree with its own `-Porca.buildRoot=C:/Users/Vince/build/orca-wt-<id>`; WSA one agent at a time; max 8 agents, about 4
+Gradle compiles at once; privacy scan before push; no AI lines in commits; no prints; **no main merge**; no Fable dispatch).
+Dynamic = refill a free slot from the queue as soon as an agent finishes. Base for every agent: branch tip e998671 (old
+worktrees were once cut from a stale commit: each agent starts with `git reset --hard e998671` in its own worktree).
+
+Model fit: sonnet/high = Kotlin fixes and features; sonnet/medium = WSA device checks, small UI moves; haiku/low = mechanical
+edits and tests; Opus only after 2 failed tries (none planned). Local Qwen = log summaries / translation drafts only.
+
+## Claude's calls for this run (design deviations pre-approved; ask at close-out)
+- T-074 (ANSWERS 50): the "+" Add button gets the word label **"Add"**; D6 kept (No thanks, x and Finish all end the offer;
+  restart from More).
+- Duplicate: the copy gets its own sliders named `W_2`, `D_2`... (case kept, `_2` suffix) instead of `w`.
+
+## Queue (top first; deps in brackets)
+- [ ] G1 sonnet/high: T-074 guided first part, all of `docs/design/GUIDED-FIRST-PART.md` (3 commits as the spec splits them)
+      plus the "Add" word label. JVM tests for GuideSample (hole) and guideStep.
+- [ ] F1 sonnet/medium: B2 popup long-press opens the object menu beside the popup, not under the finger (backlog first line).
+- [ ] F2 sonnet/high: design tag survives `object_sculpt` / `object_deform`: a sculpted design object must not reopen on the
+      old shape (clear the tag, or open as mesh); JVM test if the path allows.
+- [ ] F3 sonnet/high: Edit shape on a huge mesh hangs >2 min while a slice runs (roomBegin waits for the engine): cancel or
+      interrupt the slice on room entry, with a short note if the slice was dropped.
+- [ ] F4 sonnet/medium: undo / redo of a delete can land the object on an off-view plate: camera follows (same framing the
+      import path uses).
+- [ ] F5 haiku/low: Duplicate slider names (`Dim.ident`, ShapeModel.kt:203; ShapeController duplicate) per Claude's call +
+      JVM test; JVM test for the `setFeatureLevel` drop branch (AppViewModel.kt ~597-606).
+- [ ] C1 coordinator: dispatch `android-apk.yml` on `claude/t003-upstream-bump` with `allow_no_openscad=true` (native
+      compile check of the upstream bump); one background watch; result -> backlog line.
+- [ ] D4 sonnet/medium (WSA, debug of e998671): unchecked list: A1 nearest free spot (centre taken), on-screen Duplicate,
+      A4b mid-origin mesh wrap (no "below the bed"), close() flush dialog, Assemble "Update on plate" button, edge short
+      list rows follow the selection; then smoke-rel 8/8 on the release app (r585 if on WSA).
+- [ ] T1 sonnet/high [none]: pinch / two-finger injector for the VD (debug-only hook or MCP tool that dispatches synthetic
+      multi-pointer MotionEvents), documented in the tools repo; then D5.
+- [ ] D5 sonnet/medium [T1, WSA free]: plate shrink checks: pinch / pan, ortho, landscape, fit() with SCALE_FLOOR.
+- [ ] O1 sonnet/medium: shape builder optional: OpenSCAD-available flag hides resize handles; ShapeRow error icon.
+- [ ] L1 haiku/low: German strings: keys in `values/strings.xml` missing from `values-de` (draft with local Qwen, check).
+- [ ] M1 coordinator [G1, F1-F5, O1, L1 done]: cherry-pick onto the branch, one compile + JVM run on the merged tip.
+- [ ] D6 sonnet/medium [M1, WSA free]: debug of the merged tip: F1-F4 on device + the guide walk (start, 3 steps, Pick it
+      for me, x ends it, restart from More).
+- [ ] CI coordinator [D6]: privacy scan, push, one `android-apk.yml` dispatch, unzip-check libopenscad.so, install on the
+      phone (launch) + WSA.
+
+## Close-out (keep 15 min)
+HANDOFF: verified -> archive, pending -> backlog, NEXT line. One AskUserQuestion (max 4): merge the branch to main (edge
+short list + this run); T-074 "Add" + x rule OK; bounding box at Simple; adopt the T-003 upstream bump (C1 result).
+
+## Not in this run
+Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable gates, Opus-tagged core items.
