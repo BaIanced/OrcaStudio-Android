@@ -265,7 +265,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     fun split(toParts: Boolean) = selection?.let { sel ->
         store.update { it.copy(workspace = it.workspace.copy(selection = if (toParts) sel else null)) }
-        store.sceneOp { engine.split(sel.obj, toParts) }
+        store.sceneOp { dropTag(sel.obj); engine.split(sel.obj, toParts) }
     }
 
     /** Desktop "Assemble": the selected copies become the parts of one object, each staying in place. */
@@ -278,11 +278,11 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Union / difference / intersection of two parts of an object (desktop Mesh Boolean gizmo). */
     fun meshBoolean(obj: Int, src: Int, tool: Int, op: String, keepTool: Boolean) {
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(obj))) }
-        store.sceneOp { engine.meshBoolean(obj, src, tool, op, keepTool) }
+        store.sceneOp { dropTag(obj); engine.meshBoolean(obj, src, tool, op, keepTool) }
     }
 
-    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { engine.simplify(sel.obj, ratio) } }
-    fun repair() = selection?.let { sel -> store.sceneOp { engine.repair(sel.obj) } }
+    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { dropTag(sel.obj); engine.simplify(sel.obj, ratio) } }
+    fun repair() = selection?.let { sel -> store.sceneOp { dropTag(sel.obj); engine.repair(sel.obj) } }
     fun hollow(wall: Float) =
         selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { dropTag(sel.obj); engine.hollowObject(sel.obj, sel.instance, wall) } }
     fun smoothBlend(radius: Float) =
@@ -332,7 +332,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun cut(t: Tool.Cut, keepUpper: Boolean, keepLower: Boolean, flip: Boolean, floatUpper: Boolean) {
         val sel = selection ?: return
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
-        store.sceneOp(store.str(R.string.cutting)) { engine.cut(sel.obj, sel.instance, t.z, keepUpper, keepLower, flip, floatUpper, t.rot, t.dx, t.dy) }
+        store.sceneOp(store.str(R.string.cutting)) { dropTag(sel.obj); engine.cut(sel.obj, sel.instance, t.z, keepUpper, keepLower, flip, floatUpper, t.rot, t.dx, t.dy) }
     }
 
     /** Adds a modifier, blocker, enforcer or negative volume sized to the selected object. */
