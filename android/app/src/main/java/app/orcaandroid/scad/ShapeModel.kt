@@ -199,9 +199,12 @@ data class Dim(val name: String, val value: Double, val min: Double, val max: Do
     companion object {
         fun of(o: JSONObject) = Dim(o.optString("name"), o.optDouble("value"), o.optDouble("min", 0.0), o.optDouble("max", 100.0), o.optDouble("step", 1.0))
 
-        /** An OpenSCAD name made from [label] that isn't [taken] yet ("Box 1 width" -> box_1_width). */
+        /**
+         * An OpenSCAD name made from [label] that isn't [taken] yet, case kept ("Box 1 width" -> Box_1_width); a taken name
+         * gets a numeric suffix ("W" -> W_2, then W_3 when W_2 is taken too).
+         */
         fun ident(label: String, taken: (String) -> Boolean): String {
-            val base = label.trim().lowercase().replace(Regex("[^a-z0-9_]+"), "_").trim('_')
+            val base = label.trim().replace(Regex("[^A-Za-z0-9_]+"), "_").trim('_')
                 .let { if (it.isEmpty() || it[0].isDigit()) "d_$it" else it }
             var name = base
             var i = 2
