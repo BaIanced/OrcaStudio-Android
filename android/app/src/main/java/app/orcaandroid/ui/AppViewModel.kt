@@ -55,6 +55,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         device.files = files
         files.scad = scad
         scene.freezeObject = ::freezeObject
+        scene.dropDesignTag = ::dropDesignTag
+        aiTools.dropDesignTag = ::dropDesignTag
         viewModelScope.launch {
             runCatching { start() }
                 .onFailure { e -> store.update { it.copy(chrome = it.chrome.copy(phase = Phase.SETUP, error = e.message ?: e.toString())) } }
@@ -296,6 +298,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.update { it.copy(workspace = it.workspace.copy(focus = it.workspace.focus?.copy(wrapOnly = false))) }
             store.applyScene(store.engine.roomFloor(), dirty = false)
         }
+    }
+
+    /**
+     * A mesh change outside the builder (sculpt, deform, mesh edit, hollow, MCP edits) is about to change [obj]: a design
+     * tag would reopen the original shape and "Update on plate" would overwrite the change, so the object becomes a plain
+     * mesh first. The tag goes as a plate step of its own (the change is the next step; undoing both brings the design
+     * back). The builder closes when it is open on this object, like [freezeObject]. True when a tag was dropped.
+     */
+    private suspend fun dropDesignTag(obj: Int): Boolean {
+        val o = state.value.workspace.scene.objects.getOrNull(obj)
+        if (!carriesDesign(o)) return false
+        val ed = state.value.design.scad
+        if (state.value.workspace.focus?.obj == obj || ed != null && (ed.onPlateAt == obj || ed.onPlate == o?.name)) freezeObject(obj)
+        else store.applyScene(store.engine.setObjectModule(obj, "", undo = true))
+        return true
     }
 
     /** "Keep as a fixed shape": freezes the object and opens the tool that was asked for. */

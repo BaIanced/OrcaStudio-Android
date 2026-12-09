@@ -46,6 +46,15 @@ class FocusRoomTest {
         assertEquals(RoomKind.MESH, roomKind(o))
     }
 
+    /** The test the mesh edits use to decide whether the design tag goes first (AppViewModel.dropDesignTag). */
+    @Test fun carriesDesignIsTrueForShapeAndCodeDesignsOnly() {
+        assertTrue(carriesDesign(design(shapes)))
+        assertTrue(carriesDesign(design(null)))
+        assertFalse(carriesDesign(obj()))
+        assertFalse(carriesDesign(obj(module = "something else")))
+        assertFalse(carriesDesign(null))
+    }
+
     @Test fun otherModuleTagIsAMesh() {
         assertEquals(RoomKind.MESH, roomKind(obj(module = "something else")))
     }

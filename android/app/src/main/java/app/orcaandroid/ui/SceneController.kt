@@ -284,11 +284,17 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { engine.simplify(sel.obj, ratio) } }
     fun repair() = selection?.let { sel -> store.sceneOp { engine.repair(sel.obj) } }
     fun hollow(wall: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { engine.hollowObject(sel.obj, sel.instance, wall) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { dropTag(sel.obj); engine.hollowObject(sel.obj, sel.instance, wall) } }
     fun smoothBlend(radius: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { engine.smoothBlend(sel.obj, sel.instance, radius) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { dropTag(sel.obj); engine.smoothBlend(sel.obj, sel.instance, radius) } }
     fun deform(kind: String, axis: Int, amount: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { dropTag(sel.obj); engine.deform(sel.obj, sel.instance, kind, axis, amount) } }
+
+    /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
+    var dropDesignTag: (suspend (Int) -> Boolean)? = null
+
+    /** A design object whose mesh is about to change outside the builder becomes a plain mesh first (true when it did). */
+    private suspend fun dropTag(obj: Int) = dropDesignTag?.invoke(obj) == true
 
     /** Report of the selected copy's mesh problems (null without a selection); [thickness] is the thin-wall limit in mm. */
     suspend fun meshReport(thickness: Float): String? = selection?.let { sel ->
@@ -840,6 +846,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun editRegion(op: String, amount: Float) = store.launch(busy = store.str(R.string.region_working)) {
         paintLock.withLock {
             val r = regionPick.value ?: return@withLock
+            dropTag(r.hit.obj)
             store.applyScene(engine.regionEdit(r.hit.obj, r.hit.instance, r.hit.volume, r.hit.facet, r.edgeAngle, op, amount))
             // A crease change must not redo the fill over the edited mesh.
             lastFill = null
@@ -914,7 +921,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
      */
     fun meshEditTap(origin: Vec3, dir: Vec3, section: FloatArray?, reach: (Vec3) -> Float) = store.launch {
         val tool = store.value.workspace.tool as? Tool.MeshEdit ?: return@launch
-        val hit = pick(origin, dir, section) ?: return@launch
+        var hit = pick(origin, dir, section) ?: return@launch
+        // The freeze question only covers the object selected when the tool opened: a tap on another design object drops its tag first.
+        if (dropTag(hit.obj)) hit = pick(origin, dir, section) ?: return@launch
         if (hit.obj != selection?.obj || hit.instance != selection?.instance) store.update { it.withSelected(listOf(Selection(hit.obj, hit.instance))) }
         if (tool.cut in 0..2) {
             // Cut ring: the plane through the tap across the axis splits the band there; the ring becomes the selection.
@@ -1119,6 +1128,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
                         grabReading.value = null
                         val sel = selection
                         sculptTarget = if (tool == null || sel == null) null else engine.pick(first.origin, first.dir, only = sel.obj)
+                        // The tool outlived its freeze question (another object selected since): the tag goes before the stroke.
+                        if (sculptTarget != null && sel != null && dropTag(sel.obj)) sculptTarget = engine.pick(first.origin, first.dir, only = sel.obj)
                     }
                     val target = sculptTarget
                     val rays = batch.filter { !it.end }.map { it.origin to it.dir }

@@ -54,6 +54,13 @@ fun roomKind(obj: SceneObject?): RoomKind = if (ScadDesign.of(obj)?.shapes != nu
 /** A design of hand-written OpenSCAD code: no room, "Edit shape" would open the code pane as before. */
 fun isCodeDesign(obj: SceneObject?): Boolean = ScadDesign.of(obj).let { it != null && it.shapes == null }
 
+/**
+ * Whether the object carries a design tag (shape-builder or code design). A mesh change made outside the builder
+ * (sculpt, deform, mesh edit, hollow, ...) must drop the tag first: it would otherwise reopen the original shape, and
+ * "Update on plate" would overwrite the change.
+ */
+fun carriesDesign(obj: SceneObject?): Boolean = ScadDesign.of(obj) != null
+
 /** Objects the room can open on: any object that is not a code design. */
 fun hasRoom(obj: SceneObject?): Boolean = obj != null && !isCodeDesign(obj)
 
