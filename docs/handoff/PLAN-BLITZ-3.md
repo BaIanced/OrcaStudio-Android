@@ -35,7 +35,7 @@ edits and tests; Opus only after 2 failed tries (none planned). Local Qwen = log
       multi-pointer MotionEvents), documented in the tools repo; then D5.
 - [ ] D5 sonnet/medium [T1, WSA free]: plate shrink checks: pinch / pan, ortho, landscape, fit() with SCALE_FLOOR.
 - [ ] O1 sonnet/medium: shape builder optional: OpenSCAD-available flag hides resize handles; ShapeRow error icon.
-- [ ] L1 haiku/low: German strings: keys in `values/strings.xml` missing from `values-de` (draft with local Qwen, check).
+- [x] L1 CANCELLED (user 2026-12-08: no German strings; English only from now on).
 - [ ] M1 coordinator [G1, F1-F5, O1, L1 done]: cherry-pick onto the branch, one compile + JVM run on the merged tip.
 - [ ] D6 sonnet/medium [M1, WSA free]: debug of the merged tip: F1-F4 on device + the guide walk (start, 3 steps, Pick it
       for me, x ends it, restart from More).
@@ -86,3 +86,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   Agent: 523 JVM 0 fail, compile release + debug 0. New: ray-less mutating MCP mesh_edit on a design object -> ToolError.
   D5 (WSA, debug d2a7a8ae: gestures, plate shrink, F1/F3/F4/O1) running; L1 haiku (base b2601929) running.
   NEXT: D6 on WSA [D5 done] = guide walk + FX1 items on the tip; then push + APK dispatch + phone install.
+- L1 stopped (user: no German strings).
