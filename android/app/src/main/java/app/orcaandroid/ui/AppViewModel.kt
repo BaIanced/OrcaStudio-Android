@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         device.files = files
         files.scad = scad
         scene.freezeObject = ::freezeObject
+        slicing.beforeSlice = ::saveSessionIfStale
         scene.dropDesignTag = ::dropDesignTag
         aiTools.dropDesignTag = ::dropDesignTag
         viewModelScope.launch {
@@ -774,19 +775,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun autoSave() {
         awaitReady()
-        var saved = sessionKey(state.value)
+        sessionSaved = sessionKey(state.value)
         while (true) {
             val seconds = state.value.chrome.autoSaveSeconds
             delay(if (seconds > 0) seconds * 1000L else 5_000L)
             val s = state.value
             if (seconds <= 0 || s.chrome.phase != Phase.READY || s.chrome.busy != null || s.slicing.slice != SliceStatus.Idle) continue
             val key = sessionKey(s)
-            if (key == saved) continue
+            if (key == sessionSaved) continue
             runCatching { files.saveSession() }
-                .onSuccess { saved = key }
+                .onSuccess { sessionSaved = key }
                 .onFailure { android.util.Log.w("Orca", "auto-save failed", it) }
         }
     }
+
+    /** The state the session file holds (null until the first auto-save pass). */
+    @Volatile private var sessionSaved: SessionKey? = null
+
+    /**
+     * Saves the session now if the plate changed since it was last saved. Run before a slice the user waits for, while the
+     * engine is free: a slice that cannot be stopped can only be left by restarting the app (Store.restartApp), and the
+     * engine is not available to save then.
+     */
+    private suspend fun saveSessionIfStale() {
+        val key = sessionKey(state.value)
+        if (key == sessionSaved || state.value.chrome.phase != Phase.READY) return
+        runCatching { files.saveSession() }
+            .onSuccess { sessionSaved = key }
+            .onFailure { android.util.Log.w("Orca", "session save before slicing failed", it) }
+    }
+
+    /** The way out of a slice that will not stop (Notices): see [Store.restartApp]. */
+    fun restartApp() = store.restartApp()
 
     fun dismissError() = store.update { it.copy(chrome = it.chrome.copy(error = null, errorHint = null, errorDetails = null)) }
     fun dismissSliceError() = store.update { it.copy(slicing = it.slicing.copy(sliceError = null)) }

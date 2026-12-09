@@ -681,6 +681,9 @@
     <string name="nothing_to_slice">Nothing to slice: add a model to this plate first.</string>
     <string name="slicing_stopped_to_edit">Slicing stopped to edit the shape</string>
     <string name="slicing_still_stopping">Slicing is still stopping. Try again in a moment.</string>
+    <string name="slicing_stuck_title">Slicing will not stop yet</string>
+    <string name="slicing_stuck_text">It is inside one long step of a very dense model and stops at the end of it, which can take minutes. You can wait, or restart the app: your project reopens as it was when the slice began.</string>
+    <string name="slicing_stuck_restart">Restart app</string>
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>

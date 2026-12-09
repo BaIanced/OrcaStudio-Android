@@ -76,6 +76,10 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
             add(Notice("session", stringResource(R.string.session_bad_title), listOf(Line(stringResource(R.string.session_bad_text), true)),
                 buttons = listOf(R.string.session_try_again to { vm.files.retryBadSession() }, R.string.session_discard to { vm.files.discardBadSession() })))
         }
+        if (state.chrome.engineStuck && state.slicing.slice != app.orcaandroid.ui.SliceStatus.Idle) {
+            add(Notice("stuck", stringResource(R.string.slicing_stuck_title), listOf(Line(stringResource(R.string.slicing_stuck_text), true)),
+                buttons = listOf(R.string.slicing_stuck_restart to { vm.restartApp() })))
+        }
         state.slicing.sliceError?.let { (plate, message) ->
             add(Notice("slice:$plate:$message", stringResource(R.string.notice_slice_failed, plate + 1),
                 listOf(Line(engineErrorText(message, vm.translator), true, noticeFix(message)))))

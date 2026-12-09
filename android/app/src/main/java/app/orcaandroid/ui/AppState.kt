@@ -403,6 +403,11 @@ data class ChromeState(
     val showPrinterSetup: Boolean = false,
     /** The last session could not be opened and was kept aside; Notices offers Try again / Discard. */
     val sessionBad: Boolean = false,
+    /**
+     * A slice did not stop within the wait of [Store.stopSliceForEdit] (the engine thread is stuck in one long native
+     * step, which only checks for Cancel between steps): Notices offers to restart the app. Cleared when the slice ends.
+     */
+    val engineStuck: Boolean = false,
     val recents: List<RecentFile> = emptyList(),
     /** Report of a crash that closed the app last time (see CrashReport). */
     val crashReport: String? = null,

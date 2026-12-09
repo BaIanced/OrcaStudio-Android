@@ -137,6 +137,11 @@ class Store(val app: Application, val scope: CoroutineScope) {
         val deadline = android.os.SystemClock.elapsedRealtime() + STOP_WAIT_MS
         while (value.slicing.slice != SliceStatus.Idle) {
             if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                // The engine thread is still inside one long native step. The edit must not run beside it (every engine call
+                // shares that one thread, so it could only queue behind the slice anyway): say so and offer the way out, a
+                // restart that reopens the last session (Notices). The cancel stays requested, so the slice ends at its
+                // next check and the notice goes away by itself.
+                update { it.copy(chrome = it.chrome.copy(engineStuck = true)) }
                 toast(str(R.string.slicing_still_stopping))
                 return false
             }
@@ -147,6 +152,19 @@ class Store(val app: Application, val scope: CoroutineScope) {
         // Said once the slice is down: on a timeout only "still stopping" shows.
         if (!running.background) toast(str(R.string.slicing_stopped_to_edit))
         return true
+    }
+
+    /**
+     * Restarts the app: starts a fresh launch and kills this process, whose engine thread is stuck in a native step that
+     * cannot be interrupted. The project comes back from the session saved before the slice began (or the last auto-save);
+     * nothing in the process is touched, so no model is changed beside the running engine.
+     */
+    fun restartApp() {
+        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
+        launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        app.startActivity(launch)
+        // A hard kill: a normal exit would run the destructors under the busy native threads.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 400)
     }
 
     private companion object {

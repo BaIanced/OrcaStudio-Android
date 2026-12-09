@@ -66,6 +66,12 @@ class SliceController(private val store: Store, private val presets: PresetContr
         return promoted
     }
 
+    /**
+     * Run before a slice the user waits for, while the engine is still free: keeps the session current, so a restart out
+     * of a slice that cannot be stopped (Store.restartApp) loses nothing. Set by the view model.
+     */
+    var beforeSlice: (suspend () -> Unit)? = null
+
     private suspend fun runSlice(plate: Int, background: Boolean) {
         parseJobs.remove(plate)?.cancel()
         if (!background) userCancelled = false
@@ -78,6 +84,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         }
         val key = editKey(store.value, plate)
         try {
+            if (!background) beforeSlice?.invoke()
             presets.syncSelection()
             val result = engine.slice(plate, background) { p, t ->
                 // Keeps the flag a promote() may have cleared meanwhile.
@@ -118,7 +125,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!userCancelled) store.checkFit()
         } finally {
             progress.value = null
-            store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle)) }
+            store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
         }
     }
 
