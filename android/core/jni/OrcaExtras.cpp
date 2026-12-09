@@ -29,12 +29,34 @@
 
 #include "Preview.hpp"
 
+#include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCone.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
+#include <BRepPrimAPI_MakeSphere.hxx>
+#include <TopoDS_Shape.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Dir.hxx>
+#include <gp_Pnt.hxx>
+
 namespace orca {
 
 using namespace Slic3r;
 namespace fs = boost::filesystem;
 
 namespace {
+
+// The B-rep of an add_primitive shape (upstream's GeometryEngine::make_primitive is gone): a box centred on
+// x/y, or a cylinder, sphere or cone standing on the bed, all with their base at z = 0.
+TopoDS_Shape make_brep_primitive(const std::string &shape, const Vec3d &s)
+{
+    if (shape == "cylinder")
+        return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), s.x() / 2., s.z()).Solid();
+    if (shape == "sphere")
+        return BRepPrimAPI_MakeSphere(gp_Pnt(0, 0, s.x() / 2.), s.x() / 2.).Solid();
+    if (shape == "cone")
+        return BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), s.x() / 2., 0., s.z()).Solid();
+    return BRepPrimAPI_MakeBox(gp_Pnt(-s.x() / 2, -s.y() / 2, 0), s.x(), s.y(), s.z()).Solid();
+}
 
 // Sets `key` to `value` in `out`, for every entry of a per-filament/per-extruder vector option
 // (like the desktop's set_config_values()). `full` supplies the option type and vector size.
@@ -165,13 +187,7 @@ json OrcaEngine::add_primitive(const std::string &shape, const std::array<double
     }
     if (round > 0.) {
         // OCCT path: same shape as a B-rep, every edge filleted, then tessellated.
-        PrimitiveParams pp;
-        pp.box_w = s.x(); pp.box_d = s.y(); pp.box_h = s.z();
-        pp.cyl_radius = pp.sph_radius = pp.cone_r1 = s.x() / 2.;
-        pp.cone_r2 = 0.; pp.cyl_height = pp.cone_height = s.z();
-        pp.type = shape == "cylinder" ? PrimitiveType::Cylinder : shape == "sphere" ? PrimitiveType::Sphere
-                : shape == "cone" ? PrimitiveType::Cone : PrimitiveType::Box;
-        TopoDS_Shape solid = GeometryEngine::make_primitive(pp);
+        TopoDS_Shape solid = make_brep_primitive(shape, s);
         TopoDS_Shape filleted = GeometryEngine::apply_fillet(solid, round);
         if (filleted.IsNull() || filleted.IsSame(solid))
             throw std::runtime_error("Rounding failed: radius too large for this shape");
