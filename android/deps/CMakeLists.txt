@@ -139,8 +139,19 @@ set(EXPAT_PKG dep_EXPAT)
 include(${UPSTREAM_DEPS}/EXPAT/EXPAT.cmake)
 set(JPEG_PKG dep_JPEG)
 include(${UPSTREAM_DEPS}/JPEG/JPEG.cmake)
-set(FREETYPE_PKG dep_FREETYPE)
-include(${UPSTREAM_DEPS}/FREETYPE/FREETYPE.cmake)
+# Upstream dropped its FREETYPE recipe (OrcaSlicer 1b8bc0b19d: OCCT is built with USE_FREETYPE=OFF), but
+# the OpenSCAD build (android/openscad: harfbuzz, fontconfig) still takes freetype2 from this prefix.
+# Same settings as the removed deps/FREETYPE/FREETYPE.cmake on a non-Windows, non-Linux target.
+orcaslicer_add_cmake_project(FREETYPE
+    URL https://github.com/SoftFever/orca_deps/releases/download/freetype-2.12.1.tar.gz/freetype-2.12.1.tar.gz
+    URL_HASH SHA256=efe71fd4b8246f1b0b1b9bfca13cfff1c9ad85930340c27df469733bbb620938
+    CMAKE_ARGS
+        -DFT_DISABLE_ZLIB=TRUE
+        -DFT_DISABLE_BZIP2=TRUE
+        -DFT_DISABLE_PNG=TRUE
+        -DFT_DISABLE_HARFBUZZ=TRUE
+        -DFT_DISABLE_BROTLI=TRUE
+)
 
 set(DEP_Boost_COMPONENTS system iostreams filesystem thread log locale regex date_time)
 include(${UPSTREAM_DEPS}/Boost/Boost.cmake)

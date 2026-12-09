@@ -125,14 +125,14 @@ cpu = 'aarch64'
 endian = 'little'
 ")
 
-# OrcaSlicer's vendored expat (src-orca/deps/EXPAT) installs no pkg-config file.
+# OrcaSlicer's pinned expat (src-orca/deps/EXPAT, built by android/deps) installs no pkg-config file.
 file(WRITE "${SCAD_PREFIX}/lib/pkgconfig/expat.pc"
 "prefix=${ORCA_DEPS}
 libdir=\${prefix}/lib
 includedir=\${prefix}/include
 Name: expat
 Description: expat XML parser (libslic3r deps prefix)
-Version: 2.5.0
+Version: 2.10.0
 Libs: -L\${libdir} -lexpat
 Cflags: -I\${includedir}
 ")
