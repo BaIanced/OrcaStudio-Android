@@ -65,3 +65,5 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   object.details read OK, unchanged). Next after G1: R1 sonnet/medium review of e998671..tip for bugs, then L1, then D6.
 - F2 -> 0e66ed6a (AppViewModel.dropDesignTag before MCP deform/sculpt/mesh_edit/hollow/blend + in-app gaps; tag drop =
   its own undo step; Kotlin only). F2 follow-up running (same agent): cut, simplify, repair, boolean, split, replaceMesh.
+- F2b -> cbd77a06 (cut/simplify/repair/boolean/split drop the tag; MCP has none of these; replaceMesh = builder update,
+  kept). R1 sonnet/high read-only review of e998671..cbd77a06 running.
