@@ -1,7 +1,9 @@
 # Orca plugin runtime: embedded CPython (android/scripts/stage_python.py) with OrcaSlicer's plugin
 # host (src/slic3r/plugin). The GUI-free upstream sources are compiled as they are; the parts that
 # are bound to wxWidgets (plugin manager, capability config store, audit dialogs, host UI and app
-# access) are replaced by the Android implementations in plugin/, behind the same headers.
+# access, the preset editor and the tool catalog) are replaced by the Android implementations in
+# plugin/, behind the same headers. plugin/gui_stub/ stands in for the two GUI headers
+# (slic3r/GUI/I18N.hpp, format.hpp) that the GUI-free sources include for _u8L() and GUI::format().
 set(ORCA_PYTHON_PREFIX "$ENV{HOME}/build/orca-android/python/prefix" CACHE PATH "Staged CPython for Android")
 set(ORCA_PYTHON_VERSION 3.12)
 if(NOT EXISTS "${ORCA_PYTHON_PREFIX}/include/python${ORCA_PYTHON_VERSION}/Python.h")
@@ -37,21 +39,29 @@ add_library(orca_plugins STATIC
     ${_plugin}/PluginFsUtils.cpp
     ${_plugin}/PluginLoader.cpp
     ${_plugin}/PluginHooks.cpp
+    ${_plugin}/PluginOperations.cpp
+    ${_plugin}/PythonRunScope.cpp
+    ${_plugin}/PythonScriptRunner.cpp
+    ${_plugin}/PythonSession.cpp
     ${_plugin}/host/PluginHost.cpp
     ${_plugin}/host/PluginHostGeometry.cpp
     ${_plugin}/host/PluginHostMesh.cpp
     ${_plugin}/host/PluginHostModel.cpp
-    ${_plugin}/host/PluginHostPresets.cpp
     ${_plugin}/host/PluginHostSlicing.cpp
     ${_plugin}/pluginTypes/pages/PagesPluginCapability.cpp
     ${_plugin}/pluginTypes/printerAgent/PrinterAgentPluginCapability.cpp
+    ${_plugin}/pluginTypes/resourceTexture/ResourceTexturePluginCapability.cpp
     ${_plugin}/pluginTypes/script/ScriptPluginCapability.cpp
     ${_plugin}/pluginTypes/slicingPipeline/SlicingPipelinePluginCapability.cpp
     plugin/AndroidPluginManager.cpp
     ${_plugin_config_out}
     plugin/AndroidPluginAudit.cpp
     plugin/AndroidPluginHost.cpp
+    plugin/AndroidPluginPresets.cpp
+    plugin/AndroidPluginTools.cpp
     plugin/AndroidPluginRuntime.cpp plugin/AndroidPluginRuntime.hpp)
+# The GUI header stand-ins must win over src/slic3r/GUI (reached through the libslic3r include path).
+target_include_directories(orca_plugins BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/plugin/gui_stub)
 target_include_directories(orca_plugins PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}/generated/slic3r   # GeneratedConfig.hpp, included as a sibling
     ${_plugin}                                     # sibling includes of the generated config store

@@ -39,6 +39,10 @@ commit message. Merging the branch into main, after the build and the tests pass
      report fields mirrored by `app/.../net/BambuReport.kt` and `HmsCatalog.kt`.
    - `src/slic3r/GUI/Jobs/ArrangeJob.cpp`, `GLGizmoCut.cpp` – conventions the scene code relies on
      (items start with `bed_idx = 0`; cut planes are relative to the instance offset).
+   - `src/slic3r/plugin/*` – the plugin host `core/plugins.cmake` compiles. Upstream moves GUI includes into it
+     now and then (`slic3r/GUI/I18N.hpp`, `format.hpp`: stand-ins in `core/plugin/gui_stub`); the wx-bound files
+     (`PluginManager`, `PluginAuditManager`, `PluginConfig` tail, `PluginHost{App,Ui,Presets,Tools}`) have Android
+     versions in `core/plugin/` that must keep the upstream headers' declarations.
    - `resources/profiles`, `localization/i18n` – packed into the app by `scripts/pack_resources.py`.
 3. Rebuild with `android/scripts/build.sh` (a changed dependency recipe requires deleting
    `~/build/orca-android/deps`).

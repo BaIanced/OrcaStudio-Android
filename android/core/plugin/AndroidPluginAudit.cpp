@@ -6,6 +6,7 @@
 // the plugin host relies on: which plugin/capability is running on this thread (plugin.storage(),
 // the trampolines) and the scoped roots granted for a call.
 #include "PluginAuditManager.hpp"
+#include "PluginFsUtils.hpp"
 
 #include <boost/filesystem.hpp>
 #include <boost/log/trivial.hpp>
@@ -89,11 +90,55 @@ void PluginAuditManager::add_scoped_allowed_root(const boost::filesystem::path& 
         m_scoped_allowed_roots.push_back({root, allow_write});
 }
 
-bool PluginAuditManager::request_filesystem_read_permissions(const std::string& plugin_key, const std::vector<std::string>& paths)
+// Permissions a plugin declares are granted as asked: there is no audit hook or prompt here.
+bool PluginAuditManager::request_permissions(const std::string& plugin_key, const PluginPermissions& requested)
 {
-    for (const std::string& path : paths)
+    for (const std::string& path : requested.fs_read)
         BOOST_LOG_TRIVIAL(info) << "[AUDIT] Plugin " << plugin_key << " requested read access to " << path;
+    for (const std::string& path : requested.fs_readwrite)
+        BOOST_LOG_TRIVIAL(info) << "[AUDIT] Plugin " << plugin_key << " requested read/write access to " << path;
     return true;
+}
+
+// A create/delete folder entry "<dir>/*" grants the folder tree (PluginBridge validates declarations with this).
+bool PluginAuditManager::is_create_delete_tree_grant(const std::string& target)
+{
+    return target.size() > 2 && target.compare(target.size() - 2, 2, "/*") == 0 &&
+           target.find('*') == target.size() - 1;
+}
+
+// "scheme://host" with the scheme and host in lower case, or empty for anything but an http(s) URL with a host.
+std::string PluginAuditManager::normalize_network_url(const std::string& url)
+{
+    const auto lower = [](std::string text) {
+        for (char& c : text)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return text;
+    };
+    const size_t scheme_end = url.find("://");
+    if (scheme_end == std::string::npos || scheme_end == 0)
+        return {};
+    const std::string scheme = lower(url.substr(0, scheme_end));
+    if (scheme != "http" && scheme != "https")
+        return {};
+    const size_t      authority_start = scheme_end + 3;
+    const size_t      authority_end   = url.find_first_of("/?#", authority_start);
+    std::string       authority = url.substr(authority_start, authority_end == std::string::npos ? std::string::npos : authority_end - authority_start);
+    if (authority.find('@') != std::string::npos || authority.find_first_of(" \t\r\n") != std::string::npos)
+        return {};
+    std::string host;
+    if (!authority.empty() && authority.front() == '[') {
+        const size_t close = authority.find(']');
+        if (close == std::string::npos)
+            return {};
+        host = authority.substr(0, close + 1);
+    } else {
+        host = authority.substr(0, authority.find(':'));
+    }
+    if (host.empty())
+        return {};
+    return scheme + "://" + lower(host);
 }
 
 void PluginAuditManager::report_violation(const AuditViolation& violation)
