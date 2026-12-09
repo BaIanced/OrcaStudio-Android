@@ -389,13 +389,34 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp { engine.setLayerGcodes(plate, items) }
     fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos) }
 
+    /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
+    val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
+
+    /** What stands on each plate: object names with their copies' places, to tell which plates an undo/redo changed. */
+    private fun plateContents(scene: Scene): Map<Int, List<String>> = scene.objects
+        .flatMap { o -> o.instances.map { it.plate to "${o.name}@${it.offset.x},${it.offset.y},${it.offset.z}" } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+
+    /** After an undo/redo: when it changed another plate and left the active one alone, that plate becomes active and is shown. */
+    private fun revealChanged(old: Scene, new: Scene) {
+        val a = plateContents(old)
+        val b = plateContents(new)
+        val active = activePlate
+        if (a[active] != b[active]) return
+        val plate = (a.keys + b.keys).filter { it >= 0 && a[it] != b[it] && b[it] != null }.minOrNull() ?: return
+        selectPlate(plate)
+        revealPlate.tryEmit(plate)
+    }
+
     fun undo() = store.launch {
         // The picked region's applied marks would no longer match the model.
         regionPick.value = null
         val before = store.value.workspace.scene.plates.size
         val could = store.value.workspace.scene.canUndo
+        val old = store.value.workspace.scene
         val scene = engine.undo()
         store.applyScene(scene)
+        revealChanged(old, scene)
         if (could) store.toast(store.str(R.string.undone))
         lastDelete?.let { (after, active) ->
             if (before == after && scene.plates.size > after) {
@@ -408,7 +429,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
     fun redo() = store.sceneOp {
         val could = store.value.workspace.scene.canRedo
-        engine.redo().also { if (could) store.toast(store.str(R.string.redone)) }
+        val old = store.value.workspace.scene
+        engine.redo().also { if (could) store.toast(store.str(R.string.redone)); revealChanged(old, it) }
     }
 
     /** Fills the process's flushing matrix from the filament colours (like the desktop's auto-calc). */

@@ -877,6 +877,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         if (scene.objects.dropLast(1).any { o -> o.instances.any { it.plate == plate } }) return@LaunchedEffect
         v.onGl { if (!plateInView(plate)) frame(plate) }
     }
+    // Undo / redo that changed another plate than the shown one: frame it, so the change is seen (a plate in view keeps the camera).
+    LaunchedEffect(v) { vm.scene.revealPlate.collect { plate -> v.onGl { if (!plateInView(plate)) frame(plate) } } }
     LaunchedEffect(v, state.device.filaments) {
         val cols = state.device.filaments.map { hexToRgb(it.color ?: "#FF7F27") }
         val mats = state.device.filaments.map { FilamentMaterial.entries.firstOrNull { m -> m.name == it.look } ?: FilamentMaterial.of(it.preset, it.overrides["filament_type"]) }
