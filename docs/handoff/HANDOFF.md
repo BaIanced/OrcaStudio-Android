@@ -25,13 +25,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
-- **IN PROGRESS 2026-12-08: edge panel short list (ANSWERS 60 = selection-based, max 6 rows, no submenus, no View; spec
-  = EDGE-MENU.md section 5a, written by the agent).** User: run it as a workflow (subagents), decide what is verifiably logical,
-  don't report verification back. CODED 6086c9e (source-checked: compileReleaseKotlin clean, JVM 568/0; empty list hides the handle;
-  Resize / Rotate / Measure close the panel like before). DEVICE-CHECKED (WSA VD, debug 6086c9e): rows per context (nothing / one / multi / Reshape), leaf runs + closes,
-  Mirror keeps open, slide-through, hold menu full tree unchanged, no crash. Not tested: Edit shape hidden for a non-editable
-  object, room list (Mesh edit / other tools), 6-row cap. r585 = run 48213765804 (a1ca9b5) dispatched; NEXT: when green,
-  unzip-check libopenscad.so, install + launch on the phone, move this block to the archive.
+- **DONE 2026-12-08: edge panel short list (ANSWERS 60; archive "2026-12-08 Edge short list").** r585 installed on the phone
+  (lock screen up, launch sent). NEXT: pick the next item (candidates: T-074 guided first part questions, shape builder
+  left-open items hunt2 #4/#7/#9/#19, backlog idea: long-press menu beside the popup). Branch is ahead of main: offer a merge.
 - **FIRST (2026-12-06, ANSWERS 59): feature levels MERGED (PR #90, main 54a93b0); main OpenSCAD chain DONE:** r580 (run 47623371063,
   no OpenSCAD, prerelease android-v0.1.2-r580 = ships WITHOUT OpenSCAD) -> OpenSCAD run 47626088422 green -> r581 (run 47626812611,
   libopenscad.so in the APK, unzip-checked; prerelease android-v0.1.2-r581) installed + launched on the phone. Maybe delete the r580
