@@ -57,3 +57,7 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - C1 FAILED (run 48237892967): deps configure, `src-orca/deps/FREETYPE/FREETYPE.cmake` gone at 2aeb1488 (Android deps
   CMakeLists.txt:143). C2 sonnet/high running: adapt the Android deps CMake on the bump branch (static check), then
   coordinator pushes + redispatches.
+- Picked onto the branch (compile + JVM green in each worktree, NOT device-checked): F4 -> d607c22 (undo/redo on another
+  plate selects + frames it; SceneController.revealPlate), F3 -> 9e17da2 (Store.stopSliceForEdit before roomBegin /
+  makePart / Sculpt + Edit mesh; 20 s bound), F5 -> d67e6cd (Dim.ident keeps case, W -> W_2; drop-branch JVM test
+  skipped: AndroidViewModel, pure part already covered). Launched T1 (sonnet/high, base 9e17da2), O1 (sonnet/medium).
