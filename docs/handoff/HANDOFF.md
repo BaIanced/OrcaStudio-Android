@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
 - **RUNNING 2026-12-08: blitz 3 (`PLAN-BLITZ-3.md`, its "Run log" is the state).** Branch tip has G1 (T-074 guide), F1-F5, T1, O1, FX1
-  (review fixes); compile + JVM green per agent, NOT yet one merged-tip run, NOT pushed. NEXT: D5 report -> D6 (guide walk on WSA) ->
+  (review fixes); compile + JVM green per agent, NOT yet one merged-tip run, NOT pushed. NEXT: F3b (D5: F3 FAIL, slice wedged on cancel; plan Run log) + D6 (guide walk on WSA) ->
   merged-tip compile + JVM -> privacy scan, push, APK dispatch, phone install -> close-out questions. Bump branch run 48242318713.
 - **DONE 2026-12-08: edge panel short list (ANSWERS 60; archive "2026-12-08 Edge short list").** r585 installed on the phone
   (lock screen up, launch sent). NEXT: pick the next item (candidates: T-074 guided first part questions, shape builder
