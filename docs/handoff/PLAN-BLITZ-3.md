@@ -67,3 +67,5 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   its own undo step; Kotlin only). F2 follow-up running (same agent): cut, simplify, repair, boolean, split, replaceMesh.
 - F2b -> cbd77a06 (cut/simplify/repair/boolean/split drop the tag; MCP has none of these; replaceMesh = builder update,
   kept). R1 sonnet/high read-only review of e998671..cbd77a06 running.
+- T1 -> picked (debug-only MCP `debug_gesture` pinch/pan2/twist, src/debug + release stub; call:
+  `mcpao.sh 'debug_gesture:{"kind":"pinch","from_span":200,"to_span":400}'`; 6 JVM tests in src/testDebug). D5 waits on WSA.
