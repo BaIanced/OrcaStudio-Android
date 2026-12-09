@@ -107,3 +107,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   C5 = run 48251939310. Predicted next: compile errors in new plugin files / PythonScriptRunner, orca_jni API drift, link.
 - C5 (run 48251939310) FAILED later: plugins compile now; orca_jni API drift (OrcaExtras.cpp:168-174 PrimitiveParams /
   make_primitive gone; OrcaScene.cpp:1415 ModelInstance::auto_drop gone). C6 (same agent) fixing + redispatch.
+- C6 -> c3836cea pushed (local make_brep_primitive via BRepPrimAPI; auto_drop now on ModelObject). C7 = run 48255744662.
