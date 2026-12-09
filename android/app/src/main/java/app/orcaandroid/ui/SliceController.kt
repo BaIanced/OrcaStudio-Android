@@ -67,10 +67,11 @@ class SliceController(private val store: Store, private val presets: PresetContr
     }
 
     /**
-     * Run before a slice the user waits for, while the engine is still free: keeps the session current, so a restart out
-     * of a slice that cannot be stopped (Store.restartApp) loses nothing. Set by the view model.
+     * Run before a slice, while the engine is still free (the argument tells a background one): keeps the session current,
+     * so a restart out of a slice that cannot be stopped (Store.restartApp) loses little. Auto-save does not run during a
+     * slice, so without it a dense model's first slice would leave nothing saved. Set by the view model.
      */
-    var beforeSlice: (suspend () -> Unit)? = null
+    var beforeSlice: (suspend (background: Boolean) -> Unit)? = null
 
     private suspend fun runSlice(plate: Int, background: Boolean) {
         parseJobs.remove(plate)?.cancel()
@@ -84,7 +85,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         }
         val key = editKey(store.value, plate)
         try {
-            if (!background) beforeSlice?.invoke()
+            beforeSlice?.invoke(background)
             presets.syncSelection()
             val result = engine.slice(plate, background) { p, t ->
                 // Keeps the flag a promote() may have cleared meanwhile.

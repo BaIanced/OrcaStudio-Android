@@ -776,6 +776,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun autoSave() {
         awaitReady()
         sessionSaved = sessionKey(state.value)
+        sessionSavedAt = android.os.SystemClock.elapsedRealtime()
         while (true) {
             val seconds = state.value.chrome.autoSaveSeconds
             delay(if (seconds > 0) seconds * 1000L else 5_000L)
@@ -784,29 +785,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val key = sessionKey(s)
             if (key == sessionSaved) continue
             runCatching { files.saveSession() }
-                .onSuccess { sessionSaved = key }
+                .onSuccess { sessionSaved = key; sessionSavedAt = android.os.SystemClock.elapsedRealtime() }
                 .onFailure { android.util.Log.w("Orca", "auto-save failed", it) }
         }
     }
 
     /** The state the session file holds (null until the first auto-save pass). */
     @Volatile private var sessionSaved: SessionKey? = null
+    @Volatile private var sessionSavedAt = 0L
 
     /**
-     * Saves the session now if the plate changed since it was last saved. Run before a slice the user waits for, while the
-     * engine is free: a slice that cannot be stopped can only be left by restarting the app (Store.restartApp), and the
-     * engine is not available to save then.
+     * Saves the session now if the plate changed since it was last saved. Run before a slice, while the engine is free: a
+     * slice that cannot be stopped can only be left by restarting the app (Store.restartApp), and the engine is not
+     * available to save then. A slice the user waits for always saves; a background one only when the last save is older
+     * than the auto-save interval (it starts after every pause in editing, so it must not save each time).
      */
-    private suspend fun saveSessionIfStale() {
+    private suspend fun saveSessionIfStale(background: Boolean) {
         val key = sessionKey(state.value)
         if (key == sessionSaved || state.value.chrome.phase != Phase.READY) return
+        val interval = state.value.chrome.autoSaveSeconds * 1000L
+        // A save of an empty plate is no session to keep: the first slice of a freshly opened model saves at once.
+        val recentlySaved = sessionSaved?.scene?.isEmpty == false && android.os.SystemClock.elapsedRealtime() - sessionSavedAt < interval
+        if (background && (interval <= 0 || recentlySaved)) return
         runCatching { files.saveSession() }
-            .onSuccess { sessionSaved = key }
+            .onSuccess { sessionSaved = key; sessionSavedAt = android.os.SystemClock.elapsedRealtime() }
             .onFailure { android.util.Log.w("Orca", "session save before slicing failed", it) }
     }
 
     /** The way out of a slice that will not stop (Notices): see [Store.restartApp]. */
-    fun restartApp() = store.restartApp()
+    fun restartApp(from: android.app.Activity) = store.restartApp(from)
 
     fun dismissError() = store.update { it.copy(chrome = it.chrome.copy(error = null, errorHint = null, errorDetails = null)) }
     fun dismissSliceError() = store.update { it.copy(slicing = it.slicing.copy(sliceError = null)) }

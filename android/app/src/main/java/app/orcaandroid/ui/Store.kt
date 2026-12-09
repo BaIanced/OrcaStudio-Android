@@ -155,16 +155,21 @@ class Store(val app: Application, val scope: CoroutineScope) {
     }
 
     /**
-     * Restarts the app: starts a fresh launch and kills this process, whose engine thread is stuck in a native step that
-     * cannot be interrupted. The project comes back from the session saved before the slice began (or the last auto-save);
-     * nothing in the process is touched, so no model is changed beside the running engine.
+     * Restarts the app out of a slice that cannot be interrupted (the engine thread is inside one long native step). The
+     * helper in its own process ([RestartActivity]) kills this one, then launches the app again on [from]'s display; the
+     * project comes back from the session saved before the slice began (or the last auto-save). Nothing here touches the
+     * model or the engine, so no edit ever runs beside the slice.
      */
-    fun restartApp() {
+    fun restartApp(from: android.app.Activity) {
         val launch = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
         launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        app.startActivity(launch)
-        // A hard kill: a normal exit would run the destructors under the busy native threads.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 400)
+        val display = from.window.decorView.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+        val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
+        from.startActivity(android.content.Intent(from, RestartActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid())
+            .putExtra(RestartActivity.EXTRA_DISPLAY, display)
+            .putExtra(RestartActivity.EXTRA_NEXT, launch), options.toBundle())
     }
 
     private companion object {
