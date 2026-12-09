@@ -108,6 +108,21 @@ reach today (a list in the test), so turning the setting on loses nothing.
   flips and the panel stays so several can be set).
 - Opening state is saved per session only (not persisted); the last level opened is not remembered (always top level).
 
+## 5a. Short list (2026-12-08, ANSWERS 60)
+The edge panel is a selection-based short list: at most 6 rows, all leaves, no submenus, no `view.*` rows (user decision).
+`edgeShortList(state)` in MenuTree.kt picks existing nodes by id, keeping one only while it and every ancestor is shown
+(feature level, context). The hold menu and the full tree are unchanged. The old full-tree panel (drill-down, back row) stays
+in the code behind `EDGE_SHORT_LIST` in EdgePanel.kt (`true` = short list, `false` = old panel), like `PINS_ENABLED`.
+- Reshape: `reshape.strength` (slider), `reshape.invert`, `reshape.mirror.x`, `.y`, `.z`, `reshape.done`. Brushes are in the
+  brush strip. Done is always kept: if the cap bites, strength goes first.
+- Room, Mesh edit tool: `plate.meshedit.shrink`, `.grow`, `.none`, `.all`.
+- Room, any other tool: the shown leaves of the top level in tree order, without `view*`, the first 6.
+- Plate, several selected: `selection.details`, `selection.duplicate`, `selection.delete`, `selection.center`, `selection.assemble`.
+- Plate, one selected: `object.details`, `object.edit_shape`, `object.resize`, `object.rotate`, `plate.duplicate`, `plate.delete`.
+- Plate, nothing selected: `plate.add.import`, `plate.add.shape`, `plate.add.text`, `plate.arrange.arrange`, `plate.measure`.
+- Toggle rows (Invert, Mirror axes, Snap, Move lock) keep the panel open as before. An empty list (every row hidden by the
+  feature level) hides the handle and closes the panel.
+
 ## 6. Hold menu
 - `ViewContextMenu` renders the same tree, starting at the level that fits the hit: on an object = Object's children
   first, then the other top rows below a divider; on the empty bed = Add's children, then Arrange, View; in Reshape =

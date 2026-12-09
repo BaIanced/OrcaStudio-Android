@@ -71,6 +71,14 @@ import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/**
+ * User decision 2026-12-08 (docs/design/EDGE-MENU.md section 5a): the panel is a short list picked by the selection (at most 6 rows, all
+ * leaves, no submenus, no view rows). Off gives the old full-tree panel with its drill-down; the code for it stays.
+ */
+internal const val EDGE_SHORT_LIST = true
+
+private fun edgeRoots(state: UiState): List<MenuNode> = if (EDGE_SHORT_LIST) edgeShortList(state) else menuRoots(state)
+
 /** Open state on top of the shared drill-down and slide tracking (rows in window pixels). Closed and at the top level on every start. */
 private class EdgeMenu : MenuNav() {
     var open by mutableStateOf(false)
@@ -94,12 +102,15 @@ internal fun EdgePanel(state: UiState, vm: AppViewModel, view: PlateView?, top: 
     val run = rememberMenuRunner(vm)
     val cur by rememberUpdatedState(state)
     val curView by rememberUpdatedState(view)
-    val (valid, levelRows) = menuLevel(state, m.path)
+    val (valid, levelRows) = menuLevel(state, m.path, edgeRoots(state))
     // A branch that went away (the selection changed) closes with its children.
     if (valid != m.path) SideEffect { m.path = valid }
+    // The short list can be empty (every row hidden by the feature level): then there is no handle and no panel.
+    val empty = levelRows.isEmpty() && valid.isEmpty()
+    LaunchedEffect(empty) { if (empty) m.close() }
 
     /** A tap, or a lift during slide-through: back goes up, a branch opens, a leaf runs (and closes the panel unless a toggle). */
-    fun activate(key: String) = m.activate(key, menuLevel(cur, m.path).second, cur) { node ->
+    fun activate(key: String) = m.activate(key, menuLevel(cur, m.path, edgeRoots(cur)).second, cur) { node ->
         if (!node.keepsOpen()) m.close()
         run(node, cur, curView)
     }
@@ -135,7 +146,7 @@ internal fun EdgePanel(state: UiState, vm: AppViewModel, view: PlateView?, top: 
         val at = BiasAlignment(if (left) -1f else 1f, -0.1f)
         val c = state.chrome
         val (touchW, touchH) = ViewDefaults.edgeHandleTouch(c.edgeHandleWidth, c.edgeHandleHeight)
-        if (!hidden || m.sliding) {
+        if ((!hidden || m.sliding) && !empty) {
             val label = stringResource(R.string.edge_menu_title)
             Box(
                 Modifier
@@ -217,7 +228,7 @@ internal fun EdgePanel(state: UiState, vm: AppViewModel, view: PlateView?, top: 
                     },
                     label = "edge level",
                 ) { path ->
-                    MenuLevel(state, view, m, path, menuLevel(state, path).second, divider = 0, onActivate = ::activate,
+                    MenuLevel(state, view, m, path, menuLevel(state, path, edgeRoots(state)).second, divider = 0, onActivate = ::activate,
                         onSlider = { node, v -> node.slider?.set?.invoke(MenuEnv(vm, cur, curView), v) },
                         pins = state.chrome.shortcuts, onPin = { vm.toggleShortcut(it.id) }, modifier = Modifier.fillMaxWidth())
                 }
