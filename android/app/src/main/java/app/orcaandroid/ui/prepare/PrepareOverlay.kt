@@ -493,8 +493,6 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
     var open by remember { mutableStateOf(false) }
     var chip by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current.density
-    // Real pixels: the overlay's density carries the floating-controls scale, the configuration's dp would not match it.
-    val screenWidth = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels.toFloat()
     Box(Modifier.onGloballyPositioned { chip = it }) {
         AssistChip(onClick = { open = true }, label = { Text(pluralStringResource(R.plurals.objects_chip, scene.objects.size, scene.objects.size), maxLines = 1) },
             colors = AssistChipDefaults.assistChipColors(containerColor = bar))
@@ -523,15 +521,18 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
                                 if (r != null && c != null && r.isAttached && c.isAttached) {
                                     // The menu's position is in the 3D view's pixels. The row is in the popup's window and the chip in
                                     // the main one: their on-screen difference, from the chip's place in the view (the overlay fills it).
-                                    val view = CanvasBounds.rect?.topLeft ?: Offset.Zero
+                                    val bounds = CanvasBounds.rect
+                                    val view = bounds?.topLeft ?: Offset.Zero
                                     val topLeft = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen())
                                     // The menu goes beside the popup, level with the row, so no entry is under the finger (a quick
                                     // second tap would hit "Edit shape"): right of the popup's edge, left when the right has no room
                                     // for a menu (max 280 dp wide; DropdownMenu clamps it vertically to the screen).
+                                    // The menu is composed inside the overlay, so it has the overlay's density: [density] is that one.
                                     val menuMax = 280 * density
-                                    val screenRight = screenWidth - view.x
+                                    // The 3D view's width (the menu's coordinates), not the screen's: a docked panel takes part of it.
+                                    val screenRight = bounds?.width ?: Float.MAX_VALUE
                                     val right = topLeft.x + r.size.width
-                                    val x = if (screenRight - right >= menuMax || topLeft.x < screenRight - right) right else topLeft.x - menuMax
+                                    val x = (if (screenRight - right >= menuMax || topLeft.x < screenRight - right) right else topLeft.x - menuMax).coerceAtLeast(0f)
                                     vm.scene.openMenuAt(x, topLeft.y)
                                 }
                             },
