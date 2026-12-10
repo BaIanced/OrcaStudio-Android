@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.orcaandroid.R
 import app.orcaandroid.core.GuideSample
 import app.orcaandroid.render.HoleFinder
+import app.orcaandroid.render.INSTANCE_ID_STRIDE
 import kotlin.math.abs
 import kotlin.math.cos
 
@@ -76,6 +77,14 @@ fun guideHole(holes: List<HoleFinder.Hole>): HoleFinder.Hole? {
     val minZ = cos(Math.toRadians(3.0)).toFloat()
     return holes.firstOrNull { !it.isSlot && abs(it.dir.z) >= minZ }
 }
+
+/**
+ * The scene mesh's selection ids of object [obj] (copy 0) for [HoleFinder.find]. Normally `obj * INSTANCE_ID_STRIDE`; while the
+ * object is the engine's build object ([isolated]: the focus room, or the Build workspace) each of its [volumes] has its own id,
+ * -1000 - volume index (OrcaScene.cpp:594), and the plain id matches nothing.
+ */
+fun guideSelectionIds(obj: Int, volumes: Int, isolated: Boolean): Set<Int> =
+    if (isolated) (0 until maxOf(volumes, 1)).mapTo(HashSet()) { -1000 - it } else setOf(obj * INSTANCE_ID_STRIDE)
 
 /** A slice of the plate [plate] is running (a Running status for another plate does not count). */
 fun guideSlicing(status: SliceStatus, plate: Int?) = plate != null && status is SliceStatus.Running && status.plate == plate

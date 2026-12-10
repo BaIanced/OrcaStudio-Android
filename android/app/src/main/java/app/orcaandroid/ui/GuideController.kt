@@ -4,7 +4,6 @@ import app.orcaandroid.R
 import app.orcaandroid.core.GuideSample
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.render.HoleFinder
-import app.orcaandroid.render.INSTANCE_ID_STRIDE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -64,8 +63,14 @@ class GuideController(private val store: Store, private val scene: SceneControll
     /** Index of the bracket on the plate (the last object of its name), or null. */
     fun sampleIndex(s: UiState): Int? = s.workspace.scene.objects.indexOfLast { GuideSample.isSample(it.name) }.takeIf { it >= 0 }
 
-    /** Selection ids of the bracket's first copy in the scene mesh, for [HoleFinder.find]. */
-    fun sampleIds(s: UiState): Set<Int> = sampleIndex(s)?.let { setOf(it * INSTANCE_ID_STRIDE) }.orEmpty()
+    /**
+     * Selection ids of the bracket's first copy in the scene mesh, for [HoleFinder.find]. In the focus room the object is the
+     * engine's build object ([UiState.isolated]), whose volumes carry ids -1000 - volume instead (OrcaScene.cpp:594), see [guideSelectionIds].
+     */
+    fun sampleIds(s: UiState): Set<Int> {
+        val sample = sampleIndex(s) ?: return emptySet()
+        return guideSelectionIds(sample, s.workspace.scene.objects[sample].volumes.size, s.isolated == sample)
+    }
 
     /** The inputs of [guideStep] now: [sel] = the Edit mesh selection ([SceneController.meshEditSel]), [hole] = the measured hole's diameter. */
     fun inputs(s: UiState, sel: SceneController.MeshEditSel?, hole: Float?): GuideInputs {

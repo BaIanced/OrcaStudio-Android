@@ -86,7 +86,7 @@ class GuideSampleTest {
         assertEquals(3.4, HoleFinder.roundWall(moved)!!.diameter.toDouble(), 0.001)
     }
 
-    @Test fun holeFinderFindsOneRoundHoleAlongZ() {
+    private fun mesh(id: Float): FloatData {
         val buf = FloatData.directFloats(count * 3 * 8)
         for (t in 0 until count) {
             val b = t * 9
@@ -95,16 +95,31 @@ class GuideSampleTest {
             val l = Math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
             for (v in 0..2) {
                 buf.put(tri[b + v * 3]); buf.put(tri[b + v * 3 + 1]); buf.put(tri[b + v * 3 + 2])
-                buf.put(nx / l); buf.put(ny / l); buf.put(nz / l); buf.put(0f); buf.put(0f)
+                buf.put(nx / l); buf.put(ny / l); buf.put(nz / l); buf.put(id); buf.put(100f)
             }
         }
         buf.flip()
-        val holes = HoleFinder.find(FloatData(buf, 8), setOf(0))!!.holes
+        return FloatData(buf, 8)
+    }
+
+    @Test fun holeFinderFindsOneRoundHoleAlongZ() {
+        val holes = HoleFinder.find(mesh(0f), setOf(0))!!.holes
         assertEquals(holes.toString(), 1, holes.size)
         assertEquals(3.0, holes[0].diameter.toDouble(), 0.01)
         assertEquals(2, holes[0].axis)
         assertTrue(abs(holes[0].dir.z) > 0.999f)
         assertFalse(holes[0].isSlot)
+    }
+
+    /** In the focus room the engine writes the object's volumes with ids -1000 - volume (OrcaScene.cpp:594): the plain id finds nothing. */
+    @Test fun holeIsFoundOnTheRoomsBuildIdsOnly() {
+        val room = mesh(-1000f)
+        assertTrue(HoleFinder.find(room, app.orcaandroid.ui.guideSelectionIds(0, 1, false)) == null)
+        val holes = HoleFinder.find(room, app.orcaandroid.ui.guideSelectionIds(0, 1, true))!!.holes
+        assertEquals(1, holes.size)
+        assertEquals(3.0, holes[0].diameter.toDouble(), 0.01)
+        assertEquals(setOf(-1000, -1001), app.orcaandroid.ui.guideSelectionIds(3, 2, true))
+        assertEquals(setOf(3 * 4096), app.orcaandroid.ui.guideSelectionIds(3, 2, false))
     }
 
     @Test fun nameMatchesWithOrWithoutExtension() {
