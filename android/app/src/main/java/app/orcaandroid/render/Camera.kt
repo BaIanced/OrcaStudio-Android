@@ -45,6 +45,13 @@ class Camera {
 
     @Synchronized fun viewportSize() = width to height
 
+    /**
+     * Pixels at the bottom of the view that a floating card covers: the projection centres the target in the rest, so the
+     * model stays visible above the card. Picking and projecting use the same matrix, so they follow. 0 = the whole view.
+     */
+    @Volatile var bottomInset = 0
+        set(v) { if (field != v) { field = v; changed() } }
+
     @Synchronized fun setViewport(w: Int, h: Int) {
         width = max(w, 1)
         height = max(h, 1)
@@ -295,6 +302,14 @@ class Camera {
         }
         Matrix.setLookAtM(view, 0, e.x, e.y, e.z, target[0], target[1], target[2], 0f, 0f, 1f)
         Matrix.multiplyMM(out, 0, proj, 0, view, 0)
+        // Moves the centre up by half the covered strip (NDC spans 2 over the height).
+        val inset = bottomInset.coerceIn(0, height * 3 / 5)
+        if (inset > 0) {
+            val shift = FloatArray(16).also { Matrix.setIdentityM(it, 0); it[13] = inset.toFloat() / height }
+            val shifted = FloatArray(16)
+            Matrix.multiplyMM(shifted, 0, shift, 0, out, 0)
+            shifted.copyInto(out)
+        }
     }
 
     /** World-space ray through screen pixel (x, y): origin and normalized direction. */

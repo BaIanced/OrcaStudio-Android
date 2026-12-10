@@ -300,16 +300,22 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             val left = state.chrome.edgeMenuLeft
             BrushSizeSlider(sculpt, vm, labelRight = !left, Modifier.align(androidx.compose.ui.BiasAlignment(if (left) 1f else -1f, -0.1f)))
         }
+        // Reshape's floating card on a narrow view: the camera centres the model in what the card leaves free (Camera.bottomInset).
+        var cardH by remember { mutableStateOf(0) }
+        val cardBottom = if (column || edge) 72.dp else 116.dp
+        val cardInset = if (!wide && !editing && sculpt == null && state.workspace.tool is Tool.Sculpt) cardH + with(density) { cardBottom.roundToPx() } else 0
+        androidx.compose.runtime.LaunchedEffect(view, cardInset) { view?.camera?.bottomInset = cardInset }
+        androidx.compose.runtime.DisposableEffect(view) { onDispose { view?.camera?.bottomInset = 0 } }
         if (!editing && sculpt == null) Column(if (rightPanel) Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp)
                else Modifier.align(Alignment.BottomStart).padding(start = if (column) 64.dp else 0.dp,
-                   bottom = if (wide) 0.dp else if (column || edge) 72.dp else 116.dp)) {
+                   bottom = if (wide) 0.dp else cardBottom)) {
             // Shortcut dock (ShortcutDock.kt): end side, 8 dp above the tool card or the bottom row.
             if (edge && !wide) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
                 ShortcutDock(state, vm, view, vertical = false)
             }
             // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
             ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
-                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified)
+                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified, onHeight = { cardH = it })
         }
         // Wide: a column beside the handle (8 dp clear of its touch box, which sits outside this 8 dp inset), above the Slice
         // button (and above the brush strip in Reshape).
