@@ -7,7 +7,7 @@ is the first item after the clear. Blitz 3's close-out questions move into blitz
 Same roles and rules as `PLAN-BLITZ.md` / `PLAN-BLITZ-3.md`: the coordinator (Opus) never implements; every code agent works in a worktree
 with its own `-Porca.buildRoot=C:/Users/Vince/build/orca-wt-<id>` and starts with `git reset --hard <base>`; one WSA agent
 at a time; max 8 agents, about 4 Gradle compiles at once; privacy scan before push; no AI lines in commits; no prints; **no
-main merge**; no Fable dispatch; English only (no values-de work). Base = blitz 3's pushed tip (fill in at start: ______).
+main merge**; no Fable dispatch; English only (no values-de work). Base = 5b75f423 (blitz 3 code tip; D7 fixes get cherry-picked over).
 
 Model fit: sonnet/high = Kotlin fixes and native patches; sonnet/medium = WSA device checks, small UI moves; haiku/low =
 mechanical edits, tools, tests; Opus only after 2 failed tries.
@@ -51,3 +51,4 @@ Phone verdict walk, pins, printer items, C-12, history rewrite, Fable gates, Opu
 workspace, Snapseed plan, OrcaMesh M1-M4, Assemble A3/A4), patch 0001 rebase, licence rows, Muse readers, modifier-key checks.
 
 ## Run log
+- 2026-12-10 T+0 (user: "dynamic workflow"): started early in free slots while blitz 3 D7 (WSA) + C8 finish. Launched H1, H2, H3, H4, N1 (worktrees, base 5b75f423). Waiting: H5, U1, U2, T2 (refill as slots free); D8/D9 after blitz 3 CI.
