@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import app.orcaandroid.ui.mayStartSlice
+import app.orcaandroid.ui.plateTriangles
 import app.orcaandroid.ui.WIDE_LAYOUT
 import app.orcaandroid.ui.components.ToolCardDefaults
 import androidx.compose.foundation.rememberScrollState
@@ -959,13 +961,20 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
             else -> if (multi) R.string.slice_plate_n else R.string.slice
         }, state.workspace.activePlate + 1)
         val autoText = stringResource(R.string.auto_slicing)
+        // A plate too dense to slice by itself (AUTO_SLICE_MAX_TRIANGLES) waits for the tap.
+        val waitsForTap = result == null && running == null && state.slicing.autoSlice &&
+            !mayStartSlice(plateTriangles(state.workspace.scene, state.workspace.activePlate), manual = false)
         Box(modifier) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
                 onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
                 modifier = Modifier.semantics { contentDescription = if (auto != null) "$label, $autoText ${auto.percent} %" else label },
                 text = {
-                    if (result == null) Text(label)
+                    if (result == null && waitsForTap) Column {
+                        Text(label)
+                        Text(stringResource(R.string.slice_large_model), style = MaterialTheme.typography.labelSmall)
+                    }
+                    else if (result == null) Text(label)
                     else Column {
                         Text(label)
                         Text(sliceStats(result.printTimeSeconds, result.filamentGrams,

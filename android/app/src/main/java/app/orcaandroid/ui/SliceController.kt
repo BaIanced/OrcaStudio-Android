@@ -158,7 +158,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         val power = store.app.getSystemService(android.os.PowerManager::class.java)
         store.state.map { s ->
             val plate = s.workspace.activePlate
-            val wanted = s.slicing.autoSlice && s.chrome.phase == Phase.READY && s.slicing.results[plate] == null && s.workspace.scene.objectsOn(plate).isNotEmpty()
+            val wanted = s.slicing.autoSlice && s.chrome.phase == Phase.READY && s.slicing.results[plate] == null && s.workspace.scene.objectsOn(plate).isNotEmpty() &&
+                mayStartSlice(plateTriangles(s.workspace.scene, plate), manual = false)
             Triple(if (wanted) editKey(s, plate) else null, s.slicing.slice == SliceStatus.Idle && s.chrome.busy == null, s.chrome.screen == Screen.PREVIEW)
         }.distinctUntilChanged().collectLatest { (key, idle, onPreview) ->
             if (key == null || !idle || key == failedKey) return@collectLatest
