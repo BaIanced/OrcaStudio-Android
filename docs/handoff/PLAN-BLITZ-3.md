@@ -135,3 +135,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   OrcaScene.cpp:594; guideSelectionIds in Guide.kt; JVM test). Plate.stl: no bug found (likely the first auto-placed object
   named after its only shape, PlateSpot.kt:43-46). NEXT: D7 sonnet/medium WSA recheck of PICK (Pick it for me + aim) and
   TYPE advance in the room on the tip; C8 (bump branch) still running; then push + APK + phone + close-out.
+  Merged tip 5b75f423: compileReleaseKotlin EXIT 0, JVM 524/0.
