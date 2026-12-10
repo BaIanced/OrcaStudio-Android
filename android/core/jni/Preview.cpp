@@ -107,14 +107,22 @@ float segment_distance2(const Segment &s, const Segment &t)
 // they touch or cross; when both got the same depth rank, the winner flipped with every camera move (z-fight
 // notches where support lines meet, combs between neighbouring top lines, user r325 / r329). Greedy colouring
 // of the touch graph gives touching beads different labels, so PATH_VS orders them the same from every angle.
+// `interrupt` (may be null) is polled so a Cancel lands inside one huge layer too, not only between layers.
 void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
-                 std::vector<std::pair<uint64_t, uint32_t>> &cells, std::vector<std::pair<uint32_t, uint32_t>> &edges)
+                 std::vector<std::pair<uint64_t, uint32_t>> &cells, std::vector<std::pair<uint32_t, uint32_t>> &edges,
+                 const std::atomic<bool> *interrupt)
 {
+    auto check = [interrupt]() {
+        if (interrupt && interrupt->load(std::memory_order_relaxed))
+            throw std::runtime_error("Slicing cancelled");
+    };
     constexpr float CELL = 2.f, STEP = 1.f;
     labels.assign(segs.size(), 0);
     cells.clear();
     edges.clear();
     for (uint32_t i = 0; i < segs.size(); ++i) {
+        if ((i & 0xFF) == 0)
+            check();
         const Segment &s = segs[i];
         const float    r = s.width * 0.5f + STEP * 0.5f + 0.05f;
         const float    len = std::hypot(s.b.x() - s.a.x(), s.b.y() - s.a.y());
@@ -128,7 +136,10 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
     }
     std::sort(cells.begin(), cells.end());
     cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
-    for (size_t g = 0; g < cells.size();) {
+    check();
+    for (size_t g = 0, groups = 0; g < cells.size();) {
+        if ((++groups & 0x3FF) == 0)
+            check();
         size_t e = g;
         while (e < cells.size() && cells[e].first == cells[g].first)
             ++e;
@@ -143,6 +154,7 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
             }
         g = e;
     }
+    check();
     std::sort(edges.begin(), edges.end());
     edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
     for (size_t e = 0; e < edges.size();) {
@@ -181,7 +193,7 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir, c
     std::vector<std::pair<uint64_t, uint32_t>> cells;
     std::vector<std::pair<uint32_t, uint32_t>> edges;
     auto flush = [&]() {
-        label_layer(pending, labels, cells, edges);
+        label_layer(pending, labels, cells, edges, interrupt);
         for (size_t i = 0; i < pending.size(); ++i) {
             const Segment &s = pending[i];
             extrusions.put(s.a);
