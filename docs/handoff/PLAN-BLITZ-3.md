@@ -120,3 +120,6 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - C7 (run 48255744662) FAILED: OrcaProject.cpp:479 call needs 5 args now; generated OptionTogglesGenerated.cpp (toggle
   extractor vs new upstream ConfigManipulation: wxString, BELT_BRIM_*_TILT_DEG, 4-arg toggle calls). NEXT C8 sonnet/high on
   the bump branch (worktree agent-a882a914c430397fa, branch c2-bump): fix the toggle generator + OrcaProject.cpp, redispatch.
+- 2026-12-10: D6 sonnet/medium (worktree, base ba198fa2, build dir orca-wt-d6: merged-tip compile + JVM, then WSA guide walk +
+  FX1 items + F3b notice) and C8 sonnet/high (c2-bump worktree: OrcaProject.cpp:479 5 args + toggle generator, push,
+  redispatch, up to 3 rounds) running. After both: privacy scan, push, APK dispatch, phone install, close-out questions.
