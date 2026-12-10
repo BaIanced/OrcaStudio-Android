@@ -131,3 +131,7 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   "Add as new" from Make added an extra "Plate.stl". Gotcha: release prefs `coach_dismissed=true` hide the offer.
   G2 sonnet/high (worktree, base 3a39b167, orca-wt-g2) running: in-room hole measure + Plate.stl hunt. Then D7 = WSA recheck
   of the PICK/TYPE steps, then push + APK + phone.
+- G2 -> 09ecf50b picked (guide hole measured on the room's build ids: engine writes -1000-v for the build object,
+  OrcaScene.cpp:594; guideSelectionIds in Guide.kt; JVM test). Plate.stl: no bug found (likely the first auto-placed object
+  named after its only shape, PlateSpot.kt:43-46). NEXT: D7 sonnet/medium WSA recheck of PICK (Pick it for me + aim) and
+  TYPE advance in the room on the tip; C8 (bump branch) still running; then push + APK + phone + close-out.
