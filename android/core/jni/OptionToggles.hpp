@@ -21,6 +21,9 @@ namespace Slic3r { namespace GUI {
 #ifndef _L
 #define _L(s) std::string(s)
 #endif
+#ifndef L
+#define L(s) std::string(s)
+#endif
 // Upstream passes translated "why is this disabled" texts as wxString; they are dropped here.
 using wxString = std::string;
 
