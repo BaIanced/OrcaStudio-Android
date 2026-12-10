@@ -682,7 +682,8 @@ class ScadController(private val store: Store) {
         // Writes into the editor only while the rendered design is still the one loaded.
         fun update(transform: (ScadEditorState) -> ScadEditorState) { if (gen == loadGen) set(transform) }
         renderJob = store.scope.launch {
-            set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false) }
+            // The log is this run's own: a failed run must not show the previous run's output.
+            set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false, log = "") }
             try {
                 val shapes = s.shapes
                 if (shapes != null) {
@@ -856,7 +857,7 @@ class ScadController(private val store: Store) {
         val out = File(File(dir, "meshes").apply { mkdirs() }, "merged-" + sha1(s.file + "\u0000" + scad).take(16) + ".stl")
         if (out.length() > 0) return out
         val part = File(out.path + ".part")
-        set { it.copy(status = store.str(R.string.shape_merging), statusError = false) }
+        set { it.copy(status = store.str(R.string.shape_merging), statusError = false, log = "") }
         try {
             if (scad.startsWith(ShapeDesign.BLEND_TAG)) {
                 blend(scad, part) ?: return null
