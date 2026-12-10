@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
-- **AFTER BLITZ 3 (user 2026-12-10): run `PLAN-BLITZ-4.md` automatically if context < 120k (its start rule).**
+- **RUNNING 2026-12-10: blitz 4 (`PLAN-BLITZ-4.md`, Run log = state; started early, dynamic). Blitz 3 CI done (r592 on WSA; phone offline, install pending); its close-out questions ride on blitz 4 close-out.**
 - **RUNNING 2026-12-08: blitz 3 (`PLAN-BLITZ-3.md`, its "Run log" is the state).** Branch tip has G1 (T-074 guide), F1-F5, T1, O1, FX1
   (review fixes); compile + JVM green per agent, NOT yet one merged-tip run, NOT pushed. F3b DONE (32c6b304..ec53250f). NEXT: D6 (guide walk + FX1 + F3b notice on WSA) ->
   merged-tip compile + JVM -> privacy scan, push, APK dispatch, phone install -> close-out questions. Bump branch run 48242318713.
