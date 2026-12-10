@@ -137,3 +137,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
   TYPE advance in the room on the tip; C8 (bump branch) still running; then push + APK + phone + close-out.
   Merged tip 5b75f423: compileReleaseKotlin EXIT 0, JVM 524/0.
   D7 sonnet/medium (worktree, base 37adca92, orca-wt-d7) running: WSA recheck of guide PICK/TYPE in the room.
+- C8 -> ae47406c + 39958483 pushed (toggle reasons 4th arg, wxString stand-in, BeltBrim constants, L() stand-in, set_sync_info_and_save). C9 = run 48622101174 (APK, bump branch) in progress. D7 agent running (worktree agent-aa6ca4bd30a8ac93c).
