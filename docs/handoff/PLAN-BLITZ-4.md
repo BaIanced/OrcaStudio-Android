@@ -1,0 +1,53 @@
+# Blitz 4 (dynamic workflow; drafted 2026-12-10, user: "run it after 3 automatically if context is below 120K")
+
+**Start rule (user, 2026-12-10):** when blitz 3's CI step is done (push, APK, phone + WSA install), check the context.
+Below 120k tokens: start blitz 4 at once, no question. At or above 120k: write the state, /clear + /next cue, and blitz 4
+is the first item after the clear. Blitz 3's close-out questions move into blitz 4's close-out (one question set at the end).
+
+Same roles and rules as `PLAN-BLITZ.md` / `PLAN-BLITZ-3.md`: the coordinator (Opus) never implements; every code agent works in a worktree
+with its own `-Porca.buildRoot=C:/Users/Vince/build/orca-wt-<id>` and starts with `git reset --hard <base>`; one WSA agent
+at a time; max 8 agents, about 4 Gradle compiles at once; privacy scan before push; no AI lines in commits; no prints; **no
+main merge**; no Fable dispatch; English only (no values-de work). Base = blitz 3's pushed tip (fill in at start: ______).
+
+Model fit: sonnet/high = Kotlin fixes and native patches; sonnet/medium = WSA device checks, small UI moves; haiku/low =
+mechanical edits, tools, tests; Opus only after 2 failed tries.
+
+## Queue (top first; deps in brackets)
+- [ ] H1 sonnet/high: shape builder hunt2 #4: sketch Done resets a resized box (keep the resize). JVM test if the path allows.
+- [ ] H2 sonnet/high: hunt2 #7 stale facePick after a shape change; #9 same-name STL re-import reuses the old mesh.
+- [ ] H3 sonnet/medium: hunt2 #19: duplicate shares the original's sliders (copies keep `bind`): give the copy its own
+      sliders (names already `W_2`, F5) or unbind; JVM test.
+- [ ] H4 sonnet/high: `ScadController.editMesh` calls `open(newDesign=false)`; a stale shape draft makes `placeShapes()`
+      drop a stray object (backlog, T-053). Also: editMesh export failure leaves an empty editor.
+- [ ] H5 sonnet/high: auto-slice on dense meshes blocks edits (blitz 3 F3b risk): size cap (triangle count) above which
+      auto-slice waits for an explicit Slice; short note in the panel.
+- [ ] N1 sonnet/high: native T-005: `write_preview` (OrcaEngine.cpp) lacks an `m_interrupt` check: cancel ignored after
+      ~7 s of a huge slice. New `android/patches/src-orca/*.patch` (or the jni side if OrcaEngine.cpp is ours); `git apply
+      --check` + static read; native result only from the CI build.
+- [ ] U1 sonnet/medium: focus room Reshape card covers the lower view on a narrow portrait screen (T-055 f3); Settings
+      Experimental section off-screen until "Printers & presets" is collapsed (T-055 f6).
+- [ ] U2 haiku/low: failed OpenSCAD run clears the old log; bounding-box-at-Simple stays a user question (no code).
+- [ ] T2 haiku/low (tools repo): fold `smoke-rel.sh` into `smoke.sh` as a PKG option, commit the untracked tools scripts,
+      fix b2-ab-shots.sh "app did not close" (Back no longer closes the app on the VD).
+- [ ] C10 coordinator [blitz 3 C9 result]: T-003 bump branch: if C9 failed, one sonnet/high fix round per failure, up to 3
+      rounds; green -> install that APK on WSA only and run smoke-rel 8/8 (answer for the adopt question).
+- [ ] D8 sonnet/medium (WSA, release APK from blitz 3 CI): F3b patch: Cancel latency on the 830k file (`0006`), Edit shape
+      mid-slice; tower "no free spot" message; paint layout C chips; failed OpenSCAD log; Measure ring-to-ring + hole rim;
+      force-stop mid-save -> "last session could not be opened" bar; shape builder: slider undo, Customizer routing,
+      editMesh in rooms, push/pull arrow after faceD reset, close() flush dialog (slow render).
+- [ ] M2 coordinator [H1-H5, N1, U1, U2]: cherry-pick, one compile + JVM run on the merged tip.
+- [ ] R2 sonnet/high read-only [M2]: review blitz-4 range for bugs; fixes as FX2 (sonnet/high).
+- [ ] D9 sonnet/medium [M2/FX2, WSA free]: debug of the merged tip: H1-H5 + U1 on device.
+- [ ] CI coordinator [D9]: privacy scan, push, one `android-apk.yml` dispatch, unzip-check libopenscad.so, check N1 on
+      device (cancel latency), install on the phone (launch) + WSA.
+
+## Close-out (keep 15 min; also carries blitz 3's)
+HANDOFF: verified -> archive, pending -> backlog, NEXT line. One AskUserQuestion (max 4): merge the branch to main (edge
+short list + blitz 3 + blitz 4); T-074 "Add" label + x rule OK; bounding box at Simple (default off, or an exception);
+adopt the T-003 upstream bump (C9/C10 result).
+
+## Not in this run
+Phone verdict walk, pins, printer items, C-12, history rewrite, Fable gates, Opus-tagged core items (sculpt symmetry, build
+workspace, Snapseed plan, OrcaMesh M1-M4, Assemble A3/A4), patch 0001 rebase, licence rows, Muse readers, modifier-key checks.
+
+## Run log
