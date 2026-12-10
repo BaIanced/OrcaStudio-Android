@@ -26,6 +26,7 @@ import app.orcaandroid.scad.ShapeDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -312,44 +313,53 @@ class ScadController(private val store: Store) {
         val inRoom = store.value.workspace.focus != null
         showPlateOf(obj)
         // The editor may still hold an earlier shape design (and a render of it queued): while the volumes are exported
-        // nothing of it may reach the plate, or it lands there as a stray object. [load] below lifts the hold.
+        // nothing of it may reach the plate, or it lands there as a stray object. [load] below lifts the hold; every other
+        // way out (a failed export, a closed room, any exception) lifts it in the finally, so the hold can't stay on, and
+        // the plate then catches up with the design the editor still holds. A hold that was already on (a sketch being
+        // drawn) is left as it was.
+        val tookHold = st != null && !buildHeld
         if (st != null) { holdBuild(true); previewJob?.cancel(); renderJob?.cancel() }
-        val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
-        val shapes = try {
-            val volumes = engine.exportVolumes(index, tmp.path)
-            withContext(Dispatchers.IO) {
-                val meshes = File(dir, "meshes").apply { mkdirs() }
-                volumes.mapIndexed { i, (vi, path, b) ->
-                    val src = File(path)
-                    val file = File(meshes, "mesh-" + MessageDigest.getInstance("SHA-1").digest(src.readBytes())
-                        .joinToString("") { "%02x".format(it) }.take(16) + ".stl")
-                    if (!file.isFile) src.copyTo(file)
-                    val vol = obj.volumes.firstOrNull { it.index == vi }
-                    val hole = vol?.type == VolumeType.NEGATIVE
-                    Shape(i + 1, Shape.Kind.MESH, vol?.name?.ifEmpty { null } ?: obj.name,
-                        D3(maxOf(0.01, b[3] - b[0]), maxOf(0.01, b[4] - b[1]), maxOf(0.01, b[5] - b[2])),
-                        pos = D3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2]), hole = hole, file = file.absolutePath,
-                        extra = Shape.MESH_BOUNDS.zip(b).toMap(),
-                        filament = if (hole) 0 else vol?.settings?.get("extruder")?.toIntOrNull() ?: 0)
+        try {
+            val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
+            val shapes = try {
+                val volumes = engine.exportVolumes(index, tmp.path)
+                withContext(Dispatchers.IO) {
+                    val meshes = File(dir, "meshes").apply { mkdirs() }
+                    volumes.mapIndexed { i, (vi, path, b) ->
+                        val src = File(path)
+                        val file = File(meshes, "mesh-" + MessageDigest.getInstance("SHA-1").digest(src.readBytes())
+                            .joinToString("") { "%02x".format(it) }.take(16) + ".stl")
+                        if (!file.isFile) src.copyTo(file)
+                        val vol = obj.volumes.firstOrNull { it.index == vi }
+                        val hole = vol?.type == VolumeType.NEGATIVE
+                        Shape(i + 1, Shape.Kind.MESH, vol?.name?.ifEmpty { null } ?: obj.name,
+                            D3(maxOf(0.01, b[3] - b[0]), maxOf(0.01, b[4] - b[1]), maxOf(0.01, b[5] - b[2])),
+                            pos = D3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2]), hole = hole, file = file.absolutePath,
+                            extra = Shape.MESH_BOUNDS.zip(b).toMap(),
+                            filament = if (hole) 0 else vol?.settings?.get("extruder")?.toIntOrNull() ?: 0)
+                    }
                 }
+            } catch (e: OrcaException) {
+                // No editor opens (nothing was read): the user sees why, the mesh stays as it was.
+                store.toast(e.message ?: store.str(R.string.shape_import_failed)); return@launch
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { tmp.deleteRecursively() }
             }
-        } catch (e: OrcaException) {
-            buildHeld = false
-            store.toast(e.message ?: store.str(R.string.shape_import_failed)); return@launch
+            if (shapes.none { !it.hole }) { store.toast(store.str(R.string.shape_import_failed)); return@launch }
+            // Done / Back closed the room while the parts were read: the visit is over, the mesh stays as it was.
+            if (inRoom && store.value.workspace.focus == null) return@launch
+            val d = ShapeDesign(shapes, nextId = shapes.size + 1)
+            val name = obj.name.substringBeforeLast('.') + ".scad"
+            // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
+            // it the first render's step snapshots the tagged object and Undo / a discarding roomEnd would keep the design).
+            store.applyScene(engine.setObjectModule(index, ScadDesign(name, d.toScad(), emptyMap(), shapes = d, pieces = true).encode(),
+                undo = inRoom))
+            if (st == null) open(newDesign = false, draft = false).join()
+            load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
         } finally {
-            withContext(Dispatchers.IO) { tmp.deleteRecursively() }
+            // No-op once [load] has lifted the hold.
+            if (tookHold) holdBuild(false)
         }
-        if (shapes.none { !it.hole }) { buildHeld = false; store.toast(store.str(R.string.shape_import_failed)); return@launch }
-        // Done / Back closed the room while the parts were read: the visit is over, the mesh stays as it was.
-        if (inRoom && store.value.workspace.focus == null) { buildHeld = false; return@launch }
-        val d = ShapeDesign(shapes, nextId = shapes.size + 1)
-        val name = obj.name.substringBeforeLast('.') + ".scad"
-        // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
-        // it the first render's step snapshots the tagged object and Undo / a discarding roomEnd would keep the design).
-        store.applyScene(engine.setObjectModule(index, ScadDesign(name, d.toScad(), emptyMap(), shapes = d, pieces = true).encode(),
-            undo = inRoom))
-        if (st == null) open(newDesign = false, draft = false).join()
-        load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
     }
 
     fun loadExample(example: ScadExamples.Example) = load(example.file, draftFile.path, example.source)
