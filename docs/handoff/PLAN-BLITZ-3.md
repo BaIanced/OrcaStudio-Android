@@ -141,3 +141,4 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - 2026-12-10: blitz 4 drafted (PLAN-BLITZ-4.md); starts after this run's CI step if context < 120k; this run's close-out questions move to blitz 4's.
 - D7 DONE (WSA VD, debug 5b75f423): guide PICK (Pick it for me -> 64 selected, aim pitch 60 at the hole), TYPE 3.4 + Enter advances, FINISHED after auto-slice: all PASS. Seeded 3-plate session with dense.stl hung 'Loading model' 8+ min (auto-slice of dense plates; H5 covers it). CI step next.
 - CI: pushed 7efa582d (privacy clean); APK run 48629218248 dispatched. Then: unzip-check libopenscad.so, install phone (launch) + WSA, then blitz 4 continues (already running).
+- C9 (run 48622101174, bump branch 39958483) GREEN: T-003 upstream bump compiles + links for Android. Next (blitz 4 C10): install that APK on WSA, smoke-rel 8/8.
