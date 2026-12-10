@@ -28,6 +28,22 @@ class DuplicateAndSketchFitTest {
         assertEquals(20.0, moved2.size(moved2.find(2)!!).x, 1e-9)
     }
 
+    @Test fun duplicateNamesCopiesWithUnderscoreSuffixAndKeepsValues() {
+        val d = ShapeDesign(listOf(box(1, mapOf("size.x" to "W", "size.y" to "PI"))),
+            listOf(Dim("W", 30.0, 5.0, 90.0, 2.0), Dim("PI", 7.0, 0.0, 10.0, 0.5)), 2)
+        val (n, _) = d.duplicated(listOf(1), D3(10.0, 10.0, 0.0))!!
+        val c = n.find(2)!!
+        assertEquals("W_2", c.bind["size.x"])
+        assertEquals("PI_2", c.bind["size.y"])
+        assertEquals(Dim("W_2", 30.0, 5.0, 90.0, 2.0), n.dim("W_2"))
+        assertEquals(Dim("PI_2", 7.0, 0.0, 10.0, 0.5), n.dim("PI_2"))
+        // The original is untouched, and a change to one set leaves the other.
+        assertEquals(mapOf("size.x" to "W", "size.y" to "PI"), n.find(1)!!.bind)
+        val m = n.withDims(n.dims.map { if (it.name == "W_2") it.copy(value = 60.0) else it })
+        assertEquals(30.0, m.size(m.find(1)!!).x, 1e-9)
+        assertEquals(60.0, m.size(m.find(2)!!).x, 1e-9)
+    }
+
     @Test fun duplicateOfDuplicateKeepsNamesUnique() {
         var d = ShapeDesign(listOf(box(1, mapOf("size.x" to "w"))), listOf(Dim("w", 20.0, 0.0, 100.0)), 2)
         repeat(3) { d = d.duplicated(listOf(d.shapes.last().id), D3(10.0, 0.0, 0.0))!!.first }
