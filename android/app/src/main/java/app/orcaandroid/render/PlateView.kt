@@ -875,7 +875,16 @@ class PlateView(context: Context) : GLSurfaceView(context) {
      */
     class FaceArrow(val base: Vec3, val normal: Vec3, val d: Float)
     @Volatile var faceArrow: FaceArrow? = null
-        set(value) { field = value; if (!faceDrag) faceD = value?.d ?: 0f }
+        set(value) {
+            val old = field
+            field = value
+            // The face under a running drag went away or was replaced (undo, a re-render, another pick): the drag ends without a push.
+            if (faceDrag && (value == null || old == null || value.base != old.base || value.normal != old.normal)) {
+                faceDrag = false
+                listener?.onFacePush(null, true)
+            }
+            if (!faceDrag) faceD = value?.d ?: 0f
+        }
     /** The face distance (file mm) of the running arrow drag, for the overlay; [faceArrow]'s d when none. */
     @Volatile var faceD = 0f
         private set

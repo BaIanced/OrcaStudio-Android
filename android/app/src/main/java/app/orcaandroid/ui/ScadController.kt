@@ -175,6 +175,8 @@ class ScadController(private val store: Store) {
 
     /** The open design was replaced, closed or turned into code: what the shape builder picked in it (a face) is stale. */
     var onDesignChanged: () -> Unit = {}
+    /** The shape design goes from the first to the second ([setShapes], every edit incl. a slider): a face pick on it may be stale. */
+    var onShapesChanged: (ShapeDesign?, ShapeDesign) -> Unit = { _, _ -> }
 
     private fun set(transform: (ScadEditorState) -> ScadEditorState) =
         store.update { s -> s.copy(design = s.design.copy(scad = s.design.scad?.let(transform))) }
@@ -446,6 +448,7 @@ class ScadController(private val store: Store) {
     fun setShapes(design: ShapeDesign, selected: List<Int>) {
         val s = st ?: return
         val source = design.toScad()
+        onShapesChanged(s.shapes, design)
         // An empty design has nothing to preview: drop the last mesh.
         set { it.copy(shapes = design, selected = selected, source = source, values = emptyMap(),
             preview = if (design.shapes.isEmpty()) null else it.preview) }
