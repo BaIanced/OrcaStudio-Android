@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 
+#include "libslic3r/BeltBrim.hpp"
 #include "libslic3r/Config.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Preset.hpp"
@@ -20,6 +21,8 @@ namespace Slic3r { namespace GUI {
 #ifndef _L
 #define _L(s) std::string(s)
 #endif
+// Upstream passes translated "why is this disabled" texts as wxString; they are dropped here.
+using wxString = std::string;
 
 struct ToggleApp
 {
@@ -42,9 +45,9 @@ public:
     std::map<std::string, bool> field_enabled;
     std::map<std::string, bool> line_visible;
 
-    void toggle_field(const std::string &opt_key, const bool toggle, int = -1) { field_enabled[opt_key] = toggle; }
-    void toggle_line(const std::string &opt_key, const bool toggle, int = -1) { line_visible[opt_key] = toggle; }
-    void set_option_label(const std::string &, const std::string &, int = -1) {}
+    void toggle_field(const std::string &opt_key, const bool toggle, int = -1, const wxString & = {}) { field_enabled[opt_key] = toggle; }
+    void toggle_line(const std::string &opt_key, const bool toggle, int = -1, const wxString & = {}) { line_visible[opt_key] = toggle; }
+    void set_option_label(const std::string &, const wxString &, int = -1) {}
     // The desktop applies corrective values (with a dialog); here they only affect the evaluation.
     void apply(DynamicPrintConfig *config, DynamicPrintConfig *new_config) { config->apply(*new_config); }
 
