@@ -611,17 +611,15 @@ class ShapeController(private val store: Store, private val scad: ScadController
     }
 
     /**
-     * New drawing for sketch shape [id] (one undo step): its box takes the drawing's size, 1:1. [dims]: the
+     * New drawing for sketch shape [id] (one undo step): its box follows the drawing at the scale it had (1:1 until resized). [dims]: the
      * sliders as the sketch editor left them (other sketches following a changed one are solved again).
      */
     fun setSketch(id: Int, sketch: Sketch, dims: List<Dim>? = null) {
         val d = design ?: return
         if (justAdded?.id == id) { justAdded = null; scad.holdBuild(false) }
-        // A drawing whose bounds did not change (Done without an edit, a constraint added) keeps a resized box's size.
-        commit((if (dims != null) d.withDims(dims) else d).update(id) {
-            val same = it.sketch?.bounds()?.let { b -> b == sketch.bounds() } == true
-            ShapeDesign.fitSketch(it, sketch, keepScale = same)
-        })
+        // The box keeps its scale to the drawing: a resized box stays resized after Done, also when the drawing was edited or
+        // re-solved a hair differently (an exact bounds compare put it back to 1:1). A fresh drawing is at scale 1 anyway.
+        commit((if (dims != null) d.withDims(dims) else d).update(id) { ShapeDesign.fitSketch(it, sketch, keepScale = true) })
     }
 
     /** Sketch shape [id]'s top outline its sides loft to (null = straight extrusion). */
