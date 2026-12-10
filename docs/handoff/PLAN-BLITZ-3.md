@@ -123,3 +123,11 @@ Phone verdict walk, pins, printer items, C-12, rename, history rewrite, Fable ga
 - 2026-12-10: D6 sonnet/medium (worktree, base ba198fa2, build dir orca-wt-d6: merged-tip compile + JVM, then WSA guide walk +
   FX1 items + F3b notice) and C8 sonnet/high (c2-bump worktree: OrcaProject.cpp:479 5 args + toggle generator, push,
   redispatch, up to 3 rounds) running. After both: privacy scan, push, APK dispatch, phone install, close-out questions.
+- D6 DONE (WSA VD, debug ba198fa2; merged tip compile 0, JVM 523/0): guide offer, "Add" label, step 1, real hole tap,
+  x (step + finish), No thanks (guide_done=true), restart from More PASS. **FAIL: "Pick it for me" in the Edit room selects
+  nothing (app_state `PICK hole=none` in the room, hole=3.00 outside); TYPE step does not advance in the room.** FX1/R1 all
+  PASS (tag drop on sculpt/bend, failed op keeps tag, undo frames plate 2, W_2/D_2, PI -> PI_2 in UI; MCP dim_set accepts
+  bare PI; bend amount 0 still refines + drops tag). F3b notice + Restart app + session restore PASS. Unexplained: first
+  "Add as new" from Make added an extra "Plate.stl". Gotcha: release prefs `coach_dismissed=true` hide the offer.
+  G2 sonnet/high (worktree, base 3a39b167, orca-wt-g2) running: in-room hole measure + Plate.stl hunt. Then D7 = WSA recheck
+  of the PICK/TYPE steps, then push + APK + phone.
