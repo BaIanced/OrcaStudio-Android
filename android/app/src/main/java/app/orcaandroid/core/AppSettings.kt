@@ -271,9 +271,12 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("edge_outline", false)
         set(value) = prefs.edit().putBoolean("edge_outline", value).apply()
 
-    /** How the selection shows in the 3D view ([app.orcaandroid.render.SelectionStyle] bits). */
+    /**
+     * How the selection shows in the 3D view ([app.orcaandroid.render.SelectionStyle] bits). Until the user picks a style,
+     * the default follows the level: Simple leaves the bounding box off (ANSWERS 61), so its View toggle hides there.
+     */
     var selectionStyle: Int
-        get() = prefs.getInt("selection_style", app.orcaandroid.render.SelectionStyle.DEFAULT)
+        get() = prefs.getInt("selection_style", app.orcaandroid.render.SelectionStyle.defaultFor(featureLevel))
         set(value) = prefs.edit().putInt("selection_style", value).apply()
 
     /** Preview supersampling ([app.orcaandroid.render.Supersample]): off, when the camera is still (default), always. */

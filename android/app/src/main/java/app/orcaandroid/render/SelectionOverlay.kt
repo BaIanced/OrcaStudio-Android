@@ -12,6 +12,9 @@ object SelectionStyle {
     const val BOX = 16
     const val TINT = 32
     const val DEFAULT = OUTLINE or BOX
+    /** The default before the user picks a style: Simple starts without the bounding box. */
+    fun defaultFor(level: app.orcaandroid.ui.FeatureLevel): Int =
+        if (level == app.orcaandroid.ui.FeatureLevel.SIMPLE) OUTLINE else DEFAULT
     /** Display order of the settings chips. */
     val ALL = listOf(OUTLINE, XRAY, RIM, WIREFRAME, BOX, TINT)
 }

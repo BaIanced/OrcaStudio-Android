@@ -616,7 +616,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun setFeatureLevel(level: FeatureLevel) {
         store.settings.featureLevel = level
-        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level)) }
+        // An unpicked selection style follows the level's default (Simple: no bounding box); a picked one stays.
+        val style = store.settings.selectionStyle
+        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level), workspace = it.workspace.copy(selectionStyle = style)) }
         store.launch {
             val s = store.value
             val focus = s.workspace.focus
