@@ -695,8 +695,8 @@ class ScadController(private val store: Store) {
         // Writes into the editor only while the rendered design is still the one loaded.
         fun update(transform: (ScadEditorState) -> ScadEditorState) { if (gen == loadGen) set(transform) }
         renderJob = store.scope.launch {
-            // The log is this run's own: a failed run must not show the previous run's output.
-            set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false, log = "") }
+            // The log is replaced only by a fresh render (right before it) or a preview's own; a cached preview keeps its log.
+            set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false) }
             try {
                 val shapes = s.shapes
                 if (shapes != null) {
@@ -724,6 +724,8 @@ class ScadController(private val store: Store) {
                 }
                 val stem = s.name.substringBeforeLast('.').ifEmpty { "openscad" }
                 val out = File(store.app.cacheDir, "openscad/${System.nanoTime()}/$stem.stl")
+                // This run's own log: a failed run (an exception below) must not show the previous run's output.
+                update { it.copy(log = "") }
                 val r = client.render(s.source, s.file, ScadParam.encode(s.values), out)
                 update { it.copy(log = r.log) }
                 val stl = r.stl
@@ -870,16 +872,18 @@ class ScadController(private val store: Store) {
         val out = File(File(dir, "meshes").apply { mkdirs() }, "merged-" + sha1(s.file + "\u0000" + scad).take(16) + ".stl")
         if (out.length() > 0) return out
         val part = File(out.path + ".part")
-        set { it.copy(status = store.str(R.string.shape_merging), statusError = false, log = "") }
+        set { it.copy(status = store.str(R.string.shape_merging), statusError = false) }
         try {
             if (scad.startsWith(ShapeDesign.BLEND_TAG)) {
                 blend(scad, part) ?: return null
                 if (!withContext(Dispatchers.IO) { part.renameTo(out) }) { fail(R.string.scad_failed); return null }
                 return out
             }
+            // The merge's own log replaces the previous one only once it has run (a blend or an exception leaves it alone).
             val r = client.render(scad, s.file, null, part)
+            set { it.copy(log = r.log) }
             when {
-                !r.ok -> { set { it.copy(log = r.log) }; fail(R.string.scad_failed); return null }
+                !r.ok -> { fail(R.string.scad_failed); return null }
                 r.stl == null -> { fail(R.string.scad_empty); return null }
             }
             if (!withContext(Dispatchers.IO) { part.renameTo(out) }) { fail(R.string.scad_failed); return null }
