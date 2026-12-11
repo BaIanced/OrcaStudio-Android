@@ -162,6 +162,38 @@ fun holdMenuTop(state: UiState): HoldTop {
     return HoldTop(own + roots.filter { it !== group }, own.size)
 }
 
+/** The edge panel's most rows (docs/design/EDGE-MENU.md section 5a). */
+const val EDGE_SHORT_LIST_MAX = 6
+
+/**
+ * The edge panel's short list (EDGE-MENU.md section 5a): at most [EDGE_SHORT_LIST_MAX] leaves picked by context, no submenus and no
+ * `view.*` rows. Reuses the tree's nodes by id; one that is not shown (itself or an ancestor, by feature level or context) is left out.
+ */
+fun edgeShortList(state: UiState): List<MenuNode> {
+    fun pick(vararg ids: String): List<MenuNode> = ids.mapNotNull { id ->
+        val chain = menuChain(id)
+        chain?.last()?.takeIf { chain.all { it.shown(state) } }
+    }
+    val ws = state.workspace
+    val rows = when {
+        state.reshaping -> {
+            // Done is always kept: the strength slider is the first to go.
+            val done = pick("reshape.done")
+            pick("reshape.strength", "reshape.invert", "reshape.mirror.x", "reshape.mirror.y", "reshape.mirror.z")
+                .take(EDGE_SHORT_LIST_MAX - done.size) + done
+        }
+        ws.focus != null && ws.tool is Tool.MeshEdit ->
+            pick("plate.meshedit.shrink", "plate.meshedit.grow", "plate.meshedit.none", "plate.meshedit.all")
+        ws.focus != null -> flattenShown(state).filter { it.isLeaf && !it.id.startsWith("view") }
+        state.manySelected ->
+            pick("selection.details", "selection.duplicate", "selection.delete", "selection.center", "selection.assemble")
+        state.oneSelected ->
+            pick("object.details", "object.edit_shape", "object.resize", "object.rotate", "plate.duplicate", "plate.delete")
+        else -> pick("plate.add.import", "plate.add.shape", "plate.add.text", "plate.arrange.arrange", "plate.measure")
+    }
+    return rows.take(EDGE_SHORT_LIST_MAX)
+}
+
 /** Looks a stored shortcut id up; unknown ids give null (renamed or removed). */
 fun findMenuNode(id: String): MenuNode? = ALL_NODES[id]
 

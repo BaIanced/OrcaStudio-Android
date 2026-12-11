@@ -27,8 +27,8 @@ class PartsTest {
     }
 
     @Test fun placedPartHasASizeSliderThatScalesIt() {
-        val (g, dim) = Part.WHEEL.place(1, "Wheel 1") { it == "wheel_1_size" }
-        assertEquals("wheel_1_size_2", dim.name)
+        val (g, dim) = Part.WHEEL.place(1, "Wheel 1") { it == "Wheel_1_size" }
+        assertEquals("Wheel_1_size_2", dim.name)
         assertEquals(dim.name, g.bind[Shape.SCALE])
         fun width(v: Double): Double {
             val d = ShapeDesign(listOf(g), listOf(dim.copy(value = v)), 20)

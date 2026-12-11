@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
+class SliceStillStopping : CancellationException("Slicing is still stopping")
+
 /**
  * The UI state and the helpers every controller needs: the app services, a coroutine launcher
  * that turns failures into the error dialog, and adopting a new scene from the engine.
@@ -84,7 +87,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
                 edgeHandleAlpha = settings.edgeHandleAlpha,
                 edgeHintSeen = settings.edgeHintSeen,
                 shortcuts = Shortcuts.parse(settings.shortcuts),
-                coachDismissed = settings.coachDismissed,
+                guideDone = settings.guideDone,
                 interfaceSize = settings.interfaceSize,
                 showPlates = settings.showPlates,
                 panelTucked = settings.panelTucked,
@@ -121,6 +124,58 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String = app.resources.getQuantityString(id, count, *args)
 
     fun toast(message: String, action: MessageAction? = null) = update { it.copy(chrome = it.chrome.copy(message = message, messageAction = action)) }
+
+    /**
+     * Frees the single engine thread for an entry that needs it at once (the focus room's roomBegin, a mesh edit or sculpt
+     * tool): a running slice or G-code read is stopped through the Cancel path ([container].cancelSlice, which also marks it as
+     * the user's so no error badge shows), then this waits, bounded, until the engine is idle. Without it the entry queued
+     * behind the slice, which took minutes on a dense mesh. Returns false (and says so) when the engine is still busy after
+     * [STOP_WAIT_MS]; the caller then does not enter. A background auto-slice is stopped silently.
+     */
+    suspend fun stopSliceForEdit(): Boolean {
+        val running = value.slicing.slice as? SliceStatus.Running ?: return true
+        val deadline = android.os.SystemClock.elapsedRealtime() + STOP_WAIT_MS
+        while (value.slicing.slice != SliceStatus.Idle) {
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                // The engine thread is still inside one long native step. The edit must not run beside it (every engine call
+                // shares that one thread, so it could only queue behind the slice anyway): say so and offer the way out, a
+                // restart that reopens the last session (Notices). The cancel stays requested, so the slice ends at its
+                // next check and the notice goes away by itself.
+                update { it.copy(chrome = it.chrome.copy(engineStuck = true)) }
+                toast(str(R.string.slicing_still_stopping))
+                return false
+            }
+            // Repeated: a cancel that comes before the native slice has started does nothing (Engine.slice).
+            container.cancelSlice?.invoke() ?: engine.cancel()
+            kotlinx.coroutines.delay(STOP_POLL_MS)
+        }
+        // Said once the slice is down: on a timeout only "still stopping" shows.
+        if (!running.background) toast(str(R.string.slicing_stopped_to_edit))
+        return true
+    }
+
+    /**
+     * Restarts the app out of a slice that cannot be interrupted (the engine thread is inside one long native step). The
+     * helper in its own process ([RestartActivity]) kills this one, then launches the app again on [from]'s display; the
+     * project comes back from the session saved before the slice began (or the last auto-save). Nothing here touches the
+     * model or the engine, so no edit ever runs beside the slice.
+     */
+    fun restartApp(from: android.app.Activity) {
+        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
+        launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val display = from.window.decorView.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+        val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
+        from.startActivity(android.content.Intent(from, RestartActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid())
+            .putExtra(RestartActivity.EXTRA_DISPLAY, display)
+            .putExtra(RestartActivity.EXTRA_NEXT, launch), options.toBundle())
+    }
+
+    private companion object {
+        const val STOP_WAIT_MS = 20_000L
+        const val STOP_POLL_MS = 250L
+    }
 
     /**
      * Runs [block], showing [busy] (if any) and turning exceptions into an error dialog. With [cancel] the busy

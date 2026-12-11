@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Merge
 import androidx.compose.material.icons.filled.Link
@@ -365,6 +366,13 @@ private fun ShapeRow(shape: Shape, depth: Int, s: ScadEditorState, vm: AppViewMo
             shape.repeat?.takeIf { it.count > 1 }?.let { "×${it.count}" },
         )
         if (tags.isNotEmpty()) Text(tags.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        val failedIds by vm.scad.shapeFailures.collectAsState()
+        if (shape.id in failedIds) {
+            val why = stringResource(R.string.shape_render_failed)
+            Tip(why) {
+                Icon(Icons.Default.ErrorOutline, why, Modifier.padding(start = 8.dp).size(18.dp), tint = scheme.error)
+            }
+        }
     }
     if (shape.isGroup) shape.children.forEach { ShapeRow(it, depth + 1, s, vm, filaments, onClicked) }
 }

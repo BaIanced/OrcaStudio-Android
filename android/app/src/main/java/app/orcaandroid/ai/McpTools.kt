@@ -21,11 +21,14 @@ import app.orcaandroid.ui.ShapeController
 import app.orcaandroid.ui.SliceController
 import app.orcaandroid.ui.preview.ROLE_NAMES
 import app.orcaandroid.ui.preview.SCHEMES
+import app.orcaandroid.ui.SliceStillStopping
 import app.orcaandroid.ui.Store
+import app.orcaandroid.ui.carriesDesign
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -37,7 +40,7 @@ import org.json.JSONObject
  * the plate waits for the user's Allow on screen.
  */
 class McpTools(private val store: Store, private val scad: ScadController, private val shapes: ShapeController, presets: PresetController,
-               private val slicing: SliceController) {
+               private val slicing: SliceController, private val guide: app.orcaandroid.ui.GuideController) {
 
     /** [run] returns the reply text, or a ready-made `content` [JSONArray] (e.g. an image) for [reply]. */
     internal class Tool(val name: String, val description: String, val schema: JSONObject, val run: suspend (JSONObject) -> Any)
@@ -182,24 +185,24 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(listOf("object"), *COPY, "thickness" to p("number", "Thin-wall limit in mm, 0..5; 0 skips the check; default 0.4"))) { checkMesh(it) },
         Tool("object_deform", "Plate edit: bends, twists or tapers an object along plate axis 0 = X, 1 = Y, 2 = Z, in this copy's frame " +
             "(the mesh is refined first; painting is removed). bend: amount = degrees, + toward +Z along X/Y, toward +X along Z; " +
-            "twist: degrees about the axis; taper: the far end's scale (> 0). The low end stays put. $PLATE_EDIT",
+            "twist: degrees about the axis; taper: the far end's scale (> 0). The low end stays put. $MESH_EDIT_NOTE $PLATE_EDIT",
             obj(listOf("object", "kind", "axis", "amount"), *COPY, "kind" to p("string", "bend, twist or taper"),
                 "axis" to p("integer", "0..2"), "amount" to p("number", "Degrees, or taper scale"))) { deform(it) },
         Tool("object_smooth_blend", "Plate edit: fuses all model parts of one copy into a single mesh and rounds the joins and crevices " +
-            "(OpenVDB closing by radius mm; convex edges stay; works on STLs; painting is removed). $PLATE_EDIT",
+            "(OpenVDB closing by radius mm; convex edges stay; works on STLs; painting is removed). $MESH_EDIT_NOTE $PLATE_EDIT",
             obj(listOf("object", "radius"), *COPY, "radius" to p("number", "Blend radius in mm, 0.5..50"))) { smoothBlend(it) },
         Tool("object_hollow", "Plate edit: carves a closed cavity wall mm inside each model part of one copy (saves filament; sealed, no drain hole; " +
-            "painting is removed). $PLATE_EDIT",
+            "painting is removed). $MESH_EDIT_NOTE $PLATE_EDIT",
             obj(listOf("object", "wall"), *COPY, "wall" to p("number", "Wall thickness in mm, 0.8..10"))) { hollow(it) },
         Tool("object_sculpt", "Plate edit: sculpts the surface hit by a ray (brush dabs on the mesh; refined first when too coarse for the brush; " +
-            "paint is kept: a refine carries it onto the new triangles). Repeat dabs with `dabs`. $PLATE_EDIT",
+            "paint is kept: a refine carries it onto the new triangles). Repeat dabs with `dabs`. $MESH_EDIT_NOTE $PLATE_EDIT",
             obj(listOf("origin", "dir", "brush"), "origin" to vec("Ray origin in plate coordinates"), "dir" to vec("Ray direction"),
                 "brush" to p("string", "draw, inflate, smooth, flatten, pinch, crease or grab"), "radius" to p("number", "Brush radius in mm; default 5"),
                 "strength" to p("number", "0..1; default 0.5"), "invert" to p("boolean", "Dent instead of bulge"), "mirror" to p("string", "Symmetry: also dab across the part's own middle planes, e.g. x or xz"), "dabs" to p("integer", "Repeat count 1..50; default 1 (one stroke: draw, inflate and crease do not build up within it)"))) { sculpt(it) },
         Tool("mesh_edit", "Mesh edit mode (vertex / edge / face): a ray selects the feature under it on that part (face = crease-bounded " +
             "region, edge = crease line, vertex = corner); the selection stays for later calls. move / scale / rotate then transform the " +
             "selected vertices about their centroid (neighbouring triangles stretch; painting is removed). Replies with the selection " +
-            "(count, centroid, normal); a transform also with what changed. $PLATE_EDIT",
+            "(count, centroid, normal); a transform also with what changed. $MESH_EDIT_NOTE $PLATE_EDIT",
             obj(emptyList(), "origin" to vec("Ray origin in plate coordinates (select)"), "dir" to vec("Ray direction (select)"),
                 "op" to p("string", "select (default with a ray), clear, all (every vertex of the part), grow (adds the neighbouring vertices), " +
                     "extrude (the selected faces pulled out by amount mm along the selection normal with walls; < 0 = pocket) or inset " +
@@ -308,7 +311,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             app.orcaandroid.ui.models.ModelBrowser.active?.get()?.humanCheck()
                 ?: throw ToolError("The Models browser isn't open yet: open the Models tab in the app")
         },
-    ) + presetTools.tools
+    ) + presetTools.tools + GestureTool.tools() // debug builds only: src/debug adds debug_gesture, src/release is empty
 
     fun list(): JSONArray = JSONArray().apply {
         tools.forEach { put(JSONObject().put("name", it.name).put("description", it.description).put("inputSchema", it.schema)) }
@@ -574,6 +577,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 (if (s.workspace.selectMode) "; select mode" else "") + (if (s.workspace.resizing) "; resizing" else "") + ".")
             appendLine("Design mode ${if (s.chrome.designMode) "on" else "off"}; undo limit ${s.chrome.undoLimit}; auto-save " +
                 (if (s.chrome.autoSaveSeconds > 0) "${s.chrome.autoSaveSeconds} s" else "off") + ".")
+            appendLine("guide: " + guide.report(s))
             appendLine("3D view: " + (app.orcaandroid.render.PlateView.active?.get()?.let { viewState(it) } ?: "none on screen."))
             val crash = java.io.File(ctx.filesDir, "crash_report.txt")
             append(memory() + "; " + if (crash.isFile) "crash report waiting: " + crash.readLines().firstOrNull().orEmpty().take(200)
@@ -851,10 +855,38 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         return "Done: $summary.\n" + if (lines.isEmpty()) "Nothing changed on the plates." else lines.joinToString("\n")
     }
 
+    /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
+    var dropDesignTag: (suspend (Int) -> Boolean)? = null
+
+    /**
+     * A design object whose mesh a tool is about to change becomes a plain mesh first (its own undo step, so the edit's undo
+     * leaves the design tag off and a second undo brings the design back). Otherwise Edit shape would reopen the old design
+     * and "Update on plate" would overwrite the edit. True when a tag was dropped.
+     */
+    private suspend fun dropTag(obj: Int) = withContext(Dispatchers.Main.immediate) {
+        try {
+            dropDesignTag?.invoke(obj) == true
+        } catch (e: SliceStillStopping) {
+            throw ToolError("Slicing is still stopping; try again in a moment")
+        }
+    }
+
+    /** Takes back the tag step [dropTag] made (it is the last step) when the edit after it failed. */
+    private suspend fun undoTag() {
+        withContext(NonCancellable + Dispatchers.Main.immediate) { runCatching { store.applyScene(store.engine.undo()) } }
+    }
+
     /** Runs engine operation [op], adopts its scene (one undo step in the app) and returns what it changed. */
-    private suspend fun plateEdit(summary: String, busy: Int? = null, op: suspend () -> Scene): String {
+    private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, op: suspend () -> Scene): String {
         val before = plateState()
-        plateOp(summary, busy, op)
+        // [tagObj]: its design tag goes first, and comes back when [op] fails.
+        val dropped = tagObj != null && dropTag(tagObj)
+        try {
+            plateOp(summary, busy, op)
+        } catch (e: Throwable) {
+            if (dropped) undoTag()
+            throw e
+        }
         return plateDiff(summary, before)
     }
 
@@ -924,7 +956,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (axis !in 0..2) throw ToolError("axis must be 0..2")
         val amount = args.optDouble("amount", Double.NaN)
         if (amount.isNaN() || (kind == "taper" && amount <= 0)) throw ToolError("amount must be a number (taper: > 0)")
-        return plateEdit("${mapOf("bend" to "bent", "twist" to "twisted", "taper" to "tapered").getValue(kind)} object ${o + 1}", R.string.deforming) {
+        return plateEdit("${mapOf("bend" to "bent", "twist" to "twisted", "taper" to "tapered").getValue(kind)} object ${o + 1}", R.string.deforming, tagObj = o) {
             store.engine.deform(o, inst.index, kind, axis, amount.toFloat())
         }
     }
@@ -939,7 +971,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val hit = store.engine.pick(origin.f(), dir.f()) ?: throw ToolError("the ray misses every object")
         val dabs = args.optInt("dabs", 1).coerceIn(1, 50)
         val mirror = args.optString("mirror").lowercase().fold(0) { m, c -> m or when (c) { 'x' -> 1; 'y' -> 2; 'z' -> 4; else -> throw ToolError("mirror takes x, y and z") } }
-        return plateEdit("sculpted object ${hit.obj + 1}", R.string.deforming) {
+        // The pick stays valid: dropping the tag rewrites the mesh with the same triangles.
+        return plateEdit("sculpted object ${hit.obj + 1}", R.string.deforming, tagObj = hit.obj) {
             store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), args.optDouble("strength", 0.5).toFloat(),
                 args.optBoolean("invert", false), newStroke = true, end = true, mirror = mirror).scene ?: throw ToolError("sculpt returned no scene")
         }
@@ -970,9 +1003,35 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             meshEditVersion = store.value.workspace.scene.meshVersion
         } else if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
         val target = meshEditTarget ?: throw ToolError("Nothing selected (or the plate changed since): select with a ray first")
-        if (op == "extrude" || op == "inset") {
-            val amount = args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && (if (op == "inset") it > 0 else it != 0.0) }
+        // Every argument is checked before the tag goes: a call that fails them changes nothing.
+        val amount = when (op) {
+            "extrude", "inset" -> args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && (if (op == "inset") it > 0 else it != 0.0) }
                 ?: throw ToolError(if (op == "inset") "inset needs amount > 0" else "extrude needs a non-zero amount")
+            "fillet", "chamfer" -> args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && it > 0 } ?: throw ToolError("$op needs amount > 0")
+            else -> Double.NaN
+        }
+        val axis = if (op == "cut") (args.vec3("axis") ?: D3(0.0, 0.0, 1.0)).also {
+            if (it.x == 0.0 && it.y == 0.0 && it.z == 0.0) throw ToolError("axis must not be zero")
+        } else null
+        // Only a change of the mesh drops the tag; select, clear, all, grow and shrink leave the object a design.
+        val mutating = op in listOf("extrude", "inset", "cut", "fillet", "chamfer") || move != null || scale != null || rotate != null
+        // The commit that clears the tag bumps the mesh version, which drops an engine-side selection: a ray-less edit of a
+        // design object has no selection left to work on.
+        if (mutating && ray == null && carriesDesign(store.value.workspace.scene.objects.getOrNull(target.obj)))
+            throw ToolError("Object ${target.obj + 1} is still a design: give origin and dir so the faces are selected as the edit starts")
+        val dropped = mutating && dropTag(target.obj)
+        if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
+        try {
+            return meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
+        } catch (e: Throwable) {
+            if (dropped) undoTag()
+            throw e
+        }
+    }
+
+    private suspend fun meshEditApply(args: JSONObject, op: String, target: PickHit, ray: Pair<Vec3, Vec3>?, kind: String, angle: Double,
+                                      amount: Double, axis: D3?, move: D3?, scale: D3?, rotate: D3?): String {
+        if (op == "extrude" || op == "inset") {
             if (ray != null) store.engine.meshEdit(target, "select", ray, kind, angle.toFloat(), args.optBoolean("toggle"))
             var sel: JSONObject? = null
             val reply = plateEdit("${if (op == "inset") "inset" else "extruded"} the faces of object ${target.obj + 1}", R.string.deforming) {
@@ -991,7 +1050,6 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             return reply + "\n" + selectionText(sel!!)
         }
         if (op == "fillet" || op == "chamfer") {
-            val amount = args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && it > 0 } ?: throw ToolError("$op needs amount > 0")
             if (ray != null) store.engine.meshEdit(target, "select", ray, kind, angle.toFloat(), args.optBoolean("toggle"))
             var sel: JSONObject? = null
             val reply = plateEdit("${if (op == "fillet") "rounded" else "chamfered"} the edges of object ${target.obj + 1}", R.string.deforming) {
@@ -1003,11 +1061,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             return reply + "\n" + selectionText(sel!!)
         }
         if (op == "cut") {
-            val axis = args.vec3("axis") ?: D3(0.0, 0.0, 1.0)
-            if (axis.x == 0.0 && axis.y == 0.0 && axis.z == 0.0) throw ToolError("axis must not be zero")
             var sel: JSONObject? = null
             val reply = plateEdit("cut a ring into object ${target.obj + 1}", R.string.deforming) {
-                val cut = store.engine.meshEdit(target, "cut", ray, kind, angle.toFloat(), axis = listOf(axis.x, axis.y, axis.z))
+                val cut = store.engine.meshEdit(target, "cut", ray, kind, angle.toFloat(), axis = axis!!.let { listOf(it.x, it.y, it.z) })
                 var step = cut
                 if (move != null || scale != null || rotate != null) {
                     store.engine.meshEdit(target, "move", matrix = meshEditMatrix(move, scale, rotate))
@@ -1042,14 +1098,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val (o, inst) = copyOf(args)
         val wall = args.optDouble("wall", Double.NaN)
         if (wall.isNaN() || wall < 0.8 || wall > 10) throw ToolError("wall must be 0.8..10 mm")
-        return plateEdit("hollowed object ${o + 1}", R.string.hollowing) { store.engine.hollowObject(o, inst.index, wall.toFloat()) }
+        return plateEdit("hollowed object ${o + 1}", R.string.hollowing, tagObj = o) { store.engine.hollowObject(o, inst.index, wall.toFloat()) }
     }
 
     private suspend fun smoothBlend(args: JSONObject): String {
         val (o, inst) = copyOf(args)
         val radius = args.optDouble("radius", Double.NaN)
         if (radius.isNaN() || radius < 0.5 || radius > 50) throw ToolError("radius must be 0.5..50 mm")
-        return plateEdit("blended object ${o + 1}", R.string.blending) { store.engine.smoothBlend(o, inst.index, radius.toFloat()) }
+        return plateEdit("blended object ${o + 1}", R.string.blending, tagObj = o) { store.engine.smoothBlend(o, inst.index, radius.toFloat()) }
     }
 
     private suspend fun duplicate(args: JSONObject): String {
@@ -1400,7 +1456,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
         private const val EDIT = "One undo step in the app (the user can press Undo)."
         private const val OPENS = " Opens the design editor on the saved draft when it is closed."
-        private const val PLATE_EDIT = "Changes the user's plate (not the design); one undo step in the app. Returns what changed; plate_describe has the rest."
+        /** For the tools that change a mesh outside the builder: a design object is made a plain mesh first (dropDesignTag). */
+        private const val MESH_EDIT_NOTE = "An object made in the shape builder becomes a plain mesh first (its own undo step): Edit shape no longer opens the old design."
+        private const val PLATE_EDIT ="Changes the user's plate (not the design); one undo step in the app. Returns what changed; plate_describe has the rest."
 
         /** Which copy a plate tool works on. */
         private val COPY = arrayOf("object" to p("integer", "Object number from plate_describe"),

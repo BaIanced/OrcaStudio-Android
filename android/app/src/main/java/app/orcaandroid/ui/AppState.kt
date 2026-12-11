@@ -357,7 +357,10 @@ data class ChromeState(
     val edgeHintSeen: Boolean = true,
     /** The edge menu's shortcuts: stable menu node ids in dock order (section 7; unknown ids are skipped when shown). */
     val shortcuts: List<String> = emptyList(),
-    val coachDismissed: Boolean = true,
+    /** The guided first part is not offered (see [app.orcaandroid.core.AppSettings.guideDone]). */
+    val guideDone: Boolean = true,
+    /** The guided first part is running (session only: process death ends it). */
+    val guide: Boolean = false,
     val filamentChoice: FilamentChoice? = null,
     /** A project file dropped onto a plate with objects: its name while asking open-as-project vs import. */
     val projectOrImport: String? = null,
@@ -400,6 +403,11 @@ data class ChromeState(
     val showPrinterSetup: Boolean = false,
     /** The last session could not be opened and was kept aside; Notices offers Try again / Discard. */
     val sessionBad: Boolean = false,
+    /**
+     * A slice did not stop within the wait of [Store.stopSliceForEdit] (the engine thread is stuck in one long native
+     * step, which only checks for Cancel between steps): Notices offers to restart the app. Cleared when the slice ends.
+     */
+    val engineStuck: Boolean = false,
     val recents: List<RecentFile> = emptyList(),
     /** Report of a crash that closed the app last time (see CrashReport). */
     val crashReport: String? = null,

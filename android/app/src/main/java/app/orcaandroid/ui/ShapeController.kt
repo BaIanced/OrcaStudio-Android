@@ -58,7 +58,9 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val cur = design ?: return
         if (next == cur && sel == selected) return
         // A picked face whose shape changed another way (a move, the size row, Customizer) no longer lies where it shows.
-        facePick.value?.let { p -> if (next.find(p.shapeId) != cur.find(p.shapeId)) facePick.value = null }
+        // A lookup still in flight (no pick yet) has no shape to compare: any design change drops it.
+        if (next != cur) pickGen++
+        facePick.value?.let { p -> if (pickStale(p.shapeId, cur, next)) clearPick() }
         // A design loaded from elsewhere starts a fresh history.
         if (undoOwner !== cur) { undo.clear(); redo.clear(); liveStepped = false; lastJoin = null }
         if (next != cur && !(liveDrag && liveStepped) && !(join != null && join == lastJoin)) {
@@ -76,7 +78,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val cur = design ?: return
         if (!canUndo) return
         val (d, sel) = undo.removeLast()
-        facePick.value = null
+        clearPick()
         redo.addLast(cur to selected)
         // The next change is a step of its own, even inside a drag or typing.
         liveStepped = false; lastJoin = null
@@ -88,7 +90,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val cur = design ?: return
         if (!canRedo) return
         val (d, sel) = redo.removeLast()
-        facePick.value = null
+        clearPick()
         undo.addLast(cur to selected)
         liveStepped = false; lastJoin = null
         undoOwner = d
@@ -166,12 +168,30 @@ class ShapeController(private val store: Store, private val scad: ScadController
 
     // Another design loaded, the builder closed or the design turned into code: the pick (outline, arrow) belongs to the old one.
     // Edits are handled by [commit] (the picked shape changed), undo / redo above.
-    init { scad.onDesignChanged = { facePick.value = null } }
+    // [ScadController.setShapes] (also the Customizer's slider path, which bypasses [commit]) reports shape changes the same way.
+    init {
+        scad.onDesignChanged = { clearPick() }
+        scad.onShapesChanged = { old, new -> if (old != new) pickGen++; facePick.value?.let { p -> if (pickStale(p.shapeId, old, new)) clearPick() } }
+    }
 
-    fun setPushPull(on: Boolean) { faceMode = on; facePick.value = null }
+    /** Counts how often the pick was dropped: a pick still being found ([pickFace]) when it moved on belongs to the old design. */
+    private var pickGen = 0
+
+    private fun clearPick() { pickGen++; facePick.value = null }
+
+    fun setPushPull(on: Boolean) { faceMode = on; clearPick() }
 
     /** Push / pull mode: a main-view tap picks the face under it (a miss clears the pick). */
-    fun pickFace(origin: Vec3, dir: Vec3) = faceAt(origin, dir) { pick ->
+    fun pickFace(origin: Vec3, dir: Vec3) {
+        val gen = pickGen
+        faceAt(origin, dir) { pick ->
+            // The design changed (or the mode went off) while the face was looked up, or the rendered mesh it was read from lags the design.
+            if (gen != pickGen || pick != null && !pickFits(pick, design)) return@faceAt
+            applyPick(pick)
+        }
+    }
+
+    private fun applyPick(pick: ScadController.FacePick?) {
         facePick.value = pick
         // The face's shape shows in the panel, so its "Face edits" list is at hand.
         if (pick != null && selected != listOf(pick.shapeId)) tap(pick.shapeId, false)
@@ -226,7 +246,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     fun removeFace(id: Int, index: Int) {
         val s = design?.find(id) ?: return
         s.faces.getOrNull(index)?.let { pushFace(id, index, it, 0.0) }
-        if (facePick.value?.shapeId == id) facePick.value = null
+        if (facePick.value?.shapeId == id) clearPick()
     }
 
     /** Build workspace: a main-view drag moved the selection [dx], [dy] mm on the plate. */
@@ -611,17 +631,15 @@ class ShapeController(private val store: Store, private val scad: ScadController
     }
 
     /**
-     * New drawing for sketch shape [id] (one undo step): its box takes the drawing's size, 1:1. [dims]: the
+     * New drawing for sketch shape [id] (one undo step): its box follows the drawing at the scale it had (1:1 until resized). [dims]: the
      * sliders as the sketch editor left them (other sketches following a changed one are solved again).
      */
     fun setSketch(id: Int, sketch: Sketch, dims: List<Dim>? = null) {
         val d = design ?: return
         if (justAdded?.id == id) { justAdded = null; scad.holdBuild(false) }
-        // A drawing whose bounds did not change (Done without an edit, a constraint added) keeps a resized box's size.
-        commit((if (dims != null) d.withDims(dims) else d).update(id) {
-            val same = it.sketch?.bounds()?.let { b -> b == sketch.bounds() } == true
-            ShapeDesign.fitSketch(it, sketch, keepScale = same)
-        })
+        // The box keeps its scale to the drawing: a resized box stays resized after Done, also when the drawing was edited or
+        // re-solved a hair differently (an exact bounds compare put it back to 1:1). A fresh drawing is at scale 1 anyway.
+        commit((if (dims != null) d.withDims(dims) else d).update(id) { ShapeDesign.fitSketch(it, sketch, keepScale = true) })
     }
 
     /** Sketch shape [id]'s top outline its sides loft to (null = straight extrusion). */
@@ -970,6 +988,17 @@ class ShapeController(private val store: Store, private val scad: ScadController
     private fun identifier(label: String, d: ShapeDesign) = Dim.ident(label) { d.dim(it) != null }
 
     companion object {
+        /** A face pick on shape [shapeId] no longer holds once the design went from [old] to [new]: the shape (or a slider it follows) changed. */
+        fun pickStale(shapeId: Int, old: ShapeDesign?, new: ShapeDesign?): Boolean =
+            old == null || new == null || new.find(shapeId) != old.find(shapeId) || new.dims != old.dims
+
+        /** [pick] (read off the rendered mesh) still names a face of [d]: its shape is there, and a MESH shape's op at that index is the same. */
+        fun pickFits(pick: ScadController.FacePick, d: ShapeDesign?): Boolean {
+            val s = d?.find(pick.shapeId) ?: return false
+            if (pick.side != null) return pick.index < 0
+            return s.kind == Shape.Kind.MESH && (pick.index !in s.faces.indices || s.faces[pick.index] == pick.op)
+        }
+
         fun snap(v: Double, grid: Double = 1.0) = Math.round(v / grid) * grid
 
         /** The value extra [field] of [s] has when it is not set: what the code it makes uses (an Angle is a full turn). */

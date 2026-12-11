@@ -84,6 +84,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Restarts the app out of a slice that cannot be stopped; its own process so it can kill the main one first. -->
+        <activity
+            android:name=".ui.RestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".service.SliceService"
             android:exported="false"

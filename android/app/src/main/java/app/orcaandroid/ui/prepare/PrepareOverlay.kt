@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import app.orcaandroid.ui.mayStartSlice
+import app.orcaandroid.ui.plateTriangles
 import app.orcaandroid.ui.WIDE_LAYOUT
 import app.orcaandroid.ui.components.ToolCardDefaults
 import androidx.compose.foundation.rememberScrollState
@@ -97,6 +99,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
@@ -198,8 +201,15 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 }
             }
             if (state.showSelectionBanner) SelectionBanner(state, vm)
-            if (!state.chrome.coachDismissed && state.workspace.calibration == null && state.design.scad == null) CoachStrip(state, vm)
+            // The guided first part (GuideBar.kt): the guide itself, or on an empty plate its offer (until done) or the one-line hint.
+            val emptyPlate = state.workspace.scene.isEmpty && state.design.scad == null && state.workspace.focus == null
+            if (state.workspace.calibration == null) when {
+                state.chrome.guide -> GuideBar(state, vm)
+                emptyPlate && !state.chrome.guideDone -> GuideOffer(vm)
+                emptyPlate -> SkipperHint()
+            }
         }
+        GuideWatch(state, vm, view)
         if (column) {
             // Below the top bar (and the banners): the column scrolls instead of covering the plate selector.
             val top = maxOf(bars + 12.dp, 60.dp + (if (state.workspace.calibration != null) 50.dp else 0.dp) + (if (state.showSelectionBanner) 50.dp else 0.dp))
@@ -292,16 +302,22 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             val left = state.chrome.edgeMenuLeft
             BrushSizeSlider(sculpt, vm, labelRight = !left, Modifier.align(androidx.compose.ui.BiasAlignment(if (left) 1f else -1f, -0.1f)))
         }
+        // Reshape's floating card on a narrow view: the camera centres the model in what the card leaves free (Camera.bottomInset).
+        var cardH by remember { mutableStateOf(0) }
+        val cardBottom = if (column || edge) 72.dp else 116.dp
+        val cardInset = if (!wide && !editing && sculpt == null && state.workspace.tool is Tool.Sculpt) cardH + with(density) { cardBottom.roundToPx() } else 0
+        androidx.compose.runtime.LaunchedEffect(view, cardInset) { view?.camera?.bottomInset = cardInset }
+        androidx.compose.runtime.DisposableEffect(view) { onDispose { view?.camera?.bottomInset = 0 } }
         if (!editing && sculpt == null) Column(if (rightPanel) Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp)
                else Modifier.align(Alignment.BottomStart).padding(start = if (column) 64.dp else 0.dp,
-                   bottom = if (wide) 0.dp else if (column || edge) 72.dp else 116.dp)) {
+                   bottom = if (wide) 0.dp else cardBottom)) {
             // Shortcut dock (ShortcutDock.kt): end side, 8 dp above the tool card or the bottom row.
             if (edge && !wide) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
                 ShortcutDock(state, vm, view, vertical = false)
             }
             // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
             ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
-                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified)
+                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified, onHeight = { cardH = it })
         }
         // Wide: a column beside the handle (8 dp clear of its touch box, which sits outside this 8 dp inset), above the Slice
         // button (and above the brush strip in Reshape).
@@ -324,36 +340,6 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     }
     // Outside the 8 dp inset: the handle sits on the view's edge. The panel starts below the top bar.
     if (edge) EdgePanel(state, vm, view, top = bars + 14.dp)
-    }
-}
-
-/** First run: the next of the three taps to a print (add a model, Slice, send), with a button for it; closes for good with x. */
-@Composable
-private fun CoachStrip(state: UiState, vm: AppViewModel) {
-    // With auto-slice the result arrives by itself, so step 2 stays up until it has: no jump from 1 to 3 (U-18).
-    val step = when {
-        state.workspace.scene.isEmpty -> 1
-        state.slicing.results.isEmpty() || state.slicing.slice is SliceStatus.Running -> 2
-        else -> 3
-    }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-        Column {
-            Row(Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(when (step) {
-                    1 -> R.string.coach_add
-                    2 -> if (state.slicing.autoSlice) R.string.coach_slice_auto else R.string.coach_slice
-                    else -> R.string.coach_send
-                }), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall)
-                when (step) {
-                    1 -> androidx.compose.material3.TextButton(onClick = { vm.scad.addShapeDesign("cube", app.orcaandroid.core.Vec3(25f, 25f, 25f), 0f) }) { Text(stringResource(R.string.coach_add_button)) }
-                    3 -> androidx.compose.material3.TextButton(onClick = { vm.setScreen(Screen.DEVICE) }) { Text(stringResource(R.string.coach_send_button)) }
-                }
-                androidx.compose.material3.IconButton(onClick = vm::dismissCoach) { Icon(Icons.Default.Close, stringResource(R.string.coach_close)) }
-            }
-            // The other way in (+ > Make a part, or select a model and use its menu).
-            if (step == 1) Text(stringResource(R.string.coach_make), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
     }
 }
 
@@ -514,6 +500,7 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
     if (scene.isEmpty) return
     var open by remember { mutableStateOf(false) }
     var chip by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = LocalDensity.current.density
     Box(Modifier.onGloballyPositioned { chip = it }) {
         AssistChip(onClick = { open = true }, label = { Text(pluralStringResource(R.plurals.objects_chip, scene.objects.size, scene.objects.size), maxLines = 1) },
             colors = AssistChipDefaults.assistChipColors(containerColor = bar))
@@ -542,9 +529,19 @@ private fun ObjectsChip(state: UiState, vm: AppViewModel, bar: androidx.compose.
                                 if (r != null && c != null && r.isAttached && c.isAttached) {
                                     // The menu's position is in the 3D view's pixels. The row is in the popup's window and the chip in
                                     // the main one: their on-screen difference, from the chip's place in the view (the overlay fills it).
-                                    val view = CanvasBounds.rect?.topLeft ?: Offset.Zero
-                                    val at = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen()) + Offset(r.size.width / 2f, r.size.height / 2f)
-                                    vm.scene.openMenuAt(at.x, at.y)
+                                    val bounds = CanvasBounds.rect
+                                    val view = bounds?.topLeft ?: Offset.Zero
+                                    val topLeft = c.positionInWindow() - view + (r.positionOnScreen() - c.positionOnScreen())
+                                    // The menu goes beside the popup, level with the row, so no entry is under the finger (a quick
+                                    // second tap would hit "Edit shape"): right of the popup's edge, left when the right has no room
+                                    // for a menu (max 280 dp wide; DropdownMenu clamps it vertically to the screen).
+                                    // The menu is composed inside the overlay, so it has the overlay's density: [density] is that one.
+                                    val menuMax = 280 * density
+                                    // The 3D view's width (the menu's coordinates), not the screen's: a docked panel takes part of it.
+                                    val screenRight = bounds?.width ?: Float.MAX_VALUE
+                                    val right = topLeft.x + r.size.width
+                                    val x = (if (screenRight - right >= menuMax || topLeft.x < screenRight - right) right else topLeft.x - menuMax).coerceAtLeast(0f)
+                                    vm.scene.openMenuAt(x, topLeft.y)
                                 }
                             },
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -754,7 +751,8 @@ private fun ToolButtons(
     } else Modifier
 
     Box(addModifier) {
-        ToolButton(Icons.Default.Add, stringResource(R.string.add), active = false, tip = onAddDrag == null) {
+        // The plus carries its word (the guide and the empty-plate hint name the button "Add").
+        ToolButton(Icons.Default.Add, stringResource(R.string.add), active = false, tip = onAddDrag == null, face = { AddFace() }) {
             if (onAddDrag == null) addMenu = true
         }
         AddMenu(state, vm, addMenu, onDismiss = { addMenu = false }, onDialog = { dialog = it })
@@ -857,6 +855,15 @@ private fun ToolButtons(
     AddDialogs(state, vm, dialog) { dialog = null }
 }
 
+/** The Add button's face: the plus over the word "Add" (10 sp, one line; the word fits the 48 dp button in English and German). */
+@Composable
+private fun AddFace() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Default.Add, stringResource(R.string.add), Modifier.size(20.dp))
+        Text(stringResource(R.string.add_short), fontSize = 10.sp, lineHeight = 10.sp, maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 private fun ToolButton(icon: ImageVector, label: String, active: Boolean = false, enabled: Boolean = true, tip: Boolean = true,
                        face: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
@@ -954,13 +961,20 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
             else -> if (multi) R.string.slice_plate_n else R.string.slice
         }, state.workspace.activePlate + 1)
         val autoText = stringResource(R.string.auto_slicing)
+        // A plate too dense to slice by itself (AUTO_SLICE_MAX_TRIANGLES) waits for the tap.
+        val waitsForTap = result == null && running == null && state.slicing.autoSlice &&
+            !mayStartSlice(plateTriangles(state.workspace.scene, state.workspace.activePlate), manual = false)
         Box(modifier) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
                 onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
                 modifier = Modifier.semantics { contentDescription = if (auto != null) "$label, $autoText ${auto.percent} %" else label },
                 text = {
-                    if (result == null) Text(label)
+                    if (result == null && waitsForTap) Column {
+                        Text(label)
+                        Text(stringResource(R.string.slice_large_model), style = MaterialTheme.typography.labelSmall)
+                    }
+                    else if (result == null) Text(label)
                     else Column {
                         Text(label)
                         Text(sliceStats(result.printTimeSeconds, result.filamentGrams,

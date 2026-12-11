@@ -26,6 +26,7 @@ import app.orcaandroid.scad.ShapeDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,6 +154,18 @@ class ScadController(private val store: Store) {
     /** Counts shape-builder renders that failed (also with OpenSCAD missing), so the view can show the error. */
     val buildFailures: StateFlow<Int> = failures.asStateFlow()
 
+    private val available = MutableStateFlow(true)
+
+    /** False once a render found the build without libopenscad.so ([ScadUnavailable.notInBuild]); nothing can render then. */
+    val openscadAvailable: StateFlow<Boolean> = available.asStateFlow()
+
+    private val failedShapes = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** Ids of the shapes whose piece failed in the last shape-builder render (all of them when OpenSCAD is missing). */
+    val shapeFailures: StateFlow<Set<Int>> = failedShapes.asStateFlow()
+
+    private fun noteUnavailable(e: ScadUnavailable) { if (e.notInBuild) available.value = false }
+
     /**
      * Bumped by each [load]: a render started for an earlier design still lands on the plate, but must not write its
      * object name, status or preview into the design loaded since.
@@ -163,6 +176,8 @@ class ScadController(private val store: Store) {
 
     /** The open design was replaced, closed or turned into code: what the shape builder picked in it (a face) is stale. */
     var onDesignChanged: () -> Unit = {}
+    /** The shape design goes from the first to the second ([setShapes], every edit incl. a slider): a face pick on it may be stale. */
+    var onShapesChanged: (ShapeDesign?, ShapeDesign) -> Unit = { _, _ -> }
 
     private fun set(transform: (ScadEditorState) -> ScadEditorState) =
         store.update { s -> s.copy(design = s.design.copy(scad = s.design.scad?.let(transform))) }
@@ -298,44 +313,54 @@ class ScadController(private val store: Store) {
         val inRoom = store.value.workspace.focus != null
         showPlateOf(obj)
         // The editor may still hold an earlier shape design (and a render of it queued): while the volumes are exported
-        // nothing of it may reach the plate, or it lands there as a stray object. [load] below lifts the hold.
+        // nothing of it may reach the plate, or it lands there as a stray object. [load] below lifts the hold; every other
+        // way out (a failed export, a closed room, any exception) lifts it in the finally, so the hold can't stay on, and
+        // the plate then catches up with the design the editor still holds. A hold that was already on (a sketch being
+        // drawn) is left as it was.
+        val tookHold = st != null && !buildHeld
         if (st != null) { holdBuild(true); previewJob?.cancel(); renderJob?.cancel() }
-        val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
-        val shapes = try {
-            val volumes = engine.exportVolumes(index, tmp.path)
-            withContext(Dispatchers.IO) {
-                val meshes = File(dir, "meshes").apply { mkdirs() }
-                volumes.mapIndexed { i, (vi, path, b) ->
-                    val src = File(path)
-                    val file = File(meshes, "mesh-" + MessageDigest.getInstance("SHA-1").digest(src.readBytes())
-                        .joinToString("") { "%02x".format(it) }.take(16) + ".stl")
-                    if (!file.isFile) src.copyTo(file)
-                    val vol = obj.volumes.firstOrNull { it.index == vi }
-                    val hole = vol?.type == VolumeType.NEGATIVE
-                    Shape(i + 1, Shape.Kind.MESH, vol?.name?.ifEmpty { null } ?: obj.name,
-                        D3(maxOf(0.01, b[3] - b[0]), maxOf(0.01, b[4] - b[1]), maxOf(0.01, b[5] - b[2])),
-                        pos = D3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2]), hole = hole, file = file.absolutePath,
-                        extra = Shape.MESH_BOUNDS.zip(b).toMap(),
-                        filament = if (hole) 0 else vol?.settings?.get("extruder")?.toIntOrNull() ?: 0)
+        val myHold = holdTaken
+        try {
+            val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
+            val shapes = try {
+                val volumes = engine.exportVolumes(index, tmp.path)
+                withContext(Dispatchers.IO) {
+                    val meshes = File(dir, "meshes").apply { mkdirs() }
+                    volumes.mapIndexed { i, (vi, path, b) ->
+                        val src = File(path)
+                        val file = File(meshes, "mesh-" + MessageDigest.getInstance("SHA-1").digest(src.readBytes())
+                            .joinToString("") { "%02x".format(it) }.take(16) + ".stl")
+                        if (!file.isFile) src.copyTo(file)
+                        val vol = obj.volumes.firstOrNull { it.index == vi }
+                        val hole = vol?.type == VolumeType.NEGATIVE
+                        Shape(i + 1, Shape.Kind.MESH, vol?.name?.ifEmpty { null } ?: obj.name,
+                            D3(maxOf(0.01, b[3] - b[0]), maxOf(0.01, b[4] - b[1]), maxOf(0.01, b[5] - b[2])),
+                            pos = D3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2]), hole = hole, file = file.absolutePath,
+                            extra = Shape.MESH_BOUNDS.zip(b).toMap(),
+                            filament = if (hole) 0 else vol?.settings?.get("extruder")?.toIntOrNull() ?: 0)
+                    }
                 }
+            } catch (e: OrcaException) {
+                // No editor opens (nothing was read): the user sees why, the mesh stays as it was.
+                store.toast(e.message ?: store.str(R.string.shape_import_failed)); return@launch
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { tmp.deleteRecursively() }
             }
-        } catch (e: OrcaException) {
-            buildHeld = false
-            store.toast(e.message ?: store.str(R.string.shape_import_failed)); return@launch
+            if (shapes.none { !it.hole }) { store.toast(store.str(R.string.shape_import_failed)); return@launch }
+            // Done / Back closed the room while the parts were read: the visit is over, the mesh stays as it was.
+            if (inRoom && store.value.workspace.focus == null) return@launch
+            val d = ShapeDesign(shapes, nextId = shapes.size + 1)
+            val name = obj.name.substringBeforeLast('.') + ".scad"
+            // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
+            // it the first render's step snapshots the tagged object and Undo / a discarding roomEnd would keep the design).
+            store.applyScene(engine.setObjectModule(index, ScadDesign(name, d.toScad(), emptyMap(), shapes = d, pieces = true).encode(),
+                undo = inRoom))
+            if (st == null) open(newDesign = false, draft = false).join()
+            load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
         } finally {
-            withContext(Dispatchers.IO) { tmp.deleteRecursively() }
+            // No-op once [load] has lifted the hold.
+            if (tookHold && holdTaken == myHold) holdBuild(false)
         }
-        if (shapes.none { !it.hole }) { buildHeld = false; store.toast(store.str(R.string.shape_import_failed)); return@launch }
-        // Done / Back closed the room while the parts were read: the visit is over, the mesh stays as it was.
-        if (inRoom && store.value.workspace.focus == null) { buildHeld = false; return@launch }
-        val d = ShapeDesign(shapes, nextId = shapes.size + 1)
-        val name = obj.name.substringBeforeLast('.') + ".scad"
-        // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
-        // it the first render's step snapshots the tagged object and Undo / a discarding roomEnd would keep the design).
-        store.applyScene(engine.setObjectModule(index, ScadDesign(name, d.toScad(), emptyMap(), shapes = d, pieces = true).encode(),
-            undo = inRoom))
-        if (st == null) open(newDesign = false, draft = false).join()
-        load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
     }
 
     fun loadExample(example: ScadExamples.Example) = load(example.file, draftFile.path, example.source)
@@ -353,6 +378,7 @@ class ScadController(private val store: Store) {
     private fun load(name: String, file: String, source: String, values: Map<String, Any> = emptyMap(), onPlate: String? = null,
                      shapes: ShapeDesign? = null, onPlateAt: Int? = null) {
         buildHeld = false
+        failedShapes.value = emptySet()
         onDesignChanged()
         // A render or preview queued for the previous design is dropped; one still running keeps its result to itself.
         loadGen++
@@ -433,6 +459,7 @@ class ScadController(private val store: Store) {
     fun setShapes(design: ShapeDesign, selected: List<Int>) {
         val s = st ?: return
         val source = design.toScad()
+        onShapesChanged(s.shapes, design)
         // An empty design has nothing to preview: drop the last mesh.
         set { it.copy(shapes = design, selected = selected, source = source, values = emptyMap(),
             preview = if (design.shapes.isEmpty()) null else it.preview) }
@@ -669,6 +696,7 @@ class ScadController(private val store: Store) {
         // Writes into the editor only while the rendered design is still the one loaded.
         fun update(transform: (ScadEditorState) -> ScadEditorState) { if (gen == loadGen) set(transform) }
         renderJob = store.scope.launch {
+            // The log is replaced only by a fresh render (right before it) or a preview's own; a cached preview keeps its log.
             set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false) }
             try {
                 val shapes = s.shapes
@@ -697,6 +725,8 @@ class ScadController(private val store: Store) {
                 }
                 val stem = s.name.substringBeforeLast('.').ifEmpty { "openscad" }
                 val out = File(store.app.cacheDir, "openscad/${System.nanoTime()}/$stem.stl")
+                // This run's own log: a failed run (an exception below) must not show the previous run's output.
+                update { it.copy(log = "") }
                 val r = client.render(s.source, s.file, ScadParam.encode(s.values), out)
                 update { it.copy(log = r.log) }
                 val stl = r.stl
@@ -730,6 +760,7 @@ class ScadController(private val store: Store) {
                 update { it.copy(status = message(e), statusError = true) }
                 if (s.shapes != null) {
                     failures.value++
+                    if (e is ScadUnavailable) { noteUnavailable(e); failedShapes.value = s.shapes.shapes.map { it.id }.toSet() }
                     // Without OpenSCAD no shape can reach the plate: say so plainly, not only in the console line.
                     if (e is ScadUnavailable && e.notInBuild) store.toast(store.str(R.string.scad_not_in_build))
                 }
@@ -849,9 +880,11 @@ class ScadController(private val store: Store) {
                 if (!withContext(Dispatchers.IO) { part.renameTo(out) }) { fail(R.string.scad_failed); return null }
                 return out
             }
+            // The merge's own log replaces the previous one only once it has run (a blend or an exception leaves it alone).
             val r = client.render(scad, s.file, null, part)
+            set { it.copy(log = r.log) }
             when {
-                !r.ok -> { set { it.copy(log = r.log) }; fail(R.string.scad_failed); return null }
+                !r.ok -> { fail(R.string.scad_failed); return null }
                 r.stl == null -> { fail(R.string.scad_empty); return null }
             }
             if (!withContext(Dispatchers.IO) { part.renameTo(out) }) { fail(R.string.scad_failed); return null }
@@ -887,6 +920,7 @@ class ScadController(private val store: Store) {
         var rendered = 0
         // Why pieces were left off, each naming its shape; the first failed render's log goes to the console.
         val failed = mutableListOf<String>()
+        val failedIds = mutableSetOf<Int>()
         var failLog: String? = null
         fun shapeName(p: ShapeDesign.Piece) = shapes.shapes.firstOrNull { it.id == p.shapeId }?.name.orEmpty()
         for ((piece, stl) in pieces.zip(stls).distinctBy { it.second.path }) {
@@ -897,6 +931,7 @@ class ScadController(private val store: Store) {
                 if (piece.scad.startsWith(ShapeDesign.BLEND_TAG)) {
                     val t0 = System.currentTimeMillis()
                     val t = blend(piece.scad, part) { failed += it }
+                    if (t == null) failedIds += piece.shapeId
                     millis += System.currentTimeMillis() - t0; rendered++
                     if (t != null) triangles += t
                     withContext(Dispatchers.IO) {
@@ -914,6 +949,7 @@ class ScadController(private val store: Store) {
                     else -> null
                 }
                 if (why != null) {
+                    failedIds += piece.shapeId
                     failed += store.str(why, shapeName(piece))
                     if (failLog == null && why != R.string.shape_piece_empty) failLog = r.log
                 }
@@ -929,6 +965,7 @@ class ScadController(private val store: Store) {
         if (mine()) {
             failLog?.let { log -> set { it.copy(log = log) } }
             if (why != null) failures.value++
+            failedShapes.value = failedIds
         }
         if (pieces.indices.none { !pieces[it].hole && stls[it].length() > 0 }) { problem(why ?: store.str(R.string.scad_empty)); return null }
         val files = withContext(Dispatchers.IO) { ScadDeps.collect(s.source, s.file) }
@@ -955,6 +992,7 @@ class ScadController(private val store: Store) {
         try {
             renderPieces(ScadEditorState(name = name, file = draftFile.path, source = design.toScad(), shapes = design), design, asNew = true, quiet = true)
         } catch (e: ScadUnavailable) {
+            noteUnavailable(e)
             // The error dialog shows the app's own (translated) sentence, not OpenSCAD's English one.
             throw Exception(message(e), e)
         }
@@ -1134,8 +1172,12 @@ class ScadController(private val store: Store) {
      */
     private var buildHeld = false
 
+    /** Counts the times the hold was taken: a release by its taker ([editMesh]) is void once a later holder took it. */
+    private var holdTaken = 0
+
     /** [on]: edits stop going to the plate (a queued one is dropped). Off: the plate catches up once, if the design differs from it. */
     fun holdBuild(on: Boolean) {
+        if (on) holdTaken++
         if (buildHeld == on) return
         buildHeld = on
         if (on) { previewDelay?.cancel(); renderAgain = false; return }

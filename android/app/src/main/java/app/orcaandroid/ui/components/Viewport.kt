@@ -67,8 +67,13 @@ import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.prepare.PlateMenu
 import app.orcaandroid.ui.prepare.inPaintShop
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private const val REVEAL_TRIES = 40
+private const val REVEAL_RETRY_MS = 50L
 
 /** Parses "#RRGGBB" into 0..1 RGB. */
 fun hexToRgb(hex: String?): FloatArray {
@@ -738,6 +743,17 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     }
     LaunchedEffect(v, state.workspace.pinchSpeed) { v.pinchSpeed = state.workspace.pinchSpeed }
     LaunchedEffect(v) { v.orbitInertia = ViewDefaults.ORBIT_INERTIA }
+    // The guided first part: aim at the bracket's hole (a 14 mm box, 60 degrees up, 40 % down the view between the guide bar and
+    // the tool card) once the room's own fit has landed. The user's pinch and orbit afterwards are theirs.
+    LaunchedEffect(v) {
+        vm.guide.aimRequest.collect { box ->
+            if (box == null) return@collect
+            var tries = 0
+            while (v.renderer.fitPending != null && tries++ < 40) kotlinx.coroutines.delay(50)
+            v.camera.aimAt(box.first, box.second, pitch = 60f, heightFraction = 0.4f)
+            vm.guide.aimRequest.value = null
+        }
+    }
     LaunchedEffect(v, state.workspace.wheelSpeed) { v.wheelSpeed = state.workspace.wheelSpeed }
     LaunchedEffect(v, state.workspace.perspective) { v.camera.perspective = state.workspace.perspective }
     LaunchedEffect(v, state.workspace.pen) { v.pen = state.workspace.pen }
@@ -748,8 +764,10 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val buildGroupCopies by vm.shapes.buildGroupCopies.collectAsState()
     val buildGizmo = if (!building) null else remember(state.workspace.scene, state.design.scad?.selected, state.design.scad?.shapes, buildCopy, buildGroupCopies) { vm.shapes.buildGizmoTarget() }
     LaunchedEffect(v, building) { v.gizmoOnMesh = building }
-    LaunchedEffect(v, state.workspace.resizing, showPreview, building, buildGizmo) {
-        v.resizeMode = if (building) buildGizmo != null else state.workspace.resizing && !showPreview
+    // Without OpenSCAD in the build a resize can't render, so its handles stay away.
+    val openscadAvailable by vm.scad.openscadAvailable.collectAsState()
+    LaunchedEffect(v, state.workspace.resizing, showPreview, building, buildGizmo, openscadAvailable) {
+        v.resizeMode = if (building) buildGizmo != null && openscadAvailable else state.workspace.resizing && !showPreview
     }
     // Build: the lift dot above the selection moves the shapes up or down.
     LaunchedEffect(v, building, buildGizmo) { v.liftMode = building && buildGizmo != null }
@@ -759,7 +777,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.faceArrow = facePick?.takeIf { building && vm.shapes.faceMode }?.let { p ->
             val l = p.outline.first()
             PlateView.FaceArrow(l.fold(Vec3.ZERO) { a, b -> a + b } * (1f / l.size), p.normal, p.op.d.toFloat())
-        } ?: meshEditSel?.takeIf { state.workspace.tool is Tool.MeshEdit && !showPreview && it.version == scene.meshVersion.toLong() }?.let { PlateView.FaceArrow(it.centroid, it.normal, 0f) }
+        } ?: meshEditSel?.takeIf { state.workspace.tool is Tool.MeshEdit && !showPreview && it.version == scene.meshVersion.toLong() }?.let { PlateView.FaceArrow(it.centroid, it.normal, 0f, endsOnSwap = false) }
     }
     LaunchedEffect(v, state.workspace.rotating, showPreview, building, buildGizmo) {
         v.rotateMode = if (building) buildGizmo != null else state.workspace.rotating && !showPreview
@@ -876,6 +894,21 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val plate = scene.objects.last().instances.firstOrNull()?.plate?.takeIf { it >= 0 } ?: return@LaunchedEffect
         if (scene.objects.dropLast(1).any { o -> o.instances.any { it.plate == plate } }) return@LaunchedEffect
         v.onGl { if (!plateInView(plate)) frame(plate) }
+    }
+    // Undo / redo that changed another plate than the shown one: frame it, so the change is seen (a plate in view keeps the camera).
+    // The plate may be new to the view (an undo that brings a deleted plate back): the view learns the plates with the scene
+    // (the setBed effect above), so this asks again on the next frame until it knows the plate, else frame() would show all.
+    LaunchedEffect(v) {
+        vm.scene.revealPlate.collect { plate ->
+            repeat(REVEAL_TRIES) {
+                val known = CompletableDeferred<Boolean>()
+                v.onGl {
+                    if (plateOriginsCount > plate) { if (!plateInView(plate)) frame(plate); known.complete(true) } else known.complete(false)
+                }
+                if (known.await()) return@collect
+                delay(REVEAL_RETRY_MS)
+            }
+        }
     }
     LaunchedEffect(v, state.device.filaments) {
         val cols = state.device.filaments.map { hexToRgb(it.color ?: "#FF7F27") }

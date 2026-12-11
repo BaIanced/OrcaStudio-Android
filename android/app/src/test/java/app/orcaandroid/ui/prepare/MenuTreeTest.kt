@@ -8,6 +8,8 @@ import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.ui.ChromeState
 import app.orcaandroid.ui.FeatureLevel
+import app.orcaandroid.ui.FocusRoom
+import app.orcaandroid.ui.RoomTool
 import app.orcaandroid.ui.SceneState
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.Tool
@@ -165,6 +167,55 @@ class MenuTreeTest {
         val reshape = state(listOf(obj(0)), sel = Selection(0), tool = Tool.Sculpt(brush = "draw"))
         assertEquals(0, holdMenuTop(reshape).group)
         assertEquals(menuRoots(reshape).map { it.id }, holdMenuTop(reshape).rows.map { it.id })
+    }
+
+    // --- Edge panel short list (docs/design/EDGE-MENU.md section 5a) ------------------------------------------------------
+
+    private fun shortIds(s: UiState): List<String> = edgeShortList(s).also { rows ->
+        assertTrue("more than 6 rows: ${rows.map { it.id }}", rows.size <= 6)
+        assertTrue("a branch in the list", rows.all { it.isLeaf })
+        assertTrue("a view row in the list", rows.none { it.id.startsWith("view") })
+    }.map { it.id }
+
+    @Test fun shortListNothingSelected() {
+        assertEquals(listOf("plate.add.import", "plate.add.shape", "plate.add.text", "plate.arrange.arrange", "plate.measure"),
+            shortIds(state(listOf(obj(0)))))
+        // An empty plate has no Arrange and no Measure.
+        assertEquals(listOf("plate.add.import", "plate.add.shape", "plate.add.text"), shortIds(state(emptyList())))
+    }
+
+    @Test fun shortListOneSelected() {
+        assertEquals(listOf("object.details", "object.edit_shape", "object.resize", "object.rotate", "plate.duplicate", "plate.delete"),
+            shortIds(state(listOf(obj(0)), sel = Selection(0))))
+        // No room for a code design: Edit shape drops out.
+        assertEquals(listOf("object.details", "object.resize", "object.rotate", "plate.duplicate", "plate.delete"),
+            shortIds(state(listOf(codeObj), sel = Selection(0))))
+    }
+
+    @Test fun shortListManySelected() {
+        assertEquals(listOf("selection.details", "selection.duplicate", "selection.delete", "selection.center", "selection.assemble"),
+            shortIds(state(listOf(obj(0), obj(1)), multi = listOf(Selection(0), Selection(1)))))
+    }
+
+    @Test fun shortListReshape() {
+        val draw = state(listOf(obj(0)), sel = Selection(0), tool = Tool.Sculpt(brush = "draw"))
+        assertEquals(listOf("reshape.strength", "reshape.invert", "reshape.mirror.x", "reshape.mirror.y", "reshape.mirror.z", "reshape.done"), shortIds(draw))
+        assertNotNull(edgeShortList(draw).first().slider)
+        // Grab has neither strength nor invert; Done stays last.
+        assertEquals(listOf("reshape.mirror.x", "reshape.mirror.y", "reshape.mirror.z", "reshape.done"),
+            shortIds(state(listOf(obj(0)), sel = Selection(0), tool = Tool.Sculpt(brush = "grab"))))
+    }
+
+    @Test fun shortListInTheRoom() {
+        fun inRoom(tool: Tool, roomTool: RoomTool) = state(listOf(designObj), sel = Selection(0), tool = tool).let {
+            it.copy(workspace = it.workspace.copy(focus = FocusRoom(0, "part0", roomTool)))
+        }
+        val edit = inRoom(Tool.MeshEdit(), RoomTool.MESH_EDIT)
+        assertEquals(listOf("plate.meshedit.shrink", "plate.meshedit.grow", "plate.meshedit.none", "plate.meshedit.all"), shortIds(edit))
+        val other = inRoom(Tool.None, RoomTool.SHAPES)
+        val ids = shortIds(other)
+        assertTrue(ids.isNotEmpty())
+        assertEquals(flattenShown(other).filter { it.isLeaf && !it.id.startsWith("view") }.map { it.id }.take(6), ids)
     }
 
     // --- Feature levels (docs/design/FEATURE-LEVELS.md section 7) -----------------------------------------------------------

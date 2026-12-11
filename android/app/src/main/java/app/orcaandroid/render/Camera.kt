@@ -45,6 +45,13 @@ class Camera {
 
     @Synchronized fun viewportSize() = width to height
 
+    /**
+     * Pixels at the bottom of the view that a floating card covers: the projection centres the target in the rest, so the
+     * model stays visible above the card. Picking and projecting use the same matrix, so they follow. 0 = the whole view.
+     */
+    @Volatile var bottomInset = 0
+        set(v) { if (field != v) { field = v; changed() } }
+
     @Synchronized fun setViewport(w: Int, h: Int) {
         width = max(w, 1)
         height = max(h, 1)
@@ -199,6 +206,21 @@ class Camera {
         changed()
     }
 
+    /**
+     * Looks at the box [min]..[max] (the yaw kept) from [pitch] degrees up and pans so the box's centre lands [heightFraction]
+     * (0 = top edge, 1 = bottom edge) of the way down the view, clear of whatever bars sit above and below it.
+     */
+    @Synchronized fun aimAt(min: Vec3, max: Vec3, pitch: Float, heightFraction: Float) {
+        fit(min, max, keepAngles = true)
+        aim(pitch = pitch)
+        val centre = (min + max) * 0.5f
+        // Perspective bends the pan a little: a second pass lands it.
+        repeat(2) {
+            val (_, y) = project(centre) ?: return
+            pan(0f, heightFraction * height - y)
+        }
+    }
+
     /** View preset: 0 iso, 1 top, 2 front, 3 left, 4 right, 5 bottom, 6 rear. */
     @Synchronized fun preset(view: Int) {
         when (view) {
@@ -280,6 +302,14 @@ class Camera {
         }
         Matrix.setLookAtM(view, 0, e.x, e.y, e.z, target[0], target[1], target[2], 0f, 0f, 1f)
         Matrix.multiplyMM(out, 0, proj, 0, view, 0)
+        // Moves the centre up by half the covered strip (NDC spans 2 over the height).
+        val inset = bottomInset.coerceIn(0, height * 3 / 5)
+        if (inset > 0) {
+            val shift = FloatArray(16).also { Matrix.setIdentityM(it, 0); it[13] = inset.toFloat() / height }
+            val shifted = FloatArray(16)
+            Matrix.multiplyMM(shifted, 0, shift, 0, out, 0)
+            shifted.copyInto(out)
+        }
     }
 
     /** World-space ray through screen pixel (x, y): origin and normalized direction. */

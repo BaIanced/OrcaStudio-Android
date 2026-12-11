@@ -133,7 +133,7 @@ internal object CanvasBounds {
 
 /** Options of the active 3D tool, shown as a small floating card. */
 @Composable
-internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
+internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified, onHeight: (Int) -> Unit = {}) {
     val tool = state.workspace.tool
     // Push / pull is the docked MeshEditCard (placed by the overlay).
     if (tool == Tool.None || tool is Tool.MeshEdit) return
@@ -163,6 +163,7 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
             // so it moves by the change (user r335: it folded toward its bottom edge).
             val shift = if (laidOut[1] > 0) p.height - laidOut[1] else 0
             laidOut[0] = p.width; laidOut[1] = p.height
+            onHeight(p.height)
             // Clamped with the size just measured, not last frame's: an unfold in the top-left corner went past it, then snapped back (r335).
             val at = clamped(Offset(drag.x, drag.y + shift), p.width, p.height)
             placed[0] = at

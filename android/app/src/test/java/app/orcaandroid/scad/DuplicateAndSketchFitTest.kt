@@ -28,6 +28,22 @@ class DuplicateAndSketchFitTest {
         assertEquals(20.0, moved2.size(moved2.find(2)!!).x, 1e-9)
     }
 
+    @Test fun duplicateNamesCopiesWithUnderscoreSuffixAndKeepsValues() {
+        val d = ShapeDesign(listOf(box(1, mapOf("size.x" to "W", "size.y" to "PI"))),
+            listOf(Dim("W", 30.0, 5.0, 90.0, 2.0), Dim("PI", 7.0, 0.0, 10.0, 0.5)), 2)
+        val (n, _) = d.duplicated(listOf(1), D3(10.0, 10.0, 0.0))!!
+        val c = n.find(2)!!
+        assertEquals("W_2", c.bind["size.x"])
+        assertEquals("PI_2", c.bind["size.y"])
+        assertEquals(Dim("W_2", 30.0, 5.0, 90.0, 2.0), n.dim("W_2"))
+        assertEquals(Dim("PI_2", 7.0, 0.0, 10.0, 0.5), n.dim("PI_2"))
+        // The original is untouched, and a change to one set leaves the other.
+        assertEquals(mapOf("size.x" to "W", "size.y" to "PI"), n.find(1)!!.bind)
+        val m = n.withDims(n.dims.map { if (it.name == "W_2") it.copy(value = 60.0) else it })
+        assertEquals(30.0, m.size(m.find(1)!!).x, 1e-9)
+        assertEquals(60.0, m.size(m.find(2)!!).x, 1e-9)
+    }
+
     @Test fun duplicateOfDuplicateKeepsNamesUnique() {
         var d = ShapeDesign(listOf(box(1, mapOf("size.x" to "w"))), listOf(Dim("w", 20.0, 0.0, 100.0)), 2)
         repeat(3) { d = d.duplicated(listOf(d.shapes.last().id), D3(10.0, 0.0, 0.0))!!.first }
@@ -77,5 +93,21 @@ class DuplicateAndSketchFitTest {
         assertEquals(D3(40.0, 30.0, 10.0), ShapeDesign.fitSketch(s, Sketch.START, keepScale = true).size)
         // The old behaviour (1:1) put it back to the drawing's 20 x 20.
         assertEquals(D3(20.0, 20.0, 10.0), ShapeDesign.fitSketch(s, Sketch.START).size)
+    }
+
+    @Test fun sketchDoneKeepsTheScaleWhenTheDrawingIsEdited() {
+        // Stretched to 40 x 30 (scale 2 x 1.5 to its 20 x 20 drawing), then the drawing is edited to 30 x 20 and Done.
+        val s = Shape(1, Shape.Kind.SKETCH, "S", D3(40.0, 30.0, 10.0), sketch = Sketch.START)
+        val edited = Sketch().plus(Loop.rect(P2(-10.0, -10.0), P2(20.0, 10.0)), rect = true)
+        val r = ShapeDesign.fitSketch(s, edited, keepScale = true)
+        assertEquals(D3(60.0, 30.0, 10.0), r.size)
+        // A hair's difference in the re-solved drawing keeps the size (almost) as it was.
+        val jitter = Sketch().plus(Loop.rect(P2(-10.0, -10.0), P2(10.0 + 1e-9, 10.0)), rect = true)
+        val j = ShapeDesign.fitSketch(s, jitter, keepScale = true)
+        assertEquals(40.0, j.size.x, 1e-6)
+        assertEquals(30.0, j.size.y, 1e-6)
+        // A fresh sketch (scale 1) still takes the drawing's size 1:1.
+        val fresh = Shape(2, Shape.Kind.SKETCH, "F", D3(20.0, 20.0, 10.0), sketch = Sketch.START)
+        assertEquals(D3(30.0, 20.0, 10.0), ShapeDesign.fitSketch(fresh, edited, keepScale = true).size)
     }
 }

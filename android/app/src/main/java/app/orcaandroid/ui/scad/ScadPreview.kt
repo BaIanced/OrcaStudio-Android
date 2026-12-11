@@ -59,13 +59,14 @@ fun ScadPreviewPane(s: ScadEditorState, vm: AppViewModel, modifier: Modifier = M
 
     // Shape builder: outlines of the selection and the holes; taps pick, drags move.
     val shapes = s.shapes
-    val boxes = remember(shapes, s.selected) {
+    val openscad by vm.scad.openscadAvailable.collectAsState()
+    val boxes = remember(shapes, s.selected, openscad) {
         if (shapes == null) emptyList() else {
             val ids = shapes.shapes.map { it.id } + s.selected.filter { id -> shapes.shapes.none { it.id == id } }
             ids.mapNotNull { id ->
                 val b = ShapeController.worldBounds(shapes, id) ?: return@mapNotNull null
                 // Handles only for a lone selection.
-                val (scalable, pivot) = if (s.selected == listOf(id)) ShapeController.handles(shapes, id) else false to null
+                val (scalable, pivot) = if (s.selected == listOf(id)) ShapeController.handles(shapes, id).let { (sc, p) -> (sc && openscad) to p } else false to null
                 PreviewBox(id, Vec3(b.min.x.toFloat(), b.min.y.toFloat(), b.min.z.toFloat()),
                     Vec3(b.max.x.toFloat(), b.max.y.toFloat(), b.max.z.toFloat()), id in s.selected, shapes.find(id)?.hole == true,
                     scalable, pivot?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) })

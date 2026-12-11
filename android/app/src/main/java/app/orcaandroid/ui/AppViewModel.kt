@@ -42,9 +42,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val files = FileController(store, presets, scene, slicing)
     val scad = ScadController(store)
     val shapes = ShapeController(store, scad)
+    /** The guided first part (docs/design/GUIDED-FIRST-PART.md). */
+    val guide = GuideController(store, scene)
 
     /** MCP server for AI clients (Settings > AI tools); runs while this view model lives and the switch is on. */
-    private val aiTools = McpTools(store, scad, shapes, presets, slicing)
+    private val aiTools = McpTools(store, scad, shapes, presets, slicing, guide)
     private val mcp = McpServer(AI_TOOLS_PORT, { store.settings.aiToken }, aiTools)
 
     /** Desktop translations of option labels for the device language. */
@@ -55,6 +57,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         device.files = files
         files.scad = scad
         scene.freezeObject = ::freezeObject
+        slicing.beforeSlice = ::saveSessionIfStale
+        scene.dropDesignTag = ::dropDesignTag
+        aiTools.dropDesignTag = ::dropDesignTag
         viewModelScope.launch {
             runCatching { start() }
                 .onFailure { e -> store.update { it.copy(chrome = it.chrome.copy(phase = Phase.SETUP, error = e.message ?: e.toString())) } }
@@ -119,11 +124,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- App-wide UI state ---------------------------------------------------------------------------
 
-    fun dismissCoach() {
-        store.settings.coachDismissed = true
-        store.update { it.copy(chrome = it.chrome.copy(coachDismissed = true)) }
-    }
-
     fun setScreen(screen: Screen) {
         if (screen != Screen.PREPARE && state.value.workspace.focus != null) closeRoom()
         store.update { it.copy(workspace = it.workspace.copy(tool = toolAfterScreenChange(it.chrome.screen, screen, it.workspace.tool)), chrome = it.chrome.copy(screen = screen)) }
@@ -148,6 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomOpening = true
         store.launch {
             try {
+                // A running slice holds the engine thread (minutes on a dense mesh): stopped first, then the room opens.
+                if (!store.stopSliceForEdit()) return@launch
                 store.applyScene(store.engine.roomBegin(), dirty = false)
             } finally {
                 roomOpening = false
@@ -174,6 +176,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomOpening = true
         store.launch {
             try {
+                if (!store.stopSliceForEdit()) return@launch
                 store.applyScene(store.engine.roomBegin(), dirty = false)
             } finally {
                 roomOpening = false
@@ -295,6 +298,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * A mesh change outside the builder (sculpt, deform, mesh edit, hollow, MCP edits) is about to change [obj]: a design
+     * tag would reopen the original shape and "Update on plate" would overwrite the change, so the object becomes a plain
+     * mesh first. The tag goes as a plate step of its own (the change is the next step; undoing both brings the design
+     * back). The builder closes when it is open on this object, like [freezeObject]. True when a tag was dropped.
+     */
+    private suspend fun dropDesignTag(obj: Int): Boolean {
+        val o = state.value.workspace.scene.objects.getOrNull(obj)
+        if (!carriesDesign(o)) return false
+        // The tag step is queued on the engine thread behind a running slice: stopped first (throws when it will not stop).
+        if (!store.stopSliceForEdit()) throw SliceStillStopping()
+        val ed = state.value.design.scad
+        // The open builder is this object's when it was opened on it; the name only counts for one opened without a place.
+        val builderIsThis = ed != null && (if (ed.onPlateAt != null) ed.onPlateAt == obj else ed.onPlate == o?.name)
+        if (state.value.workspace.focus?.obj == obj || builderIsThis) freezeObject(obj)
+        else store.applyScene(store.engine.setObjectModule(obj, "", undo = true))
+        return true
+    }
+
     /** "Keep as a fixed shape": freezes the object and opens the tool that was asked for. */
     fun confirmFreeze() {
         val ask = state.value.workspace.freezeAsk ?: return
@@ -302,6 +324,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         roomRouting = true
         roomRoute = store.launch {
             try {
+                // setObjectModule (the freeze) queues behind a running slice on the engine thread: stopped first.
+                if (!store.stopSliceForEdit()) return@launch
                 if (ask.room != null) routeRoomTool(ask.room, confirmed = true)
                 else {
                     freezeObject(ask.obj)
@@ -592,7 +616,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun setFeatureLevel(level: FeatureLevel) {
         store.settings.featureLevel = level
-        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level)) }
+        // An unpicked selection style follows the level's default (Simple: no bounding box); a picked one stays.
+        val style = store.settings.selectionStyle
+        store.update { it.copy(chrome = it.chrome.copy(featureLevel = level), workspace = it.workspace.copy(selectionStyle = style)) }
         store.launch {
             val s = store.value
             val focus = s.workspace.focus
@@ -751,19 +777,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun autoSave() {
         awaitReady()
-        var saved = sessionKey(state.value)
+        sessionSaved = sessionKey(state.value)
+        sessionSavedAt = android.os.SystemClock.elapsedRealtime()
         while (true) {
             val seconds = state.value.chrome.autoSaveSeconds
             delay(if (seconds > 0) seconds * 1000L else 5_000L)
             val s = state.value
             if (seconds <= 0 || s.chrome.phase != Phase.READY || s.chrome.busy != null || s.slicing.slice != SliceStatus.Idle) continue
             val key = sessionKey(s)
-            if (key == saved) continue
+            if (key == sessionSaved) continue
             runCatching { files.saveSession() }
-                .onSuccess { saved = key }
+                .onSuccess { sessionSaved = key; sessionSavedAt = android.os.SystemClock.elapsedRealtime() }
                 .onFailure { android.util.Log.w("Orca", "auto-save failed", it) }
         }
     }
+
+    /** The state the session file holds (null until the first auto-save pass). */
+    @Volatile private var sessionSaved: SessionKey? = null
+    @Volatile private var sessionSavedAt = 0L
+
+    /**
+     * Saves the session now if the plate changed since it was last saved. Run before a slice, while the engine is free: a
+     * slice that cannot be stopped can only be left by restarting the app (Store.restartApp), and the engine is not
+     * available to save then. A slice the user waits for always saves; a background one only when the last save is older
+     * than the auto-save interval (it starts after every pause in editing, so it must not save each time).
+     */
+    private suspend fun saveSessionIfStale(background: Boolean) {
+        val key = sessionKey(state.value)
+        if (key == sessionSaved || state.value.chrome.phase != Phase.READY) return
+        val interval = state.value.chrome.autoSaveSeconds * 1000L
+        // A save of an empty plate is no session to keep: the first slice of a freshly opened model saves at once.
+        val recentlySaved = sessionSaved?.scene?.isEmpty == false && android.os.SystemClock.elapsedRealtime() - sessionSavedAt < interval
+        if (background && (interval <= 0 || recentlySaved)) return
+        runCatching { files.saveSession() }
+            .onSuccess { sessionSaved = key; sessionSavedAt = android.os.SystemClock.elapsedRealtime() }
+            .onFailure { android.util.Log.w("Orca", "session save before slicing failed", it) }
+    }
+
+    /** The way out of a slice that will not stop (Notices): see [Store.restartApp]. */
+    fun restartApp(from: android.app.Activity) = store.restartApp(from)
 
     fun dismissError() = store.update { it.copy(chrome = it.chrome.copy(error = null, errorHint = null, errorDetails = null)) }
     fun dismissSliceError() = store.update { it.copy(slicing = it.slicing.copy(sliceError = null)) }

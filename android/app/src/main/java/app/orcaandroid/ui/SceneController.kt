@@ -22,6 +22,8 @@ import app.orcaandroid.ui.prepare.PaintMode
 import app.orcaandroid.core.VolumeType
 import java.io.File
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -265,7 +267,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     fun split(toParts: Boolean) = selection?.let { sel ->
         store.update { it.copy(workspace = it.workspace.copy(selection = if (toParts) sel else null)) }
-        store.sceneOp { engine.split(sel.obj, toParts) }
+        store.sceneOp { tagged(sel.obj) { engine.split(sel.obj, toParts) } }
     }
 
     /** Desktop "Assemble": the selected copies become the parts of one object, each staying in place. */
@@ -278,17 +280,37 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Union / difference / intersection of two parts of an object (desktop Mesh Boolean gizmo). */
     fun meshBoolean(obj: Int, src: Int, tool: Int, op: String, keepTool: Boolean) {
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(obj))) }
-        store.sceneOp { engine.meshBoolean(obj, src, tool, op, keepTool) }
+        store.sceneOp { tagged(obj) { engine.meshBoolean(obj, src, tool, op, keepTool) } }
     }
 
-    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { engine.simplify(sel.obj, ratio) } }
-    fun repair() = selection?.let { sel -> store.sceneOp { engine.repair(sel.obj) } }
+    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { tagged(sel.obj) { engine.simplify(sel.obj, ratio) } } }
+    fun repair() = selection?.let { sel -> store.sceneOp { tagged(sel.obj) { engine.repair(sel.obj) } } }
     fun hollow(wall: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { engine.hollowObject(sel.obj, sel.instance, wall) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { tagged(sel.obj) { engine.hollowObject(sel.obj, sel.instance, wall) } } }
     fun smoothBlend(radius: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { engine.smoothBlend(sel.obj, sel.instance, radius) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { tagged(sel.obj) { engine.smoothBlend(sel.obj, sel.instance, radius) } } }
     fun deform(kind: String, axis: Int, amount: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } }
+        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { tagged(sel.obj) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } } }
+
+    /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
+    var dropDesignTag: (suspend (Int) -> Boolean)? = null
+
+    /** A design object whose mesh is about to change outside the builder becomes a plain mesh first (true when it did). */
+    private suspend fun dropTag(obj: Int) = dropDesignTag?.invoke(obj) == true
+
+    /**
+     * Runs [op] after the design tag of [obj] is dropped. When [op] fails or is cancelled the tag step is undone (it is the
+     * last step), so a failed operation leaves the object a design.
+     */
+    private suspend fun <T> tagged(obj: Int, op: suspend () -> T): T {
+        val dropped = dropTag(obj)
+        try {
+            return op()
+        } catch (e: Throwable) {
+            if (dropped) withContext(NonCancellable) { runCatching { store.applyScene(engine.undo()) } }
+            throw e
+        }
+    }
 
     /** Report of the selected copy's mesh problems (null without a selection); [thickness] is the thin-wall limit in mm. */
     suspend fun meshReport(thickness: Float): String? = selection?.let { sel ->
@@ -326,7 +348,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun cut(t: Tool.Cut, keepUpper: Boolean, keepLower: Boolean, flip: Boolean, floatUpper: Boolean) {
         val sel = selection ?: return
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
-        store.sceneOp(store.str(R.string.cutting)) { engine.cut(sel.obj, sel.instance, t.z, keepUpper, keepLower, flip, floatUpper, t.rot, t.dx, t.dy) }
+        store.sceneOp(store.str(R.string.cutting)) { tagged(sel.obj) { engine.cut(sel.obj, sel.instance, t.z, keepUpper, keepLower, flip, floatUpper, t.rot, t.dx, t.dy) } }
     }
 
     /** Adds a modifier, blocker, enforcer or negative volume sized to the selected object. */
@@ -389,26 +411,55 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp { engine.setLayerGcodes(plate, items) }
     fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos) }
 
+    /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
+    val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
+
+    /** What stands on each plate: object names with their copies' places, to tell which plates an undo/redo changed. */
+    private fun plateContents(scene: Scene): Map<Int, List<String>> = scene.objects
+        .flatMap { o -> o.instances.map { it.plate to "${o.name}@${it.offset.x},${it.offset.y},${it.offset.z}" } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+
+    /** After an undo/redo: when it changed another plate and left the active one alone, that plate becomes active and is shown. */
+    private fun revealChanged(old: Scene, new: Scene) {
+        val a = plateContents(old)
+        val b = plateContents(new)
+        val active = activePlate
+        if (a[active] != b[active]) return
+        val plate = (a.keys + b.keys).filter { it >= 0 && a[it] != b[it] && b[it] != null }.minOrNull() ?: return
+        selectPlate(plate)
+        revealPlate.tryEmit(plate)
+    }
+
     fun undo() = store.launch {
         // The picked region's applied marks would no longer match the model.
         regionPick.value = null
         val before = store.value.workspace.scene.plates.size
         val could = store.value.workspace.scene.canUndo
+        val old = store.value.workspace.scene
         val scene = engine.undo()
         store.applyScene(scene)
         if (could) store.toast(store.str(R.string.undone))
+        // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
+        var restored = false
         lastDelete?.let { (after, active) ->
             if (before == after && scene.plates.size > after) {
                 store.update { it.copy(workspace = it.workspace.copy(activePlate = active.coerceIn(0, scene.plates.lastIndex))) }
                 lastDelete = null
+                restored = true
             }
         }
+        if (!restored) revealChanged(old, scene)
         if (store.value.workspace.calibration != null && !scene.calibrationActive)
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
     }
-    fun redo() = store.sceneOp {
+    fun redo() = store.launch {
         val could = store.value.workspace.scene.canRedo
-        engine.redo().also { if (could) store.toast(store.str(R.string.redone)) }
+        val old = store.value.workspace.scene
+        val scene = engine.redo()
+        store.applyScene(scene)
+        if (could) store.toast(store.str(R.string.redone))
+        // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
+        revealChanged(old, scene)
     }
 
     /** Fills the process's flushing matrix from the filament colours (like the desktop's auto-calc). */
@@ -455,6 +506,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun setTool(tool: Tool) = store.launch {
         // Feature levels: a tool the level hides cannot be opened (keys, menus, shortcuts); before the freeze question.
         if (!store.value.shows(tool)) return@launch
+        // Sculpt and Edit mesh send engine calls at once: a running slice is stopped first, not waited for. Before the
+        // freeze question too: its answer queues setObjectModule on the engine thread, behind a running slice.
+        val entering = (tool is Tool.Sculpt || tool is Tool.MeshEdit) && store.value.workspace.tool::class != tool::class
+        if (entering && !store.stopSliceForEdit()) return@launch
         if (!freezeGuard(tool)) return@launch
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }
@@ -815,6 +870,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun editRegion(op: String, amount: Float) = store.launch(busy = store.str(R.string.region_working)) {
         paintLock.withLock {
             val r = regionPick.value ?: return@withLock
+            dropTag(r.hit.obj)
             store.applyScene(engine.regionEdit(r.hit.obj, r.hit.instance, r.hit.volume, r.hit.facet, r.edgeAngle, op, amount))
             // A crease change must not redo the fill over the edited mesh.
             lastFill = null
@@ -889,7 +945,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
      */
     fun meshEditTap(origin: Vec3, dir: Vec3, section: FloatArray?, reach: (Vec3) -> Float) = store.launch {
         val tool = store.value.workspace.tool as? Tool.MeshEdit ?: return@launch
-        val hit = pick(origin, dir, section) ?: return@launch
+        var hit = pick(origin, dir, section) ?: return@launch
+        // The freeze question only covers the object selected when the tool opened: a tap on another design object drops its tag first.
+        if (dropTag(hit.obj)) hit = pick(origin, dir, section) ?: return@launch
         if (hit.obj != selection?.obj || hit.instance != selection?.instance) store.update { it.withSelected(listOf(Selection(hit.obj, hit.instance))) }
         if (tool.cut in 0..2) {
             // Cut ring: the plane through the tap across the axis splits the band there; the ring becomes the selection.
@@ -1094,6 +1152,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
                         grabReading.value = null
                         val sel = selection
                         sculptTarget = if (tool == null || sel == null) null else engine.pick(first.origin, first.dir, only = sel.obj)
+                        // The tool outlived its freeze question (another object selected since): the tag goes before the stroke.
+                        if (sculptTarget != null && sel != null && dropTag(sel.obj)) sculptTarget = engine.pick(first.origin, first.dir, only = sel.obj)
                     }
                     val target = sculptTarget
                     val rays = batch.filter { !it.end }.map { it.origin to it.dir }

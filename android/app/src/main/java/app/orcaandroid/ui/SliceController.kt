@@ -66,6 +66,13 @@ class SliceController(private val store: Store, private val presets: PresetContr
         return promoted
     }
 
+    /**
+     * Run before a slice, while the engine is still free (the argument tells a background one): keeps the session current,
+     * so a restart out of a slice that cannot be stopped (Store.restartApp) loses little. Auto-save does not run during a
+     * slice, so without it a dense model's first slice would leave nothing saved. Set by the view model.
+     */
+    var beforeSlice: (suspend (background: Boolean) -> Unit)? = null
+
     private suspend fun runSlice(plate: Int, background: Boolean) {
         parseJobs.remove(plate)?.cancel()
         if (!background) userCancelled = false
@@ -78,6 +85,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         }
         val key = editKey(store.value, plate)
         try {
+            beforeSlice?.invoke(background)
             presets.syncSelection()
             val result = engine.slice(plate, background) { p, t ->
                 // Keeps the flag a promote() may have cleared meanwhile.
@@ -118,7 +126,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!userCancelled) store.checkFit()
         } finally {
             progress.value = null
-            store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle)) }
+            store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
         }
     }
 
@@ -150,7 +158,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         val power = store.app.getSystemService(android.os.PowerManager::class.java)
         store.state.map { s ->
             val plate = s.workspace.activePlate
-            val wanted = s.slicing.autoSlice && s.chrome.phase == Phase.READY && s.slicing.results[plate] == null && s.workspace.scene.objectsOn(plate).isNotEmpty()
+            val wanted = s.slicing.autoSlice && s.chrome.phase == Phase.READY && s.slicing.results[plate] == null && s.workspace.scene.objectsOn(plate).isNotEmpty() &&
+                mayStartSlice(plateTriangles(s.workspace.scene, plate), manual = false)
             Triple(if (wanted) editKey(s, plate) else null, s.slicing.slice == SliceStatus.Idle && s.chrome.busy == null, s.chrome.screen == Screen.PREVIEW)
         }.distinctUntilChanged().collectLatest { (key, idle, onPreview) ->
             if (key == null || !idle || key == failedKey) return@collectLatest

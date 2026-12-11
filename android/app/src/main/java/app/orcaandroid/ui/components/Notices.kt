@@ -57,6 +57,7 @@ private data class Line(val text: String, val important: Boolean, val fix: Notic
  */
 @Composable
 fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val notices = buildList {
         // Fit first: an oversized object is usually the cause of the slice error below it, and its Fix
         // stayed below the card's scroll fold when listed second (WSA r524, 2026-11-04).
@@ -75,6 +76,10 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
         if (state.chrome.sessionBad) {
             add(Notice("session", stringResource(R.string.session_bad_title), listOf(Line(stringResource(R.string.session_bad_text), true)),
                 buttons = listOf(R.string.session_try_again to { vm.files.retryBadSession() }, R.string.session_discard to { vm.files.discardBadSession() })))
+        }
+        if (state.chrome.engineStuck && state.slicing.slice != app.orcaandroid.ui.SliceStatus.Idle) {
+            add(Notice("stuck", stringResource(R.string.slicing_stuck_title), listOf(Line(stringResource(R.string.slicing_stuck_text), true)),
+                buttons = listOf(R.string.slicing_stuck_restart to { (context as? android.app.Activity)?.let(vm::restartApp) })))
         }
         state.slicing.sliceError?.let { (plate, message) ->
             add(Notice("slice:$plate:$message", stringResource(R.string.notice_slice_failed, plate + 1),
