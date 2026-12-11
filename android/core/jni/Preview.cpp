@@ -137,6 +137,7 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
     std::sort(cells.begin(), cells.end());
     cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
     check();
+    uint32_t pairs = 0;
     for (size_t g = 0, groups = 0; g < cells.size();) {
         if ((++groups & 0x3FF) == 0)
             check();
@@ -145,6 +146,8 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
             ++e;
         for (size_t p = g; p < e; ++p)
             for (size_t q = p + 1; q < e; ++q) {
+                if ((++pairs & 0xFFF) == 0)
+                    check();
                 const Segment &s = segs[cells[p].second], &t = segs[cells[q].second];
                 if (depth_class(s.role) != depth_class(t.role) || std::abs(s.b.z() - t.b.z()) > 1e-3f)
                     continue;
