@@ -777,7 +777,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.faceArrow = facePick?.takeIf { building && vm.shapes.faceMode }?.let { p ->
             val l = p.outline.first()
             PlateView.FaceArrow(l.fold(Vec3.ZERO) { a, b -> a + b } * (1f / l.size), p.normal, p.op.d.toFloat())
-        } ?: meshEditSel?.takeIf { state.workspace.tool is Tool.MeshEdit && !showPreview && it.version == scene.meshVersion.toLong() }?.let { PlateView.FaceArrow(it.centroid, it.normal, 0f) }
+        } ?: meshEditSel?.takeIf { state.workspace.tool is Tool.MeshEdit && !showPreview && it.version == scene.meshVersion.toLong() }?.let { PlateView.FaceArrow(it.centroid, it.normal, 0f, endsOnSwap = false) }
     }
     LaunchedEffect(v, state.workspace.rotating, showPreview, building, buildGizmo) {
         v.rotateMode = if (building) buildGizmo != null else state.workspace.rotating && !showPreview

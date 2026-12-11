@@ -873,13 +873,22 @@ class PlateView(context: Context) : GLSurfaceView(context) {
      * Push / pull: the picked face's arrow. [base] = the middle of the face's outline on the plate (at its current cap), [normal] =
      * one file mm along the face's normal on the plate, [d] = the face's distance now (file mm). A drag from the arrow pushes the face.
      */
-    class FaceArrow(val base: Vec3, val normal: Vec3, val d: Float)
+    class FaceArrow(val base: Vec3, val normal: Vec3, val d: Float, val endsOnSwap: Boolean = true) {
+        companion object {
+            /**
+             * A running drag ends when the arrow it grabbed goes away or moves to another face. Only for push / pull arrows: a Mesh
+             * edit extrude replaces its own selection on the first move (cap selection), which must not end the drag.
+             */
+            fun swapEndsDrag(old: FaceArrow?, new: FaceArrow?): Boolean =
+                old?.endsOnSwap == true && (new == null || new.base != old.base || new.normal != old.normal)
+        }
+    }
     @Volatile var faceArrow: FaceArrow? = null
         set(value) {
             val old = field
             field = value
             // The face under a running drag went away or was replaced (undo, a re-render, another pick): the drag ends without a push.
-            if (faceDrag && (value == null || old == null || value.base != old.base || value.normal != old.normal)) {
+            if (faceDrag && FaceArrow.swapEndsDrag(old, value)) {
                 faceDrag = false
                 listener?.onFacePush(null, true)
             }
