@@ -4570,3 +4570,8 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 
 ## 2026-12-08 Edge short list
 - Edge panel = selection-based short list (ANSWERS 60): `edgeShortList()` MenuTree.kt, const `EDGE_SHORT_LIST` EdgePanel.kt (old full tree kept), spec EDGE-MENU.md 5a; commit 6086c9e. Source-checked (compileReleaseKotlin, JVM 568/0) + device-checked (WSA VD, debug 6086c9e: rows per context, leaf runs + closes, Mirror keeps open, slide-through, hold menu unchanged, no crash). Not tested: Edit shape hidden for non-editable, room lists, 6-row cap. r585 = run 48213765804 (a1ca9b5), green, libopenscad.so in; installed on the phone.
+
+## 2026-12-10 Blitz 3 + blitz 4 close-out (plans PLAN-BLITZ-3.md, PLAN-BLITZ-4.md; Run logs = full detail)
+- Blitz 3: G1 (T-074 guide) + G2, F1-F5, F3b (native patch 0006), T1, O1, FX1; D6/D7 device-checked (WSA VD); r592 (run 48629218248, 7efa582d) GREEN, libopenscad.so in, on WSA. C9: T-003 upstream bump branch (39958483) builds green for Android.
+- Blitz 4: H1 sketch Done keeps a resize (ShapeController.kt:622), H2 stale face pick (FacePickStaleTest), H3 duplicate sliders test, H4 editMesh hold try/finally, H5 auto-slice cap 300k triangles (AutoSliceCap.kt), N1 + FX2 Preview.cpp interrupt polls, U1 Camera.bottomInset above the Reshape card, U2 render log clear; R2 review -> FX2 (5 fixes). Merged tip 616138c0: compile + JVM 540/0. D9 device-checked (WSA VD, debug 17f60658): H1, H4, H5, U1, U2, mesh extrude PASS, smoke 8/8; H2 source-checked only. Tools T2 (tools repo 1074a33..fb76c30, not pushed).
+- Spun down to normal mode on the user's word (2026-12-10) during CI: APK run 48691401345 (aede7537).

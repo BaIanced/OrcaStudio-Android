@@ -73,3 +73,11 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
 - Design tag survives `object_sculpt` / `object_deform` (MCP): a sculpted design object still opens the room on the original shape, so "Update on plate" could overwrite the sculpt. Not level-related; unchecked in the UI path.
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
+
+## Blitz 3/4 (2026-12-10) leftovers
+- [Opus] Cancel during "Slicing mesh" on the 830k file: no effect >18 min (D8, r592); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
+- C10 not run: install the T-003 bump APK (run 48622101174) on WSA, smoke-rel 8/8 -> adopt question.
+- H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
+- MCP `sketch_set` (McpTools.kt) still resets the sketch XY scale (H1 fixed only the UI path); H1 left: sweep sketches + setPath/setRevolve reset a resize.
+- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered: possible bug), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
+- Tools repo commits 1074a33..fb76c30 not pushed.
