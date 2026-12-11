@@ -58,6 +58,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val cur = design ?: return
         if (next == cur && sel == selected) return
         // A picked face whose shape changed another way (a move, the size row, Customizer) no longer lies where it shows.
+        // A lookup still in flight (no pick yet) has no shape to compare: any design change drops it.
+        if (next != cur) pickGen++
         facePick.value?.let { p -> if (pickStale(p.shapeId, cur, next)) clearPick() }
         // A design loaded from elsewhere starts a fresh history.
         if (undoOwner !== cur) { undo.clear(); redo.clear(); liveStepped = false; lastJoin = null }
@@ -169,7 +171,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     // [ScadController.setShapes] (also the Customizer's slider path, which bypasses [commit]) reports shape changes the same way.
     init {
         scad.onDesignChanged = { clearPick() }
-        scad.onShapesChanged = { old, new -> facePick.value?.let { p -> if (pickStale(p.shapeId, old, new)) clearPick() } }
+        scad.onShapesChanged = { old, new -> if (old != new) pickGen++; facePick.value?.let { p -> if (pickStale(p.shapeId, old, new)) clearPick() } }
     }
 
     /** Counts how often the pick was dropped: a pick still being found ([pickFace]) when it moved on belongs to the old design. */
