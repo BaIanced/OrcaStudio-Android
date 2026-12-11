@@ -319,6 +319,7 @@ class ScadController(private val store: Store) {
         // drawn) is left as it was.
         val tookHold = st != null && !buildHeld
         if (st != null) { holdBuild(true); previewJob?.cancel(); renderJob?.cancel() }
+        val myHold = holdTaken
         try {
             val tmp = File(store.app.cacheDir, "openscad/volumes-${System.nanoTime()}").apply { mkdirs() }
             val shapes = try {
@@ -358,7 +359,7 @@ class ScadController(private val store: Store) {
             load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
         } finally {
             // No-op once [load] has lifted the hold.
-            if (tookHold) holdBuild(false)
+            if (tookHold && holdTaken == myHold) holdBuild(false)
         }
     }
 
@@ -1171,8 +1172,12 @@ class ScadController(private val store: Store) {
      */
     private var buildHeld = false
 
+    /** Counts the times the hold was taken: a release by its taker ([editMesh]) is void once a later holder took it. */
+    private var holdTaken = 0
+
     /** [on]: edits stop going to the plate (a queued one is dropped). Off: the plate catches up once, if the design differs from it. */
     fun holdBuild(on: Boolean) {
+        if (on) holdTaken++
         if (buildHeld == on) return
         buildHeld = on
         if (on) { previewDelay?.cancel(); renderAgain = false; return }
