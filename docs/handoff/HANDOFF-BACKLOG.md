@@ -75,7 +75,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- [Opus] Cancel during "Slicing mesh" on the 830k file: no effect >18 min (D8, r592); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
+- [Opus] Cancel during "Slicing mesh" on the 830k file: r593 recheck 2026-12-10 = stops after ~7 min 10 s (Cancel at 5 %, ~1100 % CPU, app responsive, no "will not stop yet" notice shown; D8 on r592: >18 min); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
 - C10 not run: install the T-003 bump APK (run 48622101174) on WSA, smoke-rel 8/8 -> adopt question.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - MCP `sketch_set` (McpTools.kt) still resets the sketch XY scale (H1 fixed only the UI path); H1 left: sweep sketches + setPath/setRevolve reset a resize.
