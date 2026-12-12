@@ -31,6 +31,7 @@
 #include "libslic3r/Format/bbs_3mf.hpp"
 
 #include "AndroidPluginRuntime.hpp"
+#include "FlushVolumes.hpp"
 #include "Preview.hpp"
 #include "Thumbnails.hpp"
 
@@ -529,21 +530,13 @@ DynamicPrintConfig OrcaEngine::selection_config()
             vec->set_at(tmp.option(key), i, 0);
         }
     }
-    // Like the desktop when filaments are added or removed: a flushing matrix that does not fit the
-    // number of filaments (per nozzle) is recalculated from the colours.
     if (auto *matrix = config.option<ConfigOptionFloats>("flush_volumes_matrix")) {
-        const size_t filaments = config.option<ConfigOptionStrings>("filament_colour")->values.size();
-        const auto  *mult      = config.option<ConfigOptionFloats>("flush_multiplier");
-        const auto  *nozzles   = config.option<ConfigOptionFloats>("nozzle_diameter");
-        // ToolOrdering splits the matrix per nozzle (size / nozzle count): a dual-nozzle printer needs one block each.
-        const size_t heads     = std::max<size_t>({1, mult ? mult->values.size() : 1, nozzles ? nozzles->values.size() : 1});
-        // Also for one filament: an empty matrix there crashed ToolOrdering (reads filaments^2 floats).
-        if (filaments >= 1 && matrix->values.size() != filaments * filaments * heads) {
-            const std::vector<double> one = auto_flush_matrix(config);
-            matrix->values.clear();
-            for (size_t h = 0; h < heads; ++h)
-                matrix->values.insert(matrix->values.end(), one.begin(), one.end());
-        }
+        const auto *nozzles   = config.option<ConfigOptionFloats>("nozzle_diameter");
+        const auto  heads     = nozzles ? std::max<size_t>(1, nozzles->values.size()) : 1;
+        const auto  filaments = config.option<ConfigOptionStrings>("filament_colour")->values.size();
+        auto &normal = config.option<ConfigOptionFloats>("flush_multiplier", true)->values;
+        auto &fast   = config.option<ConfigOptionFloats>("flush_multiplier_fast", true)->values;
+        align_flush_volumes(heads, filaments, normal, fast, matrix->values, [&] { return auto_flush_matrix(config); });
     }
     // An active calibration test overrides whatever it needs (see OrcaExtras.cpp).
     if (m_calib_config)
