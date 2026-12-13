@@ -41,6 +41,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Paint guard plane misbehaves, no repro (user 2026-10-25): hide the tool if no repro by the next sign-off.
 - MCP token-efficiency build rule (NOTES-mcp-token-efficiency.md): proposed 2026-10-27, not adopted.
 - Upstream PR for patches 0002-0004: no go yet.
+- PR #93 (outside contributor, open 2026-12-12): multi-filament slice fails on dual-nozzle printers ("Flush volumes matrix do not match"); touches android/core/jni (FlushVolumes.hpp, OrcaEngine.cpp) + a C++ test. Cherry-picked into the branch 2026-12-13 (f2350a1e; the PR itself stays open for the user). Left: X2D 2-filament slice on WSA; a CI step that runs android/core/tests/flush_volumes_test.cpp; close or merge #93 after the main merge (user).
 - AppBackup.kt PREFS = app_settings only (T-007): should export include secure_settings?
 - Cut list of 2026-10-28 NOT approved (waits on the lighting review): corner resize gate, pie menu / stylus, view cube, PanelEdge/OpenSCAD grip fling, mismatch guard, SHIELD sign-ins, element blocker, EGL loss, nozzle match, Muse Task 12 JNI leftovers. Features and code stay as they are.
 - Cut-tool options "Flip upper part" / "Lay on cut face", and push/pull (fold into resize or remove).
