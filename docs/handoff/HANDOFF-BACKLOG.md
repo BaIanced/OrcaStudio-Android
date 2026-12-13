@@ -66,7 +66,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
 - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
-- T-003 upstream bump: decide whether to move src-orca to OrcaSlicer 2aeb1488 with branch claude/t003-upstream-bump (needs a CI build of that branch first).
 
 ## Blitz 2 (2026-12-04) leftovers
 - Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; a JVM / debug-hook test would cover it (D3 check 5a-c BLOCKED).
@@ -76,7 +75,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 3/4 (2026-12-10) leftovers
 - [Opus] Cancel during "Slicing mesh" on the 830k file: r593 recheck 2026-12-10 = stops after ~7 min 10 s (Cancel at 5 %, ~1100 % CPU, app responsive, no "will not stop yet" notice shown; D8 on r592: >18 min); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
-- C10 not run: install the T-003 bump APK (run 48622101174) on WSA, smoke-rel 8/8 -> adopt question.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - MCP `sketch_set` (McpTools.kt) still resets the sketch XY scale (H1 fixed only the UI path); H1 left: sweep sketches + setPath/setRevolve reset a resize.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered: possible bug), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
