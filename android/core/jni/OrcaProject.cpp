@@ -476,7 +476,7 @@ json OrcaEngine::mark_uploaded(const std::string &type, const std::string &name,
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     plugins::BundleWriteGuard   guard;
-    collection(type).set_sync_info_and_save(name, setting_id, sync_info, updated_time);
+    collection(type).set_sync_info_and_save(name, setting_id, sync_info, updated_time, std::string());
     return {{"ok", true}};
 }
 
