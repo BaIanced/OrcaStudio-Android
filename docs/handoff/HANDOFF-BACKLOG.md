@@ -4,7 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
-- (2026-12-08, B2) Objects popup long-press opens the object menu at the row centre, "Edit shape" 32-48 px under the finger: a quick second tap opens the editor by accident (suspected cause of one unexplained sighting). Open the menu beside the popup instead. Also MultiSelect/MenuTree `object.details` route untested on a layout that shows it.
+- (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
 - Paint layout C "Straight" chips: one layout check on the VD (strings only, shipped).
 - Failed OpenSCAD run should clear the old log: force a failing run on the VD.
 - Tower "no free spot" message: committed (OrcaEngine.cpp), needs one device check.
@@ -77,6 +77,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## Blitz 3/4 (2026-12-10) leftovers
 - [Opus] Cancel during "Slicing mesh" on the 830k file: r593 recheck 2026-12-10 = stops after ~7 min 10 s (Cancel at 5 %, ~1100 % CPU, app responsive, no "will not stop yet" notice shown; D8 on r592: >18 min); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
-- MCP `sketch_set` (McpTools.kt) still resets the sketch XY scale (H1 fixed only the UI path); H1 left: sweep sketches + setPath/setRevolve reset a resize.
+- DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered: possible bug), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
