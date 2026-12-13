@@ -4,6 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
+- (2026-12-13, r598 WSA) X2D 0.4 + 2 filaments: first slice failed "Prime tower is partially outside the printable area" at the default tower position; check the default for X2D (our code or profile?).
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
 - Paint layout C "Straight" chips: one layout check on the VD (strings only, shipped).
 - Failed OpenSCAD run should clear the old log: force a failing run on the VD.
