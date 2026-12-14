@@ -134,8 +134,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val ids = args.ids()
             edit("duplicated ${ref(ids)}") { d -> d.need(ids, top = true); shapes.select(ids); shapes.duplicate() }
         },
-        Tool("sketch_set", "Edit: the drawing a sketch shape extrudes (or, revolve true, turns about Z); its box takes " +
-            "the drawing's size. $SKETCH $EDIT",
+        Tool("sketch_set", "Edit: the drawing a sketch shape extrudes (or, revolve true, turns about Z); its box follows " +
+            "the drawing at the scale it had (1:1 until the box was resized; switching revolve or changing path fits 1:1). $SKETCH $EDIT",
             obj(listOf("id", "sketch"), "id" to p("integer", "Id of a sketch shape"), "sketch" to p("object", "{loops, cons}"),
                 "revolve" to p("boolean", "true = revolve about Z, false = extrude; omitted = unchanged"),
                 "top" to p("object", "Extrude only: a second drawing {loops} (same frame) the sides loft up to, e.g. square to circle; null removes it, omitted = unchanged"),
@@ -1248,7 +1248,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                     val sk = s?.sketch?.takeIf { s.kind == Shape.Kind.SKETCH } ?: throw ToolError("extra.revolve is only for sketch shapes")
                     val on = !e.isNull(k) && (e.optBoolean(k) || e.optDouble(k, 0.0) != 0.0)
                     val solved = sk.solve({ d.dim(it)?.value })
-                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved) }
+                    // A real switch changes what the box means (diameter vs width), so it fits 1:1; the same mode keeps the scale.
+                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved, keepScale = (it.x(Shape.REVOLVE, 0.0) != 0.0) == on) }
                     return@forEach
                 }
                 if (k !in EXTRA_KEYS) throw ToolError("extra.$k is not one of ${(EXTRA_KEYS + Shape.REVOLVE).joinToString()}")
@@ -1305,7 +1306,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 Sketch.of(t)?.takeIf { it.loops.isNotEmpty() } ?: throw ToolError("path needs loops like sketch") }
             shapes.replace(d.update(id) { s0 ->
                 val s = s0.let { if (args.has("top")) it.copy(top = top) else it }.let { if (args.has("path")) it.copy(path = path) else it }
-                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved)
+                // Keep a resized box's scale unless the mode (revolve) or the sweep path changed: those change what the box means.
+                val keep = (revolve == null || (s0.x(Shape.REVOLVE, 0.0) != 0.0) == revolve) && s.path == s0.path
+                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved, keepScale = keep)
             })
         }
     }

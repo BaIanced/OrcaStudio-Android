@@ -110,4 +110,25 @@ class DuplicateAndSketchFitTest {
         val fresh = Shape(2, Shape.Kind.SKETCH, "F", D3(20.0, 20.0, 10.0), sketch = Sketch.START)
         assertEquals(D3(30.0, 20.0, 10.0), ShapeDesign.fitSketch(fresh, edited, keepScale = true).size)
     }
+
+    @Test fun revolveBoxKeepsItsScaleInTheSameMode() {
+        // Revolved: box = diameter 2 * max x, height. START spans x 0..? use a drawing and stretch the box 2x.
+        val drawing = Sketch().plus(Loop.rect(P2(0.0, 0.0), P2(10.0, 20.0)), rect = true)
+        val base = Shape(1, Shape.Kind.SKETCH, "S", D3(20.0, 20.0, 20.0), sketch = drawing, extra = mapOf(Shape.REVOLVE to 1.0))
+        val stretched = base.copy(size = D3(40.0, 40.0, 30.0))
+        val edited = Sketch().plus(Loop.rect(P2(0.0, 0.0), P2(15.0, 20.0)), rect = true)
+        val kept = ShapeDesign.fitSketch(stretched, edited, keepScale = true)
+        assertEquals(D3(60.0, 60.0, 30.0), kept.size)
+        // Same drawing, same mode: nothing changes.
+        assertEquals(stretched.size, ShapeDesign.fitSketch(stretched, drawing, keepScale = true).size)
+        // Without keepScale (a real mode switch) it fits 1:1.
+        assertEquals(D3(20.0, 20.0, 20.0), ShapeDesign.fitSketch(stretched, drawing).size)
+    }
+
+    @Test fun withoutAPathTheBoxKeepsItsScale() {
+        val drawing = Sketch().plus(Loop.rect(P2(-5.0, -5.0), P2(5.0, 5.0)), rect = true)
+        val s = Shape(1, Shape.Kind.SKETCH, "S", D3(30.0, 30.0, 10.0), sketch = drawing)
+        // No path: keepScale holds the box (a path would fit the sweep 1:1 instead).
+        assertEquals(D3(30.0, 30.0, 10.0), ShapeDesign.fitSketch(s, drawing, keepScale = true).size)
+    }
 }

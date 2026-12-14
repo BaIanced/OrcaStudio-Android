@@ -21,7 +21,8 @@ def require(cond, what):
         sys.exit(f"extract_plugin_config: {what} not found in {src}; update this script")
 
 
-lines = [l for l in text.split("\n") if not re.match(r"\s*#include\s*<(slic3r/GUI/|wx/)", l)]
+# The I18N/format headers are kept: core/plugin/gui_stub provides the std::string subset the store uses.
+lines = [l for l in text.split("\n") if not re.match(r"\s*#include\s*<(slic3r/GUI/(?!I18N\.hpp|format\.hpp)|wx/)", l)]
 text = "\n".join(lines)
 
 body = re.compile(r"(const PresetBundle\* active_preset_bundle\(\)\s*\{).*?(\n\})", re.S)

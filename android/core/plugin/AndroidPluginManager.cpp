@@ -7,6 +7,7 @@
 
 #include "PluginHooks.hpp"
 #include "PluginLoader.hpp"
+#include "PluginResolver.hpp"
 #include "PythonInterpreter.hpp"
 #include "PythonPluginBridge.hpp"
 #include "pluginTypes/script/ScriptPluginCapability.hpp"
@@ -171,6 +172,21 @@ bool PluginManager::try_get_plugin_descriptor_for_capability(const std::string& 
             }
     return false;
 }
+
+// The "name;uuid;capability" reference a preset stores for a loaded capability (upstream: PluginManager.cpp).
+std::optional<PluginCapabilityRef> PluginManager::resolve_capability_ref(const std::string& capability_name, PluginCapabilityType type) const
+{
+    if (!get_plugin_capability(capability_name, type, /*only_enabled=*/false))
+        return std::nullopt;
+    PluginDescriptor descriptor;
+    if (!try_get_plugin_descriptor_for_capability(capability_name, type, descriptor))
+        return std::nullopt;
+    const std::string identity = descriptor.is_cloud_plugin() ? descriptor.name : descriptor.plugin_key;
+    return PluginCapabilityRef{identity, capability_name, descriptor.cloud_uuid()};
+}
+
+// PluginResolver.cpp (upstream) is bound to the GUI; PluginHooks only needs this helper from it.
+std::string create_full_ref(const PluginCapabilityRef& ref) { return ref.name + ';' + ref.uuid + ';' + ref.capability_name; }
 
 std::string PluginManager::get_storage_dir(const std::string& plugin_key) const
 {

@@ -57,4 +57,11 @@ void PluginHostUi::RegisterBindings(py::module_& host)
 
 void PluginHostUi::close_windows_for_plugin(const std::string&) {}
 
+// There is no UI thread to marshal to and no window a script run could own: calls run inline.
+void PluginHostUi::run_on_ui_thread(std::function<void()> fn) { fn(); }
+void PluginHostUi::end_run_modals(const std::string&) {}
+void PluginHostUi::close_run_windows(const std::string&) {}
+std::function<void(const nlohmann::json&)> PluginHostUi::message_callback(py::object) { return [](const nlohmann::json&) {}; }
+std::function<bool()> PluginHostUi::event_callback(py::object) { return [] { return true; }; }
+
 } // namespace Slic3r

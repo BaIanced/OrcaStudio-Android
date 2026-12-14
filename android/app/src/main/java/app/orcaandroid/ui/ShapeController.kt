@@ -653,14 +653,22 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val d = design ?: return
         commit((if (dims != null) d.withDims(dims) else d).update(id) { s ->
             val p = path?.takeIf { it.loops.isNotEmpty() }
-            s.sketch?.let { ShapeDesign.fitSketch(s.copy(path = p), it) } ?: s.copy(path = p)
+            // A sweep's box is the swept solid's (1:1), so a changed path starts over; an unchanged path (or a revolve, which ignores
+            // the path) leaves the box's scale alone.
+            val keep = s.path == p || s.x(Shape.REVOLVE, 0.0) != 0.0
+            s.sketch?.let { ShapeDesign.fitSketch(s.copy(path = p), it, keepScale = keep) } ?: s.copy(path = p)
         })
     }
 
     /** Sketch shape [id]: extrude ([revolve] false) or revolve about Z. */
     fun setRevolve(id: Int, revolve: Boolean) {
         val d = design ?: return
-        commit(d.update(id) { s -> ShapeDesign.fitSketch(s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), s.sketch ?: Sketch.START) })
+        // Switching mode changes what the box means (revolved: X/Y are the diameter, Z the height), so a real switch fits 1:1;
+        // setting the mode it already has keeps the box's scale.
+        commit(d.update(id) { s ->
+            val same = (s.x(Shape.REVOLVE, 0.0) != 0.0) == revolve
+            ShapeDesign.fitSketch(s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), s.sketch ?: Sketch.START, keepScale = same)
+        })
     }
 
     private fun setRaw(s: Shape, field: String, value: Double): Shape {
