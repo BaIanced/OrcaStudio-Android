@@ -90,6 +90,25 @@ class CameraTest {
         assertState(p, -60f, 40f, 824.98f, 100f, 50f, 0f)
     }
 
+    @Test fun frameFitsTheViewAboveAFloatingCard() {
+        // Landscape 200 x 100 with the bottom 50 px covered: the visible half is 50 px, so the fit grows by 100 / 50 = 2:
+        // distance = 223.607 * 3 + 20 = 690.82. No inset, or an inset of 0, keeps the plain 355.41.
+        val c = Camera()
+        c.setViewport(200, 100)
+        c.bottomInset = 50
+        c.frame(0f, 0f, 200f, 100f)
+        assertState(c, -60f, 40f, 690.82f, 100f, 50f, 0f)
+        c.bottomInset = 0
+        c.frame(0f, 0f, 200f, 100f)
+        assertState(c, -60f, 40f, 355.41f, 100f, 50f, 0f)
+        // Portrait 100 x 200 (aspect 0.5) is width-bound at 824.98; an inset of 20 px (1.5 * 200 / 180 = 1.67) leaves that.
+        val p = Camera()
+        p.setViewport(100, 200)
+        p.bottomInset = 20
+        p.frame(0f, 0f, 200f, 100f)
+        assertState(p, -60f, 40f, 824.98f, 100f, 50f, 0f)
+    }
+
     @Test fun frameRebasesTheScaleFloorOnTheCurrentHeight() {
         // A view shortened by the panel (300 px) still holding the floor of the full-height view (600 px) kept the larger
         // scale, so Frame left the plate overflowing the visible part; the floor now follows the height it frames.

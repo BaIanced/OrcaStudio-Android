@@ -70,7 +70,9 @@ class Camera {
         // Fit the plate's diagonal, also in portrait views where the horizontal field of view is the narrower one.
         val diag = kotlin.math.hypot(maxX - minX, maxY - minY)
         val aspect = width.toFloat() / height
-        distance = diag * (if (aspect < 1f) 1.8f / aspect else 1.5f) + 20f
+        // A floating card over the bottom ([bottomInset]) leaves only the rest for the plate: grow the fit by height / visible.
+        val visible = height - bottomInset.coerceIn(0, height * 3 / 5)
+        distance = diag * maxOf(if (aspect < 1f) 1.8f / aspect else 1.5f, 1.5f * height / visible) + 20f
         yaw = -60f
         pitch = if (top) 89f else 40f
         changed()
