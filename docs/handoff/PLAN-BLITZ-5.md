@@ -1,0 +1,71 @@
+# Blitz 5 (drafted 2026-12-14; user: "prepare then start blitz, ignore cue for this run", "use up to 8 subagents", "You coordinate")
+
+Coordinator = the /next session (Opus). It never implements: dispatch, cherry-pick, settle conflicts, check each
+`done when`, commit, tick this file. Base = e8fa398a (branch `claude/handoff-continuation-rseql3`). No main merge, no
+prints, no pushes by agents, no Fable, English only. The coordinator session runs in the OrcaStudio repo, so agents make
+their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolation: worktree`.
+
+## Rules for every agent (read these, then your item)
+- Repo: `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android` (A). Code agents: `git -C A worktree add
+  .claude/worktrees/b5-<id> -b b5-<id> e8fa398a`, work only there; copy `android/local.properties` from A if missing.
+- Own build dir on every gradlew call: `-Porca.buildRoot=C:/Users/Vince/build/orca-wt-b5-<id>`. Compile:
+  `cd android && JAVA_HOME="/c/Program Files/Java/jdk-22" ANDROID_HOME='D:/android_sdk' ./gradlew --console=plain -q
+  -Porca.buildRoot=... -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx4g :app:compileReleaseKotlin`
+  (read the exit code). JVM tests: same env plus `PATH="${PATH//\"/}"`, task `:app:testDebugUnitTest` (run only your new
+  test class with `--tests` if the full suite is slow; say which).
+- src-orca stays unmodified: native changes = a new `android/patches/src-orca/00NN-*.patch` (check `git apply --check`
+  in order after 0001-0006 on a scratch copy); no local native build.
+- Commit in your worktree; commit messages plain English, no AI / co-author lines; never `git commit -a` (src-orca may
+  show M). Never push, never edit `docs/handoff/`. Repos are public: no serials, IPs, names, tokens in files or commits.
+- Only D1/D2 touch the WSA (one at a time). Device rules: `docs/handoff/HANDOFF-REFERENCE.md` device + WSA sections;
+  hidden VD only (`TARGET=wsa ~/orca-android-tools/orca-vd.sh start`); never `adb forward` on WSA; never print, sign
+  out or delete presets; never press Subtract in 3D Filament Profiles.
+- Report: commit hash, cause (file:line), fix, compile/test result, what is untested. Under 25 lines.
+
+## Wave 1 (T+0, 8 agents)
+- [ ] C1 opus/high: Cancel during "Slicing mesh" on an ~830k-triangle STL stops only after ~7 min (Cancel at 5 %). Patch
+      0006 + Preview.cpp polls didn't reach it. Find where "Slicing mesh" spends its time (src-orca PrintObject slicing,
+      TriangleMeshSlicer, our android/core/jni progress text) and which loops lack throw_if_canceled / interrupt polls;
+      fix as patch 0007. Done when: cause with file:line, patch applies, static read of every new poll.
+- [ ] K1 sonnet/high: MCP `preset_select` refuses printer changes (McpTools.kt); make it switch the printer the way the
+      UI does (same call path, filaments/process follow). JVM test if the path allows.
+- [ ] K2 sonnet/high: design tag survives MCP `object_sculpt` / `object_deform` and the UI sculpt/deform paths: a
+      sculpted design object still opens the design room on the original shape, so "Update on plate" could overwrite the
+      sculpt. Drop or detach the tag on any mesh-changing edit. JVM test.
+- [ ] K3 sonnet/high: double tap (frame) with the panel pulled up frames for the uncropped view; fit the visible plate
+      area (reuse Camera.bottomInset from blitz 4 U1). JVM test for the fit math if possible.
+- [ ] K4 sonnet/high: Measure ring-to-ring: on WSA (D8, r592) the ring snap showed "Circle Ø 10.00" but the 2nd point
+      never registered. Read the Measure tool's point/feature state machine; find whether a ring as 1st feature blocks
+      the 2nd pick. Fix + JVM test, or report "not a bug" with file:line.
+- [ ] K5 haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers; check with grep first); add a JVM test for
+      AppViewModel.setFeatureLevel's drop branch (AppViewModel.kt ~597-606) if it is reachable from a test.
+- [ ] T1 sonnet/high (tools repo `~/orca-android-tools`, no remote; commit there): injectors for the WSA VD: (a) mouse
+      click with a held modifier (Alt, Shift, Ctrl) and (b) two-finger pinch. Try root `sendevent`/uinput on WSA, or
+      `input` sub-commands, else a debug-build-only hook (then K-style code in a worktree b5-t1). Don't run on WSA (D1
+      owns it); write a usage note in the script header. D2 tests it.
+- [ ] D1 sonnet/medium (WSA VD, current release r601 or a debug build of e8fa398a): device checks never done:
+      A1 nearest-free-spot (centre taken); on-screen Duplicate button; wrap a mid-origin raw mesh (no "below the bed");
+      Assemble "Update on plate"; MultiSelect/MenuTree `object.details` route; OpenSCAD code-field typing; bad-session
+      bar (corrupt session file, back it up first); does a pending MCP design_to_plate move an object with nobody
+      tapping. smoke-rel 8/8 at the end; restore WSA to A1 0.4 + 1 slot.
+
+## Wave 2 (as slots free)
+- [ ] L1 opus/medium: THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
+      file (deps sources, gradle caches, src-orca/deps); fix the dead android-v tag link on local builds. Commit in b5-l1.
+- [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
+- [ ] R1 sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
+- [ ] D2 sonnet/medium [M1/FX1, T1, WSA free]: debug of the merged tip: K1-K4 on device; Measure Alt+click and bulk
+      filament Shift/Ctrl+click with T1's injector; pinch; smoke 8/8.
+- [ ] CI coordinator [D2]: privacy scan, push, one `android-apk.yml` dispatch, unzip-check libopenscad.so, C1 cancel
+      latency on the 830k file (WSA), install WSA + phone.
+
+## Close-out
+Archive verified, backlog leftovers ("Blitz 5"), HANDOFF NEXT. One question set: main merge (7aab5162 tower area,
+3e6bfa80 bed models, c95e389e, blitz 5).
+
+## Not in this run
+All bed work (user 2026-12-13), Opus core items (sculpt symmetry, build workspace, Snapseed, OrcaMesh, Assemble A3/A4),
+printer items, pen items, user decisions, Muse readers.
+
+## Run log
+- 2026-12-14 T+0: wave 1 launched (C1 K1 K2 K3 K4 K5 T1 D1), base e8fa398a. User: 7-minute unlimited-quota window for launching.
