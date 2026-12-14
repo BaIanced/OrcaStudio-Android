@@ -727,7 +727,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private suspend fun previewSet(args: JSONObject): String = withContext(Dispatchers.Main.immediate) {
         val plate = plateArg(args)
-        val r = store.value.slicing.results[plate] ?: throw ToolError("Plate ${plate + 1} has no slice result: run slice first")
+        val r = store.value.slicing.results[plate] ?: throw ToolError("Plate ${plate + 1} has no slice result: not sliced yet, or the plate or presets changed since the last slice; run slice")
         val last = r.layers.lastIndex
         val scheme = if (args.has("scheme")) {
             val want = args.optString("scheme").trim().lowercase()
@@ -755,7 +755,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private suspend fun sliceResult(args: JSONObject): String = withContext(Dispatchers.Main.immediate) {
         val plate = plateArg(args)
-        val r = store.value.slicing.results[plate] ?: throw ToolError("Plate ${plate + 1} has no slice result: run slice first")
+        val r = store.value.slicing.results[plate] ?: throw ToolError("Plate ${plate + 1} has no slice result: not sliced yet, or the plate or presets changed since the last slice; run slice")
         buildString {
             appendLine("Plate ${plate + 1}: ${duration(r.printTimeSeconds)} print time, ${n(r.filamentGrams)} g (${n(r.filamentMm / 1000.0)} m) filament, " +
                 "cost ${n(r.cost)}, ${r.layers.size} layers, top at z ${n(r.layers.lastOrNull()?.z?.toDouble() ?: 0.0)} mm, travel ${duration(r.travelTime.toDouble())}")

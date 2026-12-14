@@ -26,7 +26,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Double tap (frame) with the panel pulled up frames for the uncropped view; make it fit the visible plate (Claude's call, after the SCALE_FLOOR fix).
 - Device run of the T-044 review fix (left over from batch 4).
 - Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
-- MCP `slice_result` returned "no slice result" right after a successful `slice` (r600, WSA, X2D 2-filament, 2026-12-13). Check whether the result is stored async / cleared on slice completion. Also: MCP `preset_select` refuses printer changes (UI switch needed).
+- MCP `preset_select` refuses printer changes (UI switch needed). (slice_result item done 2026-12-13, see HANDOFF.)
 
 ## Core, waits on the UI direction
 - [Opus] Sculpt + symmetry: the gate feature (SIGNOFF S-05).
