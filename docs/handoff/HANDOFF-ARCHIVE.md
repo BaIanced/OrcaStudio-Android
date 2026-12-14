@@ -4671,3 +4671,6 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 ## 2026-12-14 Blitz 5 K5
 - K5 (haiku, source-checked): selectedPrinterKeys already removed (07335195); backlog line archived:
   - `UiState.selectedPrinterKeys` (now `DeviceState.selectedPrinterKeys`) has 0 callers: delete after the UiState split (plan move 5 wanted it dropped). Claude, T-025b, 2026-11-12.
+
+## 2026-12-14 Blitz 5 spun down
+- User (2026-12-14): "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper". In flight: C1 K1 K3 K6 K7 L1 D1; details PLAN-BLITZ-5.md.

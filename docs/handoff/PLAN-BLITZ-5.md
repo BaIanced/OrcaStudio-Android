@@ -79,3 +79,4 @@ printer items, pen items, user decisions, Muse readers.
 - K5 DONE, nothing to change (see tick). L1 launched in its slot.
 - K2, K4 DONE without commits (see ticks). K4's grab-radius finding sent to K6. K7 launched (volume tag gap).
 - T1 DONE (tools bcc0f46, static only). Running: C1 K1 K3 D1 K6 L1 K7.
+- SPUN DOWN 2026-12-14 (user: "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper"). No new launches. In flight: C1 K1 K3 K6 K7 L1 D1. Rest finishes as normal coordinator work.
