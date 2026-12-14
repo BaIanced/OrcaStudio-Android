@@ -88,3 +88,4 @@ printer items, pen items, user decisions, Muse readers.
   K7 c76c4e42 (addVolume/delete of PART/NEGATIVE wrapped in tagged(); modifiers keep tag; FocusRoomTest rule test; D2: add Part to design object -> plain mesh, undo restores).
   K6 still running at this point. Next: M1 cherry-pick K1 K3 K7 L1 C1 (+K6) -> compile + full JVM.
 - M1 partial 2026-12-14: K1 K3 K7 L1 C1 cherry-picked onto the branch (9a1074f7..b0026cd2), compileReleaseKotlin + full JVM 552/0 fail. Waiting for K6, then R1 review of e8fa398a..HEAD.
+- M1 DONE 2026-12-14: + K6 63aab84e/f0b9a691 cherry-picked (tip 6882c4d2); compile + full JVM 556/0 fail. Next R1 review e8fa398a..HEAD (code only), then D2, CI.
