@@ -80,3 +80,10 @@ printer items, pen items, user decisions, Muse readers.
 - K2, K4 DONE without commits (see ticks). K4's grab-radius finding sent to K6. K7 launched (volume tag gap).
 - T1 DONE (tools bcc0f46, static only). Running: C1 K1 K3 D1 K6 L1 K7.
 - SPUN DOWN 2026-12-14 (user: "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper"). No new launches. In flight: C1 K1 K3 K6 K7 L1 D1. Rest finishes as normal coordinator work.
+- 2026-12-14 post-spin-down reports (commits in worktrees, not pushed, not cherry-picked):
+  K1 ec4f4a15 (preset_select type=printer via selectPrinterNow; edit guard counts all types; compile only; D2: switch + process/filaments follow + edit guard).
+  K3 e383b03e (Camera.frame grows fit by height/(height-bottomInset); CameraTest 14/14; pulled-up panel case was already ef0cdeab).
+  L1 67edeaa4 (plate decals CONFIRMED AGPL; src-orca/resources row stays UNCONFIRMED (no licence files); About source link -> BuildConfig.SOURCE_COMMIT tree; compile only).
+  C1 844458af (patch 0007-slice-mesh-cancel-polls: cancel polls in groupingVolumesForBrim/reGroupingLayerPolygons + TriangleMeshSlicer; git apply --check OK; untested until CI + WSA 830k cancel timing. Follow-up idea: bbox-filter diff_ex in reGroupingLayerPolygons for speed).
+  K7 c76c4e42 (addVolume/delete of PART/NEGATIVE wrapped in tagged(); modifiers keep tag; FocusRoomTest rule test; D2: add Part to design object -> plain mesh, undo restores).
+  K6 still running at this point. Next: M1 cherry-pick K1 K3 K7 L1 C1 (+K6) -> compile + full JVM.
