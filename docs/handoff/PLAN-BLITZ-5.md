@@ -43,7 +43,7 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
       click with a held modifier (Alt, Shift, Ctrl) and (b) two-finger pinch. Try root `sendevent`/uinput on WSA, or
       `input` sub-commands, else a debug-build-only hook (then K-style code in a worktree b5-t1). Don't run on WSA (D1
       owns it); write a usage note in the script header. D2 tests it.
-- [ ] D1 sonnet/medium (WSA VD, current release r601 or a debug build of e8fa398a): device checks never done:
+- [x] D1 (2026-12-14: 9/9 PASS on r601, report in run log) sonnet/medium (WSA VD, current release r601 or a debug build of e8fa398a): device checks never done:
       A1 nearest-free-spot (centre taken); on-screen Duplicate button; wrap a mid-origin raw mesh (no "below the bed");
       Assemble "Update on plate"; MultiSelect/MenuTree `object.details` route; OpenSCAD code-field typing; bad-session
       bar (corrupt session file, back it up first); does a pending MCP design_to_plate move an object with nobody
@@ -59,6 +59,7 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
 - [ ] L1 opus/medium (launched 2026-12-14 in K5's slot): THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
       file (deps sources, gradle caches, src-orca/deps); fix the dead android-v tag link on local builds. Commit in b5-l1.
 - [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
+- [x] FX1 (2026-12-14: FX1a 82e9728a compile OK; FX1b void, android-apk.yml has no pull_request trigger, -r builds always set GITHUB_SHA)
 - [x] R1 (2026-12-14: no confirmed bugs; 2 PLAUSIBLE -> FX1) sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
 - [ ] D2 sonnet/medium [M1/FX1, T1, WSA free]: debug of the merged tip: K1-K4 on device; Measure Alt+click and bulk
       filament Shift/Ctrl+click with T1's injector; pinch; smoke 8/8.
@@ -93,3 +94,5 @@ printer items, pen items, user decisions, Muse readers.
   FX1a Camera.kt zoomAt ~128 `if (hit <= 0f) return`: MeasureSteer back-out zoom with stale `through` (loupe point behind camera plane) silently skips zoom while steer sets changed=true; fix = fall back to target plane when hit <= 0.
   FX1b MoreScreen.kt:634 + build.gradle.kts:+53: PR builds' GITHUB_SHA = temp merge commit -> source link may 404 after PR closes; and with GITHUB_SHA unset, "-r" builds now open the bare repo instead of the android-v<ver> tag. Fix = prefer the tag for -r names / use head sha (github.event.pull_request.head.sha) on PR builds.
   Nits: duplicate KDoc above dropDesignTag (SceneController.kt:302-305); K1 error text prefixes all edits with the current printer's name.
+- D1 DONE 2026-12-14 (device-checked, r601 release, WSA VD): A1 free spot, Duplicate, wrap mid-origin mesh, Assemble Update on plate, object.details, OpenSCAD code typing, bad-session bar, pending MCP design_to_plate no-op, smoke-rel 8/8 (3.702 g): all PASS. Note: deleting files/openscad/draft.* makes the app recreate box.scad code -> design_set refused until Make > New from template > Make (shape builder). Pre-run WSA session lost (test objects only).
+- FX1 DONE 2026-12-14: FX1a 82e9728a (zoomAt falls back to the target plane when the through point is behind the eye; compile only, D2 checks steer back-out zoom). FX1b void (no PR-triggered builds).
