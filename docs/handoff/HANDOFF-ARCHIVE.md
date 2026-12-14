@@ -4664,3 +4664,6 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
   5. DONE 2026-12-14: tower "no free spot" was already device-checked 2026-12-03 (D1); 11 stale backlog lines archived ("2026-12-14 Backlog stale lines"); old state lines -> archive "2026-12-14 Trimmed from handoff".
   6. DONE 2026-12-14: c95e389e compileReleaseKotlin EXIT 0; pushed with the handoff prune.
   Unmerged on the branch: 7aab5162 (verified r600) + 3e6bfa80 (works, looks faint) + c95e389e -> main merge offered to the user 2026-12-13, no answer yet.
+
+## 2026-12-14 User verdict: Measure camera follow
+- User (2026-12-14, build on their devices = r601 or older): "One item I need fixed is camera pan zoom follow when measuring points. It's just not accurate". Queued as blitz 5 K6 (opus/high).

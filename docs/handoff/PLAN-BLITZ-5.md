@@ -50,6 +50,11 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
       tapping. smoke-rel 8/8 at the end; restore WSA to A1 0.4 + 1 slot.
 
 ## Wave 2 (as slots free)
+- [ ] K6 opus/high (USER PRIORITY; launched 2026-12-14 as 9th agent, user OK): user 2026-12-14: "camera pan zoom follow when measuring points. It's just
+      not accurate". Find the Measure tool's camera follow (auto pan/zoom toward picked points) and the on-screen markers /
+      lines / labels; check every projection uses the same view/proj matrices as the GL frame (Camera.bottomInset, the
+      panel crop, density, frame lag), and that follow targets the true 3D point. Fix the cause + JVM test of the math.
+      K4 also edits Measure (2nd-point registration): grep its worktree b5-k4 and keep changes apart.
 - [ ] L1 opus/medium: THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
       file (deps sources, gradle caches, src-orca/deps); fix the dead android-v tag link on local builds. Commit in b5-l1.
 - [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
@@ -69,3 +74,4 @@ printer items, pen items, user decisions, Muse readers.
 
 ## Run log
 - 2026-12-14 T+0: wave 1 launched (C1 K1 K2 K3 K4 K5 T1 D1), base e8fa398a. User: 7-minute unlimited-quota window for launching.
+- 2026-12-14: user asked for Measure camera follow fix -> K6 opus/high launched as a 9th agent (user: "Add 9th agent").
