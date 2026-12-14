@@ -351,6 +351,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Draws [file] (or nothing) under the plates. */
     fun setBedModel(file: java.io.File?) { bedModelFile = file }
 
+    /** r g b contrast rim alpha (debug knob, temporary). Default = the old fixed look (colour already x1.15). */
+    var bedLook = floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f)
+
     private fun bedModelGl(file: java.io.File): BedModelGl? =
         if (bedModels.containsKey(file.path)) bedModels[file.path] else loadBedModel(file).also { bedModels[file.path] = it }
 
@@ -376,6 +379,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val off = BedModel.offset(file.name, x0, y0, x1, y1, b[4], b[5])
         glUseProgram(bedModelProgram)
         glUniformMatrix4fv(loc(bedModelProgram, "uMvp"), 1, false, mvp, 0)
+        val bl = bedLook
+        glUniform3f(loc(bedModelProgram, "uColor"), bl[0], bl[1], bl[2])
+        glUniform1f(loc(bedModelProgram, "uContrast"), bl[3])
+        glUniform1f(loc(bedModelProgram, "uRim"), bl[4])
+        glUniform1f(loc(bedModelProgram, "uAlpha"), bl[5])
+        val blend = bl[5] < 1f
+        if (blend) { glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) }
         glBindBuffer(GL_ARRAY_BUFFER, m.vbo)
         glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
         glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0)
@@ -385,6 +395,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glDrawArrays(GL_TRIANGLES, 0, m.count)
         }
         glDisableVertexAttribArray(0); glDisableVertexAttribArray(1)
+        if (blend) glDisable(GL_BLEND)
     }
 
     fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>) {

@@ -701,7 +701,13 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val bedModelFile = produceState<java.io.File?>(null, printerModel, printerVendor) {
         value = withContext(Dispatchers.IO) { app.orcaandroid.render.BedModel.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel) }
     }.value
-    LaunchedEffect(v, bedModelFile) { v.onGl { setBedModel(bedModelFile) } }
+    LaunchedEffect(v, bedModelFile) {
+        // DEBUG-only look knob: filesDir/bedlook.txt = "r g b contrast rim alpha" (temporary).
+        val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
+            runCatching { java.io.File(appContext.filesDir, "bedlook.txt").readText().trim().split(Regex("\\s+")).map { it.toFloat() }.toFloatArray() }.getOrNull()
+        } else null
+        v.onGl { bedLook = look?.takeIf { it.size >= 6 } ?: floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f); setBedModel(bedModelFile) }
+    }
     // Layer lines: the print preset's first layer and layer heights (one value each; 0 = off).
     val layers = if (!state.workspace.layerLines) floatArrayOf(0f, 0f) else {
         fun mm(key: String) = state.device.value(PresetType.PRINT, key)?.split(',', ';')?.firstOrNull()?.trim()?.toFloatOrNull()?.takeIf { it > 0f } ?: 0.2f

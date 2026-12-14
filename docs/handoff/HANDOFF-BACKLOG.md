@@ -4,8 +4,8 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
+- (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
 - (user 2026-12-13) Every listed printer: correct bed size and dimensions in the app (check against each machine profile's printable_area / printable_height / bed_exclude_area). Then, low priority unless easy: scrape for reusable code/assets for "HD" plate rendering.
-- (2026-12-13, r598 WSA) X2D 0.4 + 2 filaments: first slice failed "Prime tower is partially outside the printable area" at the default tower position; check the default for X2D (our code or profile?).
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
 - Paint layout C "Straight" chips: one layout check on the VD (strings only, shipped).
 - Failed OpenSCAD run should clear the old log: force a failing run on the VD.
