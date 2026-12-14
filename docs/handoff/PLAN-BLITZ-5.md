@@ -39,7 +39,7 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
       the 2nd pick. Fix + JVM test, or report "not a bug" with file:line.
 - [x] K5 (no commit: selectedPrinterKeys already removed 07335195; setFeatureLevel drop branch not JVM-reachable, AppViewModel needs Robolectric; pure rule covered by FeatureLevelTest:172) haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers; check with grep first); add a JVM test for
       AppViewModel.setFeatureLevel's drop branch (AppViewModel.kt ~597-606) if it is reachable from a test.
-- [ ] T1 sonnet/high (tools repo `~/orca-android-tools`, no remote; commit there): injectors for the WSA VD: (a) mouse
+- [x] T1 (tools bcc0f46, untested on device: inject/OrcaInject.java via app_process+su, InputManager.injectInputEvent with setDisplayId; `TARGET=wsa sh ~/orca-android-tools/inject.sh click X Y mods=alt|shift|ctrl`, `inject.sh pinch CX CY GAP0 GAP1 MS`; refuses display 0; if nothing arrives check app_process stderr + logcat -s InputDispatcher) sonnet/high (tools repo `~/orca-android-tools`, no remote; commit there): injectors for the WSA VD: (a) mouse
       click with a held modifier (Alt, Shift, Ctrl) and (b) two-finger pinch. Try root `sendevent`/uinput on WSA, or
       `input` sub-commands, else a debug-build-only hook (then K-style code in a worktree b5-t1). Don't run on WSA (D1
       owns it); write a usage note in the script header. D2 tests it.
@@ -78,3 +78,4 @@ printer items, pen items, user decisions, Muse readers.
 - 2026-12-14: user asked for Measure camera follow fix -> K6 opus/high launched as a 9th agent (user: "Add 9th agent").
 - K5 DONE, nothing to change (see tick). L1 launched in its slot.
 - K2, K4 DONE without commits (see ticks). K4's grab-radius finding sent to K6. K7 launched (volume tag gap).
+- T1 DONE (tools bcc0f46, static only). Running: C1 K1 K3 D1 K6 L1 K7.
