@@ -87,3 +87,4 @@ printer items, pen items, user decisions, Muse readers.
   C1 844458af (patch 0007-slice-mesh-cancel-polls: cancel polls in groupingVolumesForBrim/reGroupingLayerPolygons + TriangleMeshSlicer; git apply --check OK; untested until CI + WSA 830k cancel timing. Follow-up idea: bbox-filter diff_ex in reGroupingLayerPolygons for speed).
   K7 c76c4e42 (addVolume/delete of PART/NEGATIVE wrapped in tagged(); modifiers keep tag; FocusRoomTest rule test; D2: add Part to design object -> plain mesh, undo restores).
   K6 still running at this point. Next: M1 cherry-pick K1 K3 K7 L1 C1 (+K6) -> compile + full JVM.
+- M1 partial 2026-12-14: K1 K3 K7 L1 C1 cherry-picked onto the branch (9a1074f7..b0026cd2), compileReleaseKotlin + full JVM 552/0 fail. Waiting for K6, then R1 review of e8fa398a..HEAD.
