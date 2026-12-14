@@ -179,4 +179,14 @@ class FocusRoomTest {
         assertNull(state(FocusRoom(1, "d", RoomTool.SHAPES)).isolated)
         assertNull(state(FocusRoom(-1, "New part", RoomTool.SHAPES, created = true)).isolated)
     }
+
+    @Test fun onlyPartsAndNegativesAreRebuiltByUpdateOnPlate() {
+        // placePieces keeps modifiers and support blockers / enforcers; parts and negatives are replaced by the design.
+        assertTrue(volumeRebuiltByDesign(app.orcaandroid.core.VolumeType.PART))
+        assertTrue(volumeRebuiltByDesign(app.orcaandroid.core.VolumeType.NEGATIVE))
+        assertFalse(volumeRebuiltByDesign(app.orcaandroid.core.VolumeType.MODIFIER))
+        assertFalse(volumeRebuiltByDesign(app.orcaandroid.core.VolumeType.SUPPORT_BLOCKER))
+        assertFalse(volumeRebuiltByDesign(app.orcaandroid.core.VolumeType.SUPPORT_ENFORCER))
+        assertFalse(volumeRebuiltByDesign(null))
+    }
 }

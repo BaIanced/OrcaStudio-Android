@@ -43,6 +43,12 @@ fun Store.checkFit(obj: Int = -1) = launch {
     update { it.copy(slicing = it.slicing.copy(fitIssue = issue)) }
 }
 
+/**
+ * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
+ * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
+ */
+internal fun volumeRebuiltByDesign(type: VolumeType?) = type == VolumeType.PART || type == VolumeType.NEGATIVE
+
 class SceneController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
     private val resources = store.resources
@@ -221,9 +227,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val sel = selection ?: return
         val copies = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.size ?: 1
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
+        val vol = store.value.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.firstOrNull { it.index == sel.volume }
         store.sceneOp {
             when {
-                sel.volume >= 0 -> engine.deleteVolume(sel.obj, sel.volume)
+                sel.volume >= 0 -> if (volumeRebuiltByDesign(vol?.type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume)
                 copies > 1 -> engine.deleteInstance(sel.obj, sel.instance)
                 else -> engine.deleteObject(sel.obj)
             }
@@ -292,6 +299,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun deform(kind: String, axis: Int, amount: Float) =
         selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { tagged(sel.obj) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } } }
 
+    /**
+     * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
+     * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
+     */
     /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
     var dropDesignTag: (suspend (Int) -> Boolean)? = null
 
@@ -355,7 +366,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun addVolume(type: VolumeType, shape: String) = selection?.let { sel ->
         val size = store.value.workspace.selectedObject?.instances?.firstOrNull()?.size ?: Vec3(10f, 10f, 10f)
         val s = maxOf(5f, minOf(size.x, size.y, size.z) / 2)
-        store.sceneOp { engine.addVolume(sel.obj, type, shape, Vec3(s, s, s)) }
+        store.sceneOp {
+            if (volumeRebuiltByDesign(type)) tagged(sel.obj) { engine.addVolume(sel.obj, type, shape, Vec3(s, s, s)) } else engine.addVolume(sel.obj, type, shape, Vec3(s, s, s))
+        }
     }
 
     /** Per-object/part setting (null removes it). */
