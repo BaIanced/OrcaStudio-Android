@@ -25,14 +25,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
-- **BLITZ 5 finishing (coordinator)**: all 7 agents reported; M1 DONE 2026-12-14: K1 K3 K7 L1 C1 K6(+K4 grab fix) cherry-picked onto the branch, compile + full JVM 556/0 fail (details + D2 device steps: `PLAN-BLITZ-5.md` run log). R1 DONE (no bugs). D1 DONE 9/9 PASS on r601. FX1 DONE: FX1a 82e9728a (compile OK), FX1b void. Next D2 on WSA (debug of tip: K1 printer switch, K6 steer steps 1-4 + FX1a back-out zoom, K7 Part volume drops design tag, K4 concentric rings), then CI (privacy scan, push, one android-apk.yml dispatch, check 0007 applies + C1 cancel timing on the 830k STL). Not pushed yet.
+- **BLITZ 5 finishing (coordinator)**: code done, D1 9/9 + D2 K1/K6/K7/K4 PASS (archive "2026-12-14 Blitz 5 D2"; `PLAN-BLITZ-5.md` run log). Next: CI (privacy scan, push branch, one `android-apk.yml` dispatch, check patch 0007 applies + C1 cancel timing on the 830k STL; smoke 8/8 still listed under D2). Not pushed yet.
 - Queue 2026-12-13 items 1-6 DONE (archive "2026-12-14 Queue 2026-12-13 close"). Unmerged on the branch: 7aab5162 (tower area, verified r600) + 3e6bfa80 (bed models, faint) + c95e389e (MCP slice_result text) -> main merge offered, no answer yet.
 - Mode: COORDINATOR (user 2026-12-14): finish blitz 5 leftovers with subagents where cheaper; no new blitz; cue /clear per the hook. PC port 8765 = the user's own server (never kill it); tools use `${MCP_PORT:-8775}`.
-- Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, untested on device).
+- Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: Blitz 5 D2 WSA checks of the tip -> Sonnet 5.5 (medium)
+- Next step: Blitz 5 CI (privacy scan, push, dispatch android-apk.yml, verify 0007 + C1) -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

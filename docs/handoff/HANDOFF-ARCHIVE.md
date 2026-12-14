@@ -4681,3 +4681,6 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 ## 2026-12-14 Blitz 5 D1 + FX1
 - D1 device-checked (r601 release, WSA VD): 9/9 PASS incl. smoke-rel 8/8; details PLAN-BLITZ-5.md run log. Gotcha: deleting draft.* -> box.scad code template -> design_set refused until Make > New from template > Make.
 - FX1a 82e9728a Camera.zoomAt stale-through fallback (compile OK). FX1b void: android-apk.yml runs on dispatch/push-main only.
+
+## 2026-12-14 Blitz 5 D2
+Device-checked (WSA, debug of tip 6e7c7999 with r601 native libs, so without patch 0007): K1 printer switch, K6 steer steps 1-4 + FX1a back-out zoom (stale-point-behind-eye branch not triggered), K7 Part volume drops design tag, K4 concentric rings. Not run: Alt+click, bulk filament Shift/Ctrl+click, pinch, smoke 8/8.
