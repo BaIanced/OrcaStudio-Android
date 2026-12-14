@@ -4674,3 +4674,6 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 
 ## 2026-12-14 Blitz 5 spun down
 - User (2026-12-14): "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper". In flight: C1 K1 K3 K6 K7 L1 D1; details PLAN-BLITZ-5.md.
+
+## 2026-12-14 Main merge history (moved from HANDOFF)
+- Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
