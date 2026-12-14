@@ -59,7 +59,7 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
 - [ ] L1 opus/medium (launched 2026-12-14 in K5's slot): THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
       file (deps sources, gradle caches, src-orca/deps); fix the dead android-v tag link on local builds. Commit in b5-l1.
 - [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
-- [ ] R1 sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
+- [x] R1 (2026-12-14: no confirmed bugs; 2 PLAUSIBLE -> FX1) sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
 - [ ] D2 sonnet/medium [M1/FX1, T1, WSA free]: debug of the merged tip: K1-K4 on device; Measure Alt+click and bulk
       filament Shift/Ctrl+click with T1's injector; pinch; smoke 8/8.
 - [ ] CI coordinator [D2]: privacy scan, push, one `android-apk.yml` dispatch, unzip-check libopenscad.so, C1 cancel
@@ -89,3 +89,7 @@ printer items, pen items, user decisions, Muse readers.
   K6 still running at this point. Next: M1 cherry-pick K1 K3 K7 L1 C1 (+K6) -> compile + full JVM.
 - M1 partial 2026-12-14: K1 K3 K7 L1 C1 cherry-picked onto the branch (9a1074f7..b0026cd2), compileReleaseKotlin + full JVM 552/0 fail. Waiting for K6, then R1 review of e8fa398a..HEAD.
 - M1 DONE 2026-12-14: + K6 63aab84e/f0b9a691 cherry-picked (tip 6882c4d2); compile + full JVM 556/0 fail. Next R1 review e8fa398a..HEAD (code only), then D2, CI.
+- R1 DONE 2026-12-14 (read-only, `git apply --check` 0007 OK on pinned src-orca): no confirmed bugs in K1 K3 K7 L1 C1 K6. FX1 candidates (PLAUSIBLE):
+  FX1a Camera.kt zoomAt ~128 `if (hit <= 0f) return`: MeasureSteer back-out zoom with stale `through` (loupe point behind camera plane) silently skips zoom while steer sets changed=true; fix = fall back to target plane when hit <= 0.
+  FX1b MoreScreen.kt:634 + build.gradle.kts:+53: PR builds' GITHUB_SHA = temp merge commit -> source link may 404 after PR closes; and with GITHUB_SHA unset, "-r" builds now open the bare repo instead of the android-v<ver> tag. Fix = prefer the tag for -r names / use head sha (github.event.pull_request.head.sha) on PR builds.
+  Nits: duplicate KDoc above dropDesignTag (SceneController.kt:302-305); K1 error text prefixes all edits with the current printer's name.
