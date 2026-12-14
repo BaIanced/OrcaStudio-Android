@@ -113,9 +113,10 @@ class Camera {
     /**
      * Zooms toward screen point (x, y), like the desktop's zoom to the mouse cursor: the point under it on
      * the plane through the target (facing the camera) stays put, so the target moves toward it and you can
-     * get close to any part of the view, not only the orbit centre.
+     * get close to any part of the view, not only the orbit centre. [through]: the plane goes through that point instead
+     * (the measure dot's depth), so what sits there under (x, y) stays put rather than the target plane.
      */
-    @Synchronized fun zoomAt(factor: Float, x: Float, y: Float) {
+    @Synchronized fun zoomAt(factor: Float, x: Float, y: Float, through: Vec3? = null) {
         val (o, d) = ray(x, y)
         val n = towardsEye()
         val t = target.let { Vec3(it[0], it[1], it[2]) }
@@ -124,7 +125,7 @@ class Camera {
         val f = old / distance
         val along = d.dot(n)
         if (f == 1f || kotlin.math.abs(along) < 1e-6f) return
-        val hit = (t - o).dot(n) / along
+        val hit = ((through ?: t) - o).dot(n) / along
         if (hit <= 0f) return
         val p = o + d * hit
         target[0] = p.x + (t.x - p.x) / f
@@ -164,9 +165,13 @@ class Camera {
     /** Yaw and pitch, degrees. */
     @Synchronized fun angles() = yaw to pitch
 
-    /** Pans in the view plane; dx/dy in screen pixels. */
-    @Synchronized fun pan(dx: Float, dy: Float) {
-        val scale = 2f * distance * halfTan() / height
+    /** Pans in the view plane; dx/dy in screen pixels (at the target's depth: nearer points move further, farther ones less). */
+    @Synchronized fun pan(dx: Float, dy: Float) = panBy(dx, dy, 2f * distance * halfTan() / height)
+
+    /** Pans in the view plane so that world point [p] moves exactly (dx, dy) screen pixels (as does all at its depth). */
+    @Synchronized fun panAt(p: Vec3, dx: Float, dy: Float) = panBy(dx, dy, pxSize(p))
+
+    private fun panBy(dx: Float, dy: Float, scale: Float) {
         val (r, u) = axes()
         for (i in 0..2) target[i] += (-dx * r[i] + dy * u[i]) * scale
         changed()
@@ -259,9 +264,19 @@ class Camera {
     }
 
     /** World size of one screen pixel at [p]. */
-    @Synchronized fun pxSize(p: Vec3): Float {
-        val depth = if (perspective) max(1f, (eye() - p).dot(towardsEye())) else distance
-        return 2f * depth * halfTan() / height
+    @Synchronized fun pxSize(p: Vec3): Float = pxSizer()(p)
+
+    /**
+     * [pxSize] for the view as it is now, kept when the camera moves on: a pick that runs later on the engine thread sizes
+     * its snap radius for the view its ray was cast in (the steered camera zooms between the two).
+     */
+    @Synchronized fun pxSizer(): (Vec3) -> Float {
+        val e = eye()
+        val f = towardsEye()
+        val persp = perspective
+        val d = distance
+        val k = 2f * halfTan() / height
+        return { p -> (if (persp) max(1f, (e - p).dot(f)) else d) * k }
     }
 
     /**

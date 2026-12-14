@@ -700,10 +700,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
      * Measure tool, touch and hold (or a mouse / pen hovering): the dot follows the aim (x, y) and snaps to corners and sharp
      * edges; lifting (a click) places it. [phase] 0 = down, 1 = move, 2 = up (places), 3 = cancel, 4 = hover (shows only).
      * [grab] (down only): the placed point under the pointer, picked up to be placed again. [bed]: where the aim meets a
-     * plate's bed (used when no part is hit).
+     * plate's bed (used when no part is hit). Returns the pick's job (the view sends a move's next aim once it is done).
      */
     fun measureLoupe(origin: Vec3, dir: Vec3, x: Float, y: Float, phase: Int, section: FloatArray?, pxSize: (Vec3) -> Float,
-                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null) {
+                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null): kotlinx.coroutines.Job {
         // A hover's first move, or a click with no hover before it (a pen without hover), starts fresh.
         if (phase == 0 || (phase == 4 || phase == 2) && !loupeActive) measureStick = null
         if (phase == 0 || phase == 4) loupeActive = true
@@ -712,7 +712,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (phase == 0) measureGrabbed = grab != null
         val reselect = phase == 2 && measureGrabbed
         if (phase == 2 || phase == 3) measureGrabbed = false
-        store.launch {
+        return store.launch {
             if (phase == 0 && grab != null) store.update { st -> st.copy(workspace = st.workspace.copy(measure = st.workspace.measure.filterIndexed { i, _ -> i != grab })) }
             if (phase == 3) { store.update { it.copy(workspace = it.workspace.copy(loupe = null, measureActive = null)) }; return@launch }
             val hit = measurePick(origin, dir, section, pxSize, around, store.value.workspace.measureSnap, sticky = true)

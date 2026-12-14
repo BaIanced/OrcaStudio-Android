@@ -426,12 +426,24 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                             l.point?.let { p -> app.orcaandroid.render.MeasureSteer.focusOf(p, l.feature?.kind, l.feature?.lines ?: FloatArray(0),
                                 l.feature?.diameter, l.preview?.normal, v.camera.towardsEye()) }
                         }
-                    }) { ax, ay -> loupeAt(ax, ay, 1, null) }
+                    }, { vm.state.value.workspace.loupe?.point }) { ax, ay -> loupeAt(ax, ay, 1, null) }
+
+                    /** A move's or hover's pick still on the engine thread, and the latest aim that came in meanwhile (x, y, phase). */
+                    private var movePick: kotlinx.coroutines.Job? = null
+                    private var nextAim: FloatArray? = null
 
                     private fun loupeAt(ax: Float, ay: Float, phase: Int, grab: Int?) {
+                        // Moves and hovers come every frame (the steered camera too), faster than a pick on a big mesh: one at a
+                        // time, then the latest aim. Queued up, each pick ran later than the last and the dot fell behind the view.
+                        val move = phase == 1 || phase == 4
+                        if (move && movePick?.isActive == true) { nextAim = floatArrayOf(ax, ay, phase.toFloat()); return }
+                        nextAim = null
                         val (o, d) = v.camera.ray(ax, ay)
-                        vm.scene.measureLoupe(o, d, ax, ay, phase, v.section.current, v.camera::pxSize, if (phase == 3) emptyList() else snapRing(v, ax, ay),
+                        // The snap radius is sized for this view, even if the camera has moved on when the pick runs.
+                        val job = vm.scene.measureLoupe(o, d, ax, ay, phase, v.section.current, v.camera.pxSizer(), if (phase == 3) emptyList() else snapRing(v, ax, ay),
                             grab, bedAt(v, ax, ay))
+                        movePick = if (move) job else null
+                        if (move) job.invokeOnCompletion { v.post { if (movePick === job) nextAim?.let { a -> loupeAt(a[0], a[1], a[2].toInt(), null) } } }
                     }
 
                     override fun onMeasureFreeze(frozen: Boolean) = steer.freeze(frozen)
