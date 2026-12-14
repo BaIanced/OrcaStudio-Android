@@ -125,7 +125,9 @@ class Camera {
         val f = old / distance
         val along = d.dot(n)
         if (f == 1f || kotlin.math.abs(along) < 1e-6f) return
-        val hit = ((through ?: t) - o).dot(n) / along
+        // A stale [through] behind the eye falls back to the target plane, so the zoom still keeps the cursor spot.
+        var hit = ((through ?: t) - o).dot(n) / along
+        if (hit <= 0f && through != null) hit = (t - o).dot(n) / along
         if (hit <= 0f) return
         val p = o + d * hit
         target[0] = p.x + (t.x - p.x) / f
