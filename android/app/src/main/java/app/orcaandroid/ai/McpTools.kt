@@ -1517,7 +1517,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "(the user confirms on screen). plate_describe shows the print set-up and the plate itself (separate from the design); " +
             "the object_* / plate_arrange tools move, turn, scale, copy and arrange the objects on it. Print settings: preset_list / " +
             "preset_get / setting_find read the printer, process and filament presets, settings_edit changes settings as unsaved " +
-            "edits, preset_select switches process / filament, preset_save and preset_delete wait for the user's Allow. " +
+            "edits, preset_select switches printer / process / filament, preset_save and preset_delete wait for the user's Allow. " +
             "Every edit is one undo step the user can revert in the app."
     }
 }
