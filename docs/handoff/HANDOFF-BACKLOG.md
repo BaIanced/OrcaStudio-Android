@@ -51,7 +51,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Move docs/handoff to a private repo before T-038 (user answer 4; push allowed before that, user 2026-11-12).
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 - smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build.
-- `UiState.selectedPrinterKeys` (now `DeviceState.selectedPrinterKeys`) has 0 callers: delete after the UiState split (plan move 5 wanted it dropped). Claude, T-025b, 2026-11-12.
 - [Sonnet] `ScadController.editMesh` calls `open(newDesign=false)`; a stale shape draft makes `placeShapes()` drop a stray object on the plate (found T-053, 2026-11-14).
 
 ## Blitz 2026-12-03 leftovers
@@ -63,14 +62,14 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
 
 ## Blitz 2 (2026-12-04) leftovers
-- Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; a JVM / debug-hook test would cover it (D3 check 5a-c BLOCKED).
+- Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; not JVM-reachable (AppViewModel needs Robolectric; blitz 5 K5), pure rule covered by FeatureLevelTest.
 - Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
-- Design tag survives `object_sculpt` / `object_deform` (MCP): a sculpted design object still opens the room on the original shape, so "Update on plate" could overwrite the sculpt. Not level-related; unchecked in the UI path.
+- Design tag: addVolume/deleteVolume don't drop it (sculpt/deform already do; blitz 5 K2). K7 running.
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
 - [Opus] Cancel during "Slicing mesh" on the 830k file: r593 recheck 2026-12-10 = stops after ~7 min 10 s (Cancel at 5 %, ~1100 % CPU, app responsive, no "will not stop yet" notice shown; D8 on r592: >18 min); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
-- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered: possible bug), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
+- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.

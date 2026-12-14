@@ -29,15 +29,15 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
       fix as patch 0007. Done when: cause with file:line, patch applies, static read of every new poll.
 - [ ] K1 sonnet/high: MCP `preset_select` refuses printer changes (McpTools.kt); make it switch the printer the way the
       UI does (same call path, filaments/process follow). JVM test if the path allows.
-- [ ] K2 sonnet/high: design tag survives MCP `object_sculpt` / `object_deform` and the UI sculpt/deform paths: a
+- [x] K2 (no commit: already done 0e66ed6a/cbd77a06/b2601929: AppViewModel.dropDesignTag :307, McpTools plateEdit tagObj :880-889/:959/:975, SceneController tagged :270-293, sculpt :1156; gap addVolume/deleteVolume -> K7) sonnet/high: design tag survives MCP `object_sculpt` / `object_deform` and the UI sculpt/deform paths: a
       sculpted design object still opens the design room on the original shape, so "Update on plate" could overwrite the
       sculpt. Drop or detach the tag on any mesh-changing edit. JVM test.
 - [ ] K3 sonnet/high: double tap (frame) with the panel pulled up frames for the uncropped view; fit the visible plate
       area (reuse Camera.bottomInset from blitz 4 U1). JVM test for the fit math if possible.
-- [ ] K4 sonnet/high: Measure ring-to-ring: on WSA (D8, r592) the ring snap showed "Circle Ø 10.00" but the 2nd point
+- [x] K4 (no commit, static: state machine fine; likely cause = placedNear grab radius around the ring CENTRE (Viewport.kt:412, 12 dp mouse/40 dp touch) -> onMeasureGrab -> SceneController.kt:703 removes point 1 when clicking a concentric ring's rim. Forwarded to K6; D2: repro concentric rings) sonnet/high: Measure ring-to-ring: on WSA (D8, r592) the ring snap showed "Circle Ø 10.00" but the 2nd point
       never registered. Read the Measure tool's point/feature state machine; find whether a ring as 1st feature blocks
       the 2nd pick. Fix + JVM test, or report "not a bug" with file:line.
-- [ ] K5 haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers; check with grep first); add a JVM test for
+- [x] K5 (no commit: selectedPrinterKeys already removed 07335195; setFeatureLevel drop branch not JVM-reachable, AppViewModel needs Robolectric; pure rule covered by FeatureLevelTest:172) haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers; check with grep first); add a JVM test for
       AppViewModel.setFeatureLevel's drop branch (AppViewModel.kt ~597-606) if it is reachable from a test.
 - [ ] T1 sonnet/high (tools repo `~/orca-android-tools`, no remote; commit there): injectors for the WSA VD: (a) mouse
       click with a held modifier (Alt, Shift, Ctrl) and (b) two-finger pinch. Try root `sendevent`/uinput on WSA, or
@@ -50,12 +50,13 @@ their own worktree in OrcaStudio-Android (below), not the Agent tool's `isolatio
       tapping. smoke-rel 8/8 at the end; restore WSA to A1 0.4 + 1 slot.
 
 ## Wave 2 (as slots free)
+- [ ] K7 sonnet/high (launched): addVolume/deleteVolume keep the design tag (K2 gap): check Update on plate overwrite, wrap in tagged(...).
 - [ ] K6 opus/high (USER PRIORITY; launched 2026-12-14 as 9th agent, user OK): user 2026-12-14: "camera pan zoom follow when measuring points. It's just
       not accurate". Find the Measure tool's camera follow (auto pan/zoom toward picked points) and the on-screen markers /
       lines / labels; check every projection uses the same view/proj matrices as the GL frame (Camera.bottomInset, the
       panel crop, density, frame lag), and that follow targets the true 3D point. Fix the cause + JVM test of the math.
       K4 also edits Measure (2nd-point registration): grep its worktree b5-k4 and keep changes apart.
-- [ ] L1 opus/medium: THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
+- [ ] L1 opus/medium (launched 2026-12-14 in K5's slot): THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
       file (deps sources, gradle caches, src-orca/deps); fix the dead android-v tag link on local builds. Commit in b5-l1.
 - [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
 - [ ] R1 sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
@@ -75,3 +76,5 @@ printer items, pen items, user decisions, Muse readers.
 ## Run log
 - 2026-12-14 T+0: wave 1 launched (C1 K1 K2 K3 K4 K5 T1 D1), base e8fa398a. User: 7-minute unlimited-quota window for launching.
 - 2026-12-14: user asked for Measure camera follow fix -> K6 opus/high launched as a 9th agent (user: "Add 9th agent").
+- K5 DONE, nothing to change (see tick). L1 launched in its slot.
+- K2, K4 DONE without commits (see ticks). K4's grab-radius finding sent to K6. K7 launched (volume tag gap).

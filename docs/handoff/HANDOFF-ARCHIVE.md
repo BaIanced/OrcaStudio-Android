@@ -4667,3 +4667,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 
 ## 2026-12-14 User verdict: Measure camera follow
 - User (2026-12-14, build on their devices = r601 or older): "One item I need fixed is camera pan zoom follow when measuring points. It's just not accurate". Queued as blitz 5 K6 (opus/high).
+
+## 2026-12-14 Blitz 5 K5
+- K5 (haiku, source-checked): selectedPrinterKeys already removed (07335195); backlog line archived:
+  - `UiState.selectedPrinterKeys` (now `DeviceState.selectedPrinterKeys`) has 0 callers: delete after the UiState split (plan move 5 wanted it dropped). Claude, T-025b, 2026-11-12.
