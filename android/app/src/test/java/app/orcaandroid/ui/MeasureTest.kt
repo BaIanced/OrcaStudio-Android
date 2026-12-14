@@ -134,6 +134,23 @@ class MeasureTest {
         // A corner on the face it bounds: no square distance of 0 either.
         assertNull(measureResult(face(Vec3.ZERO, up), MeasurePoint(Vec3(5f, 0f, 0f), "vertex")).toPlane)
     }
+
+    @Test fun aPressOnAnotherRingDoesNotPickUpThePlacedCentre() {
+        // A counterbore: the 1st point is the top ring's centre; the hover's snap shows the bore's rim, whose centre lies 4 mm down.
+        val top = MeasurePoint(Vec3(10f, 10f, 8f), "ring", up, 10f)
+        val bore = MeasurePoint(Vec3(10f, 10f, 4f), "ring", up, 5f)
+        assertFalse(MeasurePoint.grabs(top, bore))
+        // The same ring caught again, no hover (a finger, a pen without hover), or a bare / face / bed spot nearby: picked up.
+        assertTrue(MeasurePoint.grabs(top, top.copy()))
+        assertTrue(MeasurePoint.grabs(top, null))
+        assertTrue(MeasurePoint.grabs(top, MeasurePoint(Vec3(12f, 10f, 8f), "point")))
+        assertTrue(MeasurePoint.grabs(top, face(Vec3(12f, 10f, 8f), up)))
+        assertTrue(MeasurePoint.grabs(top, MeasurePoint.bed(Vec3(10f, 10f, 0f))))
+        // A vertex below the rim near the centre is another feature too.
+        assertFalse(MeasurePoint.grabs(top, MeasurePoint(Vec3(10.3f, 10f, 4f), "vertex")))
+        // A placed edge point: the hover snaps to the same edge a little along it, and that still picks it up.
+        assertTrue(MeasurePoint.grabs(MeasurePoint(Vec3(0f, 0f, 0f), "edge"), MeasurePoint(Vec3(0.5f, 0f, 0f), "edge")))
+    }
 }
 
 class ReferenceScaleTest {
