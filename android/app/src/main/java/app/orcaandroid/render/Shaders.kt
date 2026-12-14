@@ -563,6 +563,27 @@ internal object Shaders {
         out vec4 color;
         void main() { color = vec4(0.17, 0.18, 0.19, uAlpha); }"""
 
+    /** The printer's own bed model (STL): position + normal, moved by uOffset, in the plate's dark colour with a soft fixed light. */
+    const val BEDMODEL_VS = """#version 300 es
+        uniform mat4 uMvp;
+        uniform vec3 uOffset;
+        layout(location = 0) in vec3 aPos;
+        layout(location = 1) in vec3 aNormal;
+        out vec3 vNormal;
+        void main() {
+            vNormal = aNormal;
+            gl_Position = uMvp * vec4(aPos + uOffset, 1.0);
+        }"""
+
+    const val BEDMODEL_FS = """#version 300 es
+        precision mediump float;
+        in vec3 vNormal;
+        out vec4 color;
+        void main() {
+            float l = 0.55 + 0.45 * abs(dot(normalize(vNormal), normalize(vec3(0.35, -0.5, 0.8))));
+            color = vec4(vec3(0.17, 0.18, 0.19) * l * 1.15, 1.0);
+        }"""
+
     /** Bed-type decals: a textured quad on the bed plane at uQuad = x, y, w, h (mm); the image's top edge is the high-y side. */
     const val DECAL_VS = """#version 300 es
         uniform mat4 uMvp;

@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -694,6 +695,13 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             decalLoader = { name -> runCatching { appContext.assets.open("plate_decals/$name.png").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() }
         }
     }
+    // The printer's own bed model (the vendor machine model's bed_model STL); none = the plain plate.
+    val printerModel = state.device.value(PresetType.PRINTER, "printer_model")?.takeIf { it.isNotBlank() } ?: state.device.printerInfo?.model.orEmpty()
+    val printerVendor = state.device.printerInfo?.vendor.orEmpty()
+    val bedModelFile = produceState<java.io.File?>(null, printerModel, printerVendor) {
+        value = withContext(Dispatchers.IO) { app.orcaandroid.render.BedModel.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel) }
+    }.value
+    LaunchedEffect(v, bedModelFile) { v.onGl { setBedModel(bedModelFile) } }
     // Layer lines: the print preset's first layer and layer heights (one value each; 0 = off).
     val layers = if (!state.workspace.layerLines) floatArrayOf(0f, 0f) else {
         fun mm(key: String) = state.device.value(PresetType.PRINT, key)?.split(',', ';')?.firstOrNull()?.trim()?.toFloatOrNull()?.takeIf { it > 0f } ?: 0.2f
