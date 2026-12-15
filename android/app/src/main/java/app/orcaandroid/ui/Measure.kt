@@ -223,3 +223,9 @@ fun referenceScale(offset: Vec3, scale: Vec3, centre: Vec3, factor: Float, axis:
     val off = Vec3(centre.x + (offset.x - centre.x) * world[0], centre.y + (offset.y - centre.y) * world[1], offset.z)
     return off to Vec3(scale.x * mine[0], scale.y * mine[1], scale.z * mine[2])
 }
+
+/** The workspace after switching to [tool]: Measure starts with no points, and no placed point stays selected across a switch. */
+fun SceneState.withTool(tool: Tool) = copy(tool = tool, measure = if (tool == Tool.Measure) emptyList() else measure, measureActive = null)
+
+/** The point a release puts back: the picked-up point itself when it was only clicked (no move), else null (pick the release spot). */
+fun grabbedBack(reselect: Boolean, moved: Boolean, point: MeasurePoint?) = if (reselect && !moved) point else null

@@ -527,7 +527,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
-        store.update { it.copy(workspace = it.workspace.copy(tool = tool, measure = if (tool == Tool.Measure) emptyList() else it.workspace.measure)) }
+        store.update { it.copy(workspace = it.workspace.withTool(tool)) }
         if (tool !is Tool.Paint || tool.shape != "regions" || tool.kind != old?.kind) regionPick.value = null
         if (tool is Tool.Paint && old != null && tool.kind == old.kind && tool.shape == old.shape && (tool.shape == "fill" || tool.shape == "regions")
             && (tool.edgeAngle != old.edgeAngle || tool.overColours != old.overColours)) refillLast()
@@ -709,9 +709,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (phase == 0 || phase == 4) loupeActive = true
         else if (phase == 2 || phase == 3) loupeActive = false
         // A picked-up point is selected again where it lands; a new point or a cancel leaves nothing selected.
-        if (phase == 0) measureGrabbed = grab != null
+        if (phase == 0) { measureGrabbed = grab != null; measureMoved = false; measureGrabPoint = grab?.let { store.value.workspace.measure.getOrNull(it) } }
+        if (phase == 1) measureMoved = true
         val reselect = phase == 2 && measureGrabbed
-        if (phase == 2 || phase == 3) measureGrabbed = false
+        // A click on a picked-up point (no drag) puts it back as it was: re-picking its spot can miss (a ring's centre lies over a hole).
+        val back = grabbedBack(reselect, measureMoved, measureGrabPoint)
+        if (phase == 2 || phase == 3) { measureGrabbed = false; measureGrabPoint = null }
         return store.launch {
             if (phase == 0 && grab != null) store.update { st -> st.copy(workspace = st.workspace.copy(measure = st.workspace.measure.filterIndexed { i, _ -> i != grab })) }
             if (phase == 3) { store.update { it.copy(workspace = it.workspace.copy(loupe = null, measureActive = null)) }; return@launch }
@@ -719,7 +722,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
             if (app.orcaandroid.BuildConfig.DEBUG)
                 android.util.Log.d("SNAPDBG", "phase $phase snap ${hit?.snap} feature ${hit?.feature?.kind} d ${hit?.feature?.diameter} at ${hit?.point}")
             if (phase == 2) {
-                val m = hit?.let { MeasurePoint.of(it) } ?: bed?.let { MeasurePoint.bed(it) }
+                val m = back ?: hit?.let { MeasurePoint.of(it) } ?: bed?.let { MeasurePoint.bed(it) }
                 store.update { st ->
                     val placed = if (m != null) (st.workspace.measure + m).takeLast(2) else st.workspace.measure
                     st.copy(workspace = st.workspace.copy(loupe = null, measure = placed, measureActive = if (reselect && m != null) placed.lastIndex else null, measureShiftPlaced = if (m != null) st.workspace.measureShift else st.workspace.measureShiftPlaced))
@@ -734,6 +737,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** Measure: the loupe began on a placed point (picked up). */
     private var measureGrabbed = false
+    private var measureMoved = false
+    private var measureGrabPoint: MeasurePoint? = null
 
     /** Measure: selects placed point [index] (null = none; the point stays where it is). */
     fun measureSelect(index: Int?) = store.update { it.copy(workspace = it.workspace.copy(measureActive = index?.takeIf { i -> i in it.workspace.measure.indices })) }
