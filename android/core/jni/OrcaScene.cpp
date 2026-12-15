@@ -398,6 +398,29 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
     if (items.empty())
         return;
 
+    // The printer's bed_exclude_area is a no-go zone (upstream PartPlateList::preprocess_exclude_areas,
+    // PartPlate.cpp:7835: its bounding box becomes a virtual fixed obstacle). Without it objects landed on the
+    // P1P's / Kobra 3's excluded strip.
+    const size_t real_fixed = fixed.size();
+    if (have_cfg)
+        if (const auto *ex = cfg.option<ConfigOptionPoints>("bed_exclude_area"); ex && is_valid_bed_exclude_area(ex->values)) {
+            BoundingBoxf eb;
+            for (const Vec2d &p : ex->values)
+                eb.merge(p);
+            ArrangePolygon ap;
+            ap.poly.contour = Polygon({{scaled(eb.min.x() + origin[0]), scaled(eb.min.y() + origin[1])},
+                                       {scaled(eb.max.x() + origin[0]), scaled(eb.min.y() + origin[1])},
+                                       {scaled(eb.max.x() + origin[0]), scaled(eb.max.y() + origin[1])},
+                                       {scaled(eb.min.x() + origin[0]), scaled(eb.max.y() + origin[1])}});
+            ap.translation    = Vec2crd(0, 0);
+            ap.rotation       = 0.f;
+            ap.is_virt_object = true;
+            ap.bed_idx        = 0;
+            ap.height         = 1;
+            ap.name           = "ExcludedRegion";
+            fixed.push_back(std::move(ap));
+        }
+
     ArrangeParams params;
     params.min_obj_distance = scaled(ARRANGE_DISTANCE);
     // A phone-sized scene nests quickly on one thread, and exceptions from TBB workers are fragile.
@@ -405,7 +428,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
     // libnest2d's final centring shifts the new items by the whole pile's centre, fixed objects
     // included (nfpplacer.hpp finalAlign), which pushed imports and copies off a filled plate.
     // The placer's own spots already avoid the fixed objects, like FillBedJob's.
-    params.do_final_align = fixed.empty();
+    params.do_final_align = real_fixed == 0;
     if (have_cfg) {
         params.is_seq_print            = cfg.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
         params.clearance_radius        = cfg.opt_float("extruder_clearance_radius");
@@ -443,7 +466,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
         obj->invalidate_bounding_box();
 
     // Items that do not even fit an empty plate stay where they are instead of spawning plates.
-    const bool hopeless = fixed.empty() && overflow.size() == items.size();
+    const bool hopeless = real_fixed == 0 && overflow.size() == items.size();
     if (!overflow.empty() && !hopeless && m_plates.size() < MAX_PLATES) {
         const size_t old_count = m_plates.size();
         m_plates.push_back({});
