@@ -57,3 +57,7 @@ Bed look round 2 (not urgent), Opus core items (sculpt symmetry, build workspace
 printer, pen, user decisions, Muse, SHIELD.
 
 ## Run log
+- 2026-12-15 T+0: wave 1 launched (C1 B1 B2 K T W), base e945327a; plan committed 148cb857. Stale backlog: T-010, Measure off/on archived.
+- T DONE 2026-12-15: 8fe7f465 -> 36f98f63: CI 'Core C++ tests' step (3 jni tests, g++ -std=c++17; mesh_edit needs -D_USE_MATH_DEFINES on mingw only, unrun on Linux) + Kotlin compile check retry x3 (r604 a1-2: compose plugin 2.4.20 not found, likely transient). Untested in CI.
+- B2 DONE 2026-12-15: 8b584f0d -> 99c09056: OrcaScene.cpp arrange_plate (~:346/:427) adds bed_exclude_area bbox as virtual fixed item (mirrors PartPlate.cpp:7835-7860); real_fixed count for align/hopeless. UNCOMPILED (native, CI covers). Left: per-extruder regions, wipe tower spot (:276), per-polygon split.
+- RESEARCH 2026-12-15: NOTES-next-level-research.md (first pass, 5 leads; quota ran out).

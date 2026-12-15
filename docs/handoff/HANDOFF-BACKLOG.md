@@ -9,7 +9,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
 - Group Scale % field seen only in unit tests (bulk filament Shift/Ctrl+click device-checked blitz 6 D, 2026-12-14).
 - Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
-- [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
 - Device run of the T-044 review fix (left over from batch 4).
 - Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
 
@@ -63,5 +62,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
-- Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
 - Blitz 6 leftovers (2026-12-15): FX 5de26312 (Measure slop, tool-switch grab reset) device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD.

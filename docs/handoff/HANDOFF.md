@@ -32,7 +32,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
 - Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: Blitz 7 coordinator: resume PLAN-BLITZ-7.md run log -> Opus 5.5 (high)
+- Research leads: `NOTES-next-level-research.md` (first pass; next pass list at its end).
+- Next step: Blitz 7 coordinator: resume PLAN-BLITZ-7.md run log (collect C1 B1 K W, cherry-pick, compile, push) -> Opus 5.5 (high)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

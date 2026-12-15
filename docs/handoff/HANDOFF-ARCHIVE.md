@@ -4910,3 +4910,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
     heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+
+## 2026-12-15 Blitz 7 start: stale backlog lines archived
+- [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
+- Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
+- Why: T-010 done in 4ad1c357 + 2820738d (only resources/handy_models row stays UNCONFIRMED, documented); Measure off/on fixed by blitz 6 M(b) SceneState.withTool (55bd6c1e/e708056e), D device-checked 2026-12-14.
