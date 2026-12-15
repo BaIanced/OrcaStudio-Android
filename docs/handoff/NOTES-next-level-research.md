@@ -18,6 +18,23 @@ Status: first pass cut short by quota (5 searches). Each line = lead + why it ma
 - Print failure detection: Obico = YOLO-based (server), obico-bambu runs it per camera frame with no cloud. -> parked
   user idea "AI print-failure watch": port the model to TFLite/LiteRT on the phone over the LAN camera (licence check
   first). https://github.com/Fexiven/obico-bambu , https://www.obico.io/blog/how-obico-ai-failure-detection-works/
-- Not searched yet (next pass): Android XR / Jetpack XR (Quest/Galaxy XR), Gemini Nano / ML Kit GenAI on-device for
-  MCP-style "describe -> model", ARCore depth / Gaussian-splat phone scanning -> mesh, Bambu firmware auth status,
-  Moonraker/Prusa Connect/Elegoo SDCP printer support, Printables/Thingiverse APIs, Vulkan/Filament renderer.
+## Pass 2 (2026-12-15)
+- Bambu auth (2025, no 2026 change found): firmware blocks unauthorized "critical operations"; LAN-only Developer Mode
+  keeps MQTT + video + FTP open without auth (no cloud); Bambu Connect = official bridge (Orca declined it). -> our
+  printer control must keep a Developer-Mode path + say so in UI; watch firmware notes. Verify against our obn code.
+  https://wiki.bambulab.com/en/software/third-party-integration
+- Phone scanning: no open-source Android splat->mesh app found. KIRI Engine (closed) has 3DGS->Mesh 3.0 (2026-04);
+  Scaniverse Android meshes in the cloud. Open parts: Brush (Rust, Android build; mesh export unconfirmed), splatkit (MIT
+  Vulkan splat viewer), Mobile-GS (ICLR 2026). -> "scan -> print" = import KIRI/Scaniverse exports first (cheap win:
+  make sure OBJ/PLY/GLB import + repair handle them); own pipeline later. https://github.com/ArthurBrussee/brush
+- On-device LLM: ML Kit GenAI Prompt API (alpha 2025-10, Gemini Nano, best on Pixel 10; Gemma 3n to prototype). ->
+  offline natural-language commands over our MCP tool set ("make it 20 % bigger, add brim"), no server needed on
+  supported phones; fallback to the PC llama server / MCP clients.
+  https://android-developers.googleblog.com/2025/10/ml-kit-genai-prompt-api-alpha-release.html
+- Model sites: no current public APIs confirmed for Printables / MakerWorld / Thingiverse (Thingiverse bought by
+  MyMiniFactory 2026-02-12). -> keep the in-app web-site approach (like 3D Filament Profiles) + share-intent import.
+- Android XR: Jetpack SceneCore / ARCore for XR / XR Runtime beta (2026-08), Compose for XR next; SpatialGltfModel
+  (DP4, 2026-05), custom meshes (experimental). -> a Galaxy XR / Android XR "inspect the plate in 3D" mode via glTF
+  export of the plate, low effort vs the Quest port. Hand to the VR agent (claudechat) if pursued.
+  https://android-developers.googleblog.com/2026/08/jetpack-xr-sdk-core-libraries-beta.html
+- Not searched yet (next pass): Moonraker/Prusa Connect/Elegoo SDCP printer support, Vulkan/Filament renderer.
