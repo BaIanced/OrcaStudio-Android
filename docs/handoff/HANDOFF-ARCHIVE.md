@@ -4919,3 +4919,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## 2026-12-15 blitz 7 close-out (wound down by user: /next "wind down blitz")
 - Landed on claude/handoff-continuation-rseql3: T 36f98f63 (CI core C++ tests + Kotlin compile retry), B2 99c09056 (arrange avoids bed_exclude_area bbox), B1 638d8aeb (exclude hatch + round-bed grid/plate clip, BedShape.kt), K f5b98862 (Measure finger ring-to-ring: unselected ring centre no longer grabbed). Local compileReleaseKotlin OK, JVM 567/0. Native parts (B1 OrcaEngine.cpp, B2 OrcaScene.cpp) compile in CI only. R review: no confirmed bugs in T/B2.
 - C1 + W stopped early: no stacks, no device checks. Details per track: PLAN-BLITZ-7.md run log. WSA start fix -> reference device section.
+
+## 2026-12-15 PR #95 merged (user /next-merge)
+- main = 5ca6cec6 (merge commit of PR #95, branch claude/merge-r605-ci cut at 36f98f63, deleted after merge). Merged: 7aab5162 tower area (r600), 3e6bfa80 bed models (+ dfe139ad knob), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 (r603 smoke 8/8), 18eeea2e + 36f98f63 CI (r605 CI green). Checks: scan + unit-tests pass. Left on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke 8/8 WSA, features not device-checked).
