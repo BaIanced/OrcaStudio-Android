@@ -134,9 +134,25 @@ jobs:
             echo "keyPassword=$KEY_PASS"
           } > android/key.properties
 
+      # Standalone C++ checks (no libslic3r): cheap, run before the Gradle build.
+      - name: Core C++ tests
+        working-directory: android/core/tests
+        run: |
+          set -e
+          for t in flush_volumes mesh_edit room_undo; do
+            g++ -std=c++17 -I../jni "${t}_test.cpp" -o "/tmp/${t}_test"
+            "/tmp/${t}_test"
+          done
+
+      # Retry: plugin / dependency downloads failed transiently on the runner (r604). A green first try costs nothing.
       - name: Kotlin compile check (fail fast)
         working-directory: android
-        run: ./gradlew --console=plain -q :app:compileReleaseKotlin
+        run: |
+          for i in 1 2 3; do
+            ./gradlew --console=plain -q :app:compileReleaseKotlin && exit 0
+            echo "compile check failed (try $i), retrying in 20 s"; sleep 20
+          done
+          exit 1
 
       - name: Unit tests
         working-directory: android
