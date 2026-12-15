@@ -4836,3 +4836,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - User (/next args): "yes to phone" = OK to wake the phone for C1 slice Cancel arm64 stacks (asked 2026-12-15).
 - 2026-12-15: 18eeea2e CI caches + uploads the unstripped liborca_jni.so (artifact OrcaStudio-Android-symbols-rN) for symbolizing device stacks. r604 run 49498043315: first attempt failed in Kotlin compile check (Gradle could not resolve org.jetbrains.kotlin.plugin.compose 2.4.20; portal returned 200 afterwards, no gradle file changed) -> rerun.
 - 2026-12-15: r604 run 49498043315 attempt 2 failed the same way (compose plugin 2.4.20 unresolved on the runner; plugin marker + compose-compiler-gradle-plugin POM/JAR all 200 from the PC on portal and Maven Central). Attempt 3 dispatched.
+- User 2026-12-15 (mid-turn, during r604 CI retries): "blitz mode" -> next session drafts + runs blitz 7.
