@@ -24,8 +24,8 @@ mark were checked against the component's licence file (at the pinned tag or com
 
 | Component | Version / commit | License | Upstream |
 |---|---|---|---|
-| Printer, filament and process profiles, printer images, shapes, calibration and handy models (`src-orca/resources`, packed into the assets) | same commit as OrcaSlicer | AGPL-3.0 as part of OrcaSlicer; per-file origin of third-party models and images UNCONFIRMED (the resources tree has no per-file licence list to check against) | https://github.com/OrcaSlicer/OrcaSlicer |
-| Build plate decal images (`assets/plate_decals`) | this repository | AGPL-3.0, author UNCONFIRMED (the images derive from upstream bed-type decals; no per-file provenance recorded) | this repository |
+| Printer, filament and process profiles, printer images, shapes, calibration and handy models (`src-orca/resources`, packed into the assets) | same commit as OrcaSlicer | AGPL-3.0 as part of OrcaSlicer; per-file licence of third-party content (vendor printer images; the `handy_models` 3DBenchy, Stanford Bunny, Voron Design Cube, calicat, ksr_fdmtest) UNCONFIRMED (the packed directories hold no licence or credits file; the only licence files under `resources` are for `web/include/ace` and `web/include/swiper`, which are not packed) | https://github.com/OrcaSlicer/OrcaSlicer |
+| Build plate decal images (`assets/plate_decals`) | rendered at 4x from the OrcaSlicer commit above | AGPL-3.0 (`src-orca/LICENSE.txt`; each PNG is a 4x rendering of `src-orca/resources/images/bbl_bed_<type>_<side>.svg`, `pct_left` of `orca_bed_pct_left.svg`) | https://github.com/OrcaSlicer/OrcaSlicer |
 | Liberation fonts (OpenSCAD text()) | 2.00.1 | OFL-1.1 (`Liberation-2.00.1/LICENSE`) | https://github.com/liberationfonts/liberation-fonts |
 | OpenSCAD MCAD library | submodule of the pinned OpenSCAD commit | LGPL-2.1 (`MCAD/lgpl-2.1.txt`; some files allow more permissive terms) | https://github.com/openscad/MCAD |
 | Bundled machine learning models | none | not applicable | |

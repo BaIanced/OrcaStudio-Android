@@ -15,10 +15,14 @@ import kotlin.math.ln
  * starting view. A fast slide backs out quicker towards the starting view, so a wide slide gets out of a close-up. A second
  * finger freezes the camera; the dot still steers. Lifting puts the camera back where it was before the press.
  *
+ * The follow pans and the back-out zooms at the depth of [under] (the point last picked under the dot), so what is under the
+ * dot moves with it exactly: at the target's depth (Camera.pan / zoomAt) a point nearer than the target slid further than the
+ * dot and one farther less, and the dot crept across the surface while the camera followed (user 2026-12-14, "not accurate").
+ *
  * Runs on the UI thread; [onAim] gets the dot's screen spot each frame it or the camera changed (the host picks there).
  */
 class MeasureSteer(private val view: View, private val camera: Camera, private val focus: () -> Focus?,
-                   private val onAim: (Float, Float) -> Unit) {
+                   private val under: () -> Vec3?, private val onAim: (Float, Float) -> Unit) {
     /** What to frame: the snapped [point], the feature's size (mm) and the best direction to see it from (towards the eye), if any. */
     class Focus(val point: Vec3, val size: Float, val look: Vec3?)
 
@@ -124,10 +128,11 @@ class MeasureSteer(private val view: View, private val camera: Camera, private v
             speed += (inst - speed) * (1 - exp(-dt / SPEED_S))
             if (!frozen) {
                 val f = focus()
+                val at = under()
                 val distance = camera.state()[2]
                 if (speed > FAST_DPS) {
                     // A fast slide backs out, angles too, towards the starting view.
-                    if (distance < to[2]) { camera.zoomAt(exp(-ZOOM_OUT_PER_S * dt).coerceAtLeast(distance / to[2]), aimX, aimY); changed = true }
+                    if (distance < to[2]) { camera.zoomAt(exp(-ZOOM_OUT_PER_S * dt).coerceAtLeast(distance / to[2]), aimX, aimY, at); changed = true }
                     if (f != null) changed = turn(f.point, to[0], to[1], 1 - exp(-ZOOM_OUT_PER_S * dt)) || changed
                 } else if (speed < SLOW_DPS && f != null) {
                     val k = 1 - exp(-dt / FRAME_S)
@@ -145,7 +150,10 @@ class MeasureSteer(private val view: View, private val camera: Camera, private v
                 val k = 1 - exp(-dt / FOLLOW_S)
                 val vx = (homeX - aimX) * k
                 val vy = (homeY - aimY) * k
-                if (hypot(vx, vy) > 0.05f) { camera.pan(vx, vy); aimX += vx; aimY += vy; changed = true }
+                if (hypot(vx, vy) > 0.05f) {
+                    if (at != null) camera.panAt(at, vx, vy) else camera.pan(vx, vy)
+                    aimX += vx; aimY += vy; changed = true
+                }
             }
             if (changed) { changed = false; onAim(aimX, aimY) }
             view.postOnAnimation(this)

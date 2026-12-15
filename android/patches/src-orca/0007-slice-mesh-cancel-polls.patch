@@ -1,0 +1,171 @@
+diff --git a/src/libslic3r/PrintObjectSlice.cpp b/src/libslic3r/PrintObjectSlice.cpp
+--- a/src/libslic3r/PrintObjectSlice.cpp
++++ b/src/libslic3r/PrintObjectSlice.cpp
+@@ -583,7 +583,10 @@ static bool doesVolumeIntersect(const VolumeSlices& vs1, const std::vector<Bound
+ }
+ 
+ //BBS: grouping the volumes of an object according to their connection relationship
+-bool groupingVolumes(std::vector<VolumeSlices> objSliceByVolume, std::vector<groupedVolumeSlices>& groups, double resolution, int firstLayerReplacedBy)
++// Android: throw_on_cancel added. groupingVolumes() and reGroupingLayerPolygons() run after slicing, still under
++// "Slicing mesh", over every layer resp. every first-layer island, and had no poll: a Cancel waited for them to finish.
++bool groupingVolumes(std::vector<VolumeSlices> objSliceByVolume, std::vector<groupedVolumeSlices>& groups, double resolution, int firstLayerReplacedBy,
++                     const std::function<void()> &throw_on_cancel)
+ {
+     std::vector<int> groupIndex(objSliceByVolume.size(), -1);
+     double offsetValue = 0.05 / SCALING_FACTOR;
+@@ -599,22 +602,25 @@ bool groupingVolumes(std::vector<VolumeSlices> objSliceByVolume, std::vector<gro
+     }
+ 
+     tbb::parallel_for(tbb::blocked_range<int>(0, osvIndex.size()),
+-        [&osvIndex, &objSliceByVolume, &resolution](const tbb::blocked_range<int>& range) {
++        [&osvIndex, &objSliceByVolume, &resolution, &throw_on_cancel](const tbb::blocked_range<int>& range) {
+             for (auto k = range.begin(); k != range.end(); ++k) {
++                throw_on_cancel();
+                 for (ExPolygon& poly_ex : objSliceByVolume[osvIndex[k][0]].slices[osvIndex[k][1]])
+                     poly_ex.douglas_peucker(resolution);
+             }
+         });
+ 
+     tbb::parallel_for(tbb::blocked_range<int>(0, osvIndex.size()),
+-        [&osvIndex, &objSliceByVolume,&offsetValue, &bboxes](const tbb::blocked_range<int>& range) {
++        [&osvIndex, &objSliceByVolume,&offsetValue, &bboxes, &throw_on_cancel](const tbb::blocked_range<int>& range) {
+             for (auto k = range.begin(); k != range.end(); ++k) {
++                throw_on_cancel();
+                 objSliceByVolume[osvIndex[k][0]].slices[osvIndex[k][1]] = offset_ex(objSliceByVolume[osvIndex[k][0]].slices[osvIndex[k][1]], offsetValue);
+                 bboxes[osvIndex[k][0]][osvIndex[k][1]] = get_extents(objSliceByVolume[osvIndex[k][0]].slices[osvIndex[k][1]]);
+             }
+         });
+ 
+     for (int i = 0; i != objSliceByVolume.size(); ++i) {
++        throw_on_cancel();
+         if (groupIndex[i] < 0) {
+             groupIndex[i] = i;
+         }
+@@ -698,7 +704,7 @@ void applyNegtiveVolumes(ModelVolumePtrs model_volumes, const std::vector<Volume
+     }
+ }
+ 
+-void reGroupingLayerPolygons(std::vector<groupedVolumeSlices>& gvss, ExPolygons &eps, double resolution)
++void reGroupingLayerPolygons(std::vector<groupedVolumeSlices>& gvss, ExPolygons &eps, double resolution, const std::function<void()> &throw_on_cancel)
+ {
+     std::vector<int> epsIndex;
+     epsIndex.resize(eps.size(), -1);
+@@ -715,8 +721,11 @@ void reGroupingLayerPolygons(std::vector<groupedVolumeSlices>& gvss, ExPolygons
+     }
+ 
+     tbb::parallel_for(tbb::blocked_range<int>(0, epsc.size()),
+-        [&epsc, &gvssc, &epsIndex](const tbb::blocked_range<int>& range) {
++        [&epsc, &gvssc, &epsIndex, &throw_on_cancel](const tbb::blocked_range<int>& range) {
+             for (auto ie = range.begin(); ie != range.end(); ++ie) {
++                // Android: per island, a diff against each group's whole first layer, so the loop grows with
++                // islands x first-layer size (minutes on a dense sculpted mesh with a fragmented first layer).
++                throw_on_cancel();
+                 if (epsc[ie].area() <= 0)
+                     continue;
+ 
+@@ -868,18 +877,19 @@ std::string fix_slicing_errors(PrintObject* object, LayerPtrs &layers, const std
+ }
+ */
+ 
+-void groupingVolumesForBrim(PrintObject* object, LayerPtrs& layers, int firstLayerReplacedBy)
++void groupingVolumesForBrim(PrintObject* object, LayerPtrs& layers, int firstLayerReplacedBy, const std::function<void()> &throw_on_cancel)
+ {
+     if (layers.empty())
+         return;
+ 
+     const auto           scaled_resolution = scaled<double>(object->print()->config().resolution.value);
+     auto partsObjSliceByVolume = findPartVolumes(object->firstLayerObjSliceMod(), object->model_object()->volumes);
+-    groupingVolumes(partsObjSliceByVolume, object->firstLayerObjGroupsMod(), scaled_resolution, firstLayerReplacedBy);
++    groupingVolumes(partsObjSliceByVolume, object->firstLayerObjGroupsMod(), scaled_resolution, firstLayerReplacedBy, throw_on_cancel);
++    throw_on_cancel();
+     applyNegtiveVolumes(object->model_object()->volumes, object->firstLayerObjSliceMod(), object->firstLayerObjGroupsMod(), scaled_resolution);
+ 
+     // BBS: the actual first layer slices stored in layers are re-sorted by volume group and will be used to generate brim
+-    reGroupingLayerPolygons(object->firstLayerObjGroupsMod(), layers.front()->lslices, scaled_resolution);
++    reGroupingLayerPolygons(object->firstLayerObjGroupsMod(), layers.front()->lslices, scaled_resolution, throw_on_cancel);
+ }
+ 
+ // Called by make_perimeters()
+@@ -945,7 +955,7 @@ void PrintObject::slice()
+     this->_transform_hole_to_polyholes();
+ 
+     // BBS: the actual first layer slices stored in layers are re-sorted by volume group and will be used to generate brim
+-    groupingVolumesForBrim(this, m_layers, firstLayerReplacedBy);
++    groupingVolumesForBrim(this, m_layers, firstLayerReplacedBy, [this]() { m_print->throw_if_canceled(); });
+ 
+     // Update bounding boxes, back up raw slices of complex models.
+     tbb::parallel_for(
+diff --git a/src/libslic3r/TriangleMeshSlicer.cpp b/src/libslic3r/TriangleMeshSlicer.cpp
+--- a/src/libslic3r/TriangleMeshSlicer.cpp
++++ b/src/libslic3r/TriangleMeshSlicer.cpp
+@@ -166,8 +166,9 @@ using IntersectionLines = std::vector<IntersectionLine>;
+ // nearly-collinear geometry.
+ using CoplanarEdges = std::vector<bool>;
+ 
++template<typename ThrowOnCancel>
+ static CoplanarEdges coplanar_edges(const indexed_triangle_set &mesh, const std::vector<Vec3i32> &face_edge_ids,
+-                                    const Transform3d &trafo)
++                                    const Transform3d &trafo, ThrowOnCancel throw_on_cancel)
+ {
+     struct FacePlane {
+         Vec3d origin { Vec3d::Zero() };
+@@ -210,6 +211,9 @@ static CoplanarEdges coplanar_edges(const indexed_triangle_set &mesh, const std:
+     };
+     const double plane_distance_tolerance = SCALING_FACTOR;
+     for (int face_idx = 0; face_idx < int(face_edge_ids.size()); ++ face_idx) {
++        // Android: a serial pass over every face; poll so a Cancel on a dense mesh is not held up here.
++        if ((face_idx & 0x0ffff) == 0)
++            throw_on_cancel();
+         for (int edge_idx = 0; edge_idx < 3; ++ edge_idx) {
+             const int edge_id = face_edge_ids[face_idx](edge_idx);
+             if (edge_id < 0)
+@@ -614,7 +618,8 @@ static inline std::vector<IntersectionLines> slice_make_lines(
+         tbb::blocked_range<int>(0, int(indices.size())),
+         [&vertices, &transform_vertex_fn, &indices, &face_edge_ids, &zs, &lines, &lines_mutex, throw_on_cancel_fn](const tbb::blocked_range<int> &range) {
+             for (int face_idx = range.begin(); face_idx < range.end(); ++ face_idx) {
+-                if ((face_idx & 0x0ffff) == 0)
++                // Android: every 4096 faces; 0x0ffff polled about a dozen times in the whole loop.
++                if ((face_idx & 0x0fff) == 0)
+                     throw_on_cancel_fn();
+                 slice_facet_at_zs(vertices, transform_vertex_fn, indices[face_idx], face_edge_ids[face_idx], zs, lines, lines_mutex);
+             }
+@@ -624,12 +629,15 @@ static inline std::vector<IntersectionLines> slice_make_lines(
+     // and make_loops() derives island order and loop start vertices from it. Sort canonically;
+     // edge_type and flags only break ties, std::sort being unstable.
+     tbb::parallel_for(tbb::blocked_range<size_t>(0, lines.size()),
+-        [&lines](const tbb::blocked_range<size_t> &range) {
+-            for (size_t i = range.begin(); i < range.end(); ++ i)
++        [&lines, throw_on_cancel_fn](const tbb::blocked_range<size_t> &range) {
++            for (size_t i = range.begin(); i < range.end(); ++ i) {
++                // Android: per layer.
++                throw_on_cancel_fn();
+                 std::sort(lines[i].begin(), lines[i].end(), [](const IntersectionLine &l, const IntersectionLine &r) {
+                     return std::make_tuple(l.edge_a_id, l.edge_b_id, l.a_id, l.b_id, l.a.x(), l.a.y(), l.b.x(), l.b.y(), l.edge_type, l.flags) <
+                            std::make_tuple(r.edge_a_id, r.edge_b_id, r.a_id, r.b_id, r.a.x(), r.a.y(), r.b.x(), r.b.y(), r.edge_type, r.flags);
+                 });
++            }
+         });
+     return lines;
+ }
+@@ -2012,9 +2020,10 @@ std::vector<Polygons> slice_mesh(
+         // Instead of edge identifiers, one shall use a sorted pair of edge vertex indices.
+         // However facets_edges assigns a single edge ID to two triangles only, thus when factoring facets_edges out, one will have
+         // to make sure that no code relies on it.
+-        std::vector<Vec3i32> face_edge_ids = its_face_edge_ids(mesh);
++        // Android: the overload with the cancel callback; it polls while it builds and sorts the edge map of the whole mesh.
++        std::vector<Vec3i32> face_edge_ids = its_face_edge_ids(mesh, throw_on_cancel);
+         // Orca: Keep the coplanarity classification aligned with the edge IDs used to chain this slice.
+-        coplanar = coplanar_edges(mesh, face_edge_ids, params.trafo);
++        coplanar = coplanar_edges(mesh, face_edge_ids, params.trafo, throw_on_cancel);
+         if (zs.size() <= 1) {
+             // It likely is not worthwile to copy the vertices. Apply the transformation in place.
+             if (is_identity(params.trafo)) {
+@@ -2119,7 +2128,7 @@ Polygons slice_mesh(
+         // 3) Calculate face neighbors for just the faces in face_mask.
+         std::vector<Vec3i32> face_edge_ids = its_face_edge_ids(mesh, face_mask);
+         // Orca: The single-plane path has its own masked edge-ID space, so classify that space separately.
+-        coplanar = coplanar_edges(mesh, face_edge_ids, params.trafo);
++        coplanar = coplanar_edges(mesh, face_edge_ids, params.trafo, [](){});
+ 
+         // 4) Slice "face_mask" triangles, collect line segments.
+         // It likely is not worthwile to copy the vertices. Apply the transformation in place.

@@ -90,6 +90,25 @@ class CameraTest {
         assertState(p, -60f, 40f, 824.98f, 100f, 50f, 0f)
     }
 
+    @Test fun frameFitsTheViewAboveAFloatingCard() {
+        // Landscape 200 x 100 with the bottom 50 px covered: the visible half is 50 px, so the fit grows by 100 / 50 = 2:
+        // distance = 223.607 * 3 + 20 = 690.82. No inset, or an inset of 0, keeps the plain 355.41.
+        val c = Camera()
+        c.setViewport(200, 100)
+        c.bottomInset = 50
+        c.frame(0f, 0f, 200f, 100f)
+        assertState(c, -60f, 40f, 690.82f, 100f, 50f, 0f)
+        c.bottomInset = 0
+        c.frame(0f, 0f, 200f, 100f)
+        assertState(c, -60f, 40f, 355.41f, 100f, 50f, 0f)
+        // Portrait 100 x 200 (aspect 0.5) is width-bound at 824.98; an inset of 20 px (1.5 * 200 / 180 = 1.67) leaves that.
+        val p = Camera()
+        p.setViewport(100, 200)
+        p.bottomInset = 20
+        p.frame(0f, 0f, 200f, 100f)
+        assertState(p, -60f, 40f, 824.98f, 100f, 50f, 0f)
+    }
+
     @Test fun frameRebasesTheScaleFloorOnTheCurrentHeight() {
         // A view shortened by the panel (300 px) still holding the floor of the full-height view (600 px) kept the larger
         // scale, so Frame left the plate overflowing the visible part; the floor now follows the height it frames.
@@ -176,6 +195,70 @@ class CameraTest {
         d.setViewport(100, 100)
         d.pan(0f, 10f)
         assertState(d, -60f, 40f, 400f, 91.893f, 114.041f, 19.323f)
+    }
+
+    /**
+     * Screen offset (px, x right / y down) of [p] from the view centre, by a plain pinhole (independent of Camera's matrices):
+     * the camera-frame right / up parts over the depth, scaled by height / (2 tan(FOV / 2)).
+     */
+    private fun screen(c: Camera, p: Vec3, height: Int): Pair<Float, Float> {
+        val (yaw, pitch) = c.angles()
+        val y = Math.toRadians(yaw.toDouble()); val pi = Math.toRadians(pitch.toDouble())
+        val right = Vec3(-kotlin.math.sin(y).toFloat(), kotlin.math.cos(y).toFloat(), 0f)
+        val up = Vec3((-kotlin.math.sin(pi) * kotlin.math.cos(y)).toFloat(), (-kotlin.math.sin(pi) * kotlin.math.sin(y)).toFloat(), kotlin.math.cos(pi).toFloat())
+        val rel = p - c.eye()
+        val depth = -rel.dot(c.towardsEye())
+        val k = height / (2f * depth * kotlin.math.tan(Math.toRadians(Camera.FOV / 2.0)).toFloat())
+        return rel.dot(right) * k to -rel.dot(up) * k
+    }
+
+    @Test fun panAtMovesThatPointExactlyAsFarAsAsked() {
+        // The measure steer's follow: a point well in front of the target (depth 250 of 400) must move the 30 / -20 px
+        // the dot moves; plain pan() moves it 400 / 250 = 1.6 times as far, which made the dot creep over the surface.
+        val near = Vec3(100f, 100f, 0f) + Camera().towardsEye() * 150f
+        val c = Camera()
+        c.setViewport(1000, 800)
+        val (x0, y0) = screen(c, near, 800)
+        c.panAt(near, 30f, -20f)
+        val (x1, y1) = screen(c, near, 800)
+        assertEquals(30f, x1 - x0, 0.01f)
+        assertEquals(-20f, y1 - y0, 0.01f)
+        val old = Camera()
+        old.setViewport(1000, 800)
+        old.pan(30f, -20f)
+        val (x2, y2) = screen(old, near, 800)
+        assertEquals(48f, x2 - x0, 0.05f)
+        assertEquals(-32f, y2 - y0, 0.05f)
+        // Off-centre and farther than the target, the same holds (a sideways shift moves a whole depth alike).
+        val far = Vec3(160f, 40f, 30f) - Camera().towardsEye() * 200f
+        val f = Camera()
+        f.setViewport(1000, 800)
+        val (fx0, fy0) = screen(f, far, 800)
+        f.panAt(far, -12f, 7f)
+        val (fx1, fy1) = screen(f, far, 800)
+        assertEquals(-12f, fx1 - fx0, 0.01f)
+        assertEquals(7f, fy1 - fy0, 0.01f)
+    }
+
+    @Test fun panAtInOrthoIsPlainPan() {
+        val a = Camera().apply { setViewport(1000, 800); perspective = false }
+        val b = Camera().apply { setViewport(1000, 800); perspective = false }
+        a.panAt(Vec3(10f, 20f, 30f), 25f, 5f)
+        b.pan(25f, 5f)
+        assertArrayEquals(b.state(), a.state(), 1e-3f)
+    }
+
+    @Test fun pxSizerKeepsTheViewItWasTakenIn() {
+        // A pick runs on the engine thread after the steered camera moved on: its snap radius stays the one for its ray's view.
+        val c = Camera()
+        c.setViewport(1000, 800)
+        val p = Vec3(120f, 90f, 10f)
+        val sizer = c.pxSizer()
+        val before = c.pxSize(p)
+        assertEquals(before, sizer(p), 1e-6f)
+        c.zoomAbout(p, 4f)
+        assertEquals(before / 4f, c.pxSize(p), 1e-4f)
+        assertEquals(before, sizer(p), 1e-6f)
     }
 
     @Test fun stateRestoreRoundTrip() {

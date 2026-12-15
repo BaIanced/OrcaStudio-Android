@@ -98,6 +98,19 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             FeatureLevelPicker(state.chrome.featureLevel, vm::setFeatureLevel)
             Text(stringResource(R.string.feature_level_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+            // Collapsed: unfinished features that are off by default. Placed right under the feature level (which gates it), above the long
+            // sections: open, Printers & presets (~15 entries) pushed it off the screen (T-055 finding 6).
+            if (state.shows(Feature.EXPERIMENTAL)) Section(stringResource(R.string.experimental)) {
+                SwitchRow(stringResource(R.string.focus_room_title), state.chrome.focusRoom, onChange = vm::setFocusRoom)
+                Text(stringResource(R.string.focus_room_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SwitchRow(stringResource(R.string.edge_menu_title), state.chrome.edgeMenu, onChange = vm::setEdgeMenu)
+                Text(stringResource(R.string.edge_menu_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.edgeMenuOn) {
+                    SwitchRow(stringResource(R.string.edge_menu_left), state.chrome.edgeMenuLeft, onChange = vm::setEdgeMenuLeft)
+                    EdgeHandlePrefs(state, vm)
+                }
+            }
+
             if (state.shows(Feature.CALIBRATION)) {
                 SectionTitle(stringResource(R.string.calibration))
                 Entry(stringResource(R.string.calibration_tests), stringResource(R.string.calibration_tests_text)) { dialog = "calib" }
@@ -229,18 +242,6 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 Text(stringResource(R.string.project_filaments_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 UndoLimitRow(state.chrome.undoLimit, vm::setUndoLimit)
                 AutoSaveRow(state.chrome.autoSaveSeconds, vm::setAutoSave)
-            }
-
-            // Collapsed: unfinished features that are off by default.
-            if (state.shows(Feature.EXPERIMENTAL)) Section(stringResource(R.string.experimental)) {
-                SwitchRow(stringResource(R.string.focus_room_title), state.chrome.focusRoom, onChange = vm::setFocusRoom)
-                Text(stringResource(R.string.focus_room_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SwitchRow(stringResource(R.string.edge_menu_title), state.chrome.edgeMenu, onChange = vm::setEdgeMenu)
-                Text(stringResource(R.string.edge_menu_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.edgeMenuOn) {
-                    SwitchRow(stringResource(R.string.edge_menu_left), state.chrome.edgeMenuLeft, onChange = vm::setEdgeMenuLeft)
-                    EdgeHandlePrefs(state, vm)
-                }
             }
 
             // The guided first part (docs/design/GUIDED-FIRST-PART.md): start it again after it was stopped or finished.
@@ -631,7 +632,7 @@ private fun About() {
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { open("https://github.com/OrcaSlicer/OrcaSlicer") }) { Text("OrcaSlicer") }
-                TextButton(onClick = { open(BuildConfig.SOURCE_URL + if ("-r" in BuildConfig.VERSION_NAME) "/tree/android-v" + BuildConfig.VERSION_NAME else "") }) { Text(stringResource(R.string.source_code)) }
+                TextButton(onClick = { open(BuildConfig.SOURCE_URL + if (BuildConfig.SOURCE_COMMIT.isNotEmpty()) "/tree/" + BuildConfig.SOURCE_COMMIT else "") }) { Text(stringResource(R.string.source_code)) }
                 TextButton(onClick = { open("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("AGPL-3.0") }
             }
             TextButton(onClick = { licenses = true }) { Text(stringResource(R.string.licenses), maxLines = 1) }

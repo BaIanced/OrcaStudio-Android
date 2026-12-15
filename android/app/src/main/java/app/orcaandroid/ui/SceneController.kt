@@ -43,6 +43,12 @@ fun Store.checkFit(obj: Int = -1) = launch {
     update { it.copy(slicing = it.slicing.copy(fitIssue = issue)) }
 }
 
+/**
+ * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
+ * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
+ */
+internal fun volumeRebuiltByDesign(type: VolumeType?) = type == VolumeType.PART || type == VolumeType.NEGATIVE
+
 class SceneController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
     private val resources = store.resources
@@ -221,9 +227,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val sel = selection ?: return
         val copies = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.size ?: 1
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
+        val vol = store.value.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.firstOrNull { it.index == sel.volume }
         store.sceneOp {
             when {
-                sel.volume >= 0 -> engine.deleteVolume(sel.obj, sel.volume)
+                sel.volume >= 0 -> if (volumeRebuiltByDesign(vol?.type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume)
                 copies > 1 -> engine.deleteInstance(sel.obj, sel.instance)
                 else -> engine.deleteObject(sel.obj)
             }
@@ -292,6 +299,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun deform(kind: String, axis: Int, amount: Float) =
         selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { tagged(sel.obj) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } } }
 
+    /**
+     * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
+     * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
+     */
     /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
     var dropDesignTag: (suspend (Int) -> Boolean)? = null
 
@@ -355,7 +366,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun addVolume(type: VolumeType, shape: String) = selection?.let { sel ->
         val size = store.value.workspace.selectedObject?.instances?.firstOrNull()?.size ?: Vec3(10f, 10f, 10f)
         val s = maxOf(5f, minOf(size.x, size.y, size.z) / 2)
-        store.sceneOp { engine.addVolume(sel.obj, type, shape, Vec3(s, s, s)) }
+        store.sceneOp {
+            if (volumeRebuiltByDesign(type)) tagged(sel.obj) { engine.addVolume(sel.obj, type, shape, Vec3(s, s, s)) } else engine.addVolume(sel.obj, type, shape, Vec3(s, s, s))
+        }
     }
 
     /** Per-object/part setting (null removes it). */
@@ -514,7 +527,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
-        store.update { it.copy(workspace = it.workspace.copy(tool = tool, measure = if (tool == Tool.Measure) emptyList() else it.workspace.measure)) }
+        measureGrabbed = false; measureGrabPoint = null; measureMoved = false
+        store.update { it.copy(workspace = it.workspace.withTool(tool)) }
         if (tool !is Tool.Paint || tool.shape != "regions" || tool.kind != old?.kind) regionPick.value = null
         if (tool is Tool.Paint && old != null && tool.kind == old.kind && tool.shape == old.shape && (tool.shape == "fill" || tool.shape == "regions")
             && (tool.edgeAngle != old.edgeAngle || tool.overColours != old.overColours)) refillLast()
@@ -687,26 +701,29 @@ class SceneController(private val store: Store, private val presets: PresetContr
      * Measure tool, touch and hold (or a mouse / pen hovering): the dot follows the aim (x, y) and snaps to corners and sharp
      * edges; lifting (a click) places it. [phase] 0 = down, 1 = move, 2 = up (places), 3 = cancel, 4 = hover (shows only).
      * [grab] (down only): the placed point under the pointer, picked up to be placed again. [bed]: where the aim meets a
-     * plate's bed (used when no part is hit).
+     * plate's bed (used when no part is hit). Returns the pick's job (the view sends a move's next aim once it is done).
      */
     fun measureLoupe(origin: Vec3, dir: Vec3, x: Float, y: Float, phase: Int, section: FloatArray?, pxSize: (Vec3) -> Float,
-                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null) {
+                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null, slop: Float = 16f): kotlinx.coroutines.Job {
         // A hover's first move, or a click with no hover before it (a pen without hover), starts fresh.
         if (phase == 0 || (phase == 4 || phase == 2) && !loupeActive) measureStick = null
         if (phase == 0 || phase == 4) loupeActive = true
         else if (phase == 2 || phase == 3) loupeActive = false
         // A picked-up point is selected again where it lands; a new point or a cancel leaves nothing selected.
-        if (phase == 0) measureGrabbed = grab != null
+        if (phase == 0) { measureGrabbed = grab != null; measureMoved = false; measureDownX = x; measureDownY = y; measureGrabPoint = grab?.let { store.value.workspace.measure.getOrNull(it) } }
+        if (phase == 1 && !measureMoved) measureMoved = pastSlop(measureDownX, measureDownY, x, y, slop)
         val reselect = phase == 2 && measureGrabbed
-        if (phase == 2 || phase == 3) measureGrabbed = false
-        store.launch {
+        // A click on a picked-up point (no drag) puts it back as it was: re-picking its spot can miss (a ring's centre lies over a hole).
+        val back = grabbedBack(reselect, measureMoved, measureGrabPoint)
+        if (phase == 2 || phase == 3) { measureGrabbed = false; measureGrabPoint = null }
+        return store.launch {
             if (phase == 0 && grab != null) store.update { st -> st.copy(workspace = st.workspace.copy(measure = st.workspace.measure.filterIndexed { i, _ -> i != grab })) }
             if (phase == 3) { store.update { it.copy(workspace = it.workspace.copy(loupe = null, measureActive = null)) }; return@launch }
             val hit = measurePick(origin, dir, section, pxSize, around, store.value.workspace.measureSnap, sticky = true)
             if (app.orcaandroid.BuildConfig.DEBUG)
                 android.util.Log.d("SNAPDBG", "phase $phase snap ${hit?.snap} feature ${hit?.feature?.kind} d ${hit?.feature?.diameter} at ${hit?.point}")
             if (phase == 2) {
-                val m = hit?.let { MeasurePoint.of(it) } ?: bed?.let { MeasurePoint.bed(it) }
+                val m = back ?: hit?.let { MeasurePoint.of(it) } ?: bed?.let { MeasurePoint.bed(it) }
                 store.update { st ->
                     val placed = if (m != null) (st.workspace.measure + m).takeLast(2) else st.workspace.measure
                     st.copy(workspace = st.workspace.copy(loupe = null, measure = placed, measureActive = if (reselect && m != null) placed.lastIndex else null, measureShiftPlaced = if (m != null) st.workspace.measureShift else st.workspace.measureShiftPlaced))
@@ -721,6 +738,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** Measure: the loupe began on a placed point (picked up). */
     private var measureGrabbed = false
+    private var measureMoved = false
+    private var measureDownX = 0f
+    private var measureDownY = 0f
+    private var measureGrabPoint: MeasurePoint? = null
 
     /** Measure: selects placed point [index] (null = none; the point stays where it is). */
     fun measureSelect(index: Int?) = store.update { it.copy(workspace = it.workspace.copy(measureActive = index?.takeIf { i -> i in it.workspace.measure.indices })) }

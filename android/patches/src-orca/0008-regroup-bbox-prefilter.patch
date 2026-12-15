@@ -1,0 +1,45 @@
+diff --git a/src/libslic3r/PrintObjectSlice.cpp b/src/libslic3r/PrintObjectSlice.cpp
+--- a/src/libslic3r/PrintObjectSlice.cpp
++++ b/src/libslic3r/PrintObjectSlice.cpp
+@@ -720,8 +720,18 @@ void reGroupingLayerPolygons(std::vector<groupedVolumeSlices>& gvss, ExPolygons
+             poly_ex.douglas_peucker(resolution);
+     }
+ 
++    // Android: extents of every group polygon, so each island is diffed only against the group polygons whose box
++    // touches its own. A polygon with a disjoint box cannot remove any of the island's area, so the diff result is
++    // the same; this turns islands x first-layer size into islands x nearby polygons.
++    std::vector<std::vector<BoundingBox>> gvssBoxes(gvssc.size());
++    for (int i = 0; i != gvssc.size(); ++i) {
++        gvssBoxes[i].reserve(gvssc[i].slices.size());
++        for (const ExPolygon& poly_ex : gvssc[i].slices)
++            gvssBoxes[i].push_back(get_extents(poly_ex));
++    }
++
+     tbb::parallel_for(tbb::blocked_range<int>(0, epsc.size()),
+-        [&epsc, &gvssc, &epsIndex, &throw_on_cancel](const tbb::blocked_range<int>& range) {
++        [&epsc, &gvssc, &gvssBoxes, &epsIndex, &throw_on_cancel](const tbb::blocked_range<int>& range) {
+             for (auto ie = range.begin(); ie != range.end(); ++ie) {
+                 // Android: per island, a diff against each group's whole first layer, so the loop grows with
+                 // islands x first-layer size (minutes on a dense sculpted mesh with a fragmented first layer).
+@@ -729,9 +739,20 @@ void reGroupingLayerPolygons(std::vector<groupedVolumeSlices>& gvss, ExPolygons
+                 if (epsc[ie].area() <= 0)
+                     continue;
+ 
++                const BoundingBox islandBox = get_extents(epsc[ie]);
+                 double minArea = epsc[ie].area();
+                 for (int iv = 0; iv != gvssc.size(); iv++) {
+-                    auto clipedExPolys = diff_ex(epsc[ie], gvssc[iv].slices);
++                    // Android: a zero remainder cannot be beaten (the test below is strict), so stop.
++                    if (minArea <= 0)
++                        break;
++                    ExPolygons nearPolys;
++                    for (size_t ip = 0; ip != gvssc[iv].slices.size(); ++ip)
++                        if (gvssBoxes[iv][ip].overlap(islandBox))
++                            nearPolys.push_back(gvssc[iv].slices[ip]);
++                    // Nothing nearby: the diff would leave the whole island, which never beats minArea.
++                    if (nearPolys.empty())
++                        continue;
++                    auto clipedExPolys = diff_ex(epsc[ie], nearPolys);
+                     double area = 0;
+                     for (const auto& ce : clipedExPolys) {
+                         area += ce.area();

@@ -252,7 +252,20 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
         const auto *o = c.option<ConfigOptionFloats>(key);
         return o && !o->values.empty() ? o->values[std::min<size_t>(plate, o->values.size() - 1)] : 0.;
     };
-    const std::array<double, 4> bed = bed_rect();
+    // Multi-nozzle printers (X2D, H2D): the tower must lie where every nozzle reaches (upstream
+    // Print::get_extruder_shared_printable_polygon, checked in validate_wipe_tower / _make_wipe_tower).
+    // The full bed let the default spot land left of the X2D's right-nozzle edge (x 20.5): "partially outside".
+    std::array<double, 4> bed = bed_rect();
+    if (const auto *noz = config.option<ConfigOptionFloats>("nozzle_diameter"); noz && noz->values.size() >= 2)
+        if (const auto *areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area"))
+            for (const Vec2ds &area : areas->values) {
+                if (area.size() < 3)
+                    continue;
+                BoundingBoxf ab;
+                for (const Vec2d &p : area)
+                    ab.merge(p);
+                bed = {std::max(bed[0], ab.min.x()), std::max(bed[1], ab.min.y()), std::min(bed[2], ab.max.x()), std::min(bed[3], ab.max.y())};
+            }
     auto fit = [&](double v, double lo, double hi, double size) {
         const double min = lo + margin;
         return std::clamp(v, min, std::max(min, hi - size - margin));

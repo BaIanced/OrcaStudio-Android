@@ -43,9 +43,10 @@ internal class PresetTools(
             "another preset drops the edits; preset_save keeps them. Returns all unsaved edits of that preset.",
             obj(listOf("type", "values"), "type" to type, "slot" to slot,
                 "values" to p("object", "{key: value or null, ...}; filament only: slot_colour \"#RRGGBB\" sets the slot colour shown in the app"))) { edit(it) },
-        McpTools.Tool("preset_select", "Edit: selects another process preset, or the filament preset of a slot (not the " +
-            "printer: ask the user to pick that in the app). Fails when the current one has unsaved edits unless discard_edits.",
-            obj(listOf("type", "name"), "type" to p("string", "process or filament"), "name" to p("string", "Preset name from preset_list"),
+        McpTools.Tool("preset_select", "Edit: selects another process preset, the filament preset of a slot, or the printer " +
+            "(as the printer picker does: the process and filament presets last used with that printer follow, and the plate " +
+            "slice results clear). Fails when the current one has unsaved edits unless discard_edits.",
+            obj(listOf("type", "name"), "type" to type, "name" to p("string", "Preset name from preset_list"),
                 "slot" to slot, "discard_edits" to p("boolean", "true = drop the current preset's unsaved edits"))) { select(it) },
         McpTools.Tool("filament_slots", "Edit: changes how many filament slots the print has (a new slot copies the last slot's preset " +
             "with the next colour; recolour or reassign with settings_edit slot_colour / preset_select), or removes one slot " +
@@ -260,18 +261,20 @@ internal class PresetTools(
 
     private suspend fun select(args: JSONObject): String {
         val type = args.type()
-        if (type == PresetType.PRINTER) throw McpTools.ToolError("Selecting the printer is left to the user in the app")
         val slot = if (type == PresetType.FILAMENT) args.slot() else 0
         val name = args.optString("name")
         if (refs(type).none { it.name == name }) throw McpTools.ToolError("No ${label(type)} preset \"$name\" for this printer (see preset_list)")
-        val (current, edits) = selected(type, slot)
+        val (current, slotEdits) = selected(type, slot)
         if (current == name) return "\"$name\" is already selected."
+        // Switching the printer drops the edits of every type (selectPrinterNow), so all of them count.
+        val edits = if (type == PresetType.PRINTER) store.value.device.overrides.values.flatMap { it.keys } + store.value.device.filaments.flatMap { it.overrides.keys } else slotEdits.keys
         if (edits.isNotEmpty() && !args.optBoolean("discard_edits"))
-            throw McpTools.ToolError("\"$current\" has ${edits.size} unsaved edit(s) (${edits.keys.joinToString()}); save them with preset_save or pass discard_edits")
+            throw McpTools.ToolError("\"$current\" has ${edits.size} unsaved edit(s) (${edits.joinToString()}); save them with preset_save or pass discard_edits")
         withContext(Dispatchers.Main.immediate) {
-            if (type == PresetType.PRINT) presets.selectPrintNow(name) else presets.setFilamentNow(slot, name)
+            if (type == PresetType.PRINTER) presets.selectPrinterNow(name)
+            else if (type == PresetType.PRINT) presets.selectPrintNow(name) else presets.setFilamentNow(slot, name)
         }
-        val where = if (type == PresetType.FILAMENT) "filament slot ${slot + 1}" else "process"
+        val where = when (type) { PresetType.FILAMENT -> "filament slot ${slot + 1}"; PresetType.PRINTER -> "printer"; else -> "process" }
         store.toast(store.str(R.string.ai_edit, "selected \"$name\" ($where)"))
         return "Selected \"$name\" as $where."
     }

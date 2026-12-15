@@ -59,6 +59,19 @@ data class MeasurePoint(val point: Vec3, val kind: String, val normal: Vec3? = n
             return if (n.length() < 1e-9f) null else c to unit(n)
         }
 
+        /**
+         * Whether a press near [placed] picks it up, given what the hover shows a click there would place ([aimed], null =
+         * no hover). A ring's centre sits in the air, so a feature the snap caught near it is another one: the rim of a 2nd
+         * ring round the same axis lies within the grab radius of the 1st ring's centre, and the press took the 1st point
+         * away, so the click left one point and no line. A bare hit, a face or the bed there (seen through the hole) still
+         * grabs; points on the surface (corner, edge) always do, as the pointer near them is on them.
+         */
+        fun grabs(placed: MeasurePoint, aimed: MeasurePoint?): Boolean = placed.kind != "ring" || aimed == null ||
+            aimed.kind == "point" || aimed.kind == "face" || aimed.kind == "bed" || (aimed.point - placed.point).length() <= SAME_MM
+
+        /** Two points this close (mm) are the same point. */
+        private const val SAME_MM = 0.01f
+
         /** Whether every end of [lines] lies in the plane through [p] square to [n] (an empty outline: a closed smooth surface, not flat). */
         fun flat(lines: FloatArray, p: Vec3, n: Vec3): Boolean {
             val segs = segments(lines)
@@ -210,3 +223,12 @@ fun referenceScale(offset: Vec3, scale: Vec3, centre: Vec3, factor: Float, axis:
     val off = Vec3(centre.x + (offset.x - centre.x) * world[0], centre.y + (offset.y - centre.y) * world[1], offset.z)
     return off to Vec3(scale.x * mine[0], scale.y * mine[1], scale.z * mine[2])
 }
+
+/** The workspace after switching to [tool]: Measure starts with no points, and no placed point stays selected across a switch. */
+fun SceneState.withTool(tool: Tool) = copy(tool = tool, measure = if (tool == Tool.Measure) emptyList() else measure, measureActive = null)
+
+/** The point a release puts back: the picked-up point itself when it was only clicked (no move), else null (pick the release spot). */
+fun grabbedBack(reselect: Boolean, moved: Boolean, point: MeasurePoint?) = if (reselect && !moved) point else null
+
+/** True once the pointer is farther than [slop] px from its press point: only then is a press-move a drag, not click jitter. */
+fun pastSlop(downX: Float, downY: Float, x: Float, y: Float, slop: Float) = kotlin.math.hypot(x - downX, y - downY) > slop

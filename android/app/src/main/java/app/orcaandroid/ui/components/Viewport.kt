@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -407,14 +408,18 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     /** This gesture's aim, as an offset from the pointer: a finger's dot sits above it; a picked-up point stays put and moves 1:1. */
                     private var aimOffset = floatArrayOf(0f, 0f)
 
-                    /** The placed point within [radius] px of (x, y), or of the aim [lift] px above it: its index and screen spot. */
-                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
+                    /**
+                     * The placed point within [radius] px of (x, y), or of the aim [lift] px above it: its index and screen spot.
+                     * [aimed]: skip points the hover's snap says the press is not after (MeasurePoint.grabs).
+                     */
+                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float, aimed: Boolean = false) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
+                        if (aimed && !app.orcaandroid.ui.MeasurePoint.grabs(m, vm.state.value.workspace.loupe?.preview)) return@mapNotNull null
                         v.camera.project(m.point)?.let { s -> Triple(i, s, minOf(kotlin.math.hypot(s.first - x, s.second - y), kotlin.math.hypot(s.first - x, s.second - y + lift))) }
                     }.filter { it.third <= radius }.minByOrNull { it.third }
 
                     override fun onMeasureGrab(x: Float, y: Float, exact: Boolean): Boolean {
                         val density = v.resources.displayMetrics.density
-                        if (exact) return placedNear(x, y, LOUPE_GRAB_EXACT_DP * density, 0f) != null
+                        if (exact) return placedNear(x, y, LOUPE_GRAB_EXACT_DP * density, 0f, aimed = true) != null
                         val active = vm.state.value.workspace.measureActive ?: return false
                         return placedNear(x, y, LOUPE_GRAB_DP * density, LOUPE_LIFT_DP * density)?.first == active
                     }
@@ -425,12 +430,24 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                             l.point?.let { p -> app.orcaandroid.render.MeasureSteer.focusOf(p, l.feature?.kind, l.feature?.lines ?: FloatArray(0),
                                 l.feature?.diameter, l.preview?.normal, v.camera.towardsEye()) }
                         }
-                    }) { ax, ay -> loupeAt(ax, ay, 1, null) }
+                    }, { vm.state.value.workspace.loupe?.point }) { ax, ay -> loupeAt(ax, ay, 1, null) }
+
+                    /** A move's or hover's pick still on the engine thread, and the latest aim that came in meanwhile (x, y, phase). */
+                    private var movePick: kotlinx.coroutines.Job? = null
+                    private var nextAim: FloatArray? = null
 
                     private fun loupeAt(ax: Float, ay: Float, phase: Int, grab: Int?) {
+                        // Moves and hovers come every frame (the steered camera too), faster than a pick on a big mesh: one at a
+                        // time, then the latest aim. Queued up, each pick ran later than the last and the dot fell behind the view.
+                        val move = phase == 1 || phase == 4
+                        if (move && movePick?.isActive == true) { nextAim = floatArrayOf(ax, ay, phase.toFloat()); return }
+                        nextAim = null
                         val (o, d) = v.camera.ray(ax, ay)
-                        vm.scene.measureLoupe(o, d, ax, ay, phase, v.section.current, v.camera::pxSize, if (phase == 3) emptyList() else snapRing(v, ax, ay),
-                            grab, bedAt(v, ax, ay))
+                        // The snap radius is sized for this view, even if the camera has moved on when the pick runs.
+                        val job = vm.scene.measureLoupe(o, d, ax, ay, phase, v.section.current, v.camera.pxSizer(), if (phase == 3) emptyList() else snapRing(v, ax, ay),
+                            grab, bedAt(v, ax, ay), android.view.ViewConfiguration.get(v.context).scaledTouchSlop.toFloat())
+                        movePick = if (move) job else null
+                        if (move) job.invokeOnCompletion { v.post { if (movePick === job) nextAim?.let { a -> loupeAt(a[0], a[1], a[2].toInt(), null) } } }
                     }
 
                     override fun onMeasureFreeze(frozen: Boolean) = steer.freeze(frozen)
@@ -441,7 +458,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     override fun onMeasureLoupe(x: Float, y: Float, phase: Int, exact: Boolean) {
                         val density = v.resources.displayMetrics.density
                         val lift = if (exact) 0f else LOUPE_LIFT_DP * density
-                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift)
+                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift, aimed = exact)
                         // A mouse or pen aims right under itself; a finger's dot sits above it so the finger doesn't hide it.
                         // A picked-up point keeps its spot and follows the pointer 1:1 (it used to jump to the aim).
                         if (phase == 0 || phase == 4)
@@ -693,6 +710,19 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             plateSurface = state.workspace.plateHd; plateLooks = plateTypes.map { PlateLook.of(it) }
             decalLoader = { name -> runCatching { appContext.assets.open("plate_decals/$name.png").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() }
         }
+    }
+    // The printer's own bed model (the vendor machine model's bed_model STL); none = the plain plate.
+    val printerModel = state.device.value(PresetType.PRINTER, "printer_model")?.takeIf { it.isNotBlank() } ?: state.device.printerInfo?.model.orEmpty()
+    val printerVendor = state.device.printerInfo?.vendor.orEmpty()
+    val bedModelFile = produceState<java.io.File?>(null, printerModel, printerVendor) {
+        value = withContext(Dispatchers.IO) { app.orcaandroid.render.BedModel.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel) }
+    }.value
+    LaunchedEffect(v, bedModelFile) {
+        // DEBUG-only look knob: filesDir/bedlook.txt = "r g b contrast rim alpha" (temporary).
+        val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
+            runCatching { java.io.File(appContext.filesDir, "bedlook.txt").readText().trim().split(Regex("\\s+")).map { it.toFloat() }.toFloatArray() }.getOrNull()
+        } else null
+        v.onGl { bedLook = look?.takeIf { it.size >= 6 } ?: floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f); setBedModel(bedModelFile) }
     }
     // Layer lines: the print preset's first layer and layer heights (one value each; 0 = off).
     val layers = if (!state.workspace.layerLines) floatArrayOf(0f, 0f) else {

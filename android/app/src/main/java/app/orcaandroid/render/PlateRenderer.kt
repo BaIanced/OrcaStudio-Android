@@ -339,8 +339,64 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var badgeProgram = 0
     private var gridProgram = 0
     private var plateProgram = 0
+    private var bedModelProgram = 0
     private var decalProgram = 0
     private val mvp = FloatArray(16)
+
+    /** The printer's bed model (STL, see [BedModel]); null = the plain plate. Parsed once per file, uploaded on the GL thread. */
+    private var bedModelFile: java.io.File? = null
+    private class BedModelGl(val vbo: Int, val count: Int)
+    private val bedModels = HashMap<String, BedModelGl?>()
+
+    /** Draws [file] (or nothing) under the plates. */
+    fun setBedModel(file: java.io.File?) { bedModelFile = file }
+
+    /** r g b contrast rim alpha (debug knob, temporary). Default = the old fixed look (colour already x1.15). */
+    var bedLook = floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f)
+
+    private fun bedModelGl(file: java.io.File): BedModelGl? =
+        if (bedModels.containsKey(file.path)) bedModels[file.path] else loadBedModel(file).also { bedModels[file.path] = it }
+
+    private fun loadBedModel(file: java.io.File): BedModelGl? {
+        val data = runCatching { BedModel.parseStl(file.readBytes()) }.getOrDefault(FloatArray(0))
+        if (data.isEmpty()) return null
+        val id = IntArray(1)
+        glGenBuffers(1, id, 0)
+        glBindBuffer(GL_ARRAY_BUFFER, id[0])
+        glBufferData(GL_ARRAY_BUFFER, data.size * 4, floats(data), GL_STATIC_DRAW)
+        return BedModelGl(id[0], data.size / 6)
+    }
+
+    /** The bed model under every plate: upstream's placement (translation only), opaque, written to the depth buffer. */
+    private fun drawBedModel() {
+        val file = bedModelFile ?: return
+        val b = bedOutline
+        if (b.size < 6 || buildSolo) return
+        val m = bedModelGl(file) ?: return
+        var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+        for (i in 0 until b.size / 2) { x0 = minOf(x0, b[i * 2]); x1 = maxOf(x1, b[i * 2]); y0 = minOf(y0, b[i * 2 + 1]); y1 = maxOf(y1, b[i * 2 + 1]) }
+        // bed_shape[2] is the third outline point.
+        val off = BedModel.offset(file.name, x0, y0, x1, y1, b[4], b[5])
+        glUseProgram(bedModelProgram)
+        glUniformMatrix4fv(loc(bedModelProgram, "uMvp"), 1, false, mvp, 0)
+        val bl = bedLook
+        glUniform3f(loc(bedModelProgram, "uColor"), bl[0], bl[1], bl[2])
+        glUniform1f(loc(bedModelProgram, "uContrast"), bl[3])
+        glUniform1f(loc(bedModelProgram, "uRim"), bl[4])
+        glUniform1f(loc(bedModelProgram, "uAlpha"), bl[5])
+        val blend = bl[5] < 1f
+        if (blend) { glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) }
+        glBindBuffer(GL_ARRAY_BUFFER, m.vbo)
+        glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0)
+        glVertexAttribPointer(1, 3, GL_FLOAT, false, 24, 12)
+        plateOrigins.forEach { (ox, oy) ->
+            glUniform3f(loc(bedModelProgram, "uOffset"), ox + off[0], oy + off[1], off[2])
+            glDrawArrays(GL_TRIANGLES, 0, m.count)
+        }
+        glDisableVertexAttribArray(0); glDisableVertexAttribArray(1)
+        if (blend) glDisable(GL_BLEND)
+    }
 
     fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>) {
         bedOutline = outline
@@ -443,6 +499,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         badgeProgram = program(Shaders.BADGE_VS, Shaders.BADGE_FS)
         gridProgram = program(Shaders.GRID_VS, Shaders.GRID_FS)
         plateProgram = program(Shaders.GRID_VS, Shaders.PLATE_FS)
+        bedModelProgram = program(Shaders.BEDMODEL_VS, Shaders.BEDMODEL_FS)
+        bedModels.clear()
         decalProgram = program(Shaders.DECAL_VS, Shaders.DECAL_FS)
         decalTex.clear()
         val ids = IntArray(13)
@@ -635,7 +693,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         }
         // The HD plate top goes under the shadow: drawn after it, an opaque plate hid every shadow on the bed (user 2026-11-08).
         val plateTopFirst = !(buildSolo && !showPreview) && plateSurface && camera.eye().z >= 0f
-        if (plateTopFirst) drawPlateSurfaces(plateAlpha)
+        if (plateTopFirst) { drawBedModel(); drawPlateSurfaces(plateAlpha) }
         if (shadow) gpuTimer.section("shadow") { effects.drawShadow(mvp, if (effects.isRealShadow) shadowStrength else SHADOW_STRENGTH, shadowSoftMm, shadowBiasMm, bedRects()) }
         val floor = buildSolo && !showPreview
         if (floor) gpuTimer.section("floor") { drawFloor() } else gpuTimer.section("beds") {

@@ -48,6 +48,9 @@ android {
         buildConfigField("String", "ORCA_VERSION", "\"$orcaVersion\"")
         buildConfigField("String", "ORCA_COMMIT", "\"$orcaCommit\"")
         buildConfigField("String", "SOURCE_URL", "\"$sourceUrl\"")
+        // Commit the CI build was made from, so "Source code" opens that exact tree. The android-v<ver> release tag
+        // only exists for main builds; local builds (no GITHUB_SHA) open the repository instead.
+        buildConfigField("String", "SOURCE_COMMIT", "\"${providers.environmentVariable("GITHUB_SHA").getOrElse("")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
