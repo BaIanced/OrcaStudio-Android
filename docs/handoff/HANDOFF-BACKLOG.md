@@ -7,12 +7,9 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
 - (user 2026-12-13) Every listed printer: correct bed size and dimensions in the app (check against each machine profile's printable_area / printable_height / bed_exclude_area). Then, low priority unless easy: scrape for reusable code/assets for "HD" plate rendering. (not now, user 2026-12-13.) FINDINGS 2026-12-13 (source-checked): sizes are right by construction: setup "bed" = resolved preset printable_area points, max_height = printable_height (OrcaEngine.cpp:265-290), drawn by PlateRenderer.setBed (:401). GAPS: (a) bed_exclude_area: 36 machine JSONs set a non-empty one (Anycubic Kobra 3 / 3 Max, BBL P1P, ...; children inheriting it not counted); nothing in android/ reads it: not drawn, not in arrange/fit (upstream: PartPlate.cpp:659 draw, :2100/:2310 per-extruder exclude regions). (b) non-rectangular beds: 43 machine JSONs (36 x 72-pt round deltas, 3 x 239-pt, Artillery M1 Pro 5/6-pt); the grid quad, plate hit tests and frame use the outline bbox (PlateRenderer.kt:447-483); bedLines() (:801) not read yet, check if it draws the polygon. NEXT: read bedLines + drawPlateSurfaces; plan = draw exclude areas (grey hatched) + feed them to arrange; clip/shape the grid for round beds; WSA VD shots DeltaMaker 2 + Kobra 3 + P1P. Sonnet subagent for the code, compileReleaseKotlin + JVM.
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
-- Pinch injection on the VD (multi-pointer injector) for automated gesture checks.
-- Measure Alt+click: VD check (ring-to-ring + hole rim device-checked 2026-12-03, D1).
-- Bulk filament Shift/Ctrl+click (mouse) VD check; group Scale % field seen only in unit tests.
+- Group Scale % field seen only in unit tests (bulk filament Shift/Ctrl+click device-checked blitz 6 D, 2026-12-14).
 - Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
 - [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
-- Settings: Experimental section is off-screen until "Printers & presets" is collapsed (T-055 finding 6).
 - Device run of the T-044 review fix (left over from batch 4).
 - Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
 
@@ -53,7 +50,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - (FIXED blitz 2, source-checked) Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
 - Unchecked on a device: A1 nearest-free-spot (centre taken), on-screen Duplicate button, A4b wrap of a mid-origin raw mesh (no "below the bed"), close() flush dialog, T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
 - (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
-- Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
 
 ## Blitz 2 (2026-12-04) leftovers
@@ -67,5 +63,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
-- Measure: mouse click (no drag) on a lone placed ring centre re-picks through the hole to a bed point (ui/SceneController.kt:716/722). Seen D2 2026-12-14, tip 6e7c7999.
 - Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
+- Blitz 6 leftovers (2026-12-14): FX 5de26312 (Measure slop, tool-switch grab reset) + 0009 device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD; slice Cancel 830k STL recheck on r603.

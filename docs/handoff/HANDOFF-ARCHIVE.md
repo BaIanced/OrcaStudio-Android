@@ -4813,3 +4813,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - D2 K4 PASS 2026-12-14 (inject.sh mouse click works): counterbore outer ring D24 then inner D14 7 px from the first centre -> 2 points, line 5 mm Z; a press on a lone ring centre picks it up (but the release re-picks it as a bed point through the hole: pre-existing, SceneController.kt:716/722).
 - D2 not run: Alt / bulk-filament Shift/Ctrl clicks, pinch, smoke 8/8.
 - CI 2026-12-14: run 49425772867 (1758ebf5) success = r602; Patch OrcaSlicer step clean (0001-0007 applied under bash -e); APK has lib/arm64-v8a/libopenscad.so (12.6 MB). APK at ~/orca-android-tools/builds/. Device run (install WSA + phone, C1 830k cancel, smoke-rel) dispatched to a sonnet subagent.
+
+## 2026-12-14 Blitz 6 D (device-checked: debug of 951f6487, WSA hidden VD, inject.sh)
+- 6/7 PASS: Measure Alt+click snaps to edge; bulk filament Shift/Ctrl+click 1/2/3 selected; inject pinch zoom 2618->1043 mm; M (a) ring-centre click x3 keeps 1 point, (b) Measure off/on -> 0 points, tap places, 2nd tap selects; E Experimental header above Calibration with Printers & presets open; smoke 8/8 (87 s, 3.686 g).
+- NOT CHECKED: Push/pull label reset (PUSH_PULL is a focus-room tool; agent did not enter it). FX 5de26312 + C3 0009 not in this build.
+- Gotchas: orca-vd.sh start default PKG = release app (restart with PKG=...debug); vdgrab lags ~10 s, use `orca-vd.sh ui`; MSYS_NO_PATHCONV=1 breaks mcpao.sh.
+- Backlog lines moved (verified):
+  - Pinch injection on the VD (multi-pointer injector) for automated gesture checks.
+  - Measure Alt+click: VD check (ring-to-ring + hole rim device-checked 2026-12-03, D1).
+  - Settings: Experimental section is off-screen until "Printers & presets" is collapsed (T-055 finding 6).
+  - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
+  - Measure: mouse click (no drag) on a lone placed ring centre re-picks through the hole to a bed point (ui/SceneController.kt:716/722). Seen D2 2026-12-14, tip 6e7c7999.

@@ -27,12 +27,12 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
 - r602: WSA smoke-rel 8/8; slice Cancel on the 830k STL still FAILS ('Slicing mesh 5 %' >10 min). Blitz 5 archived (archive "Blitz 5 close-out").
-- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: unpushed e708056e (Measure) 0cae652f (Settings) 951f6487 (patch 0008); compile + JVM 560/0. Agents running: FX `b6-fx` (Measure slop + tool-switch grab reset), C3 Opus `b6-c3` (patch 0009, unpolled 'Slicing mesh' loop), D on WSA (device checks). Close-out: cherry-pick FX + C3, compile + full JVM, privacy scan, push, one android-apk.yml dispatch, log D, archive, backlog 'Blitz 6' leftovers. SHIELD left on r602 (user: "do whatever you recommend").
+- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: M E C2 FX C3 merged + pushed (tip 05d49d25; compile + JVM 562/0); CI 49457400810 (r603, patches 0008 + 0009) running, background `gh run watch`. D on WSA still running (device checks). Left: on green install r603 on WSA (+ phone if awake), rerun C1 Cancel on the 830k STL + smoke-rel; log D; archive blitz 6; backlog 'Blitz 6' leftovers. If Cancel still hangs: native stacks during the hang (C3 suspect 2 = Clipper in make_expolygons). SHIELD left on r602 (user: "do whatever you recommend").
 - Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: blitz 6 close-out (FX + C3 cherry-pick, push, CI for 0008/0009) -> Sonnet 5.5 (medium)
+- Next step: r603 install + C1 Cancel recheck on WSA -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
