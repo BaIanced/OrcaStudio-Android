@@ -4915,3 +4915,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
 - Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
 - Why: T-010 done in 4ad1c357 + 2820738d (only resources/handy_models row stays UNCONFIRMED, documented); Measure off/on fixed by blitz 6 M(b) SceneState.withTool (55bd6c1e/e708056e), D device-checked 2026-12-14.
+
+## 2026-12-15 blitz 7 close-out (wound down by user: /next "wind down blitz")
+- Landed on claude/handoff-continuation-rseql3: T 36f98f63 (CI core C++ tests + Kotlin compile retry), B2 99c09056 (arrange avoids bed_exclude_area bbox), B1 638d8aeb (exclude hatch + round-bed grid/plate clip, BedShape.kt), K f5b98862 (Measure finger ring-to-ring: unselected ring centre no longer grabbed). Local compileReleaseKotlin OK, JVM 567/0. Native parts (B1 OrcaEngine.cpp, B2 OrcaScene.cpp) compile in CI only. R review: no confirmed bugs in T/B2.
+- C1 + W stopped early: no stacks, no device checks. Details per track: PLAN-BLITZ-7.md run log. WSA start fix -> reference device section.

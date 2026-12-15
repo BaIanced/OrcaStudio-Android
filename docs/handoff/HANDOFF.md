@@ -25,15 +25,15 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
-- **BLITZ 7 RUNNING (user 2026-12-15: "blitz as hard as you can")**: `PLAN-BLITZ-7.md` is the live plan + run log; coordinator = Opus /next session (dispatch, cherry-pick, verify, tick). Resume from its run log.
+- Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 + blitz 7 (T B2 B1 K) -> main merge offered, no answer yet.
+- Blitz 7 wound down 2026-12-15 (user): T B2 B1 K landed (archive "blitz 7 close-out"); C1 + W stopped early, open in backlog. `PLAN-BLITZ-7.md` = history only.
 - C1 (slice Cancel on the 830k STL) is track C1 there; history: archive "C1". r604 = run 49498043315 (symbols artifact `OrcaStudio-Android-symbols-rN`).
-- WSA would not start 2026-12-15 (wsa-start.ps1 NullReference); try `Start-Service WsaService` + `Start-Process wsa://<package>`. Phone + SHIELD on r602, WSA r603.
+- WSA start fix (WsaService stopped): reference device section. Phone + SHIELD on r602, WSA r603 (debug app old 0.1.2).
 - Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
 - Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - Research leads: `NOTES-next-level-research.md` (first pass; next pass list at its end).
-- Next step: Blitz 7 coordinator: collect C1 B1 K W R (PLAN-BLITZ-7 run log, last line), cherry-pick, compile, push + CI -> Opus 5.5 (high)
+- Next step: C1 slice-Cancel hang on the phone (install r604, run ~/orca-android-tools/c1-cancel-phone.sh, symbolize, patch 0010) -> Opus 5.5 (high)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

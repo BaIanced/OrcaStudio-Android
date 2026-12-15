@@ -31,7 +31,8 @@ Run `vd-health.sh` first: it force-stops both app packages, starts the WSA virtu
   check `tasklist | grep scrcpy` is empty (2026-10-19: two hand-started WSA scrcpy runs were left running ~30 min).
 - No PC window (user, 2026-10-19): scrcpy starts hidden via PowerShell with `--no-window` (`-N` still opened a small control
   window that took focus). Debug installs: `adb install -r -g` (+ `pm grant ... POST_NOTIFICATIONS`) so no permission dialog lands
-  on the phone's main screen. WSA: launch with `wsa-start.ps1` (parks the WSA windows off-screen, unfocused; minimized = no
+  on the phone's main screen. WSA: if WsaService is Stopped (wsa-start.ps1 NullReference, 2026-12-15), first
+  `Start-Service WsaService`, `Start-Process wsa://<package>`, ~25 s, `adb connect 127.0.0.1:58526`. Launch with `wsa-start.ps1` (parks the WSA windows off-screen, unfocused; minimized = no
   drawing; `-Show` brings them back); avoid `mdrag.ps1` there (moves the user's real cursor), use `adb shell input`.
 - `shot.sh` / `phone-ui.py` target it with `. ./.vd-phone.state; export VD=$LOGICAL,$SFID`. `mcpao.sh` works unchanged.
 - Layout differs from the real screen: get coordinates from `view_state` (3D) or a regex-cut `phone-ui.py layout` (2D),
