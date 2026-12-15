@@ -264,6 +264,11 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     if (const auto *area = cfg.option<ConfigOptionPoints>("printable_area"))
         for (const Vec2d &p : area->values)
             bed.push_back({p.x(), p.y()});
+    // bed_exclude_area: one polygon (outer ring + bridged inner rings), drawn by the renderer as a keep-out.
+    json bed_exclude = json::array();
+    if (const auto *area = cfg.option<ConfigOptionPoints>("bed_exclude_area"))
+        for (const Vec2d &p : area->values)
+            bed_exclude.push_back({p.x(), p.y()});
 
     // Prefer the printer's declared defaults when they are compatible, else what update_compatible picked.
     std::string default_print = m_bundle->prints.get_selected_preset().name;
@@ -287,6 +292,7 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     return {{"prints", compatible_names(m_bundle->prints)},
             {"filaments", compatible_names(m_bundle->filaments)},
             {"bed", bed},
+            {"bed_exclude", bed_exclude},
             {"max_height", cfg.opt_float("printable_height")},
             {"default_print", default_print},
             {"default_filament", default_filament},

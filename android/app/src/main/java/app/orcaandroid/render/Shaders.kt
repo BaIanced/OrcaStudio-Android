@@ -540,6 +540,20 @@ internal object Shaders {
         uniform float uFade;
         in vec2 vLocal;
         out vec4 color;
+        // Round / odd beds: only inside this outline (uClipN points, 0 = rectangle).
+        uniform int uClipN;
+        uniform vec2 uClip[64];
+        bool outsideBed() {
+            if (uClipN == 0) return false;
+            bool inside = false;
+            int j = uClipN - 1;
+            for (int i = 0; i < uClipN; i++) {
+                vec2 a = uClip[i]; vec2 b = uClip[j];
+                if ((a.y > vLocal.y) != (b.y > vLocal.y) && vLocal.x < (b.x - a.x) * (vLocal.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+                j = i;
+            }
+            return !inside;
+        }
         float axis(float g, float w, float lo, float hi) {
             // Lines on the bed's edge belong to the outline.
             float at = floor(g + 0.5) * 10.0;
@@ -548,6 +562,7 @@ internal object Shaders {
             return clamp(1.0 - d, 0.0, 1.0) * (1.0 - smoothstep(0.12, 0.3, w));
         }
         void main() {
+            if (outsideBed()) discard;
             vec2 g = vLocal / 10.0;
             vec2 w = fwidth(g) * uPxScale;
             float a = max(axis(g.x, w.x, uRect.x, uRect.z), axis(g.y, w.y, uRect.y, uRect.w));
@@ -560,8 +575,23 @@ internal object Shaders {
     const val PLATE_FS = """#version 300 es
         precision highp float;
         uniform float uAlpha;
+        in highp vec2 vLocal;
         out vec4 color;
-        void main() { color = vec4(0.17, 0.18, 0.19, uAlpha); }"""
+        uniform int uClipN;
+        uniform vec2 uClip[64];
+        void main() {
+            if (uClipN > 0) {
+                bool inside = false;
+                int j = uClipN - 1;
+                for (int i = 0; i < uClipN; i++) {
+                    vec2 a = uClip[i]; vec2 b = uClip[j];
+                    if ((a.y > vLocal.y) != (b.y > vLocal.y) && vLocal.x < (b.x - a.x) * (vLocal.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+                    j = i;
+                }
+                if (!inside) discard;
+            }
+            color = vec4(0.17, 0.18, 0.19, uAlpha);
+        }"""
 
     /** The printer's own bed model (STL): position + normal, moved by uOffset, in the plate's dark colour with a soft fixed light. */
     const val BEDMODEL_VS = """#version 300 es

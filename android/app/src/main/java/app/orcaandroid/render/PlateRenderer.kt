@@ -24,6 +24,7 @@ private const val BADGE_GAP = 0.02f
 private const val SHADOW_FADE_MM = 12f
 /** Build workspace floor: the grid's smallest fade-out radius (mm; else 3x the object's largest side). */
 private const val FLOOR_MIN_RADIUS = 400f
+private val EXCLUDE_COLOR = floatArrayOf(0.42f, 0.43f, 0.45f)
 /** Build workspace: opacity of the printer volume ghost's lines. */
 private const val PRINTER_GHOST_ALPHA = 0.45f
 private const val SHADOW_STRENGTH = 0.8f
@@ -82,6 +83,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     // --- Scene state (GL thread) ---
     var colors = ViewColors()
     private var bedOutline = FloatArray(0)
+    /** bed_exclude_area (x,y pairs) and the round/odd bed's decimated outline for the grid clip (empty for a rectangle). */
+    private var bedExclude = FloatArray(0)
+    private var bedClip = FloatArray(0)
+    private var excludeSegments: FloatArray? = null
     private var plateOrigins = listOf(0f to 0f)
     var activePlate = 0
     /** Selection ids (object * INSTANCE_ID_STRIDE + instance) of the selected copies. */
@@ -398,8 +403,11 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (blend) glDisable(GL_BLEND)
     }
 
-    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>) {
+    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0)) {
         bedOutline = outline
+        bedExclude = exclude
+        bedClip = BedShape.clipPolygon(outline)
+        excludeSegments = null
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
         bedDirty = true
         badgesDirty = true
@@ -1023,6 +1031,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glUniform4fv(loc(plateProgram, "uRect"), 1, rect, 0)
         glUniform1f(loc(plateProgram, "uPxScale"), pxScale)
         glUniform1f(loc(plateProgram, "uAlpha"), alpha)
+        setBedClip(plateProgram)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(false)
@@ -1082,6 +1091,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glUniform3fv(loc(gridProgram, "uColor"), 1, colors.grid, 0)
         glUniform1f(loc(gridProgram, "uPxScale"), pxScale)
         glUniform1f(loc(gridProgram, "uFade"), r)
+        glUniform1i(loc(gridProgram, "uClipN"), 0)
         glUniform3f(loc(gridProgram, "uOffset"), 0f, 0f, 0f)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
@@ -1126,6 +1136,40 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glDisable(GL_BLEND)
     }
 
+    /** Uploads the clip outline for a program using the grid vertex shader (n = 0 for a rectangular bed). */
+    private fun setBedClip(program: Int) {
+        glUniform1i(loc(program, "uClipN"), bedClip.size / 2)
+        if (bedClip.isNotEmpty()) glUniform2fv(loc(program, "uClip"), bedClip.size / 2, bedClip, 0)
+    }
+
+    /** bed_exclude_area: a grey outline with 45 degree hatching on every plate (upstream PartPlate::render_exclude_area). */
+    private fun drawBedExclude() {
+        if (bedExclude.size < 6 || buildSolo) return
+        val seg = excludeSegments ?: (BedShape.outlineSegments(bedExclude) + BedShape.hatch(bedExclude)).also { excludeSegments = it }
+        if (seg.isEmpty()) return
+        val pts = FloatArray(seg.size / 2 * 3) { i -> val k = i / 3; when (i % 3) { 0 -> seg[2 * k]; 1 -> seg[2 * k + 1]; else -> 0f } }
+        glUseProgram(lineProgram)
+        glUniformMatrix4fv(loc(lineProgram, "uMvp"), 1, false, mvp, 0)
+        setSection(lineProgram, on = false)
+        glUniform3fv(loc(lineProgram, "uColor"), 1, EXCLUDE_COLOR, 0)
+        glBindBuffer(GL_ARRAY_BUFFER, scratchVbo)
+        glBufferData(GL_ARRAY_BUFFER, pts.size * 4, floats(pts), GL_STREAM_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(false)
+        glLineWidth(1f * pxScale)
+        for ((ox, oy) in plateOrigins) {
+            glUniform3f(loc(lineProgram, "uOffset"), ox, oy, 0f)
+            glDrawArrays(GL_LINES, 0, pts.size / 3)
+        }
+        glLineWidth(1f)
+        glDepthMask(true)
+        glDisable(GL_BLEND)
+        glDisableVertexAttribArray(0)
+    }
+
     private fun drawBeds() {
         if (bedCount == 0) return
         gridRect?.let { rect ->
@@ -1135,6 +1179,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform3fv(loc(gridProgram, "uColor"), 1, colors.grid, 0)
             glUniform1f(loc(gridProgram, "uPxScale"), pxScale)
             glUniform1f(loc(gridProgram, "uFade"), 0f)
+            setBedClip(gridProgram)
             glEnable(GL_BLEND)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glDepthMask(false)
@@ -1145,6 +1190,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glDepthMask(true)
             glDisable(GL_BLEND)
         }
+        drawBedExclude()
         glUseProgram(lineProgram)
         glUniformMatrix4fv(loc(lineProgram, "uMvp"), 1, false, mvp, 0)
         setSection(lineProgram, on = false)

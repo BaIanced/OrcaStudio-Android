@@ -410,6 +410,7 @@ class Engine(private val cacheDir: File) {
             defaultFilament = o.getString("default_filament"),
             bedTypes = o.optJSONArray("bed_types")?.map { it as String }.orEmpty(),
             defaultBedType = o.optString("default_bed_type"),
+            bedExclude = o.optJSONArray("bed_exclude")?.let { ex -> FloatArray(ex.length() * 2) { i -> ex.getJSONArray(i / 2).getDouble(i % 2).toFloat() } } ?: FloatArray(0),
         )
     }
 
