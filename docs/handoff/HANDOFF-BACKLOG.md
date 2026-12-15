@@ -58,10 +58,10 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- [Opus] Cancel during "Slicing mesh" on the 830k file: r593 recheck 2026-12-10 = stops after ~7 min 10 s (Cancel at 5 %, ~1100 % CPU, app responsive, no "will not stop yet" notice shown; D8 on r592: >18 min); patch 0006 + N1/FX2 preview polls did not reach it. Find where "Slicing mesh" spends its time (native). Recheck on the blitz 4 APK first.
+- [Opus] Cancel during "Slicing mesh" on the 830k file: r603 (patches 0007-0009) still FAILS 2026-12-15 (WSA, c1-cancel.sh: >300 s after Cancel at 5 %, ~1400 % CPU). Next: arm64 native stacks on the phone (simpleperf/debuggerd; WSA stacks are Houdini-translated, useless); suspect 2 = make_expolygons Clipper union. History: archive "C1".
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
 - Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
-- Blitz 6 leftovers (2026-12-14): FX 5de26312 (Measure slop, tool-switch grab reset) + 0009 device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD; slice Cancel 830k STL recheck on r603.
+- Blitz 6 leftovers (2026-12-15): FX 5de26312 (Measure slop, tool-switch grab reset) device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD.

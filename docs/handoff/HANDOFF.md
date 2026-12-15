@@ -26,13 +26,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
-- r602: WSA smoke-rel 8/8; slice Cancel on the 830k STL still FAILS ('Slicing mesh 5 %' >10 min). Blitz 5 archived (archive "Blitz 5 close-out").
-- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: M E C2 FX C3 merged + pushed (tip 05d49d25; compile + JVM 562/0); CI 49457400810 (r603, patches 0008 + 0009) running, background `gh run watch`. D done: 6/7 PASS on debug 951f6487 (archive "Blitz 6 D"; Push/pull label not checked). Check CI with `gh run view 49457400810`. Left: on green install r603 on WSA (+ phone if awake), rerun C1 Cancel on the 830k STL + smoke-rel; log D; archive blitz 6; backlog 'Blitz 6' leftovers. If Cancel still hangs: native stacks during the hang (C3 suspect 2 = Clipper in make_expolygons). SHIELD left on r602 (user: "do whatever you recommend").
+- **BLITZ 6 CLOSED 2026-12-15** (archive "Blitz 6 close-out"; tip 05d49d25 + handoff commits): r603 (CI 49457400810) on WSA, smoke-rel 8/8. C1 slice Cancel on the 830k STL still FAILS on r603 (>300 s after Cancel, ~1400 % CPU); patches 0007-0009 miss the hot path. Test: `~/orca-android-tools/c1-cancel.sh` (WSA VD, release app). WSA native stacks are Houdini-translated (useless): next = arm64 stacks on the phone (`simpleperf-slice.sh` or `debuggerd <pid>` during the hang) -> needs the user's OK to wake the phone (asked 2026-12-15, no answer yet). Fallback without the phone: source-read make_expolygons / Clipper union path for a cancel hook.
+- Phone + SHIELD still on r602; WSA on r603.
 - Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: r603 install + C1 Cancel recheck on WSA -> Sonnet 5.5 (medium)
+- Next step: C1 slice Cancel hot path (phone arm64 stacks if the user OKs waking it, else source read) -> Opus 5.5 (high)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

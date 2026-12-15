@@ -4824,3 +4824,10 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
   - Settings: Experimental section is off-screen until "Printers & presets" is collapsed (T-055 finding 6).
   - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
   - Measure: mouse click (no drag) on a lone placed ring centre re-picks through the hole to a bed point (ui/SceneController.kt:716/722). Seen D2 2026-12-14, tip 6e7c7999.
+
+## 2026-12-15 Blitz 6 close-out
+- CI 49457400810 success = r603 (patches 0001-0009); installed on WSA (release); APK in ~/orca-android-tools/builds/.
+- C1 r603 WSA (device-checked, new ~/orca-android-tools/c1-cancel.sh): Cancel during 'Slicing mesh 5 %' on the 830k STL still running >300 s later, ~1400 % CPU. 0007 (brim grouping/regroup/TriangleMeshSlicer), 0008 (regroup bbox prefilter), 0009 (make_loops chaining polls) all miss the hot path. WSA native stacks are Houdini-translated (no symbols): use the phone (simpleperf-slice.sh / debuggerd <pid>, not -b) next. Suspect 2: make_expolygons Clipper union.
+- smoke-rel r603 WSA 8/8 PASS (101 s, 3.702 g).
+- Slip: c1-cancel.sh first dry run (r602) sent the import intent to WSA display 0 for ~10 min; force-stopped; script fixed (uses .vd-wsa.state LOGICAL, wall-clock waitfor, Cancel xy from the 'Slicing mesh' dump because later uiautomator dumps time out under full CPU).
+- Full run log: PLAN-BLITZ-6.md.
