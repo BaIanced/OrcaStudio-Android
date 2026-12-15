@@ -25,14 +25,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
-- **BLITZ 5 finishing (coordinator)**: code done, D1 9/9 + D2 K1/K6/K7/K4 PASS (archive "2026-12-14 Blitz 5 D2"; `PLAN-BLITZ-5.md` run log). Next: CI (privacy scan, push branch, one `android-apk.yml` dispatch, check patch 0007 applies + C1 cancel timing on the 830k STL; smoke 8/8 still listed under D2). Not pushed yet.
+- **BLITZ 5 finishing (coordinator)**: code done, D1 9/9 + D2 K1/K6/K7/K4 PASS. Pushed 1758ebf5 (scan clean); CI run 49425772867 dispatched 2026-12-14, result not seen. Next: check it (patch 0007 applies, unzip-check libopenscad.so), install WSA + phone, C1 cancel timing on the 830k STL (WSA), smoke 8/8.
 - Queue 2026-12-13 items 1-6 DONE (archive "2026-12-14 Queue 2026-12-13 close"). Unmerged on the branch: 7aab5162 (tower area, verified r600) + 3e6bfa80 (bed models, faint) + c95e389e (MCP slice_result text) -> main merge offered, no answer yet.
 - Mode: COORDINATOR (user 2026-12-14): finish blitz 5 leftovers with subagents where cheaper; no new blitz; cue /clear per the hook. PC port 8765 = the user's own server (never kill it); tools use `${MCP_PORT:-8775}`.
 - Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: Blitz 5 CI (privacy scan, push, dispatch android-apk.yml, verify 0007 + C1) -> Sonnet 5.5 (medium)
+- Next step: verify CI run 49425772867 + C1 cancel timing on the 830k STL (WSA) -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
