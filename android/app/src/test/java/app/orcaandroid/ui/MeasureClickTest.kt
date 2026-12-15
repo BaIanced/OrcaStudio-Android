@@ -12,6 +12,9 @@ class MeasureClickTest {
     @Test fun dragRepicks() = assertNull(grabbedBack(true, true, ring))
     @Test fun noGrabRepicks() = assertNull(grabbedBack(false, false, ring))
 
+    @Test fun jitterIsNoDrag() = assertEquals(false, pastSlop(100f, 100f, 101f, 100f, 16f))
+    @Test fun farMoveIsDrag() = assertEquals(true, pastSlop(100f, 100f, 100f, 130f, 16f))
+
     @Test fun toolSwitchDropsSelectedPoint() {
         val s = SceneState(measure = listOf(ring, ring), measureActive = 1)
         assertNull(s.withTool(Tool.Measure).measureActive)

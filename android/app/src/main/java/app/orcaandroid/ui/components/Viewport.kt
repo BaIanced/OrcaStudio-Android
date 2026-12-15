@@ -445,7 +445,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         val (o, d) = v.camera.ray(ax, ay)
                         // The snap radius is sized for this view, even if the camera has moved on when the pick runs.
                         val job = vm.scene.measureLoupe(o, d, ax, ay, phase, v.section.current, v.camera.pxSizer(), if (phase == 3) emptyList() else snapRing(v, ax, ay),
-                            grab, bedAt(v, ax, ay))
+                            grab, bedAt(v, ax, ay), android.view.ViewConfiguration.get(v.context).scaledTouchSlop.toFloat())
                         movePick = if (move) job else null
                         if (move) job.invokeOnCompletion { v.post { if (movePick === job) nextAim?.let { a -> loupeAt(a[0], a[1], a[2].toInt(), null) } } }
                     }

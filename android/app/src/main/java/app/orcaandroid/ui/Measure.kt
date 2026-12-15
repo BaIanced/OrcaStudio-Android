@@ -229,3 +229,6 @@ fun SceneState.withTool(tool: Tool) = copy(tool = tool, measure = if (tool == To
 
 /** The point a release puts back: the picked-up point itself when it was only clicked (no move), else null (pick the release spot). */
 fun grabbedBack(reselect: Boolean, moved: Boolean, point: MeasurePoint?) = if (reselect && !moved) point else null
+
+/** True once the pointer is farther than [slop] px from its press point: only then is a press-move a drag, not click jitter. */
+fun pastSlop(downX: Float, downY: Float, x: Float, y: Float, slop: Float) = kotlin.math.hypot(x - downX, y - downY) > slop

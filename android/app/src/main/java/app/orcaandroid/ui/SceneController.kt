@@ -527,6 +527,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val old = store.value.workspace.tool as? Tool.Paint
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
+        measureGrabbed = false; measureGrabPoint = null; measureMoved = false
         store.update { it.copy(workspace = it.workspace.withTool(tool)) }
         if (tool !is Tool.Paint || tool.shape != "regions" || tool.kind != old?.kind) regionPick.value = null
         if (tool is Tool.Paint && old != null && tool.kind == old.kind && tool.shape == old.shape && (tool.shape == "fill" || tool.shape == "regions")
@@ -703,14 +704,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
      * plate's bed (used when no part is hit). Returns the pick's job (the view sends a move's next aim once it is done).
      */
     fun measureLoupe(origin: Vec3, dir: Vec3, x: Float, y: Float, phase: Int, section: FloatArray?, pxSize: (Vec3) -> Float,
-                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null): kotlinx.coroutines.Job {
+                     around: List<Pair<Vec3, Vec3>>, grab: Int? = null, bed: Vec3? = null, slop: Float = 16f): kotlinx.coroutines.Job {
         // A hover's first move, or a click with no hover before it (a pen without hover), starts fresh.
         if (phase == 0 || (phase == 4 || phase == 2) && !loupeActive) measureStick = null
         if (phase == 0 || phase == 4) loupeActive = true
         else if (phase == 2 || phase == 3) loupeActive = false
         // A picked-up point is selected again where it lands; a new point or a cancel leaves nothing selected.
-        if (phase == 0) { measureGrabbed = grab != null; measureMoved = false; measureGrabPoint = grab?.let { store.value.workspace.measure.getOrNull(it) } }
-        if (phase == 1) measureMoved = true
+        if (phase == 0) { measureGrabbed = grab != null; measureMoved = false; measureDownX = x; measureDownY = y; measureGrabPoint = grab?.let { store.value.workspace.measure.getOrNull(it) } }
+        if (phase == 1 && !measureMoved) measureMoved = pastSlop(measureDownX, measureDownY, x, y, slop)
         val reselect = phase == 2 && measureGrabbed
         // A click on a picked-up point (no drag) puts it back as it was: re-picking its spot can miss (a ring's centre lies over a hole).
         val back = grabbedBack(reselect, measureMoved, measureGrabPoint)
@@ -738,6 +739,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Measure: the loupe began on a placed point (picked up). */
     private var measureGrabbed = false
     private var measureMoved = false
+    private var measureDownX = 0f
+    private var measureDownY = 0f
     private var measureGrabPoint: MeasurePoint? = null
 
     /** Measure: selects placed point [index] (null = none; the point stays where it is). */
