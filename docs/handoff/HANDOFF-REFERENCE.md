@@ -176,3 +176,6 @@ Run `vd-health.sh` first: it force-stops both app packages, starts the WSA virtu
 - Plate activation must not move the camera when zoomed out (sometimes moving is fine).
 - Plate switcher: **keep the lab until the user says otherwise; don't ask again** (mockups: archive "Plate switcher"). Once picked: delete losers + lab.
 
+
+## Session backups
+- Phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook).

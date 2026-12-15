@@ -4693,3 +4693,123 @@ Device-checked (WSA, debug of tip 6e7c7999 with r601 native libs, so without pat
 - fixed d67e6cd3 + test 6357e5cb (copies get W_2 / PI_2 sliders) | was: (L1 2026-12-03: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident ShapeModel.kt:203 lowercases and adds _2. Decide: copies get own sliders? case rule?) Duplicate names the cop
 - blitz 5 K7 c76c4e42, device-checked D2 2026-12-14 (WSA VD) | was: Design tag: addVolume/deleteVolume don't drop it (sculpt/deform already do; blitz 5 K2). K7 running.
 - 2026-12-14 user: "do whatever you recommend" re the SHIELD TV r602 slip -> left on r602 (blitz 6 P agent installed it by mistake; SHIELD otherwise avoided).
+
+## 2026-12-14 full HANDOFF.md snapshot (before trim)
+
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-11-12)
+
+Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
+- `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
+- `HANDOFF-BACKLOG.md`: pending / untested / ideas / user decisions waiting. Grep it; don't read it up front.
+- `SIGNOFF-CHECKLIST.md`: short list of user feel checks for when user testing resumes.
+- `HANDOFF-ARCHIVE.md`: history, verified features, file maps, past causes. Don't read it or `NOTES-*.md` / `DEMO-rin.md`
+  up front; grep them when a question needs them (e.g. `grep -n "AMS mapping" HANDOFF-ARCHIVE.md`).
+
+## Rolling handoff rules (user, 2026-10-12; full text in the /next skill)
+- Under ~8 KB; verified -> archive (dated) + one line here; pending -> backlog. Log user verdicts first; ask before user-only retests.
+
+## State
+- One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
+  yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
+- Android main = eb950f6d (PR #94 = T-003 bump 2aeb1488 + #93 flush per nozzle (r598, smoke 8/8 WSA, X2D 2-filament slice OK) + f39e7825 sketch scale (source-checked only), merged 2026-12-13 on the user's /next-merge). Older merges: archive "2026-12-14 Main merge history". Nothing unmerged on the branch but handoff docs. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Signing secrets: `release` environment (main + `claude/*` only).
+- Installs: all adb devices (skip .23); **SHIELD avoided (user 2026-11-01)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
+- **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
+- **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`TARGET=wsa orca-vd.sh start`, memory devices).
+- **Test device = WSA.** Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
+- Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
+  WSA `127.0.0.1:58526`; **USB serial = the user's SHIELD TV** (rooted; installs only). No printer tests (user away).
+- **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
+- Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
+## Next task
+- **BLITZ 5 closed**: r602 (CI 49425772867) WSA smoke-rel 8/8; C1 Cancel still FAILS (stuck 'Slicing mesh 5 %' >10 min, 0007 not on the hot path). Close-out archiving still to do (PLAN-BLITZ-5 ticks -> archive).
+- Queue 2026-12-13 items 1-6 DONE (archive "2026-12-14 Queue 2026-12-13 close"). Unmerged on the branch: 7aab5162 (tower area, verified r600) + 3e6bfa80 (bed models, faint) + c95e389e (MCP slice_result text) -> main merge offered, no answer yet.
+- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: on the branch, unpushed: e708056e (Measure) 0cae652f (Settings) 951f6487 (patch 0008); compile + JVM 560/0. Running at /clear (reports arrive in the new context or check worktrees): FX in `.claude/worktrees/b6-fx` (Measure slop + tool-switch grab reset), C3 Opus in `b6-c3` (patch 0009: the unpolled 'Slicing mesh' loop), D on WSA (device checks of 951f6487). Close-out: cherry-pick FX + C3, compile + full JVM, privacy scan, push, one android-apk.yml dispatch, log D, archive, backlog 'Blitz 6' leftovers. SHIELD got r602 by mistake (P agent); user: "do whatever you recommend" -> left on r602. Phone asleep: P's checks moved to D.
+- Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
+- Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
+- Archive labels: source-checked / device-checked (build, command) / user-checked.
+- Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- Next step: blitz 6 close-out (FX + C3 cherry-pick, push, CI for 0008/0009) -> Sonnet 5.5 (medium)
+## User decisions
+- Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
+
+## Safety gotchas
+- **Any test print needs the user's OK.** User's AMS lite: A1 yellow, A2 matte black, A3 white, A4 PETG.
+- 3D Filament Profiles (3dfilamentprofiles.com) is built in (Models tab site + "Log print"): **never press Subtract** in tests.
+- **User 2026-10-15: all plates/objects on the devices are throwaway tests: move, reassign, delete freely.** Verify the selection before deleting by list position. (Prints still need the user's OK.)
+- **Never `cat missing > target`** (the redirect empties the target first).
+- **Never `adb forward tcp:X tcp:Y` on WSA** (wedges adb); use `localabstract:orcastudio_mcp` (reference "WSA").
+
+## Working rules (the user asked for these)
+1. **Verify against source before recommending any change**; cite file:line.
+2. Label anything untested as untested, inline.
+3. Before any shell command the **user** must run, print a pre-flight block: 1. BLIND SPOTS,
+   2. EXTRAPOLATED RISKS (2), 3. CAPABILITY VALIDATION (YES/NO). Direct verdicts, brief.
+4. Keep check-ins cheap: one background `gh run watch`, not polling loops.
+5. Approved: pushes and `android-apk.yml` dispatches on the work branches without asking. **Merging
+   to main or publishing releases needs the user's go-ahead.**
+6. **Never print, sign out or delete presets without asking.** Standing permission for an autonomous test-and-fix loop on
+   WSA otherwise. Don't change the user's plate (their project is on it); close the app when done.
+7. **Secrets:** the user's `slicer_cert.pem` / `slicer_key.pem` / `slicer_crl.pem` never go in a
+   repo or bundle; never explain how to obtain them. `obn.auth.json`, trace logs and session files
+   contain tokens: ask only for filtered output.
+8. **The repos are public: no identifying details** (serials, IPs, e-mail, account / display names,
+   MakerWorld handle, device models, tokens) in files, commits or PR text. Use placeholders. Run the
+   privacy scan before every push (python is `python` on this PC):
+   - Android: `python .claude/hooks/privacy_scan.py range "HEAD --not --remotes" . ':(exclude)src-orca'`
+9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
+10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
+    design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
+11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (command in the reference); batch 2-4 changes per
+    build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
+    heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
+12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+
+## 2026-12-14 Blitz 5 close-out (PLAN-BLITZ-5.md wave ticks + run log, verbatim)
+- Open after blitz 5: C1 slice Cancel on the 830k STL still fails on r602 (carried into blitz 6 C2/C3).
+
+- [ ] C1 opus/high: Cancel during "Slicing mesh" on an ~830k-triangle STL stops only after ~7 min (Cancel at 5 %). Patch
+- [ ] K1 sonnet/high: MCP `preset_select` refuses printer changes (McpTools.kt); make it switch the printer the way the
+- [x] K2 (no commit: already done 0e66ed6a/cbd77a06/b2601929: AppViewModel.dropDesignTag :307, McpTools plateEdit tagObj :880-889/:959/:975, SceneController tagged :270-293, sculpt :1156; gap addVolume/deleteVolume -> K7) sonnet/high: design tag survives MCP `object_sculpt` / `object_deform` and the UI sculpt/deform paths: a
+- [ ] K3 sonnet/high: double tap (frame) with the panel pulled up frames for the uncropped view; fit the visible plate
+- [x] K4 (no commit, static: state machine fine; likely cause = placedNear grab radius around the ring CENTRE (Viewport.kt:412, 12 dp mouse/40 dp touch) -> onMeasureGrab -> SceneController.kt:703 removes point 1 when clicking a concentric ring's rim. Forwarded to K6; D2: repro concentric rings) sonnet/high: Measure ring-to-ring: on WSA (D8, r592) the ring snap showed "Circle Ø 10.00" but the 2nd point
+- [x] K5 (no commit: selectedPrinterKeys already removed 07335195; setFeatureLevel drop branch not JVM-reachable, AppViewModel needs Robolectric; pure rule covered by FeatureLevelTest:172) haiku/low: delete `DeviceState.selectedPrinterKeys` (0 callers; check with grep first); add a JVM test for
+- [x] T1 (tools bcc0f46, untested on device: inject/OrcaInject.java via app_process+su, InputManager.injectInputEvent with setDisplayId; `TARGET=wsa sh ~/orca-android-tools/inject.sh click X Y mods=alt|shift|ctrl`, `inject.sh pinch CX CY GAP0 GAP1 MS`; refuses display 0; if nothing arrives check app_process stderr + logcat -s InputDispatcher) sonnet/high (tools repo `~/orca-android-tools`, no remote; commit there): injectors for the WSA VD: (a) mouse
+- [x] D1 (2026-12-14: 9/9 PASS on r601, report in run log) sonnet/medium (WSA VD, current release r601 or a debug build of e8fa398a): device checks never done:
+- [ ] K7 sonnet/high (launched): addVolume/deleteVolume keep the design tag (K2 gap): check Update on plate overwrite, wrap in tagged(...).
+- [ ] K6 opus/high (USER PRIORITY; launched 2026-12-14 as 9th agent, user OK): user 2026-12-14: "camera pan zoom follow when measuring points. It's just
+- [ ] L1 opus/medium (launched 2026-12-14 in K5's slot): THIRD_PARTY_NOTICES.md 59 UNCONFIRMED rows (T-010): confirm each against the dependency's licence
+- [ ] M1 coordinator [K1-K5, C1, L1]: cherry-pick, one compile + JVM run on the merged tip.
+- [x] FX1 (2026-12-14: FX1a 82e9728a compile OK; FX1b void, android-apk.yml has no pull_request trigger, -r builds always set GITHUB_SHA)
+- [x] R1 (2026-12-14: no confirmed bugs; 2 PLAUSIBLE -> FX1) sonnet/high read-only [M1]: review the blitz-5 range; fixes as FX1 (sonnet/high).
+- [ ] D2 sonnet/medium [M1/FX1, T1, WSA free]: debug of the merged tip: K1-K4 on device; Measure Alt+click and bulk
+- [ ] CI coordinator [D2]: privacy scan, push, one `android-apk.yml` dispatch, unzip-check libopenscad.so, C1 cancel
+## Run log
+- 2026-12-14 T+0: wave 1 launched (C1 K1 K2 K3 K4 K5 T1 D1), base e8fa398a. User: 7-minute unlimited-quota window for launching.
+- 2026-12-14: user asked for Measure camera follow fix -> K6 opus/high launched as a 9th agent (user: "Add 9th agent").
+- K5 DONE, nothing to change (see tick). L1 launched in its slot.
+- K2, K4 DONE without commits (see ticks). K4's grab-radius finding sent to K6. K7 launched (volume tag gap).
+- T1 DONE (tools bcc0f46, static only). Running: C1 K1 K3 D1 K6 L1 K7.
+- SPUN DOWN 2026-12-14 (user: "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper"). No new launches. In flight: C1 K1 K3 K6 K7 L1 D1. Rest finishes as normal coordinator work.
+- 2026-12-14 post-spin-down reports (commits in worktrees, not pushed, not cherry-picked):
+  K1 ec4f4a15 (preset_select type=printer via selectPrinterNow; edit guard counts all types; compile only; D2: switch + process/filaments follow + edit guard).
+  K3 e383b03e (Camera.frame grows fit by height/(height-bottomInset); CameraTest 14/14; pulled-up panel case was already ef0cdeab).
+  L1 67edeaa4 (plate decals CONFIRMED AGPL; src-orca/resources row stays UNCONFIRMED (no licence files); About source link -> BuildConfig.SOURCE_COMMIT tree; compile only).
+  C1 844458af (patch 0007-slice-mesh-cancel-polls: cancel polls in groupingVolumesForBrim/reGroupingLayerPolygons + TriangleMeshSlicer; git apply --check OK; untested until CI + WSA 830k cancel timing. Follow-up idea: bbox-filter diff_ex in reGroupingLayerPolygons for speed).
+  K7 c76c4e42 (addVolume/delete of PART/NEGATIVE wrapped in tagged(); modifiers keep tag; FocusRoomTest rule test; D2: add Part to design object -> plain mesh, undo restores).
+  K6 still running at this point. Next: M1 cherry-pick K1 K3 K7 L1 C1 (+K6) -> compile + full JVM.
+- M1 partial 2026-12-14: K1 K3 K7 L1 C1 cherry-picked onto the branch (9a1074f7..b0026cd2), compileReleaseKotlin + full JVM 552/0 fail. Waiting for K6, then R1 review of e8fa398a..HEAD.
+- M1 DONE 2026-12-14: + K6 63aab84e/f0b9a691 cherry-picked (tip 6882c4d2); compile + full JVM 556/0 fail. Next R1 review e8fa398a..HEAD (code only), then D2, CI.
+- R1 DONE 2026-12-14 (read-only, `git apply --check` 0007 OK on pinned src-orca): no confirmed bugs in K1 K3 K7 L1 C1 K6. FX1 candidates (PLAUSIBLE):
+  FX1a Camera.kt zoomAt ~128 `if (hit <= 0f) return`: MeasureSteer back-out zoom with stale `through` (loupe point behind camera plane) silently skips zoom while steer sets changed=true; fix = fall back to target plane when hit <= 0.
+  FX1b MoreScreen.kt:634 + build.gradle.kts:+53: PR builds' GITHUB_SHA = temp merge commit -> source link may 404 after PR closes; and with GITHUB_SHA unset, "-r" builds now open the bare repo instead of the android-v<ver> tag. Fix = prefer the tag for -r names / use head sha (github.event.pull_request.head.sha) on PR builds.
+  Nits: duplicate KDoc above dropDesignTag (SceneController.kt:302-305); K1 error text prefixes all edits with the current printer's name.
+- D1 DONE 2026-12-14 (device-checked, r601 release, WSA VD): A1 free spot, Duplicate, wrap mid-origin mesh, Assemble Update on plate, object.details, OpenSCAD code typing, bad-session bar, pending MCP design_to_plate no-op, smoke-rel 8/8 (3.702 g): all PASS. Note: deleting files/openscad/draft.* makes the app recreate box.scad code -> design_set refused until Make > New from template > Make (shape builder). Pre-run WSA session lost (test objects only).
+- FX1 DONE 2026-12-14: FX1a 82e9728a (zoomAt falls back to the target plane when the through point is behind the eye; compile only, D2 checks steer back-out zoom). FX1b void (no PR-triggered builds).
+- D2 K1 PASS 2026-12-14 (debug of 6e7c7999, r601 native libs, so patch 0007 not included; WSA VD): preset_select type=printer A1 -> MK4 -> A1, process and filament followed; refused with 1 unsaved process edit.
+- D2 K6 PASS 2026-12-14: steer steps 1-3 (corner held under the crosshair; back-out 115 -> 200 mm, placed point = last pick, camera restored; 830k sphere: 60 picks/s, settled at once) and step 4 (see K4). FX1a behind-eye fallback branch itself not triggered.
+- D2 K7 PASS 2026-12-14: Add part on a design object -> room opens as mesh (Push / pull), no module tag in session.3mf; two undos restore the Shapes design.
+- D2 K4 PASS 2026-12-14 (inject.sh mouse click works): counterbore outer ring D24 then inner D14 7 px from the first centre -> 2 points, line 5 mm Z; a press on a lone ring centre picks it up (but the release re-picks it as a bed point through the hole: pre-existing, SceneController.kt:716/722).
+- D2 not run: Alt / bulk-filament Shift/Ctrl clicks, pinch, smoke 8/8.
+- CI 2026-12-14: run 49425772867 (1758ebf5) success = r602; Patch OrcaSlicer step clean (0001-0007 applied under bash -e); APK has lib/arm64-v8a/libopenscad.so (12.6 MB). APK at ~/orca-android-tools/builds/. Device run (install WSA + phone, C1 830k cancel, smoke-rel) dispatched to a sonnet subagent.

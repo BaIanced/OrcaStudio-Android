@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = eb950f6d (PR #94 = T-003 bump 2aeb1488 + #93 flush per nozzle (r598, smoke 8/8 WSA, X2D 2-filament slice OK) + f39e7825 sketch scale (source-checked only), merged 2026-12-13 on the user's /next-merge). Older merges: archive "2026-12-14 Main merge history". Nothing unmerged on the branch but handoff docs. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = eb950f6d (PR #94, merged 2026-12-13; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD avoided (user 2026-11-01)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -23,11 +23,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
   WSA `127.0.0.1:58526`; **USB serial = the user's SHIELD TV** (rooted; installs only). No printer tests (user away).
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
-- Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
+- Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **BLITZ 5 closed**: r602 (CI 49425772867) WSA smoke-rel 8/8; C1 Cancel still FAILS (stuck 'Slicing mesh 5 %' >10 min, 0007 not on the hot path). Close-out archiving still to do (PLAN-BLITZ-5 ticks -> archive).
-- Queue 2026-12-13 items 1-6 DONE (archive "2026-12-14 Queue 2026-12-13 close"). Unmerged on the branch: 7aab5162 (tower area, verified r600) + 3e6bfa80 (bed models, faint) + c95e389e (MCP slice_result text) -> main merge offered, no answer yet.
-- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: on the branch, unpushed: e708056e (Measure) 0cae652f (Settings) 951f6487 (patch 0008); compile + JVM 560/0. Running at /clear (reports arrive in the new context or check worktrees): FX in `.claude/worktrees/b6-fx` (Measure slop + tool-switch grab reset), C3 Opus in `b6-c3` (patch 0009: the unpolled 'Slicing mesh' loop), D on WSA (device checks of 951f6487). Close-out: cherry-pick FX + C3, compile + full JVM, privacy scan, push, one android-apk.yml dispatch, log D, archive, backlog 'Blitz 6' leftovers. SHIELD got r602 by mistake (P agent); user: "do whatever you recommend" -> left on r602. Phone asleep: P's checks moved to D.
+- Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
+- r602: WSA smoke-rel 8/8; slice Cancel on the 830k STL still FAILS ('Slicing mesh 5 %' >10 min). Blitz 5 archived (archive "Blitz 5 close-out").
+- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: unpushed e708056e (Measure) 0cae652f (Settings) 951f6487 (patch 0008); compile + JVM 560/0. Agents running: FX `b6-fx` (Measure slop + tool-switch grab reset), C3 Opus `b6-c3` (patch 0009, unpolled 'Slicing mesh' loop), D on WSA (device checks). Close-out: cherry-pick FX + C3, compile + full JVM, privacy scan, push, one android-apk.yml dispatch, log D, archive, backlog 'Blitz 6' leftovers. SHIELD left on r602 (user: "do whatever you recommend").
 - Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
