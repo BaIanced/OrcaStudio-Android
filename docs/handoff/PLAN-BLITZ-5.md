@@ -101,3 +101,4 @@ printer items, pen items, user decisions, Muse readers.
 - D2 K7 PASS 2026-12-14: Add part on a design object -> room opens as mesh (Push / pull), no module tag in session.3mf; two undos restore the Shapes design.
 - D2 K4 PASS 2026-12-14 (inject.sh mouse click works): counterbore outer ring D24 then inner D14 7 px from the first centre -> 2 points, line 5 mm Z; a press on a lone ring centre picks it up (but the release re-picks it as a bed point through the hole: pre-existing, SceneController.kt:716/722).
 - D2 not run: Alt / bulk-filament Shift/Ctrl clicks, pinch, smoke 8/8.
+- CI 2026-12-14: run 49425772867 (1758ebf5) success = r602; Patch OrcaSlicer step clean (0001-0007 applied under bash -e); APK has lib/arm64-v8a/libopenscad.so (12.6 MB). APK at ~/orca-android-tools/builds/. Device run (install WSA + phone, C1 830k cancel, smoke-rel) dispatched to a sonnet subagent.

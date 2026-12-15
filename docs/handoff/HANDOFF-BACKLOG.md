@@ -4,7 +4,6 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
-- [Opus] (user 2026-12-14, MUST FIX) Measure: camera pan/zoom follow while measuring points is not accurate. Blitz 5 K6 running (worktree b5-k6).
 - (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
 - (user 2026-12-13) Every listed printer: correct bed size and dimensions in the app (check against each machine profile's printable_area / printable_height / bed_exclude_area). Then, low priority unless easy: scrape for reusable code/assets for "HD" plate rendering. (not now, user 2026-12-13.) FINDINGS 2026-12-13 (source-checked): sizes are right by construction: setup "bed" = resolved preset printable_area points, max_height = printable_height (OrcaEngine.cpp:265-290), drawn by PlateRenderer.setBed (:401). GAPS: (a) bed_exclude_area: 36 machine JSONs set a non-empty one (Anycubic Kobra 3 / 3 Max, BBL P1P, ...; children inheriting it not counted); nothing in android/ reads it: not drawn, not in arrange/fit (upstream: PartPlate.cpp:659 draw, :2100/:2310 per-extruder exclude regions). (b) non-rectangular beds: 43 machine JSONs (36 x 72-pt round deltas, 3 x 239-pt, Artillery M1 Pro 5/6-pt); the grid quad, plate hit tests and frame use the outline bbox (PlateRenderer.kt:447-483); bedLines() (:801) not read yet, check if it draws the polygon. NEXT: read bedLines + drawPlateSurfaces; plan = draw exclude areas (grey hatched) + feed them to arrange; clip/shape the grid for round beds; WSA VD shots DeltaMaker 2 + Kobra 3 + P1P. Sonnet subagent for the code, compileReleaseKotlin + JVM.
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
@@ -14,10 +13,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
 - [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
 - Settings: Experimental section is off-screen until "Printers & presets" is collapsed (T-055 finding 6).
-- Double tap (frame) with the panel pulled up frames for the uncropped view; make it fit the visible plate (Claude's call, after the SCALE_FLOOR fix).
 - Device run of the T-044 review fix (left over from batch 4).
 - Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
-- MCP `preset_select` refuses printer changes (UI switch needed). (slice_result item done 2026-12-13, see HANDOFF.)
 
 ## Core, waits on the UI direction
 - [Opus] Sculpt + symmetry: the gate feature (SIGNOFF S-05).
@@ -51,12 +48,10 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Move docs/handoff to a private repo before T-038 (user answer 4; push allowed before that, user 2026-11-12).
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 - smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build.
-- [Sonnet] `ScadController.editMesh` calls `open(newDesign=false)`; a stale shape draft makes `placeShapes()` drop a stray object on the plate (found T-053, 2026-11-14).
 
 ## Blitz 2026-12-03 leftovers
 - (FIXED blitz 2, source-checked) Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
 - Unchecked on a device: A1 nearest-free-spot (centre taken), on-screen Duplicate button, A4b wrap of a mid-origin raw mesh (no "below the bed"), close() flush dialog, T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
-- (L1 2026-12-03: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident ShapeModel.kt:203 lowercases and adds _2. Decide: copies get own sliders? case rule?) Duplicate names the copy's slider by case only (`W` -> `w`): pick a clearer name (e.g. `W_2`).
 - (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
 - Measure Alt+click and bulk filament Shift/Ctrl+click: adb can't inject modifiers on a mouse; needs a real keyboard (user) or a uinput device on the VD.
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
@@ -64,7 +59,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## Blitz 2 (2026-12-04) leftovers
 - Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; not JVM-reachable (AppViewModel needs Robolectric; blitz 5 K5), pure rule covered by FeatureLevelTest.
 - Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
-- Design tag: addVolume/deleteVolume don't drop it (sculpt/deform already do; blitz 5 K2). K7 running.
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers

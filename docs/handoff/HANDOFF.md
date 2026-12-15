@@ -25,14 +25,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups: phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook). Never write the LAN access code anywhere.
 ## Next task
-- **BLITZ 5 finishing (coordinator)**: code done, D1 9/9 + D2 K1/K6/K7/K4 PASS. Pushed 1758ebf5 (scan clean); CI run 49425772867 dispatched 2026-12-14, result not seen. Next: check it (patch 0007 applies, unzip-check libopenscad.so), install WSA + phone, C1 cancel timing on the 830k STL (WSA), smoke 8/8.
+- **BLITZ 5 closed**: r602 (CI 49425772867) WSA smoke-rel 8/8; C1 Cancel still FAILS (stuck 'Slicing mesh 5 %' >10 min, 0007 not on the hot path). Close-out archiving still to do (PLAN-BLITZ-5 ticks -> archive).
 - Queue 2026-12-13 items 1-6 DONE (archive "2026-12-14 Queue 2026-12-13 close"). Unmerged on the branch: 7aab5162 (tower area, verified r600) + 3e6bfa80 (bed models, faint) + c95e389e (MCP slice_result text) -> main merge offered, no answer yet.
-- Mode: COORDINATOR (user 2026-12-14): finish blitz 5 leftovers with subagents where cheaper; no new blitz; cue /clear per the hook. PC port 8765 = the user's own server (never kill it); tools use `${MCP_PORT:-8775}`.
+- **BLITZ 6 closing (`PLAN-BLITZ-6.md` run log = truth)**: on the branch, unpushed: e708056e (Measure) 0cae652f (Settings) 951f6487 (patch 0008); compile + JVM 560/0. Running at /clear (reports arrive in the new context or check worktrees): FX in `.claude/worktrees/b6-fx` (Measure slop + tool-switch grab reset), C3 Opus in `b6-c3` (patch 0009: the unpolled 'Slicing mesh' loop), D on WSA (device checks of 951f6487). Close-out: cherry-pick FX + C3, compile + full JVM, privacy scan, push, one android-apk.yml dispatch, log D, archive, backlog 'Blitz 6' leftovers. SHIELD got r602 by mistake (P agent); user: "do whatever you recommend" -> left on r602. Phone asleep: P's checks moved to D.
 - Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
 - Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
 - Archive labels: source-checked / device-checked (build, command) / user-checked.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: verify CI run 49425772867 + C1 cancel timing on the 830k STL (WSA) -> Sonnet 5.5 (medium)
+- Next step: blitz 6 close-out (FX + C3 cherry-pick, push, CI for 0008/0009) -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

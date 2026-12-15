@@ -4684,3 +4684,12 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 
 ## 2026-12-14 Blitz 5 D2
 Device-checked (WSA, debug of tip 6e7c7999 with r601 native libs, so without patch 0007): K1 printer switch, K6 steer steps 1-4 + FX1a back-out zoom (stale-point-behind-eye branch not triggered), K7 Part volume drops design tag, K4 concentric rings. Not run: Alt+click, bulk filament Shift/Ctrl+click, pinch, smoke 8/8.
+
+## 2026-12-14 Backlog prune (stale lines, done in git)
+- blitz 5 K6 63aab84e/f0b9a691 + FX1a 82e9728a, device-checked D2 2026-12-14 (WSA VD) | was: [Opus] (user 2026-12-14, MUST FIX) Measure: camera pan/zoom follow while measuring points is not accurate. Blitz 5 K6 running (worktree b5-k6).
+- blitz 5 K3 e383b03e, CameraTest 14/14 (source + JVM only) | was: Double tap (frame) with the panel pulled up frames for the uncropped view; make it fit the visible plate (Claude's call, after the SCALE_FLOOR fix).
+- blitz 5 K1 ec4f4a15, device-checked D2 2026-12-14 (WSA VD) | was: MCP `preset_select` refuses printer changes (UI switch needed). (slice_result item done 2026-12-13, see HANDOFF.)
+- fixed d40870ed + 3ec372b8 (editMesh lifts the build hold on every way out) | was: [Sonnet] `ScadController.editMesh` calls `open(newDesign=false)`; a stale shape draft makes `placeShapes()` drop a stray object on the plate (found T-053, 2026-11-14).
+- fixed d67e6cd3 + test 6357e5cb (copies get W_2 / PI_2 sliders) | was: (L1 2026-12-03: duplicate() makes no sliders, copies keep the original's `bind`; Dim.ident ShapeModel.kt:203 lowercases and adds _2. Decide: copies get own sliders? case rule?) Duplicate names the cop
+- blitz 5 K7 c76c4e42, device-checked D2 2026-12-14 (WSA VD) | was: Design tag: addVolume/deleteVolume don't drop it (sculpt/deform already do; blitz 5 K2). K7 running.
+- 2026-12-14 user: "do whatever you recommend" re the SHIELD TV r602 slip -> left on r602 (blitz 6 P agent installed it by mistake; SHIELD otherwise avoided).
