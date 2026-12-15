@@ -32,6 +32,9 @@ else
     mkdir -p "$root/jniLibs/arm64-v8a"
     "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
         -o "$root/jniLibs/arm64-v8a/liborca_jni.so" "$root/core/liborca_jni.so"
+    # Unstripped copy (same build id, keeps .symtab) to symbolize device stacks: CI caches + uploads it.
+    mkdir -p "$root/core-sym"
+    cp "$root/core/liborca_jni.so" "$root/core-sym/liborca_jni.so"
 fi
 
 task=assemble${variant^}

@@ -4831,3 +4831,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - smoke-rel r603 WSA 8/8 PASS (101 s, 3.702 g).
 - Slip: c1-cancel.sh first dry run (r602) sent the import intent to WSA display 0 for ~10 min; force-stopped; script fixed (uses .vd-wsa.state LOGICAL, wall-clock waitfor, Cancel xy from the 'Slicing mesh' dump because later uiautomator dumps time out under full CPU).
 - Full run log: PLAN-BLITZ-6.md.
+
+## 2026-12-15 User OK: wake the phone for C1
+- User (/next args): "yes to phone" = OK to wake the phone for C1 slice Cancel arm64 stacks (asked 2026-12-15).

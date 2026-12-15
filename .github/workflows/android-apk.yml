@@ -213,7 +213,9 @@ jobs:
         id: core
         uses: actions/cache/restore@v6
         with:
-          path: ${{ env.BUILD_ROOT }}/jniLibs
+          path: |
+            ${{ env.BUILD_ROOT }}/jniLibs
+            ${{ env.BUILD_ROOT }}/core-sym
           key: ${{ steps.corekey.outputs.key }}
 
       # libopenscad.so and its resources come from android-openscad.yml (same key, the
@@ -289,7 +291,9 @@ jobs:
         if: steps.core.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: ${{ env.BUILD_ROOT }}/jniLibs
+          path: |
+            ${{ env.BUILD_ROOT }}/jniLibs
+            ${{ env.BUILD_ROOT }}/core-sym
           key: ${{ steps.corekey.outputs.key }}
 
       - name: Save ccache
@@ -361,6 +365,15 @@ jobs:
           path: dist/*
           retention-days: 7
           compression-level: 0
+
+      # Unstripped liborca_jni.so (same build id as the APK's): symbolizes native stacks from devices
+      # (debuggerd / simpleperf). Missing on a cache hit made before core-sym was cached.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OrcaStudio-Android-symbols-r${{ github.run_number }}
+          path: ${{ env.BUILD_ROOT }}/core-sym/liborca_jni.so
+          retention-days: 30
+          if-no-files-found: warn
 
       # R8's map turns obfuscated crash traces back into names (retrace).
       - uses: actions/upload-artifact@v7
