@@ -12,6 +12,13 @@ class MeasureClickTest {
     @Test fun dragRepicks() = assertNull(grabbedBack(true, true, ring))
     @Test fun noGrabRepicks() = assertNull(grabbedBack(false, false, ring))
 
+    @Test fun fingerLeavesUnselectedRingForTheSecondRing() {
+        assertEquals(false, MeasurePoint.fingerGrabs(ring, 0, null))
+        assertEquals(false, MeasurePoint.fingerGrabs(ring, 0, 1))
+        assertEquals(true, MeasurePoint.fingerGrabs(ring, 0, 0))
+        assertEquals(true, MeasurePoint.fingerGrabs(MeasurePoint(Vec3(0f, 0f, 0f), "edge"), 0, null))
+    }
+
     @Test fun jitterIsNoDrag() = assertEquals(false, pastSlop(100f, 100f, 101f, 100f, 16f))
     @Test fun farMoveIsDrag() = assertEquals(true, pastSlop(100f, 100f, 100f, 130f, 16f))
 

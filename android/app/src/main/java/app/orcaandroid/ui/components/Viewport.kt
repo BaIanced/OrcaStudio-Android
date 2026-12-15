@@ -412,8 +412,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                      * The placed point within [radius] px of (x, y), or of the aim [lift] px above it: its index and screen spot.
                      * [aimed]: skip points the hover's snap says the press is not after (MeasurePoint.grabs).
                      */
-                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float, aimed: Boolean = false) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
+                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float, aimed: Boolean = false, fingerPress: Boolean = false) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
                         if (aimed && !app.orcaandroid.ui.MeasurePoint.grabs(m, vm.state.value.workspace.loupe?.preview)) return@mapNotNull null
+                        if (fingerPress && !app.orcaandroid.ui.MeasurePoint.fingerGrabs(m, i, vm.state.value.workspace.measureActive)) return@mapNotNull null
                         v.camera.project(m.point)?.let { s -> Triple(i, s, minOf(kotlin.math.hypot(s.first - x, s.second - y), kotlin.math.hypot(s.first - x, s.second - y + lift))) }
                     }.filter { it.third <= radius }.minByOrNull { it.third }
 
@@ -458,7 +459,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     override fun onMeasureLoupe(x: Float, y: Float, phase: Int, exact: Boolean) {
                         val density = v.resources.displayMetrics.density
                         val lift = if (exact) 0f else LOUPE_LIFT_DP * density
-                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift, aimed = exact)
+                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift, aimed = exact, fingerPress = !exact)
                         // A mouse or pen aims right under itself; a finger's dot sits above it so the finger doesn't hide it.
                         // A picked-up point keeps its spot and follows the pointer 1:1 (it used to jump to the aim).
                         if (phase == 0 || phase == 4)
