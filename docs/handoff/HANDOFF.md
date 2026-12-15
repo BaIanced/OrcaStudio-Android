@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 + blitz 7 (T B2 B1 K) -> main merge offered, no answer yet.
-- Blitz 7 wound down 2026-12-15 (user): T B2 B1 K landed (archive "blitz 7 close-out"); C1 + W stopped early, open in backlog. `PLAN-BLITZ-7.md` = history only.
+- Blitz 7 wound down 2026-12-15 (user): T B2 B1 K landed (archive "blitz 7 close-out"); C1 + W stopped early, open in backlog. `PLAN-BLITZ-7.md` = history only. r605 = CI run 49501892606 (first native compile of B1/B2): check it first; if red, fix before C1.
 - C1 (slice Cancel on the 830k STL) is track C1 there; history: archive "C1". r604 = run 49498043315 (symbols artifact `OrcaStudio-Android-symbols-rN`).
 - WSA start fix (WsaService stopped): reference device section. Phone + SHIELD on r602, WSA r603 (debug app old 0.1.2).
 - Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
