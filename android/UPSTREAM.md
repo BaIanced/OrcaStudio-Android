@@ -8,8 +8,8 @@ This Android port builds the OrcaSlicer sources in `../src-orca` (the submodule 
 | | |
 |---|---|
 | Repository | https://github.com/SoftFever/OrcaSlicer |
-| Commit | `2aeb1488bdeb945a970c207009a85175e2d02718` |
-| Commit date | 2026-11-30 |
+| Commit | `c19adff1b0b246a867a26e8d95e5d6e55492fdb1` |
+| Commit date | 2026-12-15 |
 | Version | OrcaSlicer 2.6.0-dev (`SLIC3R_VERSION` 02.08.01.55) |
 
 ## Updating to a newer upstream
