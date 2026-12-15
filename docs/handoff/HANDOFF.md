@@ -26,14 +26,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
-- **BLITZ MODE (user 2026-12-15: "blitz mode").** Next session = blitz 7 coordinator (Opus): draft `PLAN-BLITZ-7.md` in the `PLAN-BLITZ-6.md` format (rules: copy b6's; defaults up to 6 agents, ~15-20 min runtime, no budget given) from `HANDOFF-BACKLOG.md` open items, then launch wave 1. One track = C1 below.
-- **C1 slice Cancel (830k STL) FAILS on r603** (>300 s after Cancel; patches 0007-0009 miss the hot path; archive "C1"). User OKed waking the phone 2026-12-15. 18eeea2e adds CI artifact `OrcaStudio-Android-symbols-rN` (unstripped liborca_jni.so, same build id). r604 = run 49498043315: attempts 1-2 FAILED at the Kotlin compile check (compose plugin 2.4.20 unresolved on the runner), attempt 3 running. Then: r604 on the phone; STL `weirdThingImadeSculpting.stl` is NOT on the phone (WSA has it; WSA would not start 2026-12-15); `c1-cancel.sh` is WSA-only (phone: WAKEUP first, SLEEP after); `debuggerd -b <pid>` 2-3x in the hang; NDK `llvm-symbolizer --obj=<symbols lib>`; poll patch `0010-*.patch` at the hot frame.
-- Phone + SHIELD still on r602; WSA on r603 (WSA would not start 2026-12-15: wsa-start.ps1 NullReference; try `Start-Service WsaService` + `Start-Process wsa://<package>`).
-- Gotchas: never `git commit -a` while src-orca shows M (reverted the pin once); stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`); MCP preset_select type=printer works on the branch (K1, device-checked).
-- Pointers: Muse `NOTES-muse.md`; local tests `wsa-debug-rebuild.sh` / `wsa-debug-setup.sh` (reference "WSA debug loop"); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (local-only; read before asking); design deviations pre-approved (user 2026-10-21; say what changed).
-- Archive labels: source-checked / device-checked (build, command) / user-checked.
+- **BLITZ 7 RUNNING (user 2026-12-15: "blitz as hard as you can")**: `PLAN-BLITZ-7.md` is the live plan + run log; coordinator = Opus /next session (dispatch, cherry-pick, verify, tick). Resume from its run log.
+- C1 (slice Cancel on the 830k STL) is track C1 there; history: archive "C1". r604 = run 49498043315 (symbols artifact `OrcaStudio-Android-symbols-rN`).
+- WSA would not start 2026-12-15 (wsa-start.ps1 NullReference); try `Start-Service WsaService` + `Start-Process wsa://<package>`. Phone + SHIELD on r602, WSA r603.
+- Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
+- Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: Blitz 7: draft PLAN-BLITZ-7.md from the backlog + launch wave 1 (C1 symbols track included) -> Opus 5.5 (high)
+- Next step: Blitz 7 coordinator: resume PLAN-BLITZ-7.md run log -> Opus 5.5 (high)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

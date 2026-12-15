@@ -1,0 +1,59 @@
+# Blitz 7 (drafted 2026-12-15; user: "blitz as hard as you can")
+
+Coordinator = the /next session (Opus). It never implements: dispatch, cherry-pick, check each `done when`, commit,
+tick this file. Base = e945327a (branch `claude/handoff-continuation-rseql3`; code tip = 18eeea2e). Defaults: up to 6
+agents, ~15-20 min runtime per wave, no budget given. No main merge, no prints, no pushes by agents, no Fable, English only.
+
+## Rules for every agent
+- Same as `PLAN-BLITZ-5.md` "Rules for every agent", with `b7-<id>` in place of `b5-<id>` (worktree, branch, build dir),
+  base e945327a, and native patches checked in order after 0001-0009 (CRLF ones: `git apply --check --ignore-space-change`).
+- Time box: report by T+15 min even if unfinished (say what is left). Report under 20 lines: commit, cause (file:line),
+  fix, compile/test result, what is untested.
+- Device agents: `HANDOFF-REFERENCE.md` device + WSA sections first; hidden VD only; never `adb forward` on WSA; MCP port
+  `${MCP_PORT}` as given in your item (8765 is the user's server); never print, sign out, delete presets, press Subtract;
+  no access code anywhere; never install on the SHIELD (USB serial).
+
+## Wave 1 (T+0)
+- [ ] C1 opus/high (phone, user OKed waking it 2026-12-15; MCP_PORT=8776): Cancel during "Slicing mesh" on the 830k STL
+      still hangs on r603 (archive "C1"; PLAN-BLITZ-6 run log). r604 = CI run 49498043315 (attempt 3 running; coordinator
+      re-dispatches if it fails) carries artifact `OrcaStudio-Android-symbols-rN` (unstripped liborca_jni.so). Steps: wake
+      the phone (target.sh phone), push `weirdThingImadeSculpting.stl` from WSA/local copy, adapt c1-cancel.sh for the phone
+      (copy, don't break the WSA path), install r604 release, run it, `debuggerd -b <pid>` 2-3x in the hang, symbolize with
+      the NDK `llvm-symbolizer --obj=<symbols lib>`, find the hot frame in src-orca, write patch `0010-*.patch` polling
+      there. Sleep the phone after. Done when: symbolized hot frame file:line + patch apply-check after 0001-0009.
+- [ ] B1 sonnet/high: draw `bed_exclude_area` (grey hatched) and shape the grid/frame for non-rectangular beds (round
+      deltas) in render/PlateRenderer.kt (setBed :401, bedLines :933, grid quad ~:447-483). Source: archive / backlog line
+      "Every listed printer"; upstream PartPlate.cpp:659. Read how the exclude area reaches the app (preset value ->
+      OrcaEngine setup or Kotlin preset read). Done when: compile OK + JVM test for any pure geometry helper.
+- [ ] B2 sonnet/high: feed `bed_exclude_area` into arrange / fit-on-bed / nearest-free-spot so objects never land in an
+      exclude area (upstream PartPlate.cpp:2100/:2310). Find our arrange path first (Kotlin or JNI). Coordinate by file:
+      do NOT edit PlateRenderer.kt (B1 owns it). Done when: compile OK + JVM test (P1P / Kobra 3 exclude rectangle).
+- [ ] K sonnet/high: Measure ring-to-ring: the 2nd point never registers (blitz 5 K4 theory: grab radius around the 1st
+      ring centre, ui/components/Viewport.kt ~:412; repro idea: concentric rings). Base includes blitz 6 M + FX (Measure
+      slop, grabbedBack). Done when: cause file:line, fix, JVM test in MeasureClickTest (or "not a bug" with file:line).
+- [ ] T sonnet/medium: CI: (a) run `android/core/tests/*.cpp` (flush_volumes_test, mesh_edit_test, room_undo_test) as a
+      cheap g++ step in `.github/workflows/android-apk.yml` before the Gradle build (check each compiles standalone
+      locally first if a g++/clang is on PATH; skip any that need libslic3r and say so). (b) r604 attempts 1-2 failed at
+      the Kotlin compile check: compose plugin 2.4.20 unresolved on the runner (`gh run view 49498043315 --attempt 1
+      --log-failed`); harden (retry loop on that step, or plugin repo order) without slowing green runs. Done when:
+      workflow diff + local standalone test results; YAML validated (python yaml load).
+- [ ] W sonnet/medium (WSA VD; MCP_PORT=8775): WSA would not start 2026-12-15 (wsa-start.ps1 NullReference): try
+      `Start-Service WsaService` then wsa-start.ps1 / `adb connect 127.0.0.1:58526`. If up: debug build of e945327a via the
+      WSA debug loop (reference), then device checks with inject.sh: FX Measure 1 px jitter = no drag + tool switch mid-
+      grab; Push/pull label back to 0.0 after an arrow drag (focus room, PUSH_PULL tool); Group Scale % field; A1
+      nearest-free-spot (centre taken); on-screen Duplicate button; smoke 8/8. Report PASS / FAIL / NOT CHECKED with why.
+      If WSA stays down after 5 min: report the error and stop.
+
+## Wave 2 (after merge)
+- [ ] R sonnet/high read-only: review e945327a..merged tip. Confirmed bugs only; nits one line.
+- [ ] W2 (WSA, if up): rebuild debug once with the merged tip; rerun K's case + B1 shots (DeltaMaker 2, Kobra 3, P1P).
+
+## Close-out (coordinator)
+Cherry-pick, one compile + full JVM; tick; archive; backlog (stale: T-010 line done by 4ad1c357/2820738d; Measure
+off/on line fixed by blitz 6 M(b)); privacy scan; push + one `android-apk.yml` dispatch; HANDOFF Next.
+
+## Not in this run
+Bed look round 2 (not urgent), Opus core items (sculpt symmetry, build workspace, Snapseed, OrcaMesh, Assemble A3/A4),
+printer, pen, user decisions, Muse, SHIELD.
+
+## Run log
