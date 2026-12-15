@@ -4834,3 +4834,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 ## 2026-12-15 User OK: wake the phone for C1
 - User (/next args): "yes to phone" = OK to wake the phone for C1 slice Cancel arm64 stacks (asked 2026-12-15).
+- 2026-12-15: 18eeea2e CI caches + uploads the unstripped liborca_jni.so (artifact OrcaStudio-Android-symbols-rN) for symbolizing device stacks. r604 run 49498043315: first attempt failed in Kotlin compile check (Gradle could not resolve org.jetbrains.kotlin.plugin.compose 2.4.20; portal returned 200 afterwards, no gradle file changed) -> rerun.

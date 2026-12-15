@@ -58,7 +58,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- [Opus] Cancel during "Slicing mesh" on the 830k file: r603 (patches 0007-0009) still FAILS 2026-12-15 (WSA, c1-cancel.sh: >300 s after Cancel at 5 %, ~1400 % CPU). Next: arm64 native stacks on the phone (simpleperf/debuggerd; WSA stacks are Houdini-translated, useless); suspect 2 = make_expolygons Clipper union. History: archive "C1".
+- [Opus] Cancel during "Slicing mesh" on the 830k file: r603 still FAILS 2026-12-15 (WSA c1-cancel.sh). Next: r604 (run 49498043315, symbols artifact) on the phone, debuggerd stacks symbolized, poll patch 0010. History: archive "C1".
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
