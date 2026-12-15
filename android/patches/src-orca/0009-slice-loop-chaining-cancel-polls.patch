@@ -1,0 +1,138 @@
+diff --git a/src/libslic3r/TriangleMeshSlicer.cpp b/src/libslic3r/TriangleMeshSlicer.cpp
+index 65c0989..d1520fb 100644
+--- a/src/libslic3r/TriangleMeshSlicer.cpp
++++ b/src/libslic3r/TriangleMeshSlicer.cpp
+@@ -1183,10 +1183,21 @@ struct OpenPolyline {
+     bool                    consumed;
+ };
+ 
++// Android: the chaining passes below run once per layer inside make_loops()' parallel_for, which polls only between
++// layers. On a dense mesh with many open polylines (non-manifold or holey sculpt) one layer's chaining is quadratic
++// (equal-id range scans, the 2 mm closest-end grid, length() of a growing loop), so every worker sat in its own layer
++// for minutes after a Cancel. Poll every 4096 steps; a null callback (the non-slicing callers) never polls.
++struct LoopCancelPoll {
++    const std::function<void()> *fn = nullptr;
++    size_t                       n  = 0;
++    void operator()() { if (fn != nullptr && *fn && (++ n & 0x0fff) == 0) (*fn)(); }
++};
++
+ // called by make_loops() to connect sliced triangles into closed loops and open polylines by the triangle connectivity.
+ // Only connects segments crossing triangles of the same orientation.
+ static void chain_lines_by_triangle_connectivity(IntersectionLines &lines, const CoplanarEdges &coplanar_edges,
+-                                                 Polygons &loops, std::vector<OpenPolyline> &open_polylines)
++                                                 Polygons &loops, std::vector<OpenPolyline> &open_polylines,
++                                                 LoopCancelPoll poll = {})
+ {
+     // Build a map of lines by edge_a_id and a_id.
+     std::vector<IntersectionLine*> by_edge_a_id;
+@@ -1218,6 +1229,7 @@ static void chain_lines_by_triangle_connectivity(IntersectionLines &lines, const
+             }
+         if (first_line == nullptr)
+             break;
++        poll();
+         first_line->set_skip();
+         Points loop_pts;
+         loop_pts.emplace_back(first_line->a);
+@@ -1231,6 +1243,7 @@ static void chain_lines_by_triangle_connectivity(IntersectionLines &lines, const
+         
+         IntersectionLine key;
+         for (;;) {
++            poll();
+             // find a line starting where last one finishes
+             IntersectionLine* next_line = nullptr;
+             if (last_line->edge_b_id != -1) {
+@@ -1315,7 +1328,8 @@ std::vector<OpenPolyline*> open_polylines_sorted(std::vector<OpenPolyline> &open
+ 
+ // called by make_loops() to connect remaining open polylines across shared triangle edges and vertices.
+ // Depending on "try_connect_reversed", it may or may not connect segments crossing triangles of opposite orientation.
+-static void chain_open_polylines_exact(std::vector<OpenPolyline> &open_polylines, Polygons &loops, bool try_connect_reversed)
++static void chain_open_polylines_exact(std::vector<OpenPolyline> &open_polylines, Polygons &loops, bool try_connect_reversed,
++                                       LoopCancelPoll poll = {})
+ {
+     // Store the end points of open_polylines into vectors sorted
+     struct OpenPolylineEnd {
+@@ -1355,6 +1369,7 @@ static void chain_open_polylines_exact(std::vector<OpenPolyline> &open_polylines
+         opl->consumed = true;
+         OpenPolylineEnd end(opl, false);
+         for (;;) {
++            poll();
+             // find a line starting where last one finishes
+             auto it_next_start = std::lower_bound(by_id.begin(), by_id.end(), end, by_id_lower);
+             for (; it_next_start != by_id.end() && it_next_start->id() == end.id(); ++ it_next_start)
+@@ -1414,7 +1429,8 @@ static void chain_open_polylines_exact(std::vector<OpenPolyline> &open_polylines
+ // called by make_loops() to connect remaining open polylines across shared triangle edges and vertices, 
+ // possibly closing small gaps.
+ // Depending on "try_connect_reversed", it may or may not connect segments crossing triangles of opposite orientation.
+-static void chain_open_polylines_close_gaps(std::vector<OpenPolyline> &open_polylines, Polygons &loops, double max_gap, bool try_connect_reversed)
++static void chain_open_polylines_close_gaps(std::vector<OpenPolyline> &open_polylines, Polygons &loops, double max_gap, bool try_connect_reversed,
++                                            LoopCancelPoll poll = {})
+ {
+     const coord_t max_gap_scaled = (coord_t)scale_(max_gap);
+ 
+@@ -1452,6 +1468,7 @@ static void chain_open_polylines_close_gaps(std::vector<OpenPolyline> &open_poly
+         opl->consumed = true;
+         size_t n_segments_joined = 1;
+         for (;;) {
++            poll();
+             // Find a line starting where last one finishes, only return non-consumed open polylines (OpenPolylineEndAccessor returns null for consumed).
+             std::pair<const OpenPolylineEnd*, double> next_start_and_dist = closest_end_point_lookup.find(end.point());
+             const OpenPolylineEnd *next_start = next_start_and_dist.first;
+@@ -1522,7 +1539,8 @@ static void chain_open_polylines_close_gaps(std::vector<OpenPolyline> &open_poly
+ static Polygons make_loops(
+     // Lines will have their flags modified.
+     IntersectionLines   &lines,
+-    const CoplanarEdges &coplanar_edges)
++    const CoplanarEdges &coplanar_edges,
++    const std::function<void()> *throw_on_cancel = nullptr)
+ {
+     Polygons loops;
+ #if 0
+@@ -1552,7 +1570,8 @@ static Polygons make_loops(
+ #endif /* SLIC3R_DEBUG_SLICE_PROCESSING */
+ 
+     std::vector<OpenPolyline> open_polylines;
+-    chain_lines_by_triangle_connectivity(lines, coplanar_edges, loops, open_polylines);
++    LoopCancelPoll poll { throw_on_cancel };
++    chain_lines_by_triangle_connectivity(lines, coplanar_edges, loops, open_polylines, poll);
+ 
+ #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
+         {
+@@ -1568,8 +1587,8 @@ static Polygons make_loops(
+     // Now process the open polylines.
+     // Do it in two rounds, first try to connect in the same direction only,
+     // then try to connect the open polylines in reversed order as well.
+-    chain_open_polylines_exact(open_polylines, loops, false);
+-    chain_open_polylines_exact(open_polylines, loops, true);
++    chain_open_polylines_exact(open_polylines, loops, false, poll);
++    chain_open_polylines_exact(open_polylines, loops, true, poll);
+ 
+ #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
+     {
+@@ -1597,8 +1616,8 @@ static Polygons make_loops(
+     }
+ #else
+     const double max_gap = 2.; //mm
+-    chain_open_polylines_close_gaps(open_polylines, loops, max_gap, false);
+-    chain_open_polylines_close_gaps(open_polylines, loops, max_gap, true);
++    chain_open_polylines_close_gaps(open_polylines, loops, max_gap, false, poll);
++    chain_open_polylines_close_gaps(open_polylines, loops, max_gap, true, poll);
+ #endif
+ 
+ #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
+@@ -1633,13 +1652,15 @@ static std::vector<Polygons> make_loops(
+     tbb::parallel_for(
+         tbb::blocked_range<size_t>(0, lines.size()),
+         [&lines, &layers, &coplanar_edges, &params, throw_on_cancel](const tbb::blocked_range<size_t> &range) {
++            // Android: also polled inside each layer's chaining, see LoopCancelPoll.
++            const std::function<void()> cancel_fn(throw_on_cancel);
+             for (size_t line_idx = range.begin(); line_idx < range.end(); ++ line_idx) {
+                 // Android: line_idx is a layer index, so the face-loop test (idx & 0xffff) == 0 only ever checked layer 0;
+                 // a Cancel waited for every layer's loops (minutes on a dense sculpted mesh).
+                 throw_on_cancel();
+ 
+                 Polygons &polygons = layers[line_idx];
+-                polygons = make_loops(lines[line_idx], coplanar_edges);
++                polygons = make_loops(lines[line_idx], coplanar_edges, &cancel_fn);
+ 
+                 auto this_mode = line_idx < params.slicing_mode_normal_below_layer ? params.mode_below : params.mode;
+                 if (! polygons.empty()) {
