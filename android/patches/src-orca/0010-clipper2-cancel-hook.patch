@@ -1,0 +1,136 @@
+diff --git a/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h b/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h
+new file mode 100644
+index 0000000000..7e46eaad2d
+--- /dev/null
++++ b/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h
+@@ -0,0 +1,31 @@
++// Android (OrcaStudio patch 0010): cooperative cancel for long Clipper2 operations.
++// One union of a dense sculpted layer can run for minutes inside a single Execute(), so a caller's per-layer
++// cancel poll never runs again. A caller installs its throw_on_cancel for the current thread with a Scope; the
++// sweep and tree-building loops call Poll() every few hundred iterations. Poll() may throw: Clipper64/ClipperD
++// release everything in ~ClipperBase, so the exception unwinds cleanly. Null (the default) = no-op, so other
++// threads and callers are unaffected. Namespace-independent: shared by the plain and the USINGZ builds.
++
++#ifndef CLIPPER_CANCEL_H
++#define CLIPPER_CANCEL_H
++
++#include <functional>
++
++namespace Clipper2Cancel {
++
++  extern thread_local const std::function<void()>* poll;
++
++  inline void Poll() { if (poll) (*poll)(); }
++
++  class Scope {
++  public:
++    explicit Scope(const std::function<void()>* fn) : prev_(poll) { poll = (fn && *fn) ? fn : nullptr; }
++    ~Scope() { poll = prev_; }
++    Scope(const Scope&) = delete;
++    Scope& operator=(const Scope&) = delete;
++  private:
++    const std::function<void()>* prev_;
++  };
++
++} // namespace Clipper2Cancel
++
++#endif // CLIPPER_CANCEL_H
+diff --git a/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp b/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
+index 0666b23fb4..fa3c0f874c 100644
+--- a/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
++++ b/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include "clipper2/clipper.engine.h"
+ #include "clipper2/clipper.h"
++#include "clipper2/clipper.cancel.h"
+ #include <limits>
+ #include <stdexcept>
+ #include <new>
+@@ -24,6 +25,11 @@
+ #define nearbyint(a) _mm_cvtsd_si64(_mm_set_sd(a)) /* Note: expression type is (int64_t) */
+ #endif
+ 
++#ifndef USINGZ
++// Android: defined once, in the plain build (clipper2_z.cpp includes this file again with USINGZ).
++thread_local const std::function<void()>* Clipper2Cancel::poll = nullptr;
++#endif
++
+ #ifdef USINGZ
+ namespace Clipper2Lib_Z {
+ #else
+@@ -2178,8 +2184,10 @@ namespace Clipper2Lib {
+     int64_t y;
+     if (ct == ClipType::NoClip || !PopScanline(y)) return true;
+ 
++    unsigned beams = 0;
+     while (succeeded_)
+     {
++      if ((++beams & 255) == 0) Clipper2Cancel::Poll();  // Android: patch 0010
+       InsertLocalMinimaIntoAEL(y);
+       Active* e;
+       while (PopHorz(e)) DoHorizontal(*e);
+@@ -2464,6 +2472,8 @@ namespace Clipper2Lib {
+             for (; ; )
+             {
+               AddNewIntersectNode(*tmp, *right, top_y);
++              // Android: patch 0010. One scanbeam of a dense layer can hold millions of crossings.
++              if ((intersect_nodes_.size() & 4095) == 0) Clipper2Cancel::Poll();
+               if (tmp == left) break;
+               tmp = tmp->prev_in_sel;
+             }
+@@ -2506,6 +2516,8 @@ namespace Clipper2Lib {
+     for (node_iter = intersect_nodes_.begin();
+       node_iter != intersect_nodes_.end();  ++node_iter)
+     {
++      // Android: patch 0010. The AEL is consistent between nodes, so ~ClipperBase can free it.
++      if (((node_iter - intersect_nodes_.begin()) & 4095) == 4095) Clipper2Cancel::Poll();
+       if (!EdgesAdjacentInAEL(*node_iter))
+       {
+         node_iter2 = node_iter + 1;
+@@ -3057,6 +3069,7 @@ namespace Clipper2Lib {
+     // calls to CleanCollinear which calls FixSelfIntersects
+     for (size_t i = 0; i < outrec_list_.size(); ++i)
+     {
++      if ((i & 255) == 255) Clipper2Cancel::Poll();  // Android: patch 0010 (owner checks are O(n) each)
+       OutRec* outrec = outrec_list_[i];
+       if (outrec->pts == nullptr) continue;
+ 
+@@ -3089,6 +3102,7 @@ namespace Clipper2Lib {
+     // OutRec (via FixOutRecPts & CleanCollinear)
+     for (size_t i = 0; i < outrec_list_.size(); ++i)
+     {
++      if ((i & 255) == 255) Clipper2Cancel::Poll();  // Android: patch 0010 (owner checks are O(n) each)
+       OutRec* outrec = outrec_list_[i];
+       if (!outrec || !outrec->pts) continue;
+ 
+@@ -3196,6 +3210,7 @@ namespace Clipper2Lib {
+     // BuildPathD below can indirectly add additional OutRec //#607
+     for (size_t i = 0; i < outrec_list_.size(); ++i)
+     {
++      if ((i & 255) == 255) Clipper2Cancel::Poll();  // Android: patch 0010 (owner checks are O(n) each)
+       OutRec* outrec = outrec_list_[i];
+       if (!outrec || !outrec->pts) continue;
+       if (outrec->is_open)
+diff --git a/src/libslic3r/TriangleMeshSlicer.cpp b/src/libslic3r/TriangleMeshSlicer.cpp
+index d1520fb008..44c943e998 100644
+--- a/src/libslic3r/TriangleMeshSlicer.cpp
++++ b/src/libslic3r/TriangleMeshSlicer.cpp
+@@ -27,6 +27,7 @@
+ #include <utility>
+ 
+ #include <boost/log/trivial.hpp>
++#include <clipper2/clipper.cancel.h>
+ 
+ #include <tbb/parallel_for.h>
+ #include <vector>
+@@ -2193,6 +2194,9 @@ std::vector<ExPolygons> slice_mesh_ex(
+         [&layers_p, &params, &layers, throw_on_cancel]
+         (const tbb::blocked_range<size_t>& range) {
+             auto resolution = scaled<float>(params.resolution);
++            // Android: patch 0010. One layer's union can take minutes on a dense sculpted mesh, so Clipper2
++            // polls throw_on_cancel inside its sweep on this worker thread too.
++            Clipper2Cancel::Scope clipper_cancel(&throw_on_cancel);
+             for (size_t layer_id = range.begin(); layer_id < range.end(); ++ layer_id) {
+                 throw_on_cancel();
+                 ExPolygons &expolygons = layers[layer_id];

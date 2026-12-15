@@ -25,15 +25,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Merge offer cleared (PR #95 merged 2026-12-15).
 - Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
-- r605 (run 49501892606) installed on WSA + phone 2026-12-15 (Chromebook offline, SHIELD skipped); APK + symbols in ~/orca-android-tools/builds/run-49501892606/. Phone now has weirdThingImadeSculpting.stl in /sdcard/Download.
-- **C1 hot path FOUND 2026-12-15 (phone, r605, c1-cancel-phone.sh: HANG >120 s after Cancel, ~650 % CPU; stacks shots/c1-phone-stacks-20261215-0258-*.txt):** every slicer thread is inside ONE Clipper2 call per layer: slice_mesh_ex parallel_for (TriangleMeshSlicer.cpp ~2193 patched) -> make_expolygons :1983 `offset2_ex(union_ex(loops))` -> ClipperUtils.cpp:656/530 and :827/402 -> Clipper2 clipper.engine.cpp ExecuteInternal/DoIntersections (:2392/:2459, scanbeam merge sort) and BuildTree/RecursiveCheckOwners (:3104/:3031, Path2ContainsPath1 :537). The existing per-layer throw_on_cancel never runs again because one layer's union takes minutes. Caller chain: Print.cpp:3710 -> PrintObjectSlice.cpp:944 -> :253 -> :123. Symbolize: NDK 28.2 `llvm-symbolizer --obj=<symbols lib>` with `0x`-prefixed pcs (build id e145f6f7 matched).
+- r605 (run 49501892606) on WSA + phone 2026-12-15; APK + symbols in ~/orca-android-tools/builds/run-49501892606/. Phone has weirdThingImadeSculpting.stl in /sdcard/Download (C1 repro).
+- **C1 hot path FOUND 2026-12-15** (phone r605, c1-cancel-phone.sh: hang >120 s after Cancel; full stack: archive "C1 hot path"): every slicer thread sits in ONE Clipper2 call per layer: slice_mesh_ex -> make_expolygons (TriangleMeshSlicer.cpp:1983 `offset2_ex(union_ex(loops))`) -> Clipper2 ExecuteInternal/DoIntersections and BuildTree/RecursiveCheckOwners. The per-layer throw_on_cancel never runs again.
 - Patch 0010 plan (Claude's call): thread_local cancel hook in Clipper2 (e.g. `Clipper2Lib::poll_cancel` fn pointer, null = no-op), polled every ~1k iterations in ExecuteInternal's scanbeam loop and the BuildTree outrec loop; an RAII scope sets it to throw_on_cancel inside slice_mesh_ex's lambda around make_expolygons (tbb workers each set their own; thread_local keeps arrange/GUI unions unaffected). Throwing out of Clipper2 unwinds via ~ClipperBase -> Clear (check no raw leak). Verify: CI build, c1-cancel-phone.sh (expect slice returns < 10 s after Cancel), smoke-rel 8/8.
-- WSA start fix (WsaService stopped): reference device section. SHIELD on r602 (debug app on WSA old 0.1.2).
 - Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
 - Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- Open for the user: close outside PR #93 (its fix is in main); `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - Research leads: `NOTES-next-level-research.md` (first pass; next pass list at its end).
 - Next step: C1 patch 0010 (Clipper2 cancel hook, plan above), CI, phone re-run -> Opus 5.5 (high)
 ## User decisions
@@ -66,7 +64,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
 10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
     design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
-11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (command in the reference); batch 2-4 changes per
-    build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
-    heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
+11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (reference); batch 2-4 changes per build;
+    write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
