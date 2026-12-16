@@ -23,3 +23,12 @@ Nothing in OFF or CU.
 4. Tick in CheckSplitOwner / RecursiveCheckOwners loops.
 5. Tick in DoGroupOffset (OFF:515) and CU loops 437/466/355.
 Confirm with simpleperf / debuggerd stacks during the 23 s window (expect ProcessHorzJoins/Path2ContainsPath1 or FixSelfIntersects/DoSplitOp).
+
+## Second agent: slice stages above Clipper2 (2026-12-15, static read, unverified)
+Agrees: top suspect = Clipper2 unpolled tail in make_expolygons (ProcessHorzJoins ENG:2322, then CleanCollinear/FixSelfIntersects ENG:1563/1684, then c2_attach_stray_holes CU:341-376: path_encloses O(holes x contour)).
+Extra 0011 items:
+- TriangleMeshSlicer.cpp close_gaps/exact chaining (:1446-1510, find_polyline_end :1335): each of the 4096 steps between polls (0009 LoopCancelPoll) is O(n) (length() on growing loop :1456, copy :1494) -> poll mask 0x3f instead of 0x0fff. Rank 2.
+- Clipper2Cancel::Scope missing in PrintObjectSlice.cpp parallel_for :423 (slices_to_regions) and :1467 (XY/elephant foot), MultiMaterialSegmentation.cpp:2636 (painted modifier, no per-layer poll at :2637 at all), groupingVolumes/reGroupingLayerPolygons bodies. Only matter with modifiers / XY comp / paint.
+- TriangleMesh.cpp:556 create_edge_map: poll every 65536 faces (minor).
+- Unwind safety: check DisposeAllOutRecs/DisposeOutPts frees spliced rings when throwing mid ProcessHorzJoins.
+- Confirm on device: time union_ex / offset2_ex / ProcessHorzJoins / c2_to_expolygons for one dense layer, or debuggerd stacks during the 23 s tail.
