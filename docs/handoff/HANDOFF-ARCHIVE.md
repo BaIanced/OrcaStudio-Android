@@ -5085,3 +5085,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Old backlog line: "[Opus] Cancel during Slicing mesh on the 830k file: r603 still FAILS 2026-12-15 ..." -> verified (Claude) on r607.
 
 - 2026-12-15 user verdict (SHIELD): "shield isn't strictly offlimits, i just wont use the shield version, at least currently. the shield, if i'm not using it, is probably a good device to have on hand for testing" -> SHIELD becomes a parallel test device (USB adb alongside wireless phone). Replaces "SHIELD avoided (user 2026-11-01)".
+- 2026-12-15 user approved the /blitz review ("i agree with everything else"); skill rewritten in both ~/.claude and ~/.claude-2 (override pattern, research|build modes, launch log, per-agent model, resource owners, waves, report caps, wind-down); OrcaStudio override at OrcaProjectsGithub/.claude/blitz-project.md.
