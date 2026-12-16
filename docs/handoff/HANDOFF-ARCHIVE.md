@@ -5076,3 +5076,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - smoke-rel r607 WSA: 8/8, 3.702 g, 81 s (first attempt FAIL start_vd = VD infra, retry PASS).
 - C1 stack-grab rerun r607 phone: FAIL import (objects empty), no stacks taken; retry next session.
 - 2026-12-15: PR #93 (outside, dual-nozzle flush fix) closed on user request ("close pr"); fix already in main.
+- 2026-12-15 C1 stack-grab rerun 2 (r607 phone, HANG_AT=6 NSTACK=3 STACK_GAP=3 LIMIT=60): import OK (plate 256x256), then "FAIL never saw 'Slicing mesh' (240 s)", slice reply empty, no stacks. Suspects: ui dump on the phone VD failing (orca-vd.sh ui), progress text renamed, or slice stalled before mesh stage. Next: check `orca-vd.sh ui` output by hand while slicing, or switch the trigger to MCP app_state phase / time-based (tap Cancel at fixed +N s).
