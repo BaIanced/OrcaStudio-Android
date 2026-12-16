@@ -252,6 +252,8 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 }
             }
 
+            Section(stringResource(R.string.update_title), summary = BuildConfig.VERSION_NAME) { UpdateSection() }
+
             Section(stringResource(R.string.about), summary = BuildConfig.VERSION_NAME) { About() }
 
             Text(stringResource(R.string.more_tools_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
