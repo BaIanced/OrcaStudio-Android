@@ -5077,3 +5077,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - C1 stack-grab rerun r607 phone: FAIL import (objects empty), no stacks taken; retry next session.
 - 2026-12-15: PR #93 (outside, dual-nozzle flush fix) closed on user request ("close pr"); fix already in main.
 - 2026-12-15 C1 stack-grab rerun 2 (r607 phone, HANG_AT=6 NSTACK=3 STACK_GAP=3 LIMIT=60): import OK (plate 256x256), then "FAIL never saw 'Slicing mesh' (240 s)", slice reply empty, no stacks. Suspects: ui dump on the phone VD failing (orca-vd.sh ui), progress text renamed, or slice stalled before mesh stage. Next: check `orca-vd.sh ui` output by hand while slicing, or switch the trigger to MCP app_state phase / time-based (tap Cancel at fixed +N s).
+
+## 2026-12-15 C1 cancel PASS on r607 (phone, Claude-tested)
+- c1-cancel-phone.sh trigger rewritten: time-based CANCEL_AT (default 12 s) + root `am startservice -n <pkg>/app.orcaandroid.service.SliceService -a cancel` (same SliceController.cancelSlice path as the UI button, PrepareOverlay.kt:949 / SliceService.kt:40). Cause of rerun 2 fail: uiautomator dump fails while the app renders progress.
+- Results r607 (patch 0010): Cancel at 13 s -> slice returned <=6 s; sweep Cancel at 9 / 12 / 22 s -> 6 / 6 / 5 s, CPU 0 % at +5 s, PASS x4. Cancel-at-35 run: import flake (objects empty), not a cancel result. Log: ~/orca-android-tools/shots/c1-run3.log, c1-sweep.log.
+- The earlier 23 s tail (UI tap at 11 s) did not reproduce. Patch 0011 (NOTES-c1-patch0011.md) parked as hardening only. Side note: app_state reports "Phase ready" during an MCP slice (cosmetic).
+- Old backlog line: "[Opus] Cancel during Slicing mesh on the 830k file: r603 still FAILS 2026-12-15 ..." -> verified (Claude) on r607.

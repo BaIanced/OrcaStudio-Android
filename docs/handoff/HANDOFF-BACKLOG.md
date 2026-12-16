@@ -57,7 +57,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- [Opus] Cancel during "Slicing mesh" on the 830k file: r603 still FAILS 2026-12-15 (WSA c1-cancel.sh). Blitz 7 C1 stopped at wind-down before the phone run. Ready: r604 APK + symbols in ~/orca-android-tools/builds/run-49498043315/, untested ~/orca-android-tools/c1-cancel-phone.sh (STL= env; phone has dense830k.stl, maybe not the same mesh). Suspects: PrintObjectSlice.cpp:945 _transform_hole_to_polyholes, make_expolygons union. Next: install r604 on phone, run script, symbolize, patch 0010. History: archive "C1".
+- Patch 0011 (C1 hardening, optional): extra Clipper2 polls per NOTES-c1-patch0011.md; C1 itself PASSES on r607 (Cancel <=6 s, Claude 2026-12-15). Only if a cancel tail shows again.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).

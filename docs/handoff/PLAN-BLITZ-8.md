@@ -76,3 +76,4 @@ Device check later: install rN-1 on WSA, check() finds rN (needs a main release;
   verify, PackageInstaller + receiver + manifest. Reuse HttpURLConnection + org.json (ResourceStore.kt).
 - U2 (b8-u2) still running at /clear: its report is lost; read `git -C <repo> log b8-u2 --not ebb65d11` instead (stub commit
   "stub: UpdateManager contract" = drop when merging with the real U1).
+- 2026-12-15 U2 report arrived (late): b8-u2 = a42774f6 STUB (drop on merge) + 56d46fd0 "Updater UI: settings section, prefs, launch check card"; compileReleaseKotlin 0 against the stub; no JVM/device tests. Prefs update_auto_check / update_prereleases (default true) / update_last_check_ms; UI in ui/settings/UpdateSection.kt (UpdateSection + UpdateLaunchCard, hooked after AppScaffold in MainActivity, 24 h auto-check); "Updates" section above About. Open: not run against real U1, card doesn't open Settings, Check now stamps last-check, `vm` param unused.

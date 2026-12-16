@@ -26,14 +26,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
-- **C1** (Cancel hangs >120 s on the phone): every slicer thread sits in one Clipper2 union per layer (make_expolygons, TriangleMeshSlicer.cpp:1983); stacks: archive "C1 hot path". **Patch 0010** (`android/patches/src-orca/0010-clipper2-cancel-hook.patch`): thread_local `Clipper2Cancel::poll` + `Scope` set in slice_mesh_ex, polled in the sweep, intersections and tree build (details: archive "2026-12-15 full HANDOFF.md snapshot"). **r606 run 49516022096 green 2026-12-15**, untested on device.
-- **Blitz 8 updater framework (user 2026-12-15, wound down): `PLAN-BLITZ-8.md` Run log.**
+- **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
+- **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
+- **Pending user answer: /blitz skill review (2026-12-15)**: proposed build mode (worktree commits), PLAN file + launch log, per-agent model, device/file owners, waves 15-20 min, report caps, project override `OrcaProjectsGithub/.claude/blitz-project.md`; both skill copies (~/.claude, ~/.claude-2). Apply only on the user's yes.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
-- **Patch 0011 poll-site map: `NOTES-c1-patch0011.md` (static; top suspects ProcessHorzJoins, FixSelfIntersects).** **C1 rerun 2 (2026-12-15) failed: no "Slicing mesh" seen in 240 s (archive). Fix the trigger in c1-cancel-phone.sh first (ui dump check / time-based Cancel).** - **r607 (run 49516022096) on WSA + phone 2026-12-15. C1 phone test: Cancel returns 23 s after tap (was >120 s; target <10 s), CPU 550-640 % the whole 23 s** -> another unpolled hot path remains. Next: re-run with HANG_AT=6 NSTACK=3 STACK_GAP=4 to grab `debuggerd -b` stacks while it spins, symbolize (archive "C1 hot path" recipe, symbols in builds/run-49516022096 artifact), add polls there (patch 0011). Repro STL on the phone: /sdcard/Download/weirdThingImadeSculpting.stl. 16 KB pages: PASS on r607. smoke-rel 8/8 on WSA r607 (3.702 g; first try failed at VD start, retry passed).
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: C1 patch 0011 (Tick polls per NOTES-c1-patch0011.md; fix c1-cancel-phone.sh trigger, then stacks to confirm) -> Opus 5.5 (high)
+- Next step: blitz 7 B1/B2/K feature checks on WSA VD (bed_exclude_area draw + arrange on a P1P/Kobra 3 preset, Measure ring-to-ring), then offer merge with patch 0010 -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
