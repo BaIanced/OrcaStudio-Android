@@ -40,7 +40,8 @@ android {
         applicationId = "io.github.baianced.orcastudio_android"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
+        // Updates need a rising code: CI uses the run number, local builds keep 3.
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").map { it.toInt() }.getOrElse(3)
         // CI builds carry their run number ("0.1.2-r23", as the APK file name), so About tells test builds apart.
         versionName = "0.1.2" + providers.environmentVariable("GITHUB_RUN_NUMBER").map { "-r$it" }.getOrElse("")
         // The native core is only built for arm64.
