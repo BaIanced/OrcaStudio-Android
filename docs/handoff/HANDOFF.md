@@ -33,7 +33,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: blitz 7 B1/B2/K feature checks on WSA VD (bed_exclude_area draw + arrange on a P1P/Kobra 3 preset, Measure ring-to-ring), then offer merge with patch 0010 -> Sonnet 5.5 (medium)
+- Next step: feature checks of the unmerged bed-exclude-area draw (B1) + arrange avoidance (B2) + Measure ring-to-ring fix (K) on WSA VD (bed_exclude_area draw + arrange on a P1P/Kobra 3 preset, Measure ring-to-ring), then offer merge with patch 0010 -> Sonnet 5.5 (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
