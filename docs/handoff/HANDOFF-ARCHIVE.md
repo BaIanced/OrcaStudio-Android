@@ -5075,3 +5075,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - c1-cancel-phone.sh on phone, r607 (run 49516022096): Cancel at 11 s (Slicing mesh 5 %), slice returned 23 s after Cancel (was >120 s on r605). CPU 548-637 % throughout: remaining unpolled hot path. 16 KB page check PASS (LOAD 2**14, zipalign -P 16 OK).
 - smoke-rel r607 WSA: 8/8, 3.702 g, 81 s (first attempt FAIL start_vd = VD infra, retry PASS).
 - C1 stack-grab rerun r607 phone: FAIL import (objects empty), no stacks taken; retry next session.
+- 2026-12-15: PR #93 (outside, dual-nozzle flush fix) closed on user request ("close pr"); fix already in main.
