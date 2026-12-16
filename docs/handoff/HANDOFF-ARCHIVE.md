@@ -5083,3 +5083,5 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Results r607 (patch 0010): Cancel at 13 s -> slice returned <=6 s; sweep Cancel at 9 / 12 / 22 s -> 6 / 6 / 5 s, CPU 0 % at +5 s, PASS x4. Cancel-at-35 run: import flake (objects empty), not a cancel result. Log: ~/orca-android-tools/shots/c1-run3.log, c1-sweep.log.
 - The earlier 23 s tail (UI tap at 11 s) did not reproduce. Patch 0011 (NOTES-c1-patch0011.md) parked as hardening only. Side note: app_state reports "Phase ready" during an MCP slice (cosmetic).
 - Old backlog line: "[Opus] Cancel during Slicing mesh on the 830k file: r603 still FAILS 2026-12-15 ..." -> verified (Claude) on r607.
+
+- 2026-12-15 user verdict (SHIELD): "shield isn't strictly offlimits, i just wont use the shield version, at least currently. the shield, if i'm not using it, is probably a good device to have on hand for testing" -> SHIELD becomes a parallel test device (USB adb alongside wireless phone). Replaces "SHIELD avoided (user 2026-11-01)".
