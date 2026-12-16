@@ -70,3 +70,9 @@ Merge U1, then U2 without its stub commit; one compile + JVM; privacy scan; push
 Device check later: install rN-1 on WSA, check() finds rN (needs a main release; branch builds do not publish).
 
 ## Run log
+- 2026-12-15: user "wind down blitz" shortly after launch. U1 -> 50a1d320 on b8-u1 (WIP, NOT compiled/tested): UpdateLogic.kt
+  (tag/versionName run parse, pickNewest, isNewer, parseSums) + UpdateLogicTest (one no-op assertion in pick(): delete) +
+  versionCode = GITHUB_RUN_NUMBER ?: 3. Missing: UpdateManager/UpdateInfo/UpdateState, API fetch, download + SHA/signer
+  verify, PackageInstaller + receiver + manifest. Reuse HttpURLConnection + org.json (ResourceStore.kt).
+- U2 (b8-u2) still running at /clear: its report is lost; read `git -C <repo> log b8-u2 --not ebb65d11` instead (stub commit
+  "stub: UpdateManager contract" = drop when merging with the real U1).
