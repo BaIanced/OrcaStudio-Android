@@ -92,3 +92,4 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
 - 00:43 Mini wave at user's request (10 %, 7 min; start 90 %), base 9e176b69, stop 00:49:
   - N1 opus a609f19a1dbb90488, branch b9-n1: pauses / filament changes follow their plate
   - N2 opus aba5693833cfe95a3, branch b9-n2: calibration no longer applied to a project opened afterwards
+- 00:46 N1 (6281d876) and N2 (897252bf) reported, diffs read, cherry-picked as 24b4c858 and 7c118a4b; combined compileReleaseKotlin exit 0, native waits for CI, nothing run on a device. Left: Undo after opening a project over a test brings the test objects back without the test's settings. r608 (run 50460413992) built: first native compile of this batch passed.
