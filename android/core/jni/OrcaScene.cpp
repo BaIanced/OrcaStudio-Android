@@ -341,6 +341,13 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
     }
     obj.invalidate_bounding_box();
     obj.ensure_on_bed();
+    // ensure_on_bed() moves every copy by the first one's height; copies scaled or turned on their own need their own.
+    if (obj.auto_drop && obj.instances.size() > 1) {
+        for (size_t i = 1; i < obj.instances.size(); ++i)
+            if (const double z = obj.get_instance_min_z(i); std::abs(z) > EPSILON)
+                obj.instances[i]->set_offset(Z, obj.instances[i]->get_offset(Z) - z);
+        obj.invalidate_bounding_box();
+    }
 }
 
 void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObject *, size_t>> *movable)

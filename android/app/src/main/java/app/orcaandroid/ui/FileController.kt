@@ -90,7 +90,8 @@ class FileController(
         }
         val project = files.singleOrNull()?.takeIf { it.name.endsWith(".3mf", true) && isProject(it) }
         // A project onto a plate with objects: open it as a project (its plates, settings, filaments) or import its models.
-        if (project != null && (!append || store.value.workspace.scene.isEmpty || askOpenAsProject(project.name))) {
+        val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return@launch))
+        if (project != null && asProject) {
             openProjectFile(project, uris.first())
             return@launch
         }
@@ -232,17 +233,17 @@ class FileController(
         return answer.await()
     }
 
-    private var openAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private var openAnswer: kotlinx.coroutines.CompletableDeferred<Boolean?>? = null
 
-    /** Asks whether a project file replaces the current project (true) or only adds its models; waits for the answer. */
-    private suspend fun askOpenAsProject(name: String): Boolean {
-        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+    /** Asks whether a project file replaces the current project (true) or only adds its models (false); null = cancelled. */
+    private suspend fun askOpenAsProject(name: String): Boolean? {
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean?>()
         openAnswer = answer
         store.update { it.copy(chrome = it.chrome.copy(projectOrImport = name)) }
         return answer.await()
     }
 
-    fun answerOpenAsProject(asProject: Boolean) {
+    fun answerOpenAsProject(asProject: Boolean?) {
         store.update { it.copy(chrome = it.chrome.copy(projectOrImport = null)) }
         openAnswer?.complete(asProject)
         openAnswer = null

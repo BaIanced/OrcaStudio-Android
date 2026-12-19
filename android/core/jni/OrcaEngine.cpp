@@ -564,13 +564,25 @@ std::unique_ptr<Model> OrcaEngine::plate_model(int plate) const
                 on_plate.push_back(i);
         if (on_plate.empty())
             continue;
-        ModelObject *copy = model->add_object(*obj);
-        copy->clear_instances();
+        // The slicer takes an object's height from its first copy, which would cut taller ones short:
+        // copies of another height go in as an object of their own.
+        std::vector<std::pair<double, std::vector<size_t>>> by_height;
         for (size_t i : on_plate) {
-            ModelInstance *inst = copy->add_instance(*obj->instances[i]);
-            inst->set_offset(inst->get_offset() - Vec3d(origin[0], origin[1], 0.));
+            const double top = on_plate.size() > 1 ? obj->instance_bounding_box(i).max.z() : 0.;
+            auto it = std::find_if(by_height.begin(), by_height.end(), [top](const auto &g) { return std::abs(g.first - top) < 0.001; });
+            if (it == by_height.end())
+                it = by_height.emplace(by_height.end(), top, std::vector<size_t>());
+            it->second.push_back(i);
         }
-        copy->invalidate_bounding_box();
+        for (const auto &[top, copies] : by_height) {
+            ModelObject *copy = model->add_object(*obj);
+            copy->clear_instances();
+            for (size_t i : copies) {
+                ModelInstance *inst = copy->add_instance(*obj->instances[i]);
+                inst->set_offset(inst->get_offset() - Vec3d(origin[0], origin[1], 0.));
+            }
+            copy->invalidate_bounding_box();
+        }
     }
     if (auto it = m_model->plates_custom_gcodes.find(plate); it != m_model->plates_custom_gcodes.end())
         model->plates_custom_gcodes[0] = it->second;

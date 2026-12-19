@@ -615,7 +615,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
     state.chrome.filamentChoice?.let { FilamentChoiceDialog(it) { mode, remember -> vm.files.answerFilaments(mode, remember) } }
     state.chrome.projectOrImport?.let { name ->
         AlertDialog(
-            onDismissRequest = { vm.files.answerOpenAsProject(false) },
+            onDismissRequest = { vm.files.answerOpenAsProject(null) },
             title = { Text(stringResource(R.string.open_or_import_title)) },
             text = { Text(stringResource(R.string.open_or_import_text, name)) },
             confirmButton = { androidx.compose.material3.TextButton({ vm.files.answerOpenAsProject(true) }) { Text(stringResource(R.string.open_as_project)) } },
