@@ -647,6 +647,11 @@ private const val BRIDGE_JS = """(function(){
   window.webkit.messageHandlers.wx = { postMessage: send };
   window.chrome = window.chrome || {}; window.chrome.webview = window.chrome.webview || {};
   window.chrome.webview.postMessage = send;
+  // Affiliate trackers (3D Filament Profiles) add "?..." to every link on its click, which breaks a blob: address.
+  function clean(v){ return String(v).replace(/^(blob:[^?]*)\?.*$/, '$1'); }
+  var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;
+  Object.defineProperty(proto, 'href', { configurable: true, enumerable: true, get: href.get, set: function(v){ href.set.call(this, clean(v)); } });
+  proto.setAttribute = function(n, v){ return setAttr.call(this, n, /^href$/i.test(n) ? clean(v) : v); };
   // Pages revoke a download's blob: URL right after clicking it; keep the blob so the app can read it.
   window.__orcaBlobs = {};
   var create = URL.createObjectURL, revoke = URL.revokeObjectURL;
