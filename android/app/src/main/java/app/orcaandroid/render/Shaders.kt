@@ -593,6 +593,31 @@ internal object Shaders {
             color = vec4(0.17, 0.18, 0.19, uAlpha);
         }"""
 
+    /** The vendor's bed texture on the plate: premultiplied bitmap stretched over the printable area's box (v down = +y up), clipped to the bed, scaled by uAlpha. */
+    const val BEDTEX_FS = """#version 300 es
+        precision highp float;
+        uniform sampler2D uTex;
+        uniform vec4 uRect;
+        uniform float uAlpha;
+        in highp vec2 vLocal;
+        out vec4 color;
+        uniform int uClipN;
+        uniform vec2 uClip[64];
+        void main() {
+            if (uClipN > 0) {
+                bool inside = false;
+                int j = uClipN - 1;
+                for (int i = 0; i < uClipN; i++) {
+                    vec2 a = uClip[i]; vec2 b = uClip[j];
+                    if ((a.y > vLocal.y) != (b.y > vLocal.y) && vLocal.x < (b.x - a.x) * (vLocal.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+                    j = i;
+                }
+                if (!inside) discard;
+            }
+            vec2 uv = (vLocal - uRect.xy) / (uRect.zw - uRect.xy);
+            color = texture(uTex, vec2(uv.x, 1.0 - uv.y)) * uAlpha;
+        }"""
+
     /** The printer's own bed model (STL): position + normal, moved by uOffset, in the plate's dark colour with a soft fixed light. */
     const val BEDMODEL_VS = """#version 300 es
         uniform mat4 uMvp;

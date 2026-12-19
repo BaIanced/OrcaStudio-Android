@@ -345,6 +345,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var gridProgram = 0
     private var plateProgram = 0
     private var bedModelProgram = 0
+    private var bedTexProgram = 0
     private var decalProgram = 0
     private val mvp = FloatArray(16)
 
@@ -355,6 +356,37 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     /** Draws [file] (or nothing) under the plates. */
     fun setBedModel(file: java.io.File?) { bedModelFile = file }
+
+    /** The vendor's bed texture ([BedTexture]); null = none. The bitmap is kept for re-upload after a GL context loss. GL thread only. */
+    private var bedTexBitmap: android.graphics.Bitmap? = null
+    private var bedTexId = 0
+    private var bedTexDirty = false
+
+    /** Draws [bmp] (rasterised off the GL thread, ARGB premultiplied) over the printable area; null = the plain plate. Frees the previous texture. */
+    fun setBedTexture(bmp: android.graphics.Bitmap?) {
+        if (bedTexId != 0) { glDeleteTextures(1, intArrayOf(bedTexId), 0); bedTexId = 0 }
+        if (bmp !== bedTexBitmap) bedTexBitmap?.recycle()
+        bedTexBitmap = bmp
+        bedTexDirty = bmp != null
+    }
+
+    private fun bedTexture(): Int {
+        val bmp = bedTexBitmap?.takeIf { !it.isRecycled } ?: return 0
+        if (bedTexDirty) {
+            bedTexDirty = false
+            val t = IntArray(1)
+            glGenTextures(1, t, 0)
+            glBindTexture(GL_TEXTURE_2D, t[0])
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0)
+            glGenerateMipmap(GL_TEXTURE_2D)
+            bedTexId = t[0]
+        }
+        return bedTexId
+    }
 
     /** r g b contrast rim alpha (debug knob, temporary). Default = the old fixed look (colour already x1.15). */
     var bedLook = floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f)
@@ -509,6 +541,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         plateProgram = program(Shaders.GRID_VS, Shaders.PLATE_FS)
         bedModelProgram = program(Shaders.BEDMODEL_VS, Shaders.BEDMODEL_FS)
         bedModels.clear()
+        bedTexProgram = program(Shaders.GRID_VS, Shaders.BEDTEX_FS)
+        // The old GL objects died with the context: upload the kept bitmap again on the next draw.
+        bedTexId = 0
+        bedTexDirty = bedTexBitmap != null
         decalProgram = program(Shaders.DECAL_VS, Shaders.DECAL_FS)
         decalTex.clear()
         val ids = IntArray(13)
@@ -1038,6 +1074,24 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         plateOrigins.forEachIndexed { i, (ox, oy) ->
             glUniform3f(loc(plateProgram, "uOffset"), ox, oy, 0f)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        }
+        // The vendor's bed texture over the printable area, under the grid and the decals.
+        val tex = if (buildSolo) 0 else bedTexture()
+        if (tex != 0) {
+            glUseProgram(bedTexProgram)
+            glUniformMatrix4fv(loc(bedTexProgram, "uMvp"), 1, false, mvp, 0)
+            glUniform4fv(loc(bedTexProgram, "uRect"), 1, rect, 0)
+            glUniform1f(loc(bedTexProgram, "uAlpha"), alpha * BedTexture.STRENGTH)
+            glUniform1i(loc(bedTexProgram, "uTex"), 0)
+            setBedClip(bedTexProgram)
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA) // premultiplied
+            glActiveTexture(GL_TEXTURE0)
+            glBindTexture(GL_TEXTURE_2D, tex)
+            plateOrigins.forEach { (ox, oy) ->
+                glUniform3f(loc(bedTexProgram, "uOffset"), ox, oy, 0f)
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+            }
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         }
         // Decals: upstream lays them out for a 256 mm bed (PartPlate::init_bed_type_info) and scales by the bed size; the
         // dual-nozzle layouts differ, so wide beds get a plain plate.

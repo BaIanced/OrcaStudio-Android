@@ -718,6 +718,14 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val bedModelFile = produceState<java.io.File?>(null, printerModel, printerVendor) {
         value = withContext(Dispatchers.IO) { app.orcaandroid.render.BedModel.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel) }
     }.value
+    // The vendor's bed_texture (SVG/PNG), rasterised off the GL thread, uploaded once per printer change.
+    val bedTexture = produceState<android.graphics.Bitmap?>(null, printerModel, printerVendor) {
+        value = withContext(Dispatchers.IO) {
+            app.orcaandroid.render.BedTexture.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel)
+                ?.let(app.orcaandroid.render.SvgRaster::load)
+        }
+    }.value
+    LaunchedEffect(v, bedTexture) { v.onGl { setBedTexture(bedTexture) } }
     LaunchedEffect(v, bedModelFile) {
         // DEBUG-only look knob: filesDir/bedlook.txt = "r g b contrast rim alpha" (temporary).
         val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
