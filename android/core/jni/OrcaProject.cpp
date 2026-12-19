@@ -223,6 +223,8 @@ json OrcaEngine::load_project(const std::string &path)
 
     push_undo();
     m_model = std::make_unique<Model>(std::move(loaded));
+    // The project replaces a calibration test: the test's settings must not apply to it.
+    clear_calibration();
     m_plates.assign(std::max<size_t>(1, plate_data.size()), {});
     for (size_t p = 0; p < plate_data.size() && p < m_plates.size(); ++p)
         if (plate_data[p]->config.has("curr_bed_type"))

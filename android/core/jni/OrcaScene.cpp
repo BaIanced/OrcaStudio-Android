@@ -795,6 +795,7 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
         m_model->clear_objects();
         m_model->plates_custom_gcodes.clear();
         m_plates.assign(1, {});
+        clear_calibration(); // rollback_on_error brings it back if the load fails
         plate = 0;
     }
     plate = std::clamp(plate, 0, int(m_plates.size()) - 1);

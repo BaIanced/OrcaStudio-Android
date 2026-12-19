@@ -297,13 +297,18 @@ json OrcaEngine::set_layer_ranges(int object, const json &ranges)
 
 // --- Calibration -----------------------------------------------------------------------------------
 
-json OrcaEngine::calib_stop()
+void OrcaEngine::clear_calibration()
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
     m_calib.reset();
     m_calib_config.reset();
     m_calib_name.clear();
     m_calib_undo_depth = 0;
+}
+
+json OrcaEngine::calib_stop()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    clear_calibration();
     json out = scene_json();
     out["calibration"] = nullptr;
     return out;

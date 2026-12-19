@@ -94,7 +94,7 @@ class FileController(
             openProjectFile(project, uris.first())
             return@launch
         }
-        val s = if (store.value.workspace.scene.isEmpty) engine.loadModels(files.map { it.path }, append = append, plate = store.value.workspace.activePlate).also { store.applyScene(it) }
+        val s = if (store.value.workspace.scene.isEmpty) engine.loadModels(files.map { it.path }, append = append, plate = store.value.workspace.activePlate).also { store.applyScene(it); syncCalibration(it) }
         else {
             // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
             var last = store.value.workspace.scene
@@ -174,8 +174,15 @@ class FileController(
 
     fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { openProjectFile(resources.importFile(uri), uri) }
 
+    /** Ends the calibration here too when [scene] replaced the test: the engine has dropped the test's settings. */
+    private fun syncCalibration(scene: Scene) {
+        if (store.value.workspace.calibration != null && !scene.calibrationActive)
+            store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
+    }
+
     private suspend fun openProjectFile(file: File, uri: Uri?) {
         val (loaded, info) = engine.loadProject(file.path)
+        syncCalibration(loaded)
         val s = store.value
         // Use the project's presets where they exist here, with its setting changes on top.
         // A file the user opens or downloads never switches the printer (a MakerWorld project for another printer
