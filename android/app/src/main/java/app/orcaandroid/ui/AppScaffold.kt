@@ -622,7 +622,16 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
             dismissButton = { androidx.compose.material3.TextButton({ vm.files.answerOpenAsProject(false) }) { Text(stringResource(R.string.import_models_only)) } },
         )
     }
-    if (state.chrome.busy != null && state.chrome.phase != Phase.LOADING && state.chrome.filamentChoice == null && state.chrome.projectOrImport == null) {
+    state.chrome.presetImport?.let { name ->
+        AlertDialog(
+            onDismissRequest = { vm.files.answerPresetImport(false) },
+            title = { Text(stringResource(R.string.preset_download_title)) },
+            text = { Text(stringResource(R.string.preset_download_text, name)) },
+            confirmButton = { TextButton({ vm.files.answerPresetImport(true) }) { Text(stringResource(R.string.import_presets)) } },
+            dismissButton = { TextButton({ vm.files.answerPresetImport(false) }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (state.chrome.busy != null && state.chrome.phase != Phase.LOADING && state.chrome.filamentChoice == null && state.chrome.projectOrImport == null && state.chrome.presetImport == null) {
         AlertDialog(
             onDismissRequest = {},
             confirmButton = { state.chrome.busyCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel)) } } },

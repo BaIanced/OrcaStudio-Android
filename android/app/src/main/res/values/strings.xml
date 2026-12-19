@@ -384,6 +384,8 @@
     <string name="import_presets">Import presets</string>
     <string name="import_presets_text">Preset files (.json) or bundles (.orca_printer, .orca_filament, .zip)</string>
     <string name="importing_presets">Importing presets…</string>
+    <string name="preset_download_title">Import downloaded presets?</string>
+    <string name="preset_download_text">%1$s contains presets. Your own presets with the same name are replaced.</string>
     <string name="info">Info</string>
     <string name="install_updates">Install updates</string>
     <string name="installing_profiles">Installing profiles…</string>

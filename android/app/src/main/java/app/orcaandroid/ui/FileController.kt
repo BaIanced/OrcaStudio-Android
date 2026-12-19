@@ -137,12 +137,34 @@ class FileController(
         val file = withContext(Dispatchers.IO) { fetch() }
         // Filament profiles (3D Filament Profiles and the like) go to the preset import instead.
         if (withContext(Dispatchers.IO) { ModelDownloads.isPresetFile(file) }) {
+            // The import replaces user presets of the same name, and a page can start a download by itself: ask first.
+            if (!askPresetImport(file.name)) {
+                withContext(Dispatchers.IO) { file.delete() }
+                return@launch
+            }
             val (printers, setup) = engine.importPresets(listOf(file.path))
             store.update { it.copy(device = it.device.copy(printers = printers, setup = setup)) }
             store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, 1, 1))
             return@launch
         }
         openModels(listOf(Uri.fromFile(file)))
+    }
+
+    private var presetAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+
+    /** Asks whether to import a downloaded preset file; waits for the answer. A second file while one is asked about is refused. */
+    private suspend fun askPresetImport(name: String): Boolean {
+        if (presetAnswer != null) return false
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        presetAnswer = answer
+        store.update { it.copy(chrome = it.chrome.copy(presetImport = name)) }
+        return answer.await()
+    }
+
+    fun answerPresetImport(import: Boolean) {
+        store.update { it.copy(chrome = it.chrome.copy(presetImport = null)) }
+        presetAnswer?.complete(import)
+        presetAnswer = null
     }
 
     /** 3MF files with a desktop project config are opened as projects (with plates and settings). */

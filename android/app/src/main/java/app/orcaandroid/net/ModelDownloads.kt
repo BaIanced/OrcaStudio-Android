@@ -53,7 +53,12 @@ object ModelDownloads {
             val candidates = listOfNotNull(name.ifBlank { null }, fileNameOf(c), Uri.parse(url).lastPathSegment)
             val known = candidates.firstOrNull { hasKnownExtension(it) }
             val file = target(context, known ?: candidates.firstOrNull().orEmpty())
-            c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+            try {
+                c.inputStream.use { input -> file.outputStream().use { copyCapped(input, it) } }
+            } catch (e: Exception) {
+                file.delete()
+                throw e
+            }
             if (known != null) return file
             val sniffed = File(file.parentFile, file.nameWithoutExtension + "." + sniffExtension(file))
             return if (!sniffed.exists() && file.renameTo(sniffed)) sniffed else file
@@ -144,6 +149,22 @@ object ModelDownloads {
     /** Throws [ArchiveTooLargeException] past 10,000 entries or 2 GB uncompressed. */
     internal fun checkArchiveLimits(entries: Int, uncompressedBytes: Long) {
         if (entries > MAX_ARCHIVE_ENTRIES || uncompressedBytes > MAX_ARCHIVE_BYTES) throw ArchiveTooLargeException()
+    }
+
+    /** The largest file a model site may hand over. */
+    const val MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024
+
+    /** Copies [input] to [output]; throws [ArchiveTooLargeException] instead of writing more than [limit] bytes. */
+    internal fun copyCapped(input: java.io.InputStream, output: java.io.OutputStream, limit: Long = MAX_DOWNLOAD_BYTES) {
+        val buf = ByteArray(64 * 1024)
+        var written = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return
+            written += n
+            if (written > limit) throw ArchiveTooLargeException()
+            output.write(buf, 0, n)
+        }
     }
 
     private fun hasKnownExtension(name: String) = name.substringAfterLast('.', "").lowercase().let { it in MODEL_EXTENSIONS || it in PRESET_EXTENSIONS || it == "zip" }
