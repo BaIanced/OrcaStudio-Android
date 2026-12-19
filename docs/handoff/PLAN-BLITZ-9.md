@@ -58,3 +58,10 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
   - T a564d255d492b71e5, branch b9-t + D:/build/b9/T/smoke-mcp.sh
   - B a3739fe5b64e0e526, branch b9-b
   - V ab90f23e41bef4c29, D:/build/b9/V/REVIEW.md
+- 00:07 user statusline: 5h 18 % used, 43 min left (reset 00:50). Launched wave 1b, all read-only, output D:/build/b9/<id>/:
+  - N ac6608e49a3566974 opus: JNI crash/corruption hunt (FINDINGS.md)
+  - Q a0fa2a2718727bd08 opus: data loss + background slicing (FINDINGS.md)
+  - S aaff4a2d1875b91b3 opus: MCP/network/import security (FINDINGS.md)
+  - G a18ab083a3c974472 opus: G-code preview performance (REPORT.md)
+  - K a9cbbd4d8a23af778 sonnet: Moonraker/PrusaLink/SDCP/Creality research (REPORT.md)
+  - F a53db023c5d8121c0 sonnet: Spoolman + NFC tags research (REPORT.md)
