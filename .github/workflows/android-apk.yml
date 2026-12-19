@@ -247,6 +247,26 @@ jobs:
           path: ${{ env.BUILD_ROOT }}/openscad/out
           key: ${{ steps.scadkey.outputs.key }}
 
+      # Caches of other work branches are out of reach, artifacts are not: take the same key's core from
+      # any run of this repository (never a fork's). Finding none is left to the next step to report.
+      - name: OpenSCAD core from another branch's run
+        if: steps.scad.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: libopenscad-${{ steps.scadkey.outputs.key }}
+        run: |
+          set -euo pipefail
+          out="$BUILD_ROOT/openscad/out"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .workflow_run.id // empty') || run=""
+          if [ -z "$run" ]; then
+            echo "No artifact $NAME"
+            exit 0
+          fi
+          echo "Using $NAME of run $run"
+          rm -rf "$out"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$out" || rm -rf "$out"
+
       - name: Stage OpenSCAD core
         run: |
           set -euo pipefail
