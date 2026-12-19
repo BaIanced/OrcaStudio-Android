@@ -32,16 +32,16 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`.
 - Results as PASS / FAIL / NOT CHECKED per item with evidence, written to D:/build/b9/<id>/RESULTS.md. Do not fix code.
 
 ## Wave 1
-- [ ] U opus/high: finish the updater. Files owned: `update/`, `ui/settings/UpdateSection.kt`, MoreScreen/AppSettings/MainActivity
+- [x] U opus/high: finish the updater. Files owned: `update/`, `ui/settings/UpdateSection.kt`, MoreScreen/AppSettings/MainActivity
       hooks, manifest, strings, build.gradle.kts. Done when: compile 0 + UpdateLogicTest green.
 - [ ] D1 sonnet/high: WSA device checks of r607 (B1 bed exclude draw, B2 arrange avoidance, blitz 7 W list).
 - [ ] D2 sonnet/high: phone + SHIELD: K finger ring-to-ring, FX slop, push/pull label; trial of the SHIELD as a VD target.
 - [ ] R opus/high: "Rebuild for printing" (self-intersection count + voxel remesh via the bundled OpenVDB). Own branch, not integrated
       without the user's OK. Files owned: new JNI file + Kotlin binding + one import/objects entry point.
 - [ ] P opus/high: slicing speed: ADPF hint session + thermal thread scaling, off by default, plus a benchmark script. Own branch.
-- [ ] T sonnet/medium: MCP tools new_project / undo / redo / export_gcode (closes the smoke.sh gap). Files owned: MCP tool files.
-- [ ] B sonnet/high: bed look round 2 (vendor bed_texture logos, plate colours). Files owned: render/ bed drawing only.
-- [ ] V opus/high: read-only review of the unmerged diff 36f98f63..5d450abc + cause of the failed main CI run 49514886449
+- [x] T sonnet/medium: MCP tools new_project / undo / redo / export_gcode (closes the smoke.sh gap). Files owned: MCP tool files.
+- [x] B sonnet/high: bed look round 2 (vendor bed_texture logos, plate colours). Files owned: render/ bed drawing only.
+- [x] V opus/high: read-only review of the unmerged diff 36f98f63..5d450abc + cause of the failed main CI run 49514886449
       ("Stage OpenSCAD core"; so PR #95 published no release). Output D:/build/b9/V/REVIEW.md.
 
 ## Close-out (coordinator)
@@ -93,3 +93,7 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
   - N1 opus a609f19a1dbb90488, branch b9-n1: pauses / filament changes follow their plate
   - N2 opus aba5693833cfe95a3, branch b9-n2: calibration no longer applied to a project opened afterwards
 - 00:46 N1 (6281d876) and N2 (897252bf) reported, diffs read, cherry-picked as 24b4c858 and 7c118a4b; combined compileReleaseKotlin exit 0, native waits for CI, nothing run on a device. Left: Undo after opening a project over a test brings the test objects back without the test's settings. r608 (run 50460413992) built: first native compile of this batch passed.
+- 00:50 Window ended; blitz over. r609 (0.2.0, run 50461600365) installed on WSA + the four other devices, versions checked.
+- 01:15 WSA r609 checks (coordinator): smoke-rel 8/8 and smoke-mcp 8/8 (both on r608); bed textures right; pauses cleared by New project and kept with their plate on plate delete; calibration ends when a project is opened over it (only 210 C left in the G-code). NOT run: pauses after Arrange all / Undo, N2 background + restart, Z dialogs, real update check. D1 not checked, D2 a-d not checked.
+- 01:15 Two bugs found and fixed in c077a131: copies of one object with different heights were cut to the first copy's height and the taller one sank into the bed; Back on "Open project?" imported the models. Build 50464223096, device retest pending.
+- Waiting for the user's OK on their own branches: P b9-p 11c949e2, R b9-r feb1c5d9, Y b9-y cae9094c (WIP).
