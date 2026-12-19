@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                         android.content.res.Configuration.ORIENTATION_LANDSCAPE
                     Box(if (landscape || state.chrome.fullscreenPortrait) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
-                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm); app.orcaandroid.ui.settings.UpdateLaunchCard(vm) }
+                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
                 }
             }
         } }) })

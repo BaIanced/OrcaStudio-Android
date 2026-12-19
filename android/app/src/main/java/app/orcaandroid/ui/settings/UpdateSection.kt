@@ -1,6 +1,8 @@
 package app.orcaandroid.ui.settings
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,12 +28,14 @@ import app.orcaandroid.BuildConfig
 import app.orcaandroid.OrcaApp
 import app.orcaandroid.R
 import app.orcaandroid.core.AppSettings
-import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.prepare.SwitchRow
 import app.orcaandroid.update.UpdateManager
 import app.orcaandroid.update.UpdateState
 
 private fun settingsOf(c: Context): AppSettings = (c.applicationContext as OrcaApp).container.settings
+
+/** Set by the launch card: the More screen unfolds and scrolls to "Updates", then clears it. */
+internal val updatesRequested = mutableStateOf(false)
 
 /** "Updates" section of the More screen: version, state, per-state action, two toggles. */
 @Composable
@@ -42,17 +46,19 @@ fun UpdateSection() {
     val st by mgr.state.collectAsState()
     var auto by remember { mutableStateOf(settings.updateAutoCheck) }
     var pre by remember { mutableStateOf(settings.updatePrereleases) }
+    var mayInstall by remember { mutableStateOf(mgr.canRequestInstall()) }
+    val allowInstalls = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { mayInstall = mgr.canRequestInstall() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.update_current, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(updateStateText(st), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             when (val s = st) {
                 is UpdateState.Available -> TextButton(onClick = { mgr.download(s.info) }) { Text(stringResource(R.string.update_download)) }
-                is UpdateState.ReadyToInstall -> if (mgr.canRequestInstall())
+                is UpdateState.ReadyToInstall -> if (mayInstall)
                     TextButton(onClick = { mgr.install() }) { Text(stringResource(R.string.update_install)) }
-                else TextButton(onClick = { ctx.startActivity(mgr.installPermissionIntent()) }) { Text(stringResource(R.string.update_allow_installs)) }
+                else TextButton(onClick = { allowInstalls.launch(mgr.installPermissionIntent()) }) { Text(stringResource(R.string.update_allow_installs)) }
                 is UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> {}
-                else -> TextButton(onClick = { settings.updateLastCheckMs = System.currentTimeMillis(); mgr.check(pre) }) { Text(stringResource(R.string.update_check_now)) }
+                else -> TextButton(onClick = { mgr.check(pre) }) { Text(stringResource(R.string.update_check_now)) }
             }
         }
         SwitchRow(stringResource(R.string.update_auto_check), auto, onChange = { auto = it; settings.updateAutoCheck = it })
@@ -77,24 +83,23 @@ private fun updateStateText(st: UpdateState): String = when (st) {
  * shows a small dismissible card while an update is available and its tag is not the skipped one.
  */
 @Composable
-fun UpdateLaunchCard(vm: AppViewModel) {
+fun UpdateLaunchCard(showMore: () -> Unit) {
     val ctx = LocalContext.current
     val settings = remember { settingsOf(ctx) }
     val mgr = remember { UpdateManager.get(ctx) }
     val st by mgr.state.collectAsState()
     LaunchedEffect(Unit) {
-        val now = System.currentTimeMillis()
-        if (settings.updateAutoCheck && now - settings.updateLastCheckMs > 24L * 3600_000) {
-            settings.updateLastCheckMs = now
+        // The manager stamps updateLastCheckMs when a check succeeds, so a failed one is tried again on the next launch.
+        if (settings.updateAutoCheck && System.currentTimeMillis() - settings.updateLastCheckMs > 24L * 3600_000)
             mgr.check(settings.updatePrereleases)
-        }
     }
     val a = st as? UpdateState.Available ?: return
     if (a.info.tag == mgr.skippedTag()) return
-    Card(Modifier.padding(12.dp)) {
+    val openSection = { updatesRequested.value = true; showMore() }
+    Card(onClick = openSection, modifier = Modifier.padding(12.dp)) {
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.update_available, a.info.run), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { mgr.download(a.info) }) { Text(stringResource(R.string.update_download)) }
+            TextButton(onClick = { mgr.download(a.info); openSection() }) { Text(stringResource(R.string.update_download)) }
             TextButton(onClick = { mgr.dismiss() }) { Text(stringResource(R.string.update_dismiss)) }
         }
     }
