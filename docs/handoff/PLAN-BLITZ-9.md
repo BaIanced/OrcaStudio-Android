@@ -66,3 +66,9 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
   - K a9cbbd4d8a23af778 sonnet: Moonraker/PrusaLink/SDCP/Creality research (REPORT.md)
   - F a53db023c5d8121c0 sonnet: Spoolman + NFC tags research (REPORT.md)
 - 00:10 K done (report D:/build/b9/K/REPORT.md): Moonraker/PrusaLink/OctoPrint hosts already exist, mock-tested only; no SDCP/Creality/camera. Launched K2 aa3a85b6af215d955 sonnet, branch b9-k2: Moonraker hardening + PrusaLink auth check, JVM fake-server tests.
+- 00:12 Q done (D:/build/b9/Q/FINDINGS.md): 8 findings, worst = starting a calibration deletes the saved session (checked in code: FileController.saveSession).
+- 00:12 V done (D:/build/b9/V/REVIEW.md): DON'T MERGE yet: arrange merges all bed_exclude_area points into one box (checked in code), blocks the whole bed on Kobra 3 / 3 Max / Qidi X-Plus 4 / X-Max 4. Main release run fails: OpenSCAD cache is branch-scoped; needs one android-openscad.yml dispatch on main (ask user).
+- 00:13 Launched W a945078556db7246f opus, branch b9-w: session loss (Q 1-4). X a2f6d92cd9708ed36 opus, branch b9-x: arrange boxes + CI artifact fallback.
+- 00:14 F done (D:/build/b9/F/REPORT.md): Spoolman + OpenPrintTag spec; open user questions: version, auto-post or confirm, which printers.
+- 00:14 G done (D:/build/b9/G/REPORT.md): best lead = 12 of 20 box triangles while moving; needs a phone look comparison first.
+- 00:14 Launched Y sonnet, branch b9-y: Spoolman client core, no UI.
