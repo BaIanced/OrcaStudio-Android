@@ -3,6 +3,7 @@ package app.orcaandroid.ui
 import android.content.Intent
 import android.net.Uri
 import app.orcaandroid.R
+import app.orcaandroid.core.FailureStreak
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.Mix
 import app.orcaandroid.core.PresetType
@@ -268,16 +269,30 @@ class FileController(
             SessionSaveStep.CLEAR -> return withContext(Dispatchers.IO) { session.clear() }
             SessionSaveStep.WRITE -> Unit
         }
-        presets.syncSelection()
-        engine.saveProject(session.tmpProject.path)
-        val info = JSONObject().apply {
-            put("projectName", s.workspace.projectName ?: "")
-            put("projectDirty", s.workspace.projectDirty)
-            put("activePlate", s.workspace.activePlate)
-        }.toString()
-        val saved = withContext(Dispatchers.IO) { session.commit(info) }
-        if (!saved) noteCrashReport("Session save failed: the new session could not replace the old one (the old one was kept).")
+        try {
+            presets.syncSelection()
+            engine.saveProject(session.tmpProject.path)
+            val info = JSONObject().apply {
+                put("projectName", s.workspace.projectName ?: "")
+                put("projectDirty", s.workspace.projectDirty)
+                put("activePlate", s.workspace.activePlate)
+            }.toString()
+            if (!withContext(Dispatchers.IO) { session.commit(info) })
+                throw java.io.IOException("the new session could not replace the old one (the old one was kept)")
+            saveFailures.succeeded()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Thrown on, so the caller does not count the state as saved and the next auto-save tries again; told once.
+            if (saveFailures.failed()) {
+                store.toast(store.str(R.string.session_save_failed))
+                if (e is java.io.IOException) noteCrashReport("Session save failed: ${e.message}.")
+            }
+            throw e
+        }
     }
+
+    private val saveFailures = FailureStreak()
 
     /** Restores the last session if the engine has no scene (a fresh start of the process). */
     suspend fun restoreSession() {

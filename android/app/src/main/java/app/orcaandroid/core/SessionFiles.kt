@@ -18,6 +18,20 @@ fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean): Se
     else -> SessionSaveStep.KEEP
 }
 
+/** Failures in a row of something that is retried: only the first is told to the user, until a success resets it. */
+class FailureStreak {
+    private var failing = false
+
+    /** Notes a failure; true when it is the first since the last success. */
+    fun failed(): Boolean {
+        val first = !failing
+        failing = true
+        return first
+    }
+
+    fun succeeded() { failing = false }
+}
+
 /**
  * The files of the saved session in [dir]: the project (`session.3mf`) and its info (`session.json`) form a pair.
  * A new pair is written next to them and swapped in by [commit], so a failed save keeps the old pair. A pair the

@@ -121,6 +121,14 @@ class SessionFilesTest {
         assertEquals(0, dir.list()!!.size)
     }
 
+    @Test fun onlyTheFirstFailureInARowIsTold() {
+        val streak = FailureStreak()
+        assertTrue(streak.failed())
+        assertFalse(streak.failed())
+        streak.succeeded()
+        assertTrue(streak.failed())
+    }
+
     @Test fun aCalibrationKeepsTheSavedSession() {
         for (empty in listOf(true, false)) for (restored in listOf(true, false))
             assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = true, restored = restored))

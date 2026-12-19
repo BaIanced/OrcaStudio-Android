@@ -317,6 +317,7 @@
     <string name="session_bad_text">The last session could not be opened. It was kept.</string>
     <string name="session_try_again">Try again</string>
     <string name="session_discard">Discard</string>
+    <string name="session_save_failed">Auto-save failed. Check the free storage, or save the project to a file.</string>
     <string name="session_retry_empty_plate">Clear the plate first, then try again.</string>
     <string name="fit_title">Doesn\'t fit the printer</string>
     <string name="fit_size">%1$s is %2$s mm; the printer takes %3$s mm.</string>
