@@ -114,6 +114,9 @@ interface PrintHost {
     /** Pause/resume/cancel of the running job; false if unsupported. */
     fun control(action: JobAction): Boolean = false
 
+    /** Starts a file already on the printer; false = not supported. */
+    fun startUploaded(remoteName: String): Boolean = false
+
     /**
      * Bambu: sends one {"print": ...} command and returns the printer's reply (null if none came);
      * throws when the printer refuses it.
