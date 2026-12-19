@@ -28,7 +28,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
 - **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
-- /blitz reworked 2026-12-15 (user OK): global skill = generic outline + modes; OrcaStudio specifics in `OrcaProjectsGithub/.claude/blitz-project.md`.
+- **Blitz 9 running since 2026-12-19 00:04 (stop 00:42): `PLAN-BLITZ-9.md` Run log** (updater, device checks, rebuild mesh, slicing speed, MCP tools, bed look, review).
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).

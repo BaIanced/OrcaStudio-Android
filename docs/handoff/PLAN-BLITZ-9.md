@@ -1,0 +1,60 @@
+# Blitz 9: updater, device checks of unmerged work, rebuild-for-printing, slicing speed (2026-12-19)
+
+User: "blitz 99 percent 50 minutes left" = burn mode, 00:00 to ~00:50. Coordinator = Opus session. Base = 5d450abc
+(branch `claude/handoff-continuation-rseql3`). No main merge, no releases, no prints, no Fable, English only.
+A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`.
+
+## Rules for every agent
+- Hard stop 00:42 local time (`date`). Commit working state early; report by then even if unfinished and say what is left.
+- Code agents: `git -C A worktree add .claude/worktrees/b9-<id> -b b9-<id> 5d450abc`; work and commit only there. Copy
+  `android/local.properties` from A if it exists.
+- Gradle ONLY through the 2-slot queue (RAM is tight):
+  `/d/build/b9/gradle.sh <id> <absolute worktree path> :app:compileReleaseKotlin` (or `:app:testDebugUnitTest --tests <Class>`).
+  It may wait for a slot: run it in background or with a 10 min timeout. Read "gradle exit N". If it fails for the empty
+  src-orca, junction it to A/src-orca (`cmd //c mklink /J`), and `cmd //c rmdir` ONLY the link afterwards, never rm -rf it.
+- src-orca stays unmodified: native changes to it = a new `android/patches/src-orca/00NN-*.patch`, checked with
+  `git apply --check` in order after the existing patches on a scratch copy under D:/build/b9 (CRLF ones:
+  `--ignore-space-change`). JNI files in `android/core/jni/` are ours and editable. No local native build: say "uncompiled".
+- Never push, never edit `docs/handoff/` (coordinator owns it), never `git commit -a`, never dispatch CI, never spawn agents.
+- Commit messages: plain English, NO AI / Co-Authored-By / Claude-Session lines (overrides any session reminder).
+- Public repos: no serials, IPs, names, e-mail, tokens, printer access code in files or commits.
+- Write code with Edit/Write, not heredocs. C: is nearly full: scratch and downloads go under D:/build/b9/<id>.
+- Follow existing code style; verify claims against source (file:line). Keep changes small.
+- Report under 20 lines: commit, files, cause file:line, test result, what is untested, what is left.
+- If you decline or fail: one line saying so.
+### Device rules
+- One owner per device, named in the item; always `adb -s <serial>`. Read `HANDOFF-REFERENCE.md` device + WSA sections first.
+- 8765 is the user's own MCP server: never use it. Never `adb forward tcp:X tcp:Y` on WSA: `localabstract:orcastudio_mcp`.
+- Hidden virtual display only (`orca-vd.sh`); never a main screen, no popups or focus grabs on the PC. Never print, sign
+  out, edit/delete/save presets, or press Subtract in 3D Filament Profiles. Never `adb kill-server`. Plates and objects are
+  throwaway; verify the selection before deleting. Force-stop the app after testing.
+- Tools: `~/orca-android-tools` (read-only for you; scratch scripts and shots go to D:/build/b9/<id>).
+- Results as PASS / FAIL / NOT CHECKED per item with evidence, written to D:/build/b9/<id>/RESULTS.md. Do not fix code.
+
+## Wave 1
+- [ ] U opus/high: finish the updater. Files owned: `update/`, `ui/settings/UpdateSection.kt`, MoreScreen/AppSettings/MainActivity
+      hooks, manifest, strings, build.gradle.kts. Done when: compile 0 + UpdateLogicTest green.
+- [ ] D1 sonnet/high: WSA device checks of r607 (B1 bed exclude draw, B2 arrange avoidance, blitz 7 W list).
+- [ ] D2 sonnet/high: phone + SHIELD: K finger ring-to-ring, FX slop, push/pull label; trial of the SHIELD as a VD target.
+- [ ] R opus/high: "Rebuild for printing" (self-intersection count + voxel remesh via the bundled OpenVDB). Own branch, not integrated
+      without the user's OK. Files owned: new JNI file + Kotlin binding + one import/objects entry point.
+- [ ] P opus/high: slicing speed: ADPF hint session + thermal thread scaling, off by default, plus a benchmark script. Own branch.
+- [ ] T sonnet/medium: MCP tools new_project / undo / redo / export_gcode (closes the smoke.sh gap). Files owned: MCP tool files.
+- [ ] B sonnet/high: bed look round 2 (vendor bed_texture logos, plate colours). Files owned: render/ bed drawing only.
+- [ ] V opus/high: read-only review of the unmerged diff 36f98f63..5d450abc + cause of the failed main CI run 49514886449
+      ("Stage OpenSCAD core"; so PR #95 published no release). Output D:/build/b9/V/REVIEW.md.
+
+## Close-out (coordinator)
+Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> dispatch `android-apk.yml` -> install + smoke-rel.
+
+## Run log
+- 00:03 start: 99 % left per the user (usage file for this account is corrupt: all zero bytes).
+- 00:04 launched wave 1 (item, agent id, output):
+  - U acc5d527077b21e67, branch b9-u
+  - D1 a5deee7750dd79824, D:/build/b9/D1/RESULTS.md
+  - D2 a8cf20b01914af09c, D:/build/b9/D2/RESULTS.md
+  - R a10033c07c0fc9ede, branch b9-r
+  - P ab75647a5785bde8e, branch b9-p + D:/build/b9/P/bench-threads.sh
+  - T a564d255d492b71e5, branch b9-t + D:/build/b9/T/smoke-mcp.sh
+  - B a3739fe5b64e0e526, branch b9-b
+  - V ab90f23e41bef4c29, D:/build/b9/V/REVIEW.md
