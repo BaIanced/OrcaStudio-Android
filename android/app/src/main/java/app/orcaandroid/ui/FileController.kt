@@ -10,6 +10,8 @@ import app.orcaandroid.ui.FilamentChoice
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.RecentFile
 import app.orcaandroid.core.SessionFiles
+import app.orcaandroid.core.SessionSaveStep
+import app.orcaandroid.core.sessionSaveStep
 import app.orcaandroid.net.FilamentProfiles
 import app.orcaandroid.net.ModelDownloads
 import app.orcaandroid.plugins.Plugins
@@ -241,13 +243,30 @@ class FileController(
     @Volatile private var sessionLoadedOrAbsent = false
 
     /** Saves the scene, presets and setting changes as a project (called when the app goes to the background). */
-    suspend fun saveSession() = sessionLock.withLock {
+    suspend fun saveSession() = sessionLock.withLock { saveSessionLocked() }
+
+    /**
+     * Saves the session, then runs [replace], which puts a calibration test in place of the project. No other save runs
+     * in between, so the test never lands in the session. A failed save keeps the older session and does not stop the test.
+     */
+    suspend fun saveSessionThen(replace: suspend () -> Unit) = sessionLock.withLock {
+        try {
+            saveSessionLocked()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("Orca", "session save before a calibration failed", e)
+        }
+        replace()
+    }
+
+    private suspend fun saveSessionLocked() {
         val s = store.value
         if (s.chrome.phase != Phase.READY) return
-        // A calibration test cannot be resumed from a project; an empty plate needs no session.
-        if (s.workspace.scene.isEmpty || s.workspace.calibration != null) {
-            if (sessionLoadedOrAbsent) withContext(Dispatchers.IO) { session.clear() }
-            return@withLock
+        when (sessionSaveStep(s.workspace.scene.isEmpty, s.workspace.calibration != null, sessionLoadedOrAbsent)) {
+            SessionSaveStep.KEEP -> return
+            SessionSaveStep.CLEAR -> return withContext(Dispatchers.IO) { session.clear() }
+            SessionSaveStep.WRITE -> Unit
         }
         presets.syncSelection()
         engine.saveProject(session.tmpProject.path)

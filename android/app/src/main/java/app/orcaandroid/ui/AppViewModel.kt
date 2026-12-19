@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         device.files = files
         files.scad = scad
         scene.freezeObject = ::freezeObject
+        scene.saveSessionThen = files::saveSessionThen
         slicing.beforeSlice = ::saveSessionIfStale
         scene.dropDesignTag = ::dropDesignTag
         aiTools.dropDesignTag = ::dropDesignTag

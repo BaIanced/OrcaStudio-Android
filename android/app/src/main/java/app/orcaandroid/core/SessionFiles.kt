@@ -4,6 +4,20 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+/** What a session save does with the saved session: write a new one, delete it, or leave it as it is. */
+enum class SessionSaveStep { WRITE, CLEAR, KEEP }
+
+/**
+ * A calibration test cannot be resumed from a project, so while one is on the plate the project saved before it stays.
+ * An empty plate needs no session, but only deletes it once the restore has run ([restored]).
+ */
+fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean): SessionSaveStep = when {
+    calibrating -> SessionSaveStep.KEEP
+    !empty -> SessionSaveStep.WRITE
+    restored -> SessionSaveStep.CLEAR
+    else -> SessionSaveStep.KEEP
+}
+
 /**
  * The files of the saved session in [dir]: the project (`session.3mf`) and its info (`session.json`) form a pair.
  * A new pair is written next to them and swapped in by [commit], so a failed save keeps the old pair. A pair the

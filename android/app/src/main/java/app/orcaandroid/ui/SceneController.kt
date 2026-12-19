@@ -1252,11 +1252,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     // --- Calibration -------------------------------------------------------------------------------------
 
+    /** Saves the session before a calibration replaces the project ([FileController.saveSessionThen]); set by the view model. */
+    var saveSessionThen: suspend (suspend () -> Unit) -> Unit = { it() }
+
     fun startCalibration(type: String, params: Map<String, Any?>) = store.launch(store.str(R.string.preparing_calibration)) {
-        presets.syncSelection()
-        val (scene, calib) = engine.calibStart(type, params)
-        store.applyScene(scene)
-        store.update { it.copy(workspace = it.workspace.copy(selection = null, calibration = calib, projectName = calib.name, nameBeforeCalibration = if (it.workspace.calibration == null) it.workspace.projectName else it.workspace.nameBeforeCalibration), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
+        saveSessionThen {
+            presets.syncSelection()
+            val (scene, calib) = engine.calibStart(type, params)
+            store.applyScene(scene)
+            store.update { it.copy(workspace = it.workspace.copy(selection = null, calibration = calib, projectName = calib.name, nameBeforeCalibration = if (it.workspace.calibration == null) it.workspace.projectName else it.workspace.nameBeforeCalibration), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
+        }
     }
 
     fun stopCalibration() = store.launch {
