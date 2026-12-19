@@ -399,26 +399,36 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
         return;
 
     // The printer's bed_exclude_area is a no-go zone (upstream PartPlateList::preprocess_exclude_areas,
-    // PartPlate.cpp:7835: its bounding box becomes a virtual fixed obstacle). Without it objects landed on the
-    // P1P's / Kobra 3's excluded strip.
+    // PartPlate.cpp:7835: virtual fixed obstacles). Without it objects landed on the P1P's excluded corner.
+    // Profiles list several zones in groups of four points, one box each (PartPlate::calc_bounding_boxes);
+    // one box around all points covered the whole bed of the Kobra 3 Max and Qidi X-Plus 4 / X-Max 4.
     const size_t real_fixed = fixed.size();
     if (have_cfg)
         if (const auto *ex = cfg.option<ConfigOptionPoints>("bed_exclude_area"); ex && is_valid_bed_exclude_area(ex->values)) {
-            BoundingBoxf eb;
-            for (const Vec2d &p : ex->values)
-                eb.merge(p);
-            ArrangePolygon ap;
-            ap.poly.contour = Polygon({{scaled(eb.min.x() + origin[0]), scaled(eb.min.y() + origin[1])},
-                                       {scaled(eb.max.x() + origin[0]), scaled(eb.min.y() + origin[1])},
-                                       {scaled(eb.max.x() + origin[0]), scaled(eb.max.y() + origin[1])},
-                                       {scaled(eb.min.x() + origin[0]), scaled(eb.max.y() + origin[1])}});
-            ap.translation    = Vec2crd(0, 0);
-            ap.rotation       = 0.f;
-            ap.is_virt_object = true;
-            ap.bed_idx        = 0;
-            ap.height         = 1;
-            ap.name           = "ExcludedRegion";
-            fixed.push_back(std::move(ap));
+            const Pointfs &pts      = ex->values;
+            const double   bed_area = (rect[2] - rect[0]) * (rect[3] - rect[1]);
+            // Points left over after the last full group are skipped, except a lone triangle.
+            for (size_t first = 0; first == 0 || first + 4 <= pts.size(); first += 4) {
+                BoundingBoxf eb;
+                for (size_t k = first; k < std::min(first + 4, pts.size()); ++k)
+                    eb.merge(pts[k]);
+                // Zero area: filler points between zones. Over half the bed: a ring along the edge (Kobra 3).
+                const double area = (eb.max.x() - eb.min.x()) * (eb.max.y() - eb.min.y());
+                if (area <= 0. || area > 0.5 * bed_area)
+                    continue;
+                ArrangePolygon ap;
+                ap.poly.contour = Polygon({{scaled(eb.min.x() + origin[0]), scaled(eb.min.y() + origin[1])},
+                                           {scaled(eb.max.x() + origin[0]), scaled(eb.min.y() + origin[1])},
+                                           {scaled(eb.max.x() + origin[0]), scaled(eb.max.y() + origin[1])},
+                                           {scaled(eb.min.x() + origin[0]), scaled(eb.max.y() + origin[1])}});
+                ap.translation    = Vec2crd(0, 0);
+                ap.rotation       = 0.f;
+                ap.is_virt_object = true;
+                ap.bed_idx        = 0;
+                ap.height         = 1;
+                ap.name           = "ExcludedRegion";
+                fixed.push_back(std::move(ap));
+            }
         }
 
     ArrangeParams params;
