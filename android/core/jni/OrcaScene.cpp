@@ -793,6 +793,7 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
     push_undo();
     if (!append) {
         m_model->clear_objects();
+        m_model->plates_custom_gcodes.clear();
         m_plates.assign(1, {});
         plate = 0;
     }
@@ -899,6 +900,8 @@ json OrcaEngine::delete_object(int object)
     object_at(object);
     push_undo();
     m_model->delete_object(size_t(object));
+    if (m_model->objects.empty())
+        m_model->plates_custom_gcodes.clear();
     return commit();
 }
 
@@ -917,6 +920,9 @@ json OrcaEngine::delete_items(const Items &items)
         else
             obj.delete_instance(size_t(it->second));
     }
+    // An empty scene (New project) keeps no layer pauses / filament changes for the next model.
+    if (m_model->objects.empty())
+        m_model->plates_custom_gcodes.clear();
     return commit();
 }
 
@@ -1001,9 +1007,14 @@ json OrcaEngine::arrange(int plate)
         for (ModelObject *obj : m_model->objects)
             for (size_t i = 0; i < obj->instances.size(); ++i)
                 all.emplace_back(obj, i);
+        const bool one_plate = m_plates.size() == 1;
         m_plates.assign(1, {});
         m_layout_rect = bed_rect();
         arrange_plate(0, &all);
+        // Objects may have changed plates, so the layer pauses / filament changes (by plate index) no
+        // longer belong to them. A single plate that stays one keeps its own.
+        if (!one_plate || m_plates.size() != 1)
+            m_model->plates_custom_gcodes.clear();
     }
     return commit();
 }
@@ -1837,6 +1848,15 @@ json OrcaEngine::delete_plates(std::vector<int> plates)
     const size_t old_count = m_plates.size();
     for (auto it = plates.rbegin(); it != plates.rend(); ++it)
         m_plates.erase(m_plates.begin() + *it);
+    // The layer pauses / filament changes are keyed by plate index: those of the deleted plates go, the
+    // rest follow their plate.
+    std::map<int, CustomGCode::Info> gcodes;
+    for (const auto &[p, info] : m_model->plates_custom_gcodes) {
+        const auto it = std::lower_bound(plates.begin(), plates.end(), p);
+        if (p >= 0 && p < int(old_count) && (it == plates.end() || *it != p))
+            gcodes[p - int(it - plates.begin())] = info;
+    }
+    m_model->plates_custom_gcodes = std::move(gcodes);
     // Like the desktop (PartPlateList::delete_plate), a deleted plate's objects stay: they move off
     // the grid as floaters (into the free grid spots after the last plate, one spot per plate, skipping
     // spots other floaters already use), and the plates after it close the gap.
