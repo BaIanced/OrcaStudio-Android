@@ -74,3 +74,7 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
 - 00:11 Launched Y sonnet, branch b9-y: Spoolman client core, no UI.
 - 00:12 S done (D:/build/b9/S/FINDINGS.md): nothing critical/high, 6 medium-low. Launched Z opus, branch b9-z: F1, F3, F6, F4. F2 (MCP socket squatting) and F5 left for a decision.
 - 00:13 User statusline: 63 % used, 37 min left (was 18 % at ~00:07). No more launches. Agents told to commit now; R, P, Y, N, B wrap up first; U, W, X, Z, T, K2 finish their core item. If the window runs out: resume from the branches b9-*.
+- 00:14 P reported: b9-p 11c949e2 (timing log + 2 test switches, native uncompiled, no benchmark run). Waits for user OK.
+- 00:14 Y reported: b9-y cae9094c WIP (Spoolman core); compile/tests unconfirmed.
+- 00:14 D2 reported (D2/RESULTS.md): r607 on phone and SHIELD; hidden display works on SHIELD with D2/orca-vd.sh copy (no --display-ime-policy, add --no-control); items a-d NOT CHECKED.
+- 00:14 D1 reported (D1/RESULTS.md): all items NOT CHECKED. Cleanup left: remove P1P, Kobra 3, DeltaMaker 2 in Choose printers on WSA. orca-vd.sh/vdgrab.sh share %TEMP%/eche-cap, so two device agents kill each other's scrcpy: use separate dirs.
