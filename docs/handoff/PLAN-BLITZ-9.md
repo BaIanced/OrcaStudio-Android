@@ -65,3 +65,4 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
   - G a18ab083a3c974472 opus: G-code preview performance (REPORT.md)
   - K a9cbbd4d8a23af778 sonnet: Moonraker/PrusaLink/SDCP/Creality research (REPORT.md)
   - F a53db023c5d8121c0 sonnet: Spoolman + NFC tags research (REPORT.md)
+- 00:10 K done (report D:/build/b9/K/REPORT.md): Moonraker/PrusaLink/OctoPrint hosts already exist, mock-tested only; no SDCP/Creality/camera. Launched K2 aa3a85b6af215d955 sonnet, branch b9-k2: Moonraker hardening + PrusaLink auth check, JVM fake-server tests.
