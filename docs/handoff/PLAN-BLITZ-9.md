@@ -73,3 +73,4 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
 - 00:11 G done (D:/build/b9/G/REPORT.md): best lead = 12 of 20 box triangles while moving; needs a phone look comparison first.
 - 00:11 Launched Y sonnet, branch b9-y: Spoolman client core, no UI.
 - 00:12 S done (D:/build/b9/S/FINDINGS.md): nothing critical/high, 6 medium-low. Launched Z opus, branch b9-z: F1, F3, F6, F4. F2 (MCP socket squatting) and F5 left for a decision.
+- 00:13 User statusline: 63 % used, 37 min left (was 18 % at ~00:07). No more launches. Agents told to commit now; R, P, Y, N, B wrap up first; U, W, X, Z, T, K2 finish their core item. If the window runs out: resume from the branches b9-*.
