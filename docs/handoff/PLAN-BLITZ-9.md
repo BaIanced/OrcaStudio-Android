@@ -78,3 +78,6 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
 - 00:14 Y reported: b9-y cae9094c WIP (Spoolman core); compile/tests unconfirmed.
 - 00:14 D2 reported (D2/RESULTS.md): r607 on phone and SHIELD; hidden display works on SHIELD with D2/orca-vd.sh copy (no --display-ime-policy, add --no-control); items a-d NOT CHECKED.
 - 00:14 D1 reported (D1/RESULTS.md): all items NOT CHECKED. Cleanup left: remove P1P, Kobra 3, DeltaMaker 2 in Choose printers on WSA. orca-vd.sh/vdgrab.sh share %TEMP%/eche-cap, so two device agents kill each other's scrcpy: use separate dirs.
+- 00:15 usage 77 % (35 min left). No new launches.
+- 00:15 R reported: b9-r feb1c5d9, Kotlin compiles, native uncompiled, tests not run (RebuildResolutionTest, MenuTreeTest, FeatureLevelTest). Waits for user OK.
+- 00:15 N reported (N/FINDINGS.md, reading only): 1 HIGH pauses/filament changes keyed by plate index, stale after plate delete/New/Arrange; 2 HIGH project opened during calibration slices with calibration settings; 3 MEDIUM undo across bed sizes; 4 LOW mesh edit end bounds.
