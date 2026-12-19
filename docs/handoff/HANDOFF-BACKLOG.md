@@ -4,7 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
-- Blitz 9 leftovers, device checks (2026-12-19, r609): pauses after Arrange all / Undo; calibration background + restart restore; preset export asks (cancel + import) and model opens with no extra dialog; real update check/download/signer/R8 and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
+- Blitz 9 leftovers, device checks (2026-12-19, r609): preset export asks (cancel + import) and model opens with no extra dialog; real update check/download/signer/R8 and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
 - Blitz 9 leftovers, code: Undo after opening a project over a calibration test brings test objects back without their settings; camera stays at the old bed centre after a printer switch; `user:password` needs a UI hint in the key field.
 - Blitz 9 leftovers, web downloads: a page can start a model download without a tap; bridge accepts iframe calls; base64/blob files have no size cap; S F2-F6 and AppBackup.kt:39 `secure_settings`.
 - Blitz 9 leftovers, findings: N 3 (undo across bed sizes), N 4 (mesh edit end bounds, OrcaMeshEdit.cpp:380), Q 2, 3, 5-8; G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone.
