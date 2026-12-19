@@ -81,3 +81,4 @@ Cherry-pick U, T, B (and any V fix) -> compile + JVM -> privacy scan -> push -> 
 - 00:15 usage 77 % (35 min left). No new launches.
 - 00:15 R reported: b9-r feb1c5d9, Kotlin compiles, native uncompiled, tests not run (RebuildResolutionTest, MenuTreeTest, FeatureLevelTest). Waits for user OK.
 - 00:15 N reported (N/FINDINGS.md, reading only): 1 HIGH pauses/filament changes keyed by plate index, stale after plate delete/New/Arrange; 2 HIGH project opened during calibration slices with calibration settings; 3 MEDIUM undo across bed sizes; 4 LOW mesh edit end bounds.
+- 00:15 X reported: b9-x 40da46a4 (one arrange obstacle per 4 points; native uncompiled, extracted block run on all profiles) + 559b222f (OpenSCAD artifact fallback, never run in CI). A push to claude/** should start one OpenSCAD run; main could then use its artifact. Device test: 5 small objects on Kobra 3 Max, expect one plate.
