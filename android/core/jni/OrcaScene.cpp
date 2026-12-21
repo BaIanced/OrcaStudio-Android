@@ -151,6 +151,14 @@ void OrcaEngine::trim_undo()
     roomundo::trim(m_room, m_undo, m_undo_limit, m_calib_undo_depth);
 }
 
+void OrcaEngine::forget_history_after_test(json &scene)
+{
+    roomundo::forget_history(m_room, m_undo, m_redo, m_calib_undo_depth);
+    m_room_redo.clear();
+    scene["can_undo"] = roomundo::can_undo(m_room, m_undo);
+    scene["can_redo"] = !m_redo.empty();
+}
+
 json OrcaEngine::rollback_on_error(const std::function<json()> &edit)
 {
     const Model *top = m_undo.empty() ? nullptr : m_undo.back().model.get();
@@ -798,6 +806,7 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
 {
     require_printer();
     push_undo();
+    const bool replaced_test = !append && m_calib_config != nullptr;
     if (!append) {
         m_model->clear_objects();
         m_model->plates_custom_gcodes.clear();
@@ -864,7 +873,10 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
     // around what is already on the plate.
     if (!keep_layout && (added.size() > 1 || !plate_was_empty))
         arrange_plate(plate, &added);
-    return commit();
+    json out = commit();
+    if (replaced_test)
+        forget_history_after_test(out);
+    return out;
 }
 
 // With volume >= 0 the transform is the part's own (in object coordinates), as the desktop's
@@ -1913,13 +1925,9 @@ json OrcaEngine::undo()
     m_plates = m_undo.back().plates;
     m_undo.pop_back();
     // Back before the calibration started: its test settings no longer apply (the desktop starts
-    // a calibration as a new project, so it has no undo across it).
-    if (m_calib_config && m_undo.size() < m_calib_undo_depth) {
-        m_calib.reset();
-        m_calib_config.reset();
-        m_calib_name.clear();
-        m_calib_undo_depth = 0;
-    }
+    // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
+    if (roomundo::undo_leaves_test(m_undo, m_redo, m_calib_undo_depth, m_calib_config != nullptr))
+        clear_calibration();
     return commit();
 }
 

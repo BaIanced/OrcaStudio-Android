@@ -577,6 +577,9 @@ private:
     size_t                                      m_calib_undo_depth = 0;
     // Ends the active calibration test, if any (caller holds m_mutex).
     void                  clear_calibration();
+    // After a load replaced a calibration test: drops Undo/Redo (they would bring the test's objects back without
+    // its settings) and updates `scene`'s can_undo / can_redo. Call after commit(), so a failed load still rolls back.
+    void                  forget_history_after_test(json &scene);
     // Adds loaded objects to a plate (centred, arranged) - shared by load_models and add_*.
     json                  place_new_objects(const std::vector<Slic3r::ModelObject *> &objects, int plate);
     // Current selection (set_selection).

@@ -224,6 +224,7 @@ json OrcaEngine::load_project(const std::string &path)
     push_undo();
     m_model = std::make_unique<Model>(std::move(loaded));
     // The project replaces a calibration test: the test's settings must not apply to it.
+    const bool replaced_test = m_calib_config != nullptr;
     clear_calibration();
     m_plates.assign(std::max<size_t>(1, plate_data.size()), {});
     for (size_t p = 0; p < plate_data.size() && p < m_plates.size(); ++p)
@@ -263,6 +264,8 @@ json OrcaEngine::load_project(const std::string &path)
     project["filament_colors"]    = colors;
 
     json out = commit();
+    if (replaced_test)
+        forget_history_after_test(out);
     out["project"] = project;
     return out;
 }
