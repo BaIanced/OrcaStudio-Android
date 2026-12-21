@@ -4,9 +4,9 @@
 Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merge. Rules in .claude/blitz-project.md. Edit only your owned files (new files fine). Compile with compileReleaseKotlin before committing. English only, never values-de. No devices. Report < 20 lines: commit, cause file:line, fix, test result, untested. Time box 25 min.
 
 ## Wave 1
-- [ ] S sonnet/high: Models tab: add Thangs and Cults3D sites + "Add your own site" (name + address beside built-ins; same open rules). Owns ui/models/*, strings (values/). Done when: compiled, sites in the list, custom sites persist.
+- [x] S sonnet/high: Models tab: add Thangs and Cults3D sites + "Add your own site" (name + address beside built-ins; same open rules). Owns ui/models/*, strings (values/). Done when: compiled, sites in the list, custom sites persist.
 - [x] U opus/high: Undo after opening a project over a calibration test brings test objects back without their settings: fix. Owns calibration + undo/session code it finds (not ui/models). Done when: compiled, unit test if feasible.
-- [ ] C sonnet/medium: camera stays at the old bed centre after a printer switch: recentre. Owns camera/3D view Kotlin. Done when: compiled, cause named.
+- [x] C sonnet/medium: camera stays at the old bed centre after a printer switch: recentre. Owns camera/3D view Kotlin. Done when: compiled, cause named.
 - [x] K sonnet/low: `user:password` hint in the printer key field. Owns that dialog file only. Done when: compiled.
 
 ## Wave 2 (after S)
@@ -15,5 +15,6 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 ## Run log
 - 15:08 launched S ae164c07de3313bda (b10-s), U a7e47aa20a64fa033 (b10-u), C a2ade9e4aa57c0f45 (b10-c), K a2f23c6700195c688 (b10-k), all in worktrees from 762eec36.
 - 15:09 K done (26k tok): hint under the key field, cherry-picked; compiles in its worktree. Push waits for the next batch.
-- 15:40 U done (62k tok): opening a project over a test clears Undo/Redo; cherry-picked. Local compile hit a Gradle lock, retry pending.
-- 15:40 PAUSED for a CLI update. Resume: compileReleaseKotlin, privacy scan, push, dispatch CI. S (b10-s) and C (b10-c) were still running; if lost, read `git log 762eec36..worktree-agent-<id>` in .claude/worktrees and cherry-pick. Then W (opus/medium).
+- ~15:14 U done (62k tok): opening a project over a test clears Undo/Redo; cherry-picked. Local compile hit a Gradle lock, retry pending.
+- ~15:14 PAUSED for a CLI update. Resume: compileReleaseKotlin, privacy scan, push, dispatch CI. S (b10-s) and C (b10-c) were still running; if lost, read `git log 762eec36..worktree-agent-<id>` in .claude/worktrees and cherry-pick. Then W (opus/medium).
+- 15:18 RESUMED (5h 7 % / wk 24 %). S and C agents ended with the CLI restart. S had committed 4e515a13; C's finished edit was uncommitted (cause: PlateRenderer.setBed kept the old camera target on a new bed shape). Both integrated, compileReleaseKotlin passes on the work branch.
