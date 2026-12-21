@@ -436,6 +436,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     }
 
     fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0)) {
+        // A different bed shape (another printer preset): the camera target would stay at the old bed centre, so reframe.
+        val reshaped = bedOutline.size >= 4 && outline.size >= 4 && !bedOutline.contentEquals(outline)
         bedOutline = outline
         bedExclude = exclude
         bedClip = BedShape.clipPolygon(outline)
@@ -443,7 +445,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
         bedDirty = true
         badgesDirty = true
-        if (framePending && outline.size >= 4) { framePending = false; lastFrame?.let { (index, top) -> frame(index, top) } }
+        if ((framePending || reshaped) && outline.size >= 4) { framePending = false; lastFrame?.let { (index, top) -> frame(index, top) } }
     }
 
     /** The badge art and which icons each plate shows (GL thread). */
