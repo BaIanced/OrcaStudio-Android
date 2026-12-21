@@ -10,7 +10,7 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 - [x] K sonnet/low: `user:password` hint in the printer key field. Owns that dialog file only. Done when: compiled.
 
 ## Wave 2 (after S)
-- [ ] W opus/medium: web download hardening (download without a tap, bridge from iframes, base64/blob size cap). Owns ui/models/ModelsScreen.kt, net/ModelDownloads.kt.
+- [x] W opus/medium: web download hardening (download without a tap, bridge from iframes, base64/blob size cap). Owns ui/models/ModelsScreen.kt, net/ModelDownloads.kt.
 
 ## Run log
 - 15:08 launched S ae164c07de3313bda (b10-s), U a7e47aa20a64fa033 (b10-u), C a2ade9e4aa57c0f45 (b10-c), K a2f23c6700195c688 (b10-k), all in worktrees from 762eec36.
@@ -20,3 +20,5 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 - 15:18 RESUMED (5h 7 % / wk 24 %). S and C agents ended with the CLI restart. S had committed 4e515a13; C's finished edit was uncommitted (cause: PlateRenderer.setBed kept the old camera target on a new bed shape). Both integrated, compileReleaseKotlin passes on the work branch.
 - 15:20 pushed c21a5086, CI run 50913015576. Launched W a5d8567e1a808cc5e (opus/medium, branch b10-w from 63b7fb2b, own worktree).
 - Device checks for this build (WSA): site tabs + add/remove own site; switch printer -> view recentres; open a project over a calibration test -> Undo unavailable; key-field hint.
+- 15:27 W done (96k tok, c120a632): tap gate (10 s, else asks), per-page bridge key, 64 MB cap on page-made files; compiles + unit tests pass on the work branch. Left: iframes can still pass orcaNative a huge string (needs androidx.webkit). Run 612 replaced by a new one with W.
+- W device checks: 3DFP export, Printables download, page that downloads on load -> asks, iframe calling orcaNative -> ignored, blob > 64 MB -> message, element picker, infinite scroll, MakerWorld open + printer chip.
