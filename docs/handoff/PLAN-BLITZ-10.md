@@ -13,3 +13,4 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 - [ ] W opus/medium: web download hardening (download without a tap, bridge from iframes, base64/blob size cap). Owns ui/models/ModelsScreen.kt, net/ModelDownloads.kt.
 
 ## Run log
+- 15:08 launched S ae164c07de3313bda (b10-s), U a7e47aa20a64fa033 (b10-u), C a2ade9e4aa57c0f45 (b10-c), K a2f23c6700195c688 (b10-k), all in worktrees from 762eec36.
