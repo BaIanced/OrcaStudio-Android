@@ -445,7 +445,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
         bedDirty = true
         badgesDirty = true
-        if ((framePending || reshaped) && outline.size >= 4) { framePending = false; lastFrame?.let { (index, top) -> frame(index, top) } }
+        if (reshaped) lastFrame.let { frame(it?.first ?: activePlate, it?.second ?: false) }  // no lastFrame: the camera was restored
+        else if (framePending && outline.size >= 4) { framePending = false; lastFrame?.let { (index, top) -> frame(index, top) } }
     }
 
     /** The badge art and which icons each plate shows (GL thread). */

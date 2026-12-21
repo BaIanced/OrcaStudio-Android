@@ -829,11 +829,14 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.plates.map { it.originX to it.originY }) {
         val bed = setup?.bed ?: return@LaunchedEffect
         val origins = scene.plates.map { it.originX to it.originY }
+        // A camera kept from before the printer changed on another tab aims at the old bed: frame the new one.
+        val otherBed = savedBed?.contentEquals(bed) == false
+        savedBed = bed
         v.onGl {
             val first = plateOriginsCount == 0
             setBed(bed, origins, setup.bedExclude)
             plateOriginsCount = origins.size
-            if (first && !restored) frame(state.workspace.activePlate)
+            if (first && (!restored || otherBed)) frame(state.workspace.activePlate)
         }
     }
     // Live sculpt: the stroke's changed triangles go straight into the scene buffer.
@@ -1153,6 +1156,8 @@ fun schemeKey(scheme: Int) = when (scheme) {
  * next view looks the same instead of framing plate 1 again.
  */
 private var savedCamera: FloatArray? = null
+/** The bed the 3D view last showed. */
+private var savedBed: FloatArray? = null
 
 /** The plate camera from before the paint shop or the Build workspace, restored when it closes. */
 private var shopCamera: FloatArray? = null
