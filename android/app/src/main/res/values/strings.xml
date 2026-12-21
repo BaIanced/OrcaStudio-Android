@@ -19,6 +19,7 @@
     <string name="add_svg">SVG</string>
     <string name="add_text">Text</string>
     <string name="api_key">API key / password</string>
+    <string name="api_key_hint">API key, or user:password</string>
     <string name="app_name">OrcaStudio-Android</string>
     <string name="appearance">Appearance</string>
     <string name="apply">Apply</string>
