@@ -1,0 +1,15 @@
+# Blitz 10 (2026-12-21, start 15:07, 5h 2 % / wk 24 %), build mode, base 762eec36
+
+## Rules for every agent
+Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merge. Rules in .claude/blitz-project.md. Edit only your owned files (new files fine). Compile with compileReleaseKotlin before committing. English only, never values-de. No devices. Report < 20 lines: commit, cause file:line, fix, test result, untested. Time box 25 min.
+
+## Wave 1
+- [ ] S sonnet/high: Models tab: add Thangs and Cults3D sites + "Add your own site" (name + address beside built-ins; same open rules). Owns ui/models/*, strings (values/). Done when: compiled, sites in the list, custom sites persist.
+- [ ] U opus/high: Undo after opening a project over a calibration test brings test objects back without their settings: fix. Owns calibration + undo/session code it finds (not ui/models). Done when: compiled, unit test if feasible.
+- [ ] C sonnet/medium: camera stays at the old bed centre after a printer switch: recentre. Owns camera/3D view Kotlin. Done when: compiled, cause named.
+- [ ] K sonnet/low: `user:password` hint in the printer key field. Owns that dialog file only. Done when: compiled.
+
+## Wave 2 (after S)
+- [ ] W opus/medium: web download hardening (download without a tap, bridge from iframes, base64/blob size cap). Owns ui/models/ModelsScreen.kt, net/ModelDownloads.kt.
+
+## Run log
