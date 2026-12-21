@@ -210,7 +210,16 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         var edge = 0 // -1 = started at the left edge, 1 = right edge, 0 = neither / cancelled
         var downX = 0f
         var downY = 0f
+        // A finger or mouse press that stays in place is a tap (a scroll isn't): it lets the page start one download.
+        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        var still = false
         setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> still = !autoTap
+                android.view.MotionEvent.ACTION_MOVE -> if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop) still = false
+                android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_CANCEL -> still = false
+                android.view.MotionEvent.ACTION_UP -> if (still) gate.tapped(page.origin)
+            }
             when (e.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y
@@ -229,9 +238,15 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             }
             false
         }
+        // Enter on a focused link or button (hardware keyboard, D-pad) counts as a tap too.
+        setOnKeyListener { _, code, e ->
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0 &&
+                code in setOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER)) gate.tapped(page.origin)
+            false
+        }
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        // Every frame sees this object; its calls only work with the page's key ([PageKey]), which only the main frame gets.
         addJavascriptInterface(Bridge(), "orcaNative")
-        addJavascriptInterface(Picker(), "orcaPicker")
         webViewClient = object : AdBlock.Client() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
@@ -245,14 +260,16 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                view.evaluateJavascript(BRIDGE_JS, null)
+                page = PageKey(url)
+                pendingBlobs.clear()
+                view.evaluateJavascript(bridgeJs(page), null)
                 picking = false
                 picked = null
                 updateNav()
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript(BRIDGE_JS, null)
+                view.evaluateJavascript(bridgeJs(page), null)
                 view.evaluateJavascript(ZOOM_JS, null)
                 if (adBlockOn) view.evaluateJavascript(AdBlock.PICKER_JS, null)
                 if (infiniteScroll) view.evaluateJavascript(MORE_JS, null)
@@ -279,13 +296,9 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             val name = ModelDownloads.dispositionName(disposition) ?: URLUtil.guessFileName(url, disposition, mime)
             when {
                 // Files the page builds itself (profile exports): the page reads them back for us.
-                url.startsWith("blob:") -> {
+                url.startsWith("blob:") -> gated(name) {
                     pendingBlobs[url] = name
-                    evaluateJavascript(
-                        "var k=window.__orcaBlobs&&window.__orcaBlobs[${JSONObject.quote(url)}];" +
-                            "(k?Promise.resolve(k):fetch(${JSONObject.quote(url)}).then(function(r){return r.blob()})).then(function(b){" +
-                            "var f=new FileReader();f.onload=function(){orcaNative.blob(${JSONObject.quote(url)},f.result," +
-                            "window.__orcaNames&&window.__orcaNames[${JSONObject.quote(url)}]||'')};f.readAsDataURL(b)})", null)
+                    evaluateJavascript(blobJs(page, url), null)
                 }
                 url.startsWith("data:") -> saveData(url, name)
                 else -> download(url, name)
@@ -431,52 +444,102 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         web.evaluateJavascript(AdBlock.applyJs(context, web.url), null)
     }
 
+    /** The document in the main frame; replaced whenever another one starts. Read on the bridge's thread too. */
+    @Volatile private var page = PageKey(null)
+    private val gate = DownloadGate(android.os.SystemClock::elapsedRealtime)
+    /** The app's own tap on a human check is under way: it is not the user's. */
+    private var autoTap = false
+
+    /** A download the page started without a recent tap, waiting for the user's answer. */
+    class PendingDownload(val site: String, val name: String, val start: () -> Unit)
+    var pendingDownload by mutableStateOf<PendingDownload?>(null)
+        private set
+
+    fun answerDownload(yes: Boolean) {
+        val asked = pendingDownload ?: return
+        pendingDownload = null
+        if (yes) asked.start() else gate.declined()
+    }
+
+    /** Runs [start] when the user just tapped the page; otherwise asks first ([DownloadGate]). */
+    private fun gated(name: String, start: () -> Unit) {
+        if (pendingDownload != null) return
+        when (gate.request(page.origin)) {
+            DownloadGate.Answer.START -> start()
+            DownloadGate.Answer.ASK -> pendingDownload = PendingDownload(page.origin.substringAfter("://"), name.substringAfterLast('/').take(80), start)
+            DownloadGate.Answer.REFUSE -> Log.w(TAG, "refused a download without a tap")
+        }
+    }
+
     private fun download(url: String, name: String) {
-        val ua = web.settings.userAgentString
-        vm.files.openDownloaded(context.getString(R.string.models_downloading, name.ifBlank { url.substringAfterLast('/') })) {
-            ModelDownloads.download(context, url, name, ua)
+        val label = name.ifBlank { url.substringAfterLast('/') }
+        gated(label) {
+            val ua = web.settings.userAgentString
+            vm.files.openDownloaded(context.getString(R.string.models_downloading, label)) {
+                ModelDownloads.download(context, url, name, ua)
+            }
         }
     }
 
     /** Page messages, as the desktop's MakerWorld / MakerLab WebViews receive them (window.wx etc.). */
     // Public: WebView's reflection only calls public methods of public classes.
+    // Every call carries the page's key; one without it comes from an iframe or a page already left.
     inner class Bridge {
-        @JavascriptInterface
-        fun postMessage(message: String) {
-            val j = runCatching { JSONObject(message) }.getOrNull() ?: return
-            scope.launch { handle(j) }
+        /** Runs [block] on the main thread when [token] is still the shown page's. */
+        private fun fromPage(token: String?, block: (PageKey) -> Unit) {
+            val from = page
+            if (token != from.token) { Log.w(TAG, "ignored a call without the page's key"); return }
+            scope.launch { if (page === from) block(from) }
         }
+
+        @JavascriptInterface
+        fun postMessage(token: String?, message: String?) {
+            val from = page
+            if (message == null || token != from.token || !from.mayPost(site.hosts)) return
+            if (message.length > MAX_MESSAGE_CHARS) return messageTooLarge(token)
+            val j = runCatching { JSONObject(message) }.getOrNull() ?: return
+            fromPage(token) { handle(j) }
+        }
+
+        /** The page's script held back a message over the size limit. */
+        @JavascriptInterface
+        fun messageTooLarge(token: String?) = fromPage(token) { if (it.mayPost(site.hosts)) tooLarge() }
 
         /** A blob download's content as a data: URL and its link's download name; only for blobs the listener asked for. */
         @JavascriptInterface
-        fun blob(url: String, data: String, pageName: String) {
-            scope.launch { pendingBlobs.remove(url)?.let { name -> saveData(data, pageName.ifBlank { name }) } }
+        fun blob(token: String?, url: String?, data: String?, pageName: String?) = fromPage(token) {
+            val name = pendingBlobs.remove(url) ?: return@fromPage
+            if (data != null) saveData(data, pageName.orEmpty().ifBlank { name })
         }
-    }
 
-    /** The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block. */
-    inner class Picker {
+        /** The page's script could not hand over a blob the listener asked for: over the size limit, or gone. */
         @JavascriptInterface
-        fun picked(selector: String, label: String) {
-            scope.launch {
-                if (!adBlockOn) return@launch
-                picking = false
-                picked = selector.take(1000) to label.take(80)
-            }
+        fun blobFailed(token: String?, url: String?, big: Boolean) = fromPage(token) {
+            if (pendingBlobs.remove(url) == null) return@fromPage
+            if (big) tooLarge() else vm.toast(context.getString(R.string.models_page_file_gone))
+        }
+
+        /** The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block. */
+        @JavascriptInterface
+        fun picked(token: String?, selector: String?, label: String?) = fromPage(token) {
+            if (!adBlockOn || selector == null) return@fromPage
+            picking = false
+            picked = selector.take(1000) to label.orEmpty().take(80)
         }
     }
 
     private val pendingBlobs = HashMap<String, String>()
 
-    private fun saveData(data: String, name: String) =
-        vm.files.openDownloaded(context.getString(R.string.models_downloading, name)) { ModelDownloads.saveBase64(context, data, name) }
+    private fun tooLarge() = vm.toast(context.getString(R.string.models_page_file_too_large, (ModelDownloads.MAX_INLINE_BYTES shr 20).toInt()))
 
+    /** Opens a base64 file the page handed over, unless it is over the limit; checked before anything is decoded. */
+    private fun saveData(data: String, name: String, busy: String = context.getString(R.string.models_downloading, name)) {
+        if (ModelDownloads.base64Size(data) > ModelDownloads.MAX_INLINE_BYTES) return tooLarge()
+        vm.files.openDownloaded(busy) { ModelDownloads.saveBase64(context, data, name) }
+    }
+
+    /** A page command; the caller checked that the page may send them ([PageKey.mayPost]). */
     private fun handle(j: JSONObject) {
-        val host = web.url?.let { Uri.parse(it).host }?.lowercase().orEmpty()
-        if (site.hosts.none { host == it || host.endsWith(".$it") }) {
-            Log.w(TAG, "ignored page message from $host")
-            return
-        }
         when (val cmd = j.optString("command")) {
             "makerworld_model_open" -> j.optJSONObject("model")?.optString("url")?.takeIf { it.isNotEmpty() }?.let { link ->
                 val decoded = Uri.decode(link)
@@ -485,17 +548,16 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
                 parsed?.let { (file, name) -> download(file, name) }
             }
             "homepage_makerlab_open_3mf_binary" -> j.optString("3mf").takeIf { it.isNotEmpty() }?.let { data ->
-                vm.files.openDownloaded(context.getString(R.string.loading_model)) {
-                    ModelDownloads.saveBase64(context, data, j.optString("3mf_name").ifEmpty { "makerlab.3mf" }.let { if (it.endsWith(".3mf", true)) it else "$it.3mf" })
-                }
+                val name = j.optString("3mf_name").ifEmpty { "makerlab.3mf" }.let { if (it.endsWith(".3mf", true)) it else "$it.3mf" }
+                gated(name) { saveData(data, name, context.getString(R.string.loading_model)) }
             }
             "homepage_makerlab_stl_download" -> j.optString("file_data").takeIf { it.isNotEmpty() }?.let { data ->
                 val name = j.optString("file_name").ifEmpty { "makerlab.stl" }
-                vm.files.openDownloaded(context.getString(R.string.loading_model)) {
-                    ModelDownloads.saveBase64(context, data, if (name.contains('.')) name else "$name.stl")
-                }
                 val reply = JSONObject().put("command", cmd).put("sequence_id", j.opt("sequence_id")).put("file_name", name).put("result", "success")
-                web.evaluateJavascript("window.postMessage($reply)", null)
+                gated(name) {
+                    saveData(data, if (name.contains('.')) name else "$name.stl", context.getString(R.string.loading_model))
+                    web.evaluateJavascript("window.postMessage($reply)", null)
+                }
             }
             "common_openurl" -> j.optString("url").takeIf { it.startsWith("https://") }?.let {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -558,7 +620,9 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             web.dispatchTouchEvent(this)
             recycle()
         }
+        autoTap = true
         send(android.view.MotionEvent.ACTION_DOWN)
+        autoTap = false
         delay(90)
         send(android.view.MotionEvent.ACTION_UP)
     }
@@ -597,6 +661,15 @@ fun ModelsScreen(browser: ModelBrowser) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+    browser.pendingDownload?.let { asked ->
+        AlertDialog(
+            onDismissRequest = { browser.answerDownload(false) },
+            title = { Text(stringResource(R.string.models_download_ask_title)) },
+            text = { Text(stringResource(R.string.models_download_ask, asked.site, asked.name)) },
+            confirmButton = { TextButton(onClick = { browser.answerDownload(true) }) { Text(stringResource(R.string.update_download)) } },
+            dismissButton = { TextButton(onClick = { browser.answerDownload(false) }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 
@@ -743,9 +816,97 @@ private const val ZOOM_JS = """(function(){
   unlock();
 })();"""
 
+/** The largest page message read: a base64 file at the size limit plus its JSON. */
+private const val MAX_MESSAGE_CHARS = (ModelDownloads.MAX_INLINE_BYTES / 3 * 4 + 64 * 1024).toInt()
+
+/**
+ * One document of the browser's main frame: its origin and a random key for its bridge calls. WebView shows
+ * `orcaNative` to every frame, but evaluateJavascript only runs in the main frame, so an iframe never gets the key.
+ */
+internal class PageKey(url: String?) {
+    val origin = originOf(url)
+    val token: String = java.util.UUID.randomUUID().toString()
+
+    /** Only https pages of the site's own hosts may send slicer commands. */
+    fun mayPost(hosts: List<String>): Boolean {
+        val host = origin.removePrefix("https://").takeIf { it != origin }?.substringBefore(':') ?: return false
+        return hosts.any { host == it || host.endsWith(".$it") }
+    }
+
+    companion object {
+        /** "scheme://host[:port]" of a page address, the same text as the page's `location.protocol + '//' + location.host`. */
+        fun originOf(url: String?): String {
+            val m = Regex("^([a-z][a-z0-9+.-]*):(?://([^/?#\\\\]*))?", RegexOption.IGNORE_CASE).find(url.orEmpty()) ?: return "about://"
+            return (m.groupValues[1] + "://" + m.groupValues[2].substringAfterLast('@')).lowercase()
+        }
+    }
+}
+
+/**
+ * Decides whether a download may start by itself. A tap allows one download of the page it was made on for
+ * [WINDOW_MS]. Without one the user is asked rather than refused, because some sites prepare a file for longer
+ * than any sensible limit. After a "no", downloads without a tap are dropped until the next tap, so a page can't
+ * keep asking.
+ */
+internal class DownloadGate(private val now: () -> Long) {
+    enum class Answer { START, ASK, REFUSE }
+
+    private var tapAt: Long? = null
+    private var tapOrigin = ""
+    private var muted = false
+
+    fun tapped(origin: String) { tapAt = now(); tapOrigin = origin; muted = false }
+
+    fun declined() { muted = true }
+
+    fun request(origin: String): Answer {
+        val at = tapAt
+        if (at != null && tapOrigin == origin && now() - at <= WINDOW_MS) {
+            tapAt = null
+            return Answer.START
+        }
+        return if (muted) Answer.REFUSE else Answer.ASK
+    }
+
+    companion object { const val WINDOW_MS = 10_000L }
+}
+
+/** [BRIDGE_JS] for [page]: does nothing when another origin's document is in the main frame by the time it runs. */
+internal fun bridgeJs(page: PageKey): String = BRIDGE_JS
+    .replace("__ORIGIN__", JSONObject.quote(page.origin))
+    .replace("__TOKEN__", JSONObject.quote(page.token))
+    .replace("__MAX_CHARS__", MAX_MESSAGE_CHARS.toString())
+
+/** Reads the page's blob [url] back as a data: URL for [ModelBrowser.Bridge.blob]; a blob over the size limit is not encoded. */
+internal fun blobJs(page: PageKey, url: String): String {
+    val u = JSONObject.quote(url)
+    val t = JSONObject.quote(page.token)
+    return "(function(){'use strict';if(location.protocol+'//'+location.host!==${JSONObject.quote(page.origin)})return;" +
+        "function fail(big){orcaNative.blobFailed($t,$u,big)}" +
+        "var k=window.__orcaBlobs&&window.__orcaBlobs[$u];" +
+        "(k?Promise.resolve(k):fetch($u).then(function(r){return r.blob()})).then(function(b){" +
+        "if(b.size>${ModelDownloads.MAX_INLINE_BYTES})return fail(true);" +
+        "var f=new FileReader();f.onerror=function(){fail(false)};f.onload=function(){orcaNative.blob($t,$u,f.result," +
+        "String(window.__orcaNames&&window.__orcaNames[$u]||''))};f.readAsDataURL(b)}).catch(function(){fail(false)})})()"
+}
+
+// Strict: a page function called from here can't read this source (and the key in it) through arguments.callee.caller.
 private const val BRIDGE_JS = """(function(){
-  if (window.__orcaBridge) return; window.__orcaBridge = 1;
-  function send(m){ orcaNative.postMessage(typeof m === 'string' ? m : JSON.stringify(m)); }
+  'use strict';
+  if (location.protocol + '//' + location.host !== __ORIGIN__) return;
+  var key = __TOKEN__;
+  if (typeof window.__orcaBridge === 'function') { window.__orcaBridge(key); return; }
+  window.__orcaBridge = function(k){ key = k; };
+  function send(m){
+    var file = m && (m['3mf'] || m.file_data), s;
+    if (!(typeof file === 'string' && file.length > __MAX_CHARS__)) {
+      s = typeof m === 'string' ? m : JSON.stringify(m);
+      if (String(s).length <= __MAX_CHARS__) { orcaNative.postMessage(key, s); return; }
+    }
+    orcaNative.messageTooLarge(key);
+  }
+  window.__orcaSend = send;
+  window.orcaPicker = { picked: function(selector, label){ orcaNative.picked(key, selector, label); } };
   window.wx = window.wx || {}; window.wx.postMessage = send;
   window.webkit = window.webkit || {}; window.webkit.messageHandlers = window.webkit.messageHandlers || {};
   window.webkit.messageHandlers.wx = { postMessage: send };
@@ -803,7 +964,7 @@ private const val PRINTER_JS = """(function(){
     if (timer && tpath !== location.pathname) { clearTimeout(timer); timer = 0; }
     if (!timer && warned !== location.pathname) { var path = tpath = location.pathname;
       timer = setTimeout(function(){ timer = 0; if (done !== path && location.pathname === path) { warned = path;
-        orcaNative.postMessage(JSON.stringify({ command: 'orca_printer_chip_missing' })); } }, 8000); }
+        window.__orcaSend({ command: 'orca_printer_chip_missing' }); } }, 8000); }
     // The chip row is the nearest ancestor (up to 4 levels) whose text starts with "All".
     function inRow(e){ for (var p = e.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) if (/^\s*All[A-Z0-9]/.test(p.textContent)) return true; return false; }
     var chip = [].find.call(document.querySelectorAll('div,span,button'), function(e){

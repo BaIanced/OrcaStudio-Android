@@ -2,7 +2,6 @@ package app.orcaandroid.net
 
 import android.content.Context
 import android.net.Uri
-import android.util.Base64
 import android.webkit.CookieManager
 import java.io.File
 import java.net.HttpURLConnection
@@ -70,10 +69,43 @@ object ModelDownloads {
     /** Saves a base64 file the page hands over (MakerWorld's generator tools). */
     fun saveBase64(context: Context, data: String, name: String): File {
         val file = target(context, name)
-        file.writeBytes(Base64.decode(data.substringAfter("base64,"), Base64.DEFAULT))
+        try {
+            file.outputStream().buffered().use { decodeBase64(data, it) }
+        } catch (e: Throwable) {
+            file.delete()
+            throw e
+        }
         if (hasKnownExtension(name)) return file
         val sniffed = File(file.parentFile, file.nameWithoutExtension + "." + sniffExtension(file))
         return if (!sniffed.exists() && file.renameTo(sniffed)) sniffed else file
+    }
+
+    /**
+     * The largest file a page may hand over as text (base64 page messages, blob: and data: links). The text is a
+     * third larger than the file and a page message exists twice while its JSON is read, so 64 MB needs about
+     * 170 MB of the app's large heap (usually 512 MB). That is a binary STL of 1.3 million triangles; larger
+     * files come as plain downloads, which go straight to disk ([MAX_DOWNLOAD_BYTES]).
+     */
+    const val MAX_INLINE_BYTES = 64L * 1024 * 1024
+
+    /** Where the base64 text starts in [data]: after a data: URL's header (only the start is searched), or at 0. */
+    private fun base64Start(data: String): Int =
+        data.substring(0, minOf(data.length, 1024)).indexOf("base64,").let { if (it < 0) 0 else it + 7 }
+
+    /** The size a base64 text or data: URL decodes to, from its length alone (line breaks count, so it can be a little high). */
+    internal fun base64Size(data: String): Long = (data.length - base64Start(data)).toLong() * 3 / 4
+
+    /** Decodes [data] in small steps, without further copies of it in memory; throws past [limit] bytes. */
+    internal fun decodeBase64(data: String, output: java.io.OutputStream, limit: Long = MAX_INLINE_BYTES) {
+        var i = base64Start(data)
+        val text = object : java.io.InputStream() {
+            override fun read(): Int {
+                while (i < data.length && data[i].isWhitespace()) i++
+                // A character outside Latin-1 becomes '?', which the decoder rejects.
+                return if (i < data.length) data[i++].code.let { if (it > 255) '?'.code else it } else -1
+            }
+        }
+        copyCapped(java.util.Base64.getDecoder().wrap(text), output, limit)
     }
 
     /** A preset file or a zip of presets (JSON files, no models), for the preset import. */
