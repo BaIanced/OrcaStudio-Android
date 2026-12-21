@@ -5,8 +5,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
-- Blitz 9 leftovers, code: Undo after opening a project over a calibration test brings test objects back without their settings; camera stays at the old bed centre after a printer switch; `user:password` needs a UI hint in the key field.
-- Blitz 9 leftovers, web downloads: a page can start a model download without a tap; bridge accepts iframe calls; base64/blob files have no size cap; S F2-F6 and AppBackup.kt:39 `secure_settings`.
+- Blitz 9 leftovers, code: S F2-F6 and AppBackup.kt:39 `secure_settings`.
+- Blitz 10 leftovers: "Download this file?" shows a blob's internal ID instead of its name; non-model downloads (.bgcode, .txt) are saved as .stl and fail with a vague error; iframes can still pass orcaNative a huge string (needs androidx.webkit); not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
 - Blitz 9 leftovers, findings: N 3 (undo across bed sizes), N 4 (mesh edit end bounds, OrcaMeshEdit.cpp:380), Q 2, 3, 5-8; G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone.
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
 - (user 2026-12-19) Models tab, more sites (ModelsScreen.kt:101 `ModelSite`): Thangs first, then Cults3D. Check on each: login (Google sign-in is often blocked in a WebView), file download into the app, Thangs results that lead to other sites. Nothing tried yet.

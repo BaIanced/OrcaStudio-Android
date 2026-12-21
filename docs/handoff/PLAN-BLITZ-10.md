@@ -25,3 +25,6 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 - r613 on WSA PASS: site tabs, add/remove own site (bad address refused), untapped download asks and is refused after Cancel, iframe calls ignored, 66 MB blob refused with a message, tapped 3DFP export, Printables download, infinite scroll, element picker opens.
 - r613 FAIL: C, camera target stayed 128,128 on H2D / A1 mini (the view had a restored camera, so no lastFrame). Fixed in PlateRenderer.setBed + Viewport savedBed; needs a re-check on the next build, also with the switch made after visiting another tab.
 - Small leftovers: the "Download this file?" dialog shows a blob's internal ID instead of its file name; a .bgcode download is saved as .stl and fails with a vague error.
+- r613 PASS: key-field hint (Creality printer); opening a project over a Temperature test -> "nothing to undo / redo", project intact. Fix for C pushed 65b9c92d, CI run 50918980385 (r614). App's FileProvider "out" = cache/out.
+- r614 on WSA PASS: camera recentres (H2D 175,160; A1 mini 90,90 after a tab trip; A1 128,128), own site survives an update + restart, MakerWorld "Open in Bambu Studio" opens without the extra dialog. Not exercised: printer changed while another tab is open; MakerLab exports.
+- 16:06 CLOSED. r614 also installed on SHIELD and phone. End usage 5h 13 % / wk 25 %.
