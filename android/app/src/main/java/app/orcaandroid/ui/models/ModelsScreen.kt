@@ -41,7 +41,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,12 +100,31 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import app.orcaandroid.ui.prepare.Tip
 
-/** A model site in the Models tab. [hosts] may post page messages (MakerWorld's slicer commands). */
-enum class ModelSite(val label: String, val home: String, val hosts: List<String> = emptyList()) {
-    MAKERWORLD("MakerWorld", "https://makerworld.com/en", listOf("makerworld.com", "makerworld.com.cn", "bambulab.com", "bambulab.cn")),
-    PRINTABLES("Printables", "https://www.printables.com/"),
-    THINGIVERSE("Thingiverse", "https://www.thingiverse.com/"),
-    FILAMENT_PROFILES("3D Filament Profiles", FilamentProfiles.HOME),
+/**
+ * A model site in the Models tab. [hosts] may post page messages (MakerWorld's slicer commands).
+ * [custom] sites are the user's own (added with the + tab, removed with a long-press).
+ */
+data class ModelSite(val label: String, val home: String, val hosts: List<String> = emptyList(), val custom: Boolean = false) {
+    companion object {
+        val MAKERWORLD = ModelSite("MakerWorld", "https://makerworld.com/en", listOf("makerworld.com", "makerworld.com.cn", "bambulab.com", "bambulab.cn"))
+        val PRINTABLES = ModelSite("Printables", "https://www.printables.com/")
+        val THINGIVERSE = ModelSite("Thingiverse", "https://www.thingiverse.com/")
+        val FILAMENT_PROFILES = ModelSite("3D Filament Profiles", FilamentProfiles.HOME)
+        val THANGS = ModelSite("Thangs", "https://thangs.com/")
+        val CULTS3D = ModelSite("Cults3D", "https://cults3d.com/")
+        val BUILT_IN = listOf(MAKERWORLD, PRINTABLES, THINGIVERSE, FILAMENT_PROFILES, THANGS, CULTS3D)
+
+        /** The https (or http) address typed for a site of your own, or null when it isn't a web address. A bare "example.com" gets https://. */
+        fun parseAddress(input: String): String? {
+            val t = input.trim()
+            if (t.isEmpty() || t.any(Char::isWhitespace)) return null
+            val withScheme = if (t.contains("://")) t else "https://$t"
+            val u = runCatching { java.net.URI(withScheme) }.getOrNull() ?: return null
+            val host = u.host?.takeIf { it.contains('.') } ?: return null
+            if (u.scheme?.lowercase() !in setOf("http", "https") || host.isEmpty()) return null
+            return u.toString()
+        }
+    }
 }
 
 /**
@@ -110,8 +133,13 @@ enum class ModelSite(val label: String, val home: String, val hosts: List<String
  */
 class ModelBrowser(private val context: Context, private val vm: AppViewModel, dark: Boolean) {
     private val scope: CoroutineScope = MainScope()
+    private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var site by mutableStateOf(ModelSite.MAKERWORLD)
         private set
+    /** The user's own sites, shown after the built-in ones; kept in the preferences. */
+    var customSites by mutableStateOf(loadCustomSites())
+        private set
+    val sites: List<ModelSite> get() = ModelSite.BUILT_IN + customSites
     var progress by mutableIntStateOf(100)
         private set
     var canGoBack by mutableStateOf(false)
@@ -119,7 +147,6 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     var canGoForward by mutableStateOf(false)
         private set
     private var started = false
-    private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var adBlockOn by mutableStateOf(AdBlock.isEnabled(context))
         private set
     /** Listing pages with page numbers (Thingiverse, Printables) load the next page as you scroll. */
@@ -266,6 +293,39 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         }
     }
 
+    private fun loadCustomSites(): List<ModelSite> = runCatching {
+        val a = org.json.JSONArray(prefs.getString(PREF_CUSTOM_SITES, "[]"))
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            val home = ModelSite.parseAddress(o.getString("url")) ?: return@mapNotNull null
+            ModelSite(o.getString("name"), home, custom = true)
+        }
+    }.getOrDefault(emptyList())
+
+    /** Adds a site of your own from a name and an http(s) address, and opens it. False when the address isn't a web address or the name is empty. */
+    fun addCustomSite(name: String, address: String): Boolean {
+        val home = ModelSite.parseAddress(address) ?: return false
+        val label = name.trim().take(40).ifEmpty { return false }
+        val added = ModelSite(label, home, custom = true)
+        if (added !in customSites) customSites = customSites + added
+        saveCustomSites()
+        open(added)
+        return true
+    }
+
+    fun removeCustomSite(target: ModelSite) {
+        if (!target.custom) return
+        customSites = customSites - target
+        saveCustomSites()
+        if (site == target) open(ModelSite.MAKERWORLD)
+    }
+
+    private fun saveCustomSites() {
+        val a = org.json.JSONArray()
+        customSites.forEach { a.put(JSONObject().put("name", it.label).put("url", it.home)) }
+        prefs.edit().putString(PREF_CUSTOM_SITES, a.toString()).apply()
+    }
+
     private fun updateNav() {
         canGoBack = web.canGoBack()
         canGoForward = web.canGoForward()
@@ -297,7 +357,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     fun openUrl(url: String) {
         started = true
         val host = Uri.parse(url).host.orEmpty()
-        site = ModelSite.entries.firstOrNull { Uri.parse(it.home).host?.removePrefix("www.") == host.removePrefix("www.") } ?: site
+        site = sites.firstOrNull { Uri.parse(it.home).host?.removePrefix("www.") == host.removePrefix("www.") } ?: site
         web.settings.userAgentString = mobileUserAgent
         web.loadUrl(url)
     }
@@ -540,21 +600,64 @@ fun ModelsScreen(browser: ModelBrowser) {
     }
 }
 
-/** The sites as browser-style tabs: the label with a line under the active one (like the plate tabs). */
+/** The sites as browser-style tabs: the label with a line under the active one (like the plate tabs). Long-press your own site to remove it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SiteTabs(browser: ModelBrowser) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-        ModelSite.entries.forEach { site ->
+    var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<ModelSite?>(null) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        browser.sites.forEach { site ->
             val active = browser.site == site
             // IntrinsicSize.Max: in the scrolling row the width is unbounded, and the line's fillMaxWidth came out 0 wide.
-            Box(Modifier.clickable { browser.open(site) }.padding(horizontal = 14.dp).height(44.dp).width(IntrinsicSize.Max)) {
+            Box(Modifier.combinedClickable(onLongClick = if (site.custom) ({ removing = site }) else null) { browser.open(site) }
+                .padding(horizontal = 14.dp).height(44.dp).width(IntrinsicSize.Max)) {
                 Text(site.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     modifier = Modifier.align(Alignment.Center).padding(bottom = 4.dp))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(if (active) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(1.dp)))
             }
         }
+        Tip(stringResource(R.string.models_add_site)) {
+            IconButton(onClick = { adding = true }, Modifier.size(40.dp)) { Icon(Icons.Default.Add, stringResource(R.string.models_add_site)) }
+        }
     }
+    if (adding) AddSiteDialog(browser) { adding = false }
+    removing?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.models_remove_site_title, target.label)) },
+            text = { Text(target.home) },
+            confirmButton = { TextButton(onClick = { browser.removeCustomSite(target); removing = null }) { Text(stringResource(R.string.remove)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** "Add your own site": a name and an https address. */
+@Composable
+private fun AddSiteDialog(browser: ModelBrowser, onClose: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var bad by remember { mutableStateOf(false) }
+    fun submit() { if (browser.addCustomSite(name, address)) onClose() else bad = true }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.models_add_site)) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it; bad = false }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(address, { address = it; bad = false }, label = { Text(stringResource(R.string.models_site_address)) }, singleLine = true,
+                    isError = bad, supportingText = if (bad) ({ Text(stringResource(R.string.models_site_address_bad)) }) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }))
+            }
+        },
+        confirmButton = { TextButton(onClick = ::submit, enabled = name.isNotBlank() && address.isNotBlank()) { Text(stringResource(R.string.add)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The toolbar's three-dot menu: ad blocking on / off, the element picker and the site's blocked elements. */
@@ -624,6 +727,7 @@ private fun PickerBar(browser: ModelBrowser) {
 private const val TAG = "Models"
 private const val WEB_DEBUG_TAG = "OrcaWeb"
 private const val PREF_INFINITE_SCROLL = "models_infinite_scroll"
+private const val PREF_CUSTOM_SITES = "models_custom_sites"
 
 /**
  * MakerWorld's viewport meta has `maximum-scale=1.0, user-scalable=no`, which blocks pinch and
