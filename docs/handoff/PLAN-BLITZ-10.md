@@ -18,3 +18,5 @@ Own worktree + branch b10-<id> from 762eec36; commit there only, never push/merg
 - ~15:14 U done (62k tok): opening a project over a test clears Undo/Redo; cherry-picked. Local compile hit a Gradle lock, retry pending.
 - ~15:14 PAUSED for a CLI update. Resume: compileReleaseKotlin, privacy scan, push, dispatch CI. S (b10-s) and C (b10-c) were still running; if lost, read `git log 762eec36..worktree-agent-<id>` in .claude/worktrees and cherry-pick. Then W (opus/medium).
 - 15:18 RESUMED (5h 7 % / wk 24 %). S and C agents ended with the CLI restart. S had committed 4e515a13; C's finished edit was uncommitted (cause: PlateRenderer.setBed kept the old camera target on a new bed shape). Both integrated, compileReleaseKotlin passes on the work branch.
+- 15:20 pushed c21a5086, CI run 50913015576. Launched W a5d8567e1a808cc5e (opus/medium, branch b10-w from 63b7fb2b, own worktree).
+- Device checks for this build (WSA): site tabs + add/remove own site; switch printer -> view recentres; open a project over a calibration test -> Undo unavailable; key-field hint.
