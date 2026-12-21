@@ -459,7 +459,7 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (type != HostType.OTHER && type != HostType.MKS) {
                     OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(if (bambu) R.string.access_code else R.string.api_key)) },
-                        supportingText = if (bambu) null else {{ Text(stringResource(R.string.api_key_hint)) }},
+                        supportingText = { if (!bambu) Text(stringResource(R.string.api_key_hint)) },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 }
                 if (bambu) OutlinedTextField(serial, { serial = it }, label = { Text(stringResource(R.string.serial_number)) }, singleLine = true,
