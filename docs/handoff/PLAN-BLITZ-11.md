@@ -19,7 +19,7 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - [~] V2 sonnet/high, device SHIELD only (USB, hidden display, MCP_PORT 8777): blitz 9 D2 list b-d (Measure 1 px jitter + tool switch mid-grab; push/pull label back to 0.0; resized sketch keeps its scale) + Duplicate button, Group Scale % field. Output D:/build/b11/V2/RESULTS.md + shots. Done when: as V1.
 
 ## Wave 2 (as slots free up)
-- [ ] E sonnet/medium: Q 5 (OpenSCAD draft overwritten without a question; write tmp + rename; flush in onStop). Owns ui/ScadController.kt, ui/scad/ScadEditor.kt, ui/MainActivity.kt. Done when: compiled.
+- [x] E sonnet/medium: Q 5 (OpenSCAD draft overwritten without a question; write tmp + rename; flush in onStop). Owns ui/ScadController.kt, ui/scad/ScadEditor.kt, ui/MainActivity.kt. Done when: compiled.
 - [ ] Coordinator: integrate, compile, privacy scan, push, CI, install, smoke + device checks of A-E.
 
 ## Run log
@@ -33,3 +33,5 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - ~20:55 V2 done (D:/build/b11/V2/RESULTS.md): sketch keeps its scale PASS (r614, SHIELD, MCP); push/pull label, Measure jitter, Duplicate, Group Scale NOT CHECKED: the sleeping TV drops touch input, so the SHIELD is MCP + rendering only. These move to WSA after V1. An old scrcpy server from ~12-19 still runs on the SHIELD (left alone).
 - 20:54 D done (127k tok, 8fc3f6fb on b11-d): real names in the download dialog, types sniffed, unsupported types refused by name, data: downloads gated too; 23 tests pass, diff read. TO CHERRY-PICK once the work-branch compile (D:/build/b11/compile.log) ends. Iframe memory limit left: needs a main-frame-only message port instead of orcaNative (no new library needed).
 - Device checks (D): 3DFP export shows its name + asks; Thingiverse single STL; MakerWorld 3mf; Printables .bgcode -> clear message; timer-started blob -> dialog shows the file name.
+- 20:56 E done (89k tok, 046867cb): a replaced unsaved design is kept with a Restore / Discard banner (one slot), draft written atomically, flushed in onStop; diff read. D and E cherry-picked; then compile, push, CI.
+- Device checks (E): type code, New > template -> banner, Restore brings it back; same with the editor closed via Add > Make a part; type, HOME at once, force-stop, reopen -> last characters there.
