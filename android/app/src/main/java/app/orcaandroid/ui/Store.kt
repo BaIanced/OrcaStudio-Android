@@ -28,6 +28,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     val settings = container.settings
     val resources = container.resources
     val printHistory = PrintHistory(app)
+    val sliceMarker = SliceMarker(java.io.File(app.filesDir, "slicing"))
 
     // The retired Layout lab's JSON moves into its own keys before anything reads the settings (a restored backup restarts the app, so it runs again).
     init { settings.migrateOldLayout() }
@@ -165,6 +166,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
         launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val display = from.window.decorView.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
         val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
+        // The user's own choice: the next start says nothing about an interrupted slice.
+        sliceMarker.clear()
         from.startActivity(android.content.Intent(from, RestartActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid())

@@ -692,6 +692,8 @@
     <string name="slicing_stuck_title">Slicing will not stop yet</string>
     <string name="slicing_stuck_text">It is inside one long step of a very dense model and stops at the end of it, which can take minutes. You can wait, or restart the app: your project reopens from its last save (a few edits made just before the slice began may be lost).</string>
     <string name="slicing_stuck_restart">Restart app</string>
+    <string name="slicing_interrupted">Slicing was interrupted. Tap Slice to start again.</string>
+    <string name="slicing_interrupted_memory">Slicing was interrupted: the device ran out of memory. Tap Slice to start again.</string>
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>

@@ -71,6 +71,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // Before the service starts: it stops itself when the first value it sees is null.
             progress.value = step(current?.plate ?: 0, current?.percent ?: 0, current?.text ?: store.str(R.string.preparing))
             runCatching { SliceService.start(store.app) }
+            store.sliceMarker.write(android.os.Process.myPid())
         }
         return promoted
     }
@@ -91,6 +92,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         if (!background) {
             progress.value = SliceProgress(0, preparing)
             runCatching { SliceService.start(store.app) }
+            store.sliceMarker.write(android.os.Process.myPid())
         }
         val key = editKey(store.value, plate)
         try {
@@ -135,6 +137,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // print volume": an oversized object often fails first on the prime tower spot (WSA r524, 2026-11-04).
             if (!userCancelled) store.checkFit()
         } finally {
+            store.sliceMarker.clear()
             // Slice all keeps it until its last plate: null stops the service, which may not start again from the background.
             if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }

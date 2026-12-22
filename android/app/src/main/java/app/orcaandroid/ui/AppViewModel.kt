@@ -83,7 +83,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val report = withContext(Dispatchers.IO) { runCatching { CrashReport.pending(store.app) }.getOrNull() }
             if (report != null) store.update { it.copy(chrome = it.chrome.copy(crashReport = report)) }
+            // Read (and deleted) even when the crash report is shown instead.
+            val slicer = store.sliceMarker.take(android.os.Process.myPid())
+            if (slicer != null && report == null) {
+                val message = if (endedForMemory(slicer)) R.string.slicing_interrupted_memory else R.string.slicing_interrupted
+                awaitReady()
+                store.toast(store.str(message))
+            }
         }
+    }
+
+    /** True when Android's exit record (API 30+) says process [pid] was ended to free memory. */
+    private fun endedForMemory(pid: Int): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R || pid <= 0) return false
+        return runCatching {
+            val am = store.app.getSystemService(android.app.ActivityManager::class.java)
+            am.getHistoricalProcessExitReasons(store.app.packageName, pid, 1).firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY
+        }.getOrDefault(false)
     }
 
     fun dismissCrashReport() {
