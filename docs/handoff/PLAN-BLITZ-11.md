@@ -48,3 +48,4 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - 21:09 wave 3: Q 7 wake lock committed (5094bfd7, not pushed); launched F a14ceb7316b77cb84 (b11-f, base 5094bfd7). G starts from F's commit; V3 starts when run 50967707013 is green. Usage at 21:07: 17 % / 28 %.
 - 21:18 run 50967707013 green; r615 on WSA, smoke 8/8. Launching V3 (WSA, D:/build/b11/V3) and AU (workflow audit asked by the user, read-only, D:/build/b11/audit/REPORT.md).
 - V3 = agent ae2a4569e43b734a5 (WSA, 35 min box), AU = agent ae094a082c3ccacbd (read-only, 20 min box), both launched ~21:18.
+- 21:19 F done: e8fca81c on b11-f (57/57 tests, compiles; not on a device). Left by F: OrcaCloudSection.kt sign-in still uses addJavascriptInterface("wx"), PluginPage/PluginConfigDialog too. Next: coordinator reviews the diff, then cherry-picks.

@@ -28,12 +28,12 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
 - **Blitz 9 + 10 done (2026-12-21): `PLAN-BLITZ-10.md` Run log; open items: backlog "Blitz 9 / 10 leftovers".** r614 = 0.2.0 on WSA, SHIELD, phone (others still r611); WSA checks PASS. Next: Blitz 7 checks (below), then offer the 0.2.0 main merge. Test helpers D:/build/b10/lib.sh (+ b9/look).
-- **Blitz 11 RUNNING, all agents reported (2026-12-21): `PLAN-BLITZ-11.md` Run log.** A-E pushed (fdd7cd88), CI run 50967707013 = r615; the decal fix 44ffa403 is newer than that build. Blitz 7 checks B1, B2, K PASS on r614.
+- **Blitz 11 RUNNING, wave 3 (2026-12-21). Source of truth: `PLAN-BLITZ-11.md` Wave 3 + the end of its Run log** (agent ids, branches, result files); read that before launching anything. r615 on WSA, smoke 8/8. Blitz 7 checks B1, B2, K PASS on r614.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Next step:** check run 50967707013 is green (native code of A compiles there for the first time), install r615 on WSA, smoke-rel, then the "Device checks" lines (A-E) in the plan + the 4 V2 leftovers (push/pull label, Measure jitter + tool switch, Duplicate, Group Scale %) with one sonnet/high WSA agent (private tool copies: D:/build/b11/V1/tools). Then a new build with the decal fix, install on all, close the blitz (calibration row, backlog), offer the 0.2.0 main merge.
+- **Next step:** per the Run log: integrate F (`b11-f`), handle V3's FAILs (`D:/build/b11/V3/RESULTS.md`), relay the workflow audit (`D:/build/b11/audit/REPORT.md`; apply only what the user agrees to), push, new build (F + decal fix 44ffa403 + wake lock 5094bfd7), install on all, smoke, check those three, close the blitz (calibration row, backlog), offer the 0.2.0 main merge (never unasked).
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
