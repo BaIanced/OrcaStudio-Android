@@ -8,7 +8,7 @@ Nothing pending lives here: open / untested items stay in `HANDOFF.md`.
 | Role | When to use | How to reach | Exceptions |
 |---|---|---|---|
 | WSA | Default test surface (hidden virtual display) | `TARGET=wsa` `orca-vd.sh`, debug app (`PKG=...debug`), `MCP_DEV=<wsa serial>` for `mcpao.sh`; health check `~/orca-android-tools/vd-health.sh` | Never its visible window while the user uses the PC |
-| Phone (root) | Fallback when WSA is down; real-hardware checks | `orca-vd.sh` with default target, `target.sh phone` | Ask before taking over its main screen; asleep = taps dropped |
+| Phone (root) | Fallback when WSA is down; real-hardware checks | `orca-vd.sh` with default target, `target.sh phone` | Ask before taking over its main screen. Any input on its hidden display takes focus from the app in use: only while the main screen is off (the tools refuse otherwise), never a keepalive loop while it is on |
 | Chromebook (ARC) | Big-screen layout checks | wireless adb, `install-build.ps1`, no root | Only when the user is not in another app there |
 | Unrooted tablet-class devices (S Pen note, TV box) | Pen input only / installs only | `TARGET=note`, `target.sh` | No root: debug app via `run-as` |
 
