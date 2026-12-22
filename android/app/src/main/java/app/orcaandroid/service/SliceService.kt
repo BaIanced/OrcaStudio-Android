@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -32,6 +33,13 @@ class SliceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
 
+    /** Keeps the CPU running with the screen off; every progress step re-arms the timeout. */
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OrcaStudio:slicing")
+            .apply { setReferenceCounted(false) }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -44,6 +52,7 @@ class SliceService : Service() {
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(SliceProgress(0, "")),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
         job?.cancel()
         job = scope.launch {
             application.container.sliceProgress.collect { progress ->
@@ -51,6 +60,7 @@ class SliceService : Service() {
                     ServiceCompat.stopForeground(this@SliceService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
+                    wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
                     getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification(progress))
                 }
             }
@@ -75,12 +85,14 @@ class SliceService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        if (wakeLock.isHeld) wakeLock.release()
         super.onDestroy()
     }
 
     companion object {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_CANCEL = "cancel"
+        private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L
 
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SliceService::class.java))
     }
