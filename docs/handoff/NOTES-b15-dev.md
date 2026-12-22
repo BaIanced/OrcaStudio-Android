@@ -21,3 +21,27 @@ Cleanup: slot 2 and 4 colours restored, printer edit reset, test files and the t
 ## Recommended next step
 
 Build and install a build containing e34e3b6e, then on the phone (screen off, hidden display) tap through check 6 and Open / More > recent.
+
+## Wave 3 (r623)
+
+SHIELD, hidden virtual display, MCP and `input -d`. TV asleep: no screenshots or UI dump.
+
+| Check | Result | Evidence |
+|---|---|---|
+| 1 By-object + per-object skirt, 3 tall + 3 short (A1, clearance radius 73) | PASS | Skirt loops 3 and 0: centre gap 73 mm, slice "No warnings". Third copy of each on further plates (expected). No "too close". |
+| 1 Skirt height 25 (above nozzle) / short only | PASS | Gap 78 mm / 6.83 mm, no warnings. |
+| 1 Short duplicated beside a fixed tall one | PASS | No "too close"; only the print-order warning ("printed later than its place in the object list"). |
+| 2 Lone part on filament 3, save and reopen | PASS | App-saved session.3mf opened in an empty session: G-code "; filament: 3". |
+| 2 Parts on 1 and 3, first deleted | PASS | "; filament: 3". |
+| 2 Part + modifier, open, save, reopen | PASS | Hand-written 3MF (object 3, modifier 2): "; filament: 2,3" before and after restart. |
+| 2 Note: third-party 3MF with the filament only on the lone part (none on the object) | opens on filament 1 | Upstream loader: bbs_3mf.cpp:2403-2408 sets object extruder 1 and erases the part's. Desktop code path is the same; app-saved files are not affected. |
+| 3 New project drops unsaved edits | NOT RUN | The MCP confirm never accepted a hidden-display tap (many positions inside dialog frame [84,546][635,734], repeated after an app restart). No other route without a tap. |
+| 3 Preset or filament pick alone makes New project ask | NOT RUN | UI only (menu or Ctrl+N): no button positions, no key combination on Android 11. |
+| 4 Scale to mm offer | PASS (offer only) | 0.02 cube: "Very small model. Saved in metres?"; 0.8 cube: "... inches?"; 20 mm cube: no message. |
+| 4 Scaling and one-Undo revert | NOT RUN | Message-bar button position unknown; not guessed (Print is on the same screen). |
+| 5 GLB with stray trailing bytes | PASS | Opens, 12 triangles, 20 mm. |
+| 5 FBX past the inflate cap | PASS | "This model is too large to open.", nothing added. |
+| 6 Second project open during the filament question | PASS | Still one question; after Back the first project loaded (12 triangles, not the second's 24), no second question. |
+| 7 Open button, More > recent | NOT RUN | No button positions (no UI dump or screenshot). |
+
+Cleanup: design draft restored, session empty, b15 files and recents entries removed, settings edits reset (slot colours unchanged), app stopped, virtual display and forward removed.

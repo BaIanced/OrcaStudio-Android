@@ -5134,3 +5134,6 @@ Planner opus, 9 build agents (PLAN-BLITZ-13.md). UID, OP, CAM, MR, FW, AR cherry
 
 ## 2026-12-22 blitz 14 (r622)
 Merged on the work branch: tower inside round beds, slice-interrupted notice, PrusaLink/Moonraker camera fixes, ask before dropping settings edits / Ctrl+N, reader hardening, single-slot import filament. 774+ unit tests and CI green; r622 on SHIELD + phone, none of it checked on a device. Details: PLAN-BLITZ-14.md, NOTES-b14-{dev,rev,col}.md.
+
+## 2026-12-22 blitz 15 (r623, r624)
+By-object arrange leaves room for per-object skirts; a lone part keeps its filament on save; printer text replies capped, timeouts shown as unreachable; New project drops unsaved edits as the desktop does; "Scale to mm" offer; preset/filament picks count as unsaved; stray GLB bytes tolerated; "too large to open" for big FBX; arriving files wait while a project question is up (r624). Checked on SHIELD with r623 (NOTES-b15-dev.md); parts that need taps are unverified. Details: PLAN-BLITZ-15.md.

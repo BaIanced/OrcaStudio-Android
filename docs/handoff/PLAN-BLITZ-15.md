@@ -37,13 +37,23 @@ Start usage 5h 0 %, weekly 38 % (2026-12-22 10:26).
 - DEV done on r622: 4 checks pass; Open button, More > recent and lone-part filament after reopen not run (NOTES-b15-dev.md). Full tests on the integrated branch started.
 
 ## Wave 3: device checks on the blitz 15 build (never WSA)
-- [ ] By object + per-object skirt: 3 tall, 3 short, short beside a fixed tall one: arrange, then slice without "too close"; loops 0 spacing as in r622.
-- [ ] Lone part on filament 3 survives save/reopen; parts 1+3 with the first deleted keeps 3; part + modifier keeps its own.
-- [ ] "Scale to mm" offer on a metre-sized and an inch-sized import; one Undo reverts.
+- [x] By object + per-object skirt: 3 tall, 3 short, short beside a fixed tall one: arrange, then slice without "too close"; loops 0 spacing as in r622.
+- [x] Lone part on filament 3 survives save/reopen; parts 1+3 with the first deleted keeps 3; part + modifier keeps its own.
+- [~] (offer PASS; scale + Undo not run) "Scale to mm" offer on a metre-sized and an inch-sized import; one Undo reverts.
 - [ ] New project drops unsaved edits; a preset or filament pick alone makes New project ask.
-- [ ] Second project open during the filament question is ignored.
-- [ ] GLB with trailing bytes opens; an FBX past the data cap says "This model is too large to open."
+- [~] (r623 PASS; redo on r624) Second project open during the filament question is ignored (r623); from the DLG build on it waits, then asks.
+- [x] GLB with trailing bytes opens; an FBX past the data cap says "This model is too large to open."
 - [ ] Open button and More > recent ask before discarding (left from blitz 14).
 
 Known open: an incoming import goes through behind the Ctrl+N question, and app_state does not list that dialog; a plain model opened during the filament question loads into the half-opened project; raft height not counted in by-object arrange.
 - Integrated branch: compileReleaseKotlin + all unit tests pass (exit 0). Pushing, CI next.
+- r623 = run 51126685236 (d3074627) dispatched; background watch. When green: install on SHIELD + phone, then wave 3.
+- r623 CI green (11:00); installed on SHIELD. Phone unreachable (not installed). Wave 3 goes to DEV (ab12940fdb8887ea3, resumed), SHIELD only; output NOTES-b15-dev.md section "Wave 3 (r623)".
+
+## Wave 3b (code, beside the device checks)
+- [x] DLG sonnet/medium: imports arriving while the discard or filament question is up (plain model loads behind it / into the half-opened project); app_state does not list the Ctrl+N dialog. Base d3074627. Files: K/ui/FileController.kt, the app_state source, tests. Done when: compile + tests pass, committed.
+- 11:16 DLG launched: agent a1c55fe4f08a77b7d, worktree/branch b15-DLG. DEV wave 3 still running.
+- DLG part 1 done (33a7985d, reviewed OK, not cherry-picked yet): imports wait in ImportGate. Resumed for part 2 (Ctrl+N / New project on the shared question).
+- DLG part 2 done (d5a3dc2d); both cherry-picked. Full tests started; push after DEV reports.
+- DEV wave 3 done on r623: no app bug; 1, 2, 5, 6 PASS, 4 offer only; 3 and 7 NOT RUN (need real taps). Left for the phone. New for r624: import arriving behind New project/Ctrl+N question waits.
+- Full tests + compile pass with DLG (exit 0). Pushed; r624 dispatched.

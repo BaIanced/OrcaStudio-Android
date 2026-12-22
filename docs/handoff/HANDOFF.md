@@ -69,6 +69,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
 - **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md); Open button and More > recent not run.
-- **Blitz 15 (2026-12-22, `PLAN-BLITZ-15.md` Run log): all fixes integrated, unverified on devices.** No WSA in this loop (user: PC compute is for ComfyUI). Device checks to do: plan, "Wave 3".
+- **Blitz 15 (2026-12-22, `PLAN-BLITZ-15.md` "Wave 3", results NOTES-b15-dev.md)**: r623 checked on SHIELD, no app bug. r624 adds: arriving files wait while a project question is up; New project / Ctrl+N use the shared question. No WSA in this loop (user: PC compute is for ComfyUI).
 
-Next step: Blitz 15 wave 3 device checks (SHIELD; phone only with its screen off), then offer the user a merge of blitz 12-15 to main -> SONNET (medium)
+Next step: install r624 on SHIELD + phone (phone was unreachable 2026-12-22); on the phone, screen off, tap through: New project asks and drops edits, Scale to mm + Undo, Open / More > recent, an import during the New project question. Then offer the user a merge of blitz 12-15 -> SONNET (medium)
