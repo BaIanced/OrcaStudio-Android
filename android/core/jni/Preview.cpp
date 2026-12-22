@@ -32,6 +32,7 @@ public:
     {
         if (!m_file)
             throw std::runtime_error("Cannot write " + path);
+        m_buffer.reserve(BUFFER_FLOATS);
     }
     ~FloatWriter()
     {
@@ -40,18 +41,34 @@ public:
             std::remove((m_path + ".tmp").c_str());
         }
     }
-    void put(float v) { m_file.write(reinterpret_cast<const char *>(&v), sizeof(float)); }
+    void put(float v)
+    {
+        m_buffer.push_back(v);
+        if (m_buffer.size() == BUFFER_FLOATS)
+            flush();
+    }
     void put(const Vec3f &v) { put(v.x()); put(v.y()); put(v.z()); }
     void finish()
     {
+        flush();
         m_file.close();
         if (m_file.fail() || std::rename((m_path + ".tmp").c_str(), m_path.c_str()) != 0)
             throw std::runtime_error("Cannot write " + m_path);
     }
 
 private:
-    std::string   m_path;
-    std::ofstream m_file;
+    static constexpr size_t BUFFER_FLOATS = 16384;
+
+    // A failed write stays in the stream state, which finish() checks.
+    void flush()
+    {
+        m_file.write(reinterpret_cast<const char *>(m_buffer.data()), std::streamsize(m_buffer.size() * sizeof(float)));
+        m_buffer.clear();
+    }
+
+    std::string        m_path;
+    std::ofstream      m_file;
+    std::vector<float> m_buffer;
 };
 
 struct Range
