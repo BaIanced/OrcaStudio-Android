@@ -146,13 +146,12 @@ private val DESTINATIONS = listOf(
 val WIDE_LAYOUT = 840.dp
 
 @Composable
-fun AppScaffold(state: UiState, vm: AppViewModel) {
+internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar) {
     // Design panel: docked as a right sidebar by default, detachable to a floating panel (user, 2026-10-30).
     val narrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     var designFloating by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(narrowScreen) }
     // Interface and text size (More > Appearance), on top of the system's display and font size.
     val base = androidx.compose.ui.platform.LocalDensity.current
-    val bar = remember { MessageBar() }
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
         androidx.compose.ui.unit.Density(base.density * state.chrome.interfaceSize, base.fontScale * state.chrome.textScale)) {
@@ -175,8 +174,14 @@ fun AppScaffold(state: UiState, vm: AppViewModel) {
 internal fun tabReachesMessage(plainTabDown: Boolean, hasAction: Boolean, offered: Boolean, editingText: Boolean): Boolean =
     plainTabDown && hasAction && !offered && !editingText
 
-/** The message bar's state: its action is reached with Tab, and it stays while that has focus. */
-private class MessageBar {
+/** Where focus goes once the bar is gone: the 3D view if Tab took it from there, or if nothing had focus. */
+internal fun <T> tabReturnTarget(focusedPlate: T?, nothingFocused: Boolean, plate: T?): T? = focusedPlate ?: plate.takeIf { nothingFocused }
+
+/**
+ * The message bar's state: its action is reached with Tab, and it stays while that has focus. The activity owns it,
+ * as Tab reaches the activity, not Compose, while nothing has focus.
+ */
+internal class MessageBar {
     val host = SnackbarHostState()
     val action = FocusRequester()
     var focused by mutableStateOf(false)
@@ -186,14 +191,21 @@ private class MessageBar {
     var returnTo: android.view.View? = null
 
     fun onKey(e: androidx.compose.ui.input.key.KeyEvent, view: android.view.View): Boolean {
-        val data = host.currentSnackbarData ?: return false
         val plainTab = e.type == KeyEventType.KeyDown && e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
-        if (!plainTab) return false
+        return plainTab && focusAction(view, nothingFocused = false)
+    }
+
+    /** A plain Tab press: true when the message's action took focus, else the key keeps its other meaning. */
+    fun focusAction(view: android.view.View, nothingFocused: Boolean): Boolean {
+        val data = host.currentSnackbarData ?: return false
         val from = view.rootView.findFocus()
         if (!tabReachesMessage(true, data.visuals.actionLabel != null, offered === data, from?.onCheckIsTextEditor() == true)) return false
+        val back = tabReturnTarget(from as? app.orcaandroid.render.PlateView, nothingFocused,
+            app.orcaandroid.render.PlateView.active?.get()?.takeIf { it.isAttachedToWindow })
+        // Fails before the bar is laid out (and in touch mode): then Tab is not swallowed, and the next one tries again.
+        if (!action.requestFocus(androidx.compose.ui.focus.FocusDirection.Enter)) return false
         offered = data
-        returnTo = from as? app.orcaandroid.render.PlateView
-        action.requestFocus()
+        returnTo = back
         return true
     }
 }

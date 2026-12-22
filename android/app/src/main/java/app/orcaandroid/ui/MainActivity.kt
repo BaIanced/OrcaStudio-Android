@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    private val messageBar = MessageBar()
 
     /** The launcher shortcut "Import": the system picker opened on Downloads. */
     private val importFromDownloads = registerForActivityResult(object : ActivityResultContracts.OpenMultipleDocuments() {
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
                     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                         android.content.res.Configuration.ORIENTATION_LANDSCAPE
                     Box(if (landscape || state.chrome.fullscreenPortrait) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
-                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
+                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm, messageBar); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
                 }
             }
         } }) })
@@ -278,6 +279,9 @@ class MainActivity : ComponentActivity() {
     /** Single-key shortcuts of the 3D view, as on the desktop; the view forwards its keys here first. */
     private fun viewKey(keyCode: Int, event: KeyEvent): Boolean {
         val s = vm.state.value
+        // With nothing focused Compose never sees Tab: the message's action gets it before the screen switch does.
+        if (keyCode == KeyEvent.KEYCODE_TAB && event.hasNoModifiers() &&
+            messageBar.focusAction(window.decorView, nothingFocused = true)) return true
         if (s.chrome.editor != null || event.isCtrlPressed) return false
         // Shift+Tab: snap on / off, as in Blender.
         if (keyCode == KeyEvent.KEYCODE_TAB && event.isShiftPressed && s.chrome.screen == Screen.PREPARE) { vm.toggleSnap(); return true }
