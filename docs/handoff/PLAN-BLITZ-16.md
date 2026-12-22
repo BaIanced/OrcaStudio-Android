@@ -25,3 +25,4 @@ Wave 1 launched about 14:25 (report within 25 min):
 - MCPN done f7f5e500 + d543f13f (cherry-picked, unit tests pass in its worktree, device-unverified): files wait during every MCP "Confirm:" tool; REV findings 1-3 fixed. A client disconnect is not detected: files wait until the answer or the 60 s timeout.
 - Combined branch: compile + unit tests pass. Pushed f6716222, CI run 51176662187 (r626). Next: install on SHIELD, then DEV wave 2.
 - 14:45 usage 5h 43 %, week 43 %. Main build r625 green. New loop prompt from the user: no WSA (ComfyUI needs the memory), no merge pre-approval.
+- CI r626 green, installed on the TV box. Wave 2 launched 14:57 (5h 45 %, week 44 %): DEV af9b77e12965ef610 sonnet/medium, output NOTES-b16-dev.md, due 15:25.
