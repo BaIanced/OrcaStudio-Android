@@ -12,12 +12,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Converts mesh formats the slicer core doesn't read (glTF / GLB, PLY, OFF) to a 3MF it does. Colors (material
+ * Converts mesh formats the slicer core doesn't read (glTF / GLB, PLY, OFF, 3DS, FBX, Collada) to a 3MF it does. Colors (material
  * colors, textures sampled at each triangle's center, vertex colors) are snapped to the nearest filament slot and
  * written as one part per slot with an extruder, so a colored model opens as a multi-material object.
  */
 object MeshConvert {
-    val EXTENSIONS = setOf("glb", "gltf", "ply", "off")
+    val EXTENSIONS = setOf("glb", "gltf", "ply", "off", "3ds", "fbx", "dae")
 
     /** Triangles as 9 floats each (mm, Z up) and a per-triangle 0xRRGGBB color, or -1 when the file has none. */
     class Tris(val xyz: FloatArray, val rgb: IntArray)
@@ -74,6 +74,9 @@ object MeshConvert {
                 "glb", "gltf" -> Gltf(file).read()
                 "ply" -> readPly(file)
                 "off" -> readOff(file)
+                "3ds" -> Max3dsReader.read(file).let { Tris(it.first, it.second) }
+                "fbx" -> FbxReader.read(file).let { Tris(it.first, it.second) }
+                "dae" -> ColladaReader.read(file).let { Tris(it.first, it.second) }
                 else -> null
             }
         } catch (e: TooManyTrianglesException) {
@@ -317,7 +320,7 @@ object MeshConvert {
                 json = JSONObject(text ?: error("no JSON chunk"))
             } else json = JSONObject(String(raw))
             val used = (json.optJSONArray("extensionsRequired") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getString(it) } }
-            require(used.none { it.contains("draco") || it.contains("meshopt") }) { "compressed glTF" }
+            require(used.none { it.contains("draco") || (it.contains("meshopt") && it != MESHOPT) }) { "compressed glTF" }
             val out = TriBuilder()
             val nodes = json.optJSONArray("nodes") ?: JSONArray()
             val scenes = json.optJSONArray("scenes")
@@ -375,7 +378,43 @@ object MeshConvert {
 
         fun viewBytes(view: Int): Triple<ByteArray, Int, Int> {
             val v = json.getJSONArray("bufferViews").getJSONObject(view)
-            return Triple(buffer(v.getInt("buffer")), v.optInt("byteOffset", 0), v.optInt("byteStride", 0))
+            val packed = v.optJSONObject("extensions")?.optJSONObject(MESHOPT)
+                ?: return Triple(buffer(v.getInt("buffer")), v.optInt("byteOffset", 0), v.optInt("byteStride", 0))
+            return Triple(decoded.getOrPut(view) { unpack(packed) }, 0, v.optInt("byteStride", 0))
+        }
+
+        val decoded = HashMap<Int, ByteArray>()
+
+        /** An EXT_meshopt_compression buffer view, decompressed (the view's own buffer is only a fallback). */
+        fun unpack(e: JSONObject): ByteArray {
+            val count = e.getInt("count"); val stride = e.getInt("byteStride")
+            require(count >= 0 && stride in 1..256 && count.toLong() * stride <= 256L * 1024 * 1024) { "meshopt view size" }
+            val from = e.optInt("byteOffset", 0)
+            val src = buffer(e.getInt("buffer"))
+            val len = e.getInt("byteLength")
+            require(from >= 0 && len >= 0 && from.toLong() + len <= src.size) { "meshopt view range" }
+            val data = src.copyOfRange(from, from + len)
+            val mode = e.getString("mode"); val filter = e.optString("filter", "NONE")
+            if (mode == "ATTRIBUTES") {
+                val out = MeshoptDecoder.decodeVertexBuffer(data, count, stride)
+                when (filter) {
+                    "NONE" -> {}
+                    "OCTAHEDRAL" -> MeshoptDecoder.filterOctahedral(out, count, stride)
+                    "QUATERNION" -> MeshoptDecoder.filterQuaternion(out, count, stride)
+                    "EXPONENTIAL" -> MeshoptDecoder.filterExponential(out)
+                    else -> error("meshopt filter $filter")
+                }
+                return out
+            }
+            require(filter == "NONE") { "meshopt filter on indices" }
+            val idx = when (mode) {
+                "TRIANGLES" -> MeshoptDecoder.decodeIndexBuffer(data, count, stride)
+                "INDICES" -> MeshoptDecoder.decodeIndexSequence(data, count, stride)
+                else -> error("meshopt mode $mode")
+            }
+            val out = ByteBuffer.allocate(count * stride).order(ByteOrder.LITTLE_ENDIAN)
+            for (i in idx) if (stride == 2) out.putShort(i.toShort()) else out.putInt(i)
+            return out.array()
         }
 
         /** An accessor as floats (count x components); integer types are read as their value. */
@@ -398,7 +437,9 @@ object MeshConvert {
                     5121 -> (bb.get(p).toInt() and 255).let { if (norm) it / 255f else it.toFloat() }
                     5123 -> (bb.getShort(p).toInt() and 0xffff).let { if (norm) it / 65535f else it.toFloat() }
                     5125 -> (bb.getInt(p).toLong() and 0xffffffffL).toFloat()
-                    5120 -> bb.get(p).toFloat(); 5122 -> bb.getShort(p).toFloat()
+                    // KHR_mesh_quantization: signed normalized is max(c / 127, -1) or max(c / 32767, -1).
+                    5120 -> bb.get(p).toFloat().let { if (norm) maxOf(it / 127f, -1f) else it }
+                    5122 -> bb.getShort(p).toFloat().let { if (norm) maxOf(it / 32767f, -1f) else it }
                     else -> error("component type")
                 }
             }
@@ -441,7 +482,12 @@ object MeshConvert {
                     val src = json.optJSONArray("textures")?.optJSONObject(t.getInt("index"))?.optInt("source", -1) ?: -1
                     if (src >= 0) image(src) else null
                 }
-                val uv = if (bmp != null) attrs.optInt("TEXCOORD_${texInfo.optInt("texCoord", 0)}", -1).takeIf { it >= 0 }?.let { accessor(it).first } else null
+                // Quantized UVs (gltfpack) are scaled back by KHR_texture_transform.
+                val xf = texInfo?.optJSONObject("extensions")?.optJSONObject("KHR_texture_transform")
+                val set = xf?.optInt("texCoord", texInfo.optInt("texCoord", 0)) ?: texInfo?.optInt("texCoord", 0) ?: 0
+                val uv = if (bmp != null) attrs.optInt("TEXCOORD_$set", -1).takeIf { it >= 0 }?.let { a ->
+                    accessor(a).first.also { if (xf != null) transformUv(it, xf) }
+                } else null
                 val vcolor = if (attrs.has("COLOR_0")) accessor(attrs.getInt("COLOR_0")) else null
                 val pv = FloatArray(9)
                 for (t in 0 until tri.size / 3) {
@@ -470,9 +516,25 @@ object MeshConvert {
             }
         }
 
+        /** KHR_texture_transform on a VEC2 array: offset + rotation * (scale * uv). */
+        fun transformUv(uv: FloatArray, xf: JSONObject) {
+            fun pair(key: String, i: Int, def: Double) = xf.optJSONArray(key)?.getDouble(i) ?: def
+            val ox = pair("offset", 0, 0.0); val oy = pair("offset", 1, 0.0)
+            val sx = pair("scale", 0, 1.0); val sy = pair("scale", 1, 1.0)
+            val r = xf.optDouble("rotation", 0.0); val c = Math.cos(r); val s = Math.sin(r)
+            for (i in 0 until uv.size / 2) {
+                val x = uv[i * 2] * sx; val y = uv[i * 2 + 1] * sy
+                uv[i * 2] = (ox + c * x + s * y).toFloat()
+                uv[i * 2 + 1] = (oy - s * x + c * y).toFloat()
+            }
+        }
+
         fun srgbToLinear(c: Int): Double = (c / 255.0).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
         fun linearToSrgb(x: Double): Double = if (x <= 0.0031308) x * 12.92 else 1.055 * Math.pow(x, 1 / 2.4) - 0.055
 
-        companion object { val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f) }
+        companion object {
+            const val MESHOPT = "EXT_meshopt_compression"
+            val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
+        }
     }
 }

@@ -20,7 +20,7 @@ class ArchiveTooLargeException : Exception("Archive too large")
 object ModelDownloads {
     private val SLICER_LINK = Regex("^(orcaslicer|prusaslicer|bambustudio|cura)://open/?\\?file=", RegexOption.IGNORE_CASE)
     private val BAMBU_OPEN = Regex("^bambustudioopen://", RegexOption.IGNORE_CASE)
-    val MODEL_EXTENSIONS = setOf("3mf", "stl", "obj", "step", "stp", "amf", "svg", "scad", "glb", "gltf", "ply", "off")
+    val MODEL_EXTENSIONS = setOf("3mf", "stl", "obj", "step", "stp", "amf", "svg", "scad", "glb", "gltf", "ply", "off", "3ds", "fbx", "dae")
     /** Slicer preset files (filament profiles from 3D Filament Profiles and the like), imported as presets. */
     private val PRESET_EXTENSIONS = setOf("json", "orca_filament", "orca_bundle", "orca_printer")
     /** Opened in the G-code preview. */
@@ -28,7 +28,7 @@ object ModelDownloads {
     /** Extensions that say nothing about the content: WebView's name for an unknown type, or a server script's. */
     private val GENERIC_EXTENSIONS = setOf("bin", "dat", "tmp", "download", "file", "php", "asp", "aspx", "ashx", "cgi", "jsp")
     /** Content that shows its type plainly enough to overrule a name that says something else. */
-    private val SURE_TYPES = setOf("3mf", "stl", "obj", "step", "glb", "ply")
+    private val SURE_TYPES = setOf("3mf", "stl", "obj", "step", "glb", "ply", "fbx", "dae")
     // A letter somewhere: the ".2" of "Benchy v1.2" is no extension.
     private val EXTENSION = Regex("(?=[0-9]*[A-Za-z_])[A-Za-z0-9_]{1,16}")
 
@@ -267,7 +267,7 @@ object ModelDownloads {
     private val XML_ELEMENT = Regex("<([A-Za-z][\\w:-]*)")
 
     /**
-     * The type [file]'s content shows (as an extension), or null: 3MF / zip, GLB, STEP, PLY, OFF, ASCII or binary
+     * The type [file]'s content shows (as an extension), or null: 3MF / zip, GLB, FBX, Collada, STEP, PLY, OFF, ASCII or binary
      * STL, AMF, SVG, glTF, preset JSON, G-code, OBJ, OpenSCAD, and binary G-code (which the app can't open).
      * [loose] also takes a binary STL whose triangle count is wrong (the loader goes by the size).
      */
@@ -285,6 +285,7 @@ object ModelDownloads {
             text.startsWith("PK\u0003\u0004") -> if (holds3dModel(file)) "3mf" else "zip"
             text.startsWith("glTF") -> "glb"
             text.startsWith("GCDE") -> "bgcode"
+            text.startsWith("Kaydara FBX Binary") -> "fbx"
             start.startsWith("ISO-10303-21") -> "step"
             start.startsWith("ply\n") || start.startsWith("ply\r") -> "ply"
             start.startsWith("OFF\n") || start.startsWith("OFF\r") -> "off"
@@ -292,7 +293,7 @@ object ModelDownloads {
             // Binary: an STL's triangle count alone puts a zero byte at offset 83.
             '\u0000' in text.take(512) -> if (isBinaryStl(head, file.length(), loose)) "stl" else null
             // XML by its root element: a web page with a drawing in it is not an SVG.
-            start.startsWith("<") -> XML_ELEMENT.find(start.replace(XML_COMMENT, ""))?.groupValues?.get(1)?.takeIf { it == "svg" || it == "amf" }
+            start.startsWith("<") -> XML_ELEMENT.find(start.replace(XML_COMMENT, ""))?.groupValues?.get(1)?.let { if (it == "COLLADA") "dae" else it.takeIf { e -> e == "svg" || e == "amf" } }
             start.startsWith("{") -> if ("\"asset\"" in text && listOf("\"accessors\"", "\"meshes\"", "\"buffers\"").any { it in text }) "gltf" else "json"
             GCODE_TEXT.containsMatchIn(text) -> "gcode"
             OBJ_VERTEX.containsMatchIn(text) -> "obj"

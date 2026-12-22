@@ -52,6 +52,8 @@ class ModelDownloadsTypeTest {
         assertEquals("x.json", typed("x.bin", "{\"type\": \"filament\"}"))
         assertEquals("x.gltf", typed("x", "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[]}"))
         assertEquals("x.glb", typed("x", "glTF\u0002"))
+        assertEquals("x.fbx", typed("x.bin", "Kaydara FBX Binary  \u0000\u001a\u0000"))
+        assertEquals("x.dae", typed("x", "<?xml version=\"1.0\"?>\n<COLLADA version=\"1.4.1\"/>"))
         assertEquals("x.step", typed("x.php", "ISO-10303-21;\nHEADER;"))
         assertEquals("x.obj", typed("x", "# Blender\nmtllib a.mtl\no Cube\nv 1.0 -1.0 1.0\n"))
         assertEquals("x.scad", typed("x", "// box\nmodule box() { cube(10); }"))
