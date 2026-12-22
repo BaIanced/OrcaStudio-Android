@@ -60,3 +60,16 @@ versionCode 624 confirmed. Files sent as VIEW intents to the hidden display; que
 | 5 | Two models in order, then normal import | PASS | plates 1-3: b15_base, b15_a, b15_b; later import added object 4; no app entry in the crash log |
 
 Taps on the discard dialog did not register on this display (six positions); key events did.
+
+## Wave 5 (r624, keys)
+
+Hidden virtual display, key events only (touch and mouse injection do nothing on it).
+
+1. PASS: New project with an unsaved model asks, the question names New project; Cancel keeps all, Discard empties.
+2. PASS (both answers): a model sent by VIEW during the question waits, then loads exactly once.
+3. PASS: New project asks for an unsaved setting edit; Discard drops it (0 unsaved edits).
+4. PASS: clean project does not ask; another print preset or filament alone does ask (preset picked via MCP, not the picker UI). Originals restored.
+5. NOT RUN: "Scale to mm" (message bar action) not reachable by keyboard/D-pad with the routes tried.
+6. PASS: File > Open... (own project picked in the system picker) and More > Recent files both ask ("Open..." question) with unsaved changes; Cancel keeps the plate.
+
+Also: from the Plate type field, DPAD_DOWN alone does not move focus on; LEFT/RIGHT/DOWN combinations reached the bottom bar.

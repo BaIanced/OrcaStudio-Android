@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = 236fbfb8 (PR #98, merged 2026-12-21, 0.2.0, app code = r618; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 12, see Next task. A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = 236fbfb8 (PR #98, merged 2026-12-21, 0.2.0, app code = r618; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 12-15, see Next task. A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -27,9 +27,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
-- **r620 verified 2026-12-22** (smoke 8/8, blitz 12 four fixes PASS on WSA; installed WSA, SHIELD, phone not opened). Offer the user a merge of blitz 12 to main (needs a new yes).
-- **Blitz 13 (`PLAN-BLITZ-13.md`, detail `NOTES-b13-a.md` incl. "Device checks"): integrated f20eda66..f3eb67d9** (UID, OP, CAM, MR, FW, AR); compileRelease + all unit tests pass locally; FW/AR native compile first in this CI run.
-- r621 (9d279a23, CI green) installed on WSA only 2026-12-22; UID PASS (MCP over adb answers); AR PASS on A1 bed and a faked round bed (unsaved printable_area, reset). Left to check (NOTES-b13-a "Device checks"): AR extras (near-bed-size object, by object, second plate, dual-nozzle), OP, MR, FW; then install on SHIELD + phone. MCP new_project/design_to_plate need an on-screen confirm tap. Then SL (sonnet/medium, in NOTES-b13-a; not started). BX (branch b13-BX 5759ce15) goes in only after its look/speed check. VF result: Spoolman.kt bug, see PLAN. Remove `.claude/worktrees/b13-*` when done.
+- Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
+- BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
@@ -68,7 +67,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-- **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md); Open button and More > recent not run.
-- **Blitz 15 (2026-12-22, `PLAN-BLITZ-15.md` "Wave 3", results NOTES-b15-dev.md)**: r623 checked on SHIELD, no app bug. r624 adds: arriving files wait while a project question is up; New project / Ctrl+N use the shared question. No WSA in this loop (user: PC compute is for ComfyUI).
+- **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md).
+- **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD except the "Scale to mm" button + Undo (needs a tap; the offer itself PASS). SHIELD hidden display ignores taps, keys work. Phone still on r622 (unreachable).
 
-Next step: install r624 on SHIELD + phone (phone was unreachable 2026-12-22); on the phone, screen off, tap through: New project asks and drops edits, Scale to mm + Undo, Open / More > recent, an import during the New project question. Then offer the user a merge of blitz 12-15 -> SONNET (medium)
+Next step: ask the user for the merge of blitz 12-15 to main (needs a yes). When the phone is reachable and its screen is off: install r624, tap "Scale to mm", one Undo -> SONNET (medium)

@@ -40,10 +40,10 @@ Start usage 5h 0 %, weekly 38 % (2026-12-22 10:26).
 - [x] By object + per-object skirt: 3 tall, 3 short, short beside a fixed tall one: arrange, then slice without "too close"; loops 0 spacing as in r622.
 - [x] Lone part on filament 3 survives save/reopen; parts 1+3 with the first deleted keeps 3; part + modifier keeps its own.
 - [~] (offer PASS; scale + Undo not run) "Scale to mm" offer on a metre-sized and an inch-sized import; one Undo reverts.
-- [ ] New project drops unsaved edits; a preset or filament pick alone makes New project ask.
+- [x] (r624) New project drops unsaved edits; a preset or filament pick alone makes New project ask.
 - [x] Second project or model arriving during the filament or discard question waits, then asks/loads once, in order (r624).
 - [x] GLB with trailing bytes opens; an FBX past the data cap says "This model is too large to open."
-- [ ] Open button and More > recent ask before discarding (left from blitz 14).
+- [x] (r624) File > Open and More > recent ask before discarding (left from blitz 14).
 
 Known open: an incoming import goes through behind the Ctrl+N question, and app_state does not list that dialog; a plain model opened during the filament question loads into the half-opened project; raft height not counted in by-object arrange.
 - Integrated branch: compileReleaseKotlin + all unit tests pass (exit 0). Pushing, CI next.
@@ -59,3 +59,4 @@ Known open: an incoming import goes through behind the Ctrl+N question, and app_
 - Full tests + compile pass with DLG (exit 0). Pushed; r624 dispatched.
 - 11:46 r624 (51135559223, d9cfc628) CI green, installed on SHIELD. Phone still unreachable. DEV (ab12940fdb8887ea3) resumed for the import-waits checks, SHIELD only; output NOTES-b15-dev.md section "Wave 4 (r624)".
 - DEV wave 4 done on r624: arriving files wait and load once, in order; no FAIL, no crash. New project part NOT RUN (needs a tap). Keys (TAB / DPAD / ENTER) do work on dialogs, so DEV is resumed for the leftover tap checks by key navigation: "Wave 5 (r624, keys)".
+- 12:15 DEV wave 5 done on r624 by key navigation: New project, dropped edits, preset/filament pick, File > Open, More > recent all PASS. Only the "Scale to mm" button + Undo is left (message bar not reachable by keys). Loop ended; merge offered.
