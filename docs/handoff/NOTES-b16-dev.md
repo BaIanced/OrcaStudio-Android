@@ -31,3 +31,8 @@ Cleanup: app_settings.xml and session restored from a backup (byte-compared, pri
 ## Recommended next step
 
 Fix the Tab case where nothing has focus (let `MainActivity.viewKey` hand the first Tab to the message action), then make DPAD_DOWN in the Prepare panel scroll to the next row; recheck both on the TV box.
+
+## FOC fix (3cbf20be), to recheck on a device
+
+Clipping as the cause of the Plate type bug is not confirmed: the Compose 1.12.1 sources measure rows unclipped. If DOWN still scrolls to the end and jumps to the tab bar, the 2D search fails for another reason.
+Same scroll pattern, not changed or checked: PreviewPanel.kt:105, DeviceScreen.kt:222/280/286/351, ScadEditor.kt:500/659, ShapeBuilder.kt:185, ToolPanel.kt:193, PaintShop.kt:74, PrepareOverlay.kt:217, MenuLevel.kt:237, ToolCard.kt:80.
