@@ -730,7 +730,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private suspend fun newProject(): String = withContext(Dispatchers.Main.immediate) {
         val n = objectCount()
-        if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        val device = store.value.device
+        val edited = device.overrides != app.orcaandroid.ui.overridesForNewProject(device.overrides, device.filaments) ||
+            device.filaments.any { f -> f.overrides.keys.any { it !in app.orcaandroid.core.Mix.KEYS } }
+        val unsaved = if (edited) " Unsaved setting changes are dropped too." else ""
+        if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).$unsaved")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
         // Stopping the server must not let waiting files in while the project is still being emptied.
         withContext(NonCancellable) { files.newProject().join() }
         "New project: ${objectCount()} objects."
