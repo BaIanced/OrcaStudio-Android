@@ -1,7 +1,6 @@
 package app.orcaandroid.ui.settings
 
 import android.annotation.SuppressLint
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +47,7 @@ import org.json.JSONObject
  * JSON editor when it has none. Edits the global config, which applies while no process preset
  * overrides it.
  */
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capability, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -74,17 +73,13 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
         }, { error = it.message ?: it.toString() })
     }
 
-    val bridge = remember {
-        object {
-            // Called on a WebView thread.
-            @JavascriptInterface
-            fun save(config: String) {
-                store(config)
-            }
-
-            @JavascriptInterface
-            fun restore() {
-                store(null)
+    // One per dialog: an iframe never learns it.
+    val key = remember { java.util.UUID.randomUUID().toString() }
+    val channel = remember {
+        PluginChannel(key) { kind, body ->
+            when (kind) {
+                's' -> store(body)
+                'r' -> store(null)
             }
         }
     }
@@ -110,9 +105,8 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
                                         layoutParams = android.view.ViewGroup.LayoutParams(
                                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                                         settings.javaScriptEnabled = true
-                                        addJavascriptInterface(bridge, "orcaConfigHost")
-                                        webViewClient = app.orcaandroid.net.AdBlock.Client()
-                                        loadDataWithBaseURL(null, document, "text/html", "utf-8", null)
+                                        webViewClient = channel
+                                        loadDataWithBaseURL(null, pluginDocument(document, pluginScript(key, CONFIG_HOST_JS)), "text/html", "utf-8", null)
                                         web = this
                                     }
                                 },
@@ -138,6 +132,9 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
     }
 }
 
+/** `window.orcaConfigHost`, over the page's port ([pluginScript]). */
+internal const val CONFIG_HOST_JS = "window.orcaConfigHost = { save: function(c){ send('s', String(c)); }, restore: function(){ send('r', ''); } };"
+
 private fun pretty(json: String) = (runCatching { org.json.JSONTokener(json).nextValue() }.getOrNull() as? JSONObject)?.toString(2) ?: json
 
 /** The host theme variables of the desktop's WebViewHostDialog::host_theme_vars_css, from the app theme. */
@@ -150,7 +147,7 @@ private fun themeCss(c: androidx.compose.material3.ColorScheme): String {
 
 /**
  * plugin-config-ui.js BuildCustomConfigDocument, without the sandboxed frame: the page reaches the
- * app through the `orcaConfigHost` interface, and the app hands stored config back through
+ * app through `orcaConfigHost` ([CONFIG_HOST_JS]), and the app hands stored config back through
  * window.__orcaConfig.
  */
 private fun configDocument(html: String, config: String, dark: Boolean, themeCss: String): String {
