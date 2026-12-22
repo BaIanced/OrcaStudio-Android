@@ -26,6 +26,7 @@
 #include "libslic3r/GCode/WipeTower.hpp"
 #include "libslic3r/GCode/WipeTowerEstimate.hpp"
 #include "libslic3r/CutUtils.hpp"
+#include "libslic3r/Flow.hpp"
 #include "libslic3r/Geometry.hpp"
 #include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/Model.hpp"
@@ -399,6 +400,32 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
     }
 }
 
+// Print::object_skirt_offset() without a Print (Print.cpp:6089): how far each object's own skirt reaches past the room
+// that by-object printing keeps anyway. [all_short]: Print::is_all_objects_are_short() for the plate. 0 without one.
+static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
+{
+    PrintConfig pc;
+    pc.apply(cfg, true);
+    // No first layer height: skirt_flow() throws, and slicing reports it.
+    if (pc.skirt_loops.value == 0 || pc.skirt_type.value != stPerObject || pc.initial_layer_print_height.value <= 0)
+        return 0.f;
+    const double max_nozzle = *std::max_element(pc.nozzle_diameter.values.begin(), pc.nozzle_diameter.values.end());
+    const double max_layer  = *std::max_element(pc.max_layer_height.values.begin(), pc.max_layer_height.values.end());
+    // Print::skirt_flow(), with the widest nozzle for a width in percent.
+    ConfigOptionFloatOrPercent width = pc.initial_layer_line_width;
+    if (width.value <= 0)
+        if (const auto *line = cfg.option<ConfigOptionFloatOrPercent>("line_width"))
+            width = *line;
+    const Flow   flow  = Flow::new_from_config_width(frPerimeter, width, float(max_nozzle), float(pc.initial_layer_print_height.value));
+    const double reach = pc.skirt_distance.value + flow.width() + (pc.skirt_loops.value - 1) * flow.spacing();
+    if (all_short)
+        return float(reach);
+    // A skirt taller than the nozzle keeps the whole toolhead away.
+    if (pc.draft_shield.value == dsEnabled || pc.skirt_height.value * max_layer > pc.nozzle_height.value)
+        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle));
+    return float(std::max(0., reach - pc.extruder_clearance_radius.value / 2));
+}
+
 void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObject *, size_t>> *movable)
 {
     const std::array<double, 4> rect = bed_rect();
@@ -503,8 +530,19 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
         params.clearance_height_to_lid = cfg.opt_float("extruder_clearance_height_to_lid");
         params.printable_height        = cfg.opt_float("printable_height");
         params.nozzle_height           = cfg.opt_float("nozzle_height");
-        if (params.is_seq_print)
+        if (params.is_seq_print) {
             params.bed_shrink_x = params.bed_shrink_y = BED_SHRINK_SEQ_PRINT;
+            // Room for the skirts around the objects, as the slicer's "too close" check wants it (init_arrange_params()).
+            auto is_short = [&params](const ArrangePolygon &ap) { return ap.is_virt_object || ap.height < params.nozzle_height; };
+            const bool fixed_short = std::all_of(fixed.begin(), fixed.end(), is_short);
+            const bool all_short   = fixed_short && std::all_of(items.begin(), items.end(), is_short);
+            params.object_skirt_offset = object_skirt_offset(cfg, all_short);
+            params.clearance_radius += 2 * params.object_skirt_offset;
+            // update_selected_items_inflation() only looks at the new items: short ones next to a tall object that
+            // stays put need the full clearance too.
+            if (!fixed_short)
+                params.min_obj_distance = std::max(params.min_obj_distance, coord_t(scaled(params.clearance_radius + 0.001)));
+        }
         // Room for the skirt; must run before the inflation updates.
         arrangement::update_arrange_params(params, &cfg, items);
         // The spacing only takes effect through the polygons' inflation.
@@ -740,8 +778,26 @@ void OrcaEngine::write_mesh()
     ++m_mesh_version;
 }
 
+// The 3MF loader drops the filament of an object's only volume and uses the object's (bbs_3mf.cpp:2407), so a project came
+// back in another filament. Keep it on the object, where the object's filament picker reads it too.
+static void lone_part_filament_to_object(Model &model)
+{
+    for (ModelObject *obj : model.objects) {
+        if (obj->volumes.size() != 1)
+            continue;
+        ModelConfigObject &part = obj->volumes.front()->config;
+        if (!part.has("extruder"))
+            continue;
+        if (const int filament = part.extruder(); filament > 0)
+            obj->config.set_key_value("extruder", new ConfigOptionInt(filament));
+        part.erase("extruder");
+    }
+}
+
 json OrcaEngine::scene_json()
 {
+    // Here because every edit ends here, also those that skip commit().
+    lone_part_filament_to_object(*m_model);
     const std::array<double, 4> rect = bed_rect();
     json plates = json::array();
     std::vector<int> per_plate(m_plates.size(), 0);
