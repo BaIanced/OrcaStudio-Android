@@ -2,7 +2,6 @@ package app.orcaandroid.ui.device
 
 import android.annotation.SuppressLint
 import android.util.Log
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -219,12 +218,6 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
         }, { close(it.message ?: it.toString()) })
     }
     DisposableEffect(Unit) { onDispose { channel?.close(); web?.destroy() } }
-}
-
-/** JavaScript interface object of the Orca Cloud sign-in; a named class so WebView's reflection sees a public method. */
-internal class LoginJsBridge(private val onMessage: (String) -> Unit) {
-    @JavascriptInterface
-    fun postMessage(message: String) = onMessage(message)
 }
 
 /** Only Bambu's own sign-in sites (https) get a port and may complete a sign-in. */
