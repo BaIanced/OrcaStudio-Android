@@ -41,6 +41,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
@@ -448,6 +449,9 @@ private fun AiToolsSection(state: UiState, vm: AppViewModel) {
     val context = LocalContext.current
     val port = app.orcaandroid.core.AI_TOOLS_PORT
     SwitchRow(stringResource(R.string.ai_tools_switch), state.chrome.aiTools, onChange = vm::setAiTools)
+    val socketFailed by app.orcaandroid.ai.McpServer.socketFailed.collectAsState()
+    if (socketFailed) Text(stringResource(R.string.ai_tools_socket_taken), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error)
     Text(stringResource(R.string.ai_tools_text, port), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!state.chrome.aiTools) return

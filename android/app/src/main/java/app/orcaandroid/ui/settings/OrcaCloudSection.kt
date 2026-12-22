@@ -3,6 +3,7 @@ package app.orcaandroid.ui.settings
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import app.orcaandroid.plugins.webUri
 import android.util.Log
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
@@ -249,7 +250,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
 
     fun reply(json: String) = web?.evaluateJavascript("window.postMessage($json, '*')", null)
 
-    fun openExternal(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    fun openExternal(url: String) = runCatching { webUri(url)?.let { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } }
 
     val bridge = remember {
         LoginJsBridge { message ->

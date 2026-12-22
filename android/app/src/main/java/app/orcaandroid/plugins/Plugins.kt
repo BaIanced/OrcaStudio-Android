@@ -53,7 +53,7 @@ object Plugins {
 
         override fun onOpenUrl(url: String) {
             runCatching {
-                appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                appContext.startActivity(Intent(Intent.ACTION_VIEW, webUri(url) ?: return).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.onFailure { Log.w(TAG, "cannot open $url", it) }
         }
     }
@@ -239,3 +239,6 @@ object Plugins {
 
     private const val TAG = "OrcaPlugins"
 }
+
+/** [url] as something to hand to other apps: http and https only, null for any other scheme. */
+internal fun webUri(url: String): Uri? = Uri.parse(url).normalizeScheme().takeIf { it.scheme == "http" || it.scheme == "https" }
