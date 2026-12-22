@@ -55,3 +55,4 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - 21:30 F2 done and integrated (167022c4: Orca Cloud sign-in keyed; the live page looks up window.wx on each call, so the keyed one is used). Compile, all unit tests, privacy scan OK; pushed; CI run 50972605706 (50972605706 167022c4 queued) = next build (F, F2, decal fix, wake lock). When green: install on all, smoke, check these four. V3 still owns WSA: don't install there before it reports.
   Left for the backlog: a remote iframe in a plugin page can reach "wx"/"orcaConfigHost"; e-mail + browser sign-in to Orca Cloud and Bambu sign-in need the user's accounts.
 - 21:40 run 50972605706 green = r616; installed on the SHIELD. WSA waits for V3's report (no FAIL so far). Phone, Chromebook, Note not connected.
+- 21:43 r616 installed on the phone too (was r611), not launched: the user had another app open. Left: WSA after V3, Chromebook + Note when connected.
