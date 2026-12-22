@@ -29,6 +29,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
 - **Blitz 9 + 10 done (2026-12-21): `PLAN-BLITZ-10.md` Run log; open items: backlog "Blitz 9 / 10 leftovers".** r614 = 0.2.0 on WSA, SHIELD, phone (others still r611); WSA checks PASS. Next: Blitz 7 checks (below), then offer the 0.2.0 main merge. Test helpers D:/build/b10/lib.sh (+ b9/look).
+- **Blitz 11 RUNNING (2026-12-21 20:45): `PLAN-BLITZ-11.md` Run log; it covers the Blitz 7 checks (V1).**
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).

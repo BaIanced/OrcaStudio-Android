@@ -1,0 +1,32 @@
+# Blitz 11 (2026-12-21, start 20:45, 5h 1 % / wk 25 %), build mode, base dad4d3cc
+
+A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/build/b9/<N|Q|S>/FINDINGS.md` (r607 era: re-check each against the current source first; skip and say so if already fixed).
+
+## Rules for every agent
+- Do the item yourself; don't launch subagents. No devices unless your item is a device item. Never print, sign out, delete presets, press Subtract, use port 8765, touch values-de, edit src-orca, push, merge, or edit `docs/handoff/`.
+- Code agents: `git -C A worktree add .claude/worktrees/b11-<id> -b b11-<id> dad4d3cc`; work and commit only there; copy `A/android/local.properties` if it exists. Edit only your owned files (new files fine); if the fix needs another file, report the exact change instead.
+- Compile (read the exit code; C: is nearly full, so the build dir is on D:): `cd android && JAVA_HOME="/c/Program Files/Java/jdk-22" ANDROID_HOME='D:/android_sdk' ./gradlew --no-daemon --console=plain -q -Porca.buildRoot=D:/build/orca-wt-b11-<id> -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx3g :app:compileReleaseKotlin`. JVM tests: same with `PATH="${PATH//\"/}"` and `:app:testDebugUnitTest --tests <Class>`. Run Gradle calls that may pass 2 min in the background. Native C++ compiles only in CI: re-read it carefully and say "uncompiled".
+- Write code with Edit, not python heredocs. English strings only (values/).
+- Commits: plain English outcome, no Co-Authored-By / Claude-Session / AI mention, never `git commit -a`. Public repo: no serials, IPs, names, tokens, printer code in files or commits.
+- Report by T+25 min even if unfinished, under 20 lines: commit, cause file:line, fix, test result, what is untested or left.
+
+## Wave 1
+- [x] A opus/high: native findings N 3 (undo/redo/room discard across a bed-size change relayouts), N 4 (mesh edit end bounds), N Hardening list, Q 8 (Undo right after a restore empties the plate). Owns android/core/jni/*. Done when: committed, Kotlin untouched or compiled, each finding fixed or refuted with file:line.
+- [x] B sonnet/high: Q 2 (crash while restoring repeats at every start: marker, one retry, then quarantine), Q 3 (Setup start never restores), Q 6 (Slice all keeps its foreground service between plates). Owns ui/FileController.kt, ui/AppViewModel.kt, ui/PresetController.kt, ui/SliceController.kt, service/SliceService.kt. Done when: compiled, marker logic unit-tested.
+- [x] C sonnet/medium: S F3 (token check before body, connection cap, total deadline), S F2 smallest fix (show a failed socket bind in the AI tools screen), S F4 (backup excludes), S F6 (http/https only). Owns ai/McpServer.kt, the AI tools settings screen, res/xml/backup_rules.xml + data_extraction_rules.xml, plugins/Plugins.kt, ui/settings/OrcaCloudSection.kt. Not AppBackup.kt (user decision). Done when: compiled, header/token order unit-tested.
+- [ ] D sonnet/high: Models tab leftovers: the "Download this file?" dialog shows the real file name for a blob; .bgcode/.txt/other non-model downloads keep their extension and get a clear message instead of a failed .stl import; huge strings from iframes to orcaNative refused early (try without a new dependency first; say if androidx.webkit is really needed). Owns ui/models/*, net/ModelDownloads.kt, their strings. Done when: compiled, name/extension logic unit-tested.
+- [ ] V1 sonnet/high, device WSA only (r614 release app, MCP_PORT 8775): blitz 7 checks before the main merge: B1 excluded bed area drawn (P1P, Kobra 3, DeltaMaker 2 round bed), B2 arrange avoids the excluded area, K Measure ring-to-ring with a finger. Output D:/build/b11/V1/RESULTS.md + shots. Done when: each item PASS / FAIL / NOT CHECKED with evidence.
+- [ ] V2 sonnet/high, device SHIELD only (USB, hidden display, MCP_PORT 8777): blitz 9 D2 list b-d (Measure 1 px jitter + tool switch mid-grab; push/pull label back to 0.0; resized sketch keeps its scale) + Duplicate button, Group Scale % field. Output D:/build/b11/V2/RESULTS.md + shots. Done when: as V1.
+
+## Wave 2 (as slots free up)
+- [ ] E sonnet/medium: Q 5 (OpenSCAD draft overwritten without a question; write tmp + rename; flush in onStop). Owns ui/ScadController.kt, ui/scad/ScadEditor.kt, ui/MainActivity.kt. Done when: compiled.
+- [ ] Coordinator: integrate, compile, privacy scan, push, CI, install, smoke + device checks of A-E.
+
+## Run log
+- 20:43 launched wave 1: A a37daff335d2eb06d (b11-a), B a60ee5a59612e028d (b11-b), C ae2fec1484d503959 (b11-c), D aca07dc0cfabfb739 (b11-d), V1 a15076cef2ae01540 (D:/build/b11/V1), V2 ab1d3e9f15502690d (D:/build/b11/V2). Worktrees .claude/worktrees/b11-<id>. If a report is lost: `git log b11-<id> --not dad4d3cc` or RESULTS.md.
+- E waits for a free slot (at most 4 Gradle builds at once, RAM).
+- 20:48 A done (151k tok, a1e81020): N 3, N 4, hardening, Q 8 (+ Kotlin restore flag by the coordinator); native uncompiled until CI. Cherry-picked.
+- 20:51 B done (100k tok, 6c23d29f): restore guard, restore after Setup, one service for Slice all; tests 4/4 + 13/13. Cherry-picked.
+- 20:51 C done (76k tok, 226acea7): MCP checks before the body, bind warning, backup excludes, web links only; tests 5/5 + 6/6. Cherry-picked.
+- 20:48 launched E a818572d3243aa34f (b11-e).
+- Device checks for this build: (A) 2 plates, move, switch bed size, Undo/Redo/switch back/Undo: objects stay on their plates; same Undo without a switch; restart -> Undo greyed out, a later move undoes alone; hand-opened project -> Undo to empty; mesh edit extrude, let go, tap another face. (B) 3 plates Slice all + HOME: one notification to the end, Cancel stops all; marker 2 in files/session/session.restoring -> notice, Try again works, marker 1 -> normal; Setup start -> project returns. (C) MCP over socket + TCP, wrong token 401, web links open.
