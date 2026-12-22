@@ -28,7 +28,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - C1 (slice cancel) PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
 - **Blitz 9-12 done (2026-12-21). r618 = 0.2.0** on WSA (smoke 8/8), phone and SHIELD (installed, not opened); Chromebook + Note still r611. Open items: backlog "Blitz 9 / 10 / 11 / 12 leftovers". Test helpers D:/build/b10/lib.sh, D:/build/b11.
-- **Builds running at 23:43 on 2026-12-21:** main r619 = run 50990739069 (publishes the prerelease; earlier main runs 599 + 606 failed at "Stage OpenSCAD core"); work branch with the blitz 12 fixes = run 50992901550. Check both with `gh run view`.
+- **Main r619 is green, prerelease android-v0.2.0-r619 published 2026-12-21.** Work branch build with the blitz 12 fixes = run 50992901550: check with `gh run view`.
 - When the work branch build is green: install on WSA, phone, SHIELD (don't open on the phone while its screen is on), smoke on WSA, then the four checks in backlog "Blitz 12, to check". C++ of the Undo fix is first compiled by that build.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
