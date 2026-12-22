@@ -22,6 +22,12 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - [x] E sonnet/medium: Q 5 (OpenSCAD draft overwritten without a question; write tmp + rename; flush in onStop). Owns ui/ScadController.kt, ui/scad/ScadEditor.kt, ui/MainActivity.kt. Done when: compiled.
 - [ ] Coordinator: integrate, compile, privacy scan, push, CI, install, smoke + device checks of A-E.
 
+## Wave 3 (base 5094bfd7, worktree b11-<id>; F and G share ModelsScreen.kt, so G starts from F's commit)
+- [x] Q 7 (coordinator): partial wake lock in SliceService while a slice runs (30 min timeout, re-armed by progress). Compiles. Device check: long slice on battery, screen off.
+- [ ] F sonnet/high: page messages reach the app from the main frame only: replace the `orcaNative` bridge in ui/models/ModelsScreen.kt and ui/device/BambuAccountSection.kt (S F5) with a message port. Done when: compiled, message parsing unit-tested.
+- [ ] G sonnet/high (after F): Models tab: Thangs, Cults3D and "Add your own site" (backlog lines 12-13). Done when: compiled, address/storage logic unit-tested.
+- [ ] V3 sonnet/high, WSA (once r615 is green): device checks A-E + the four V2 leftovers. Output D:/build/b11/V3/RESULTS.md.
+
 ## Run log
 - 20:43 launched wave 1: A a37daff335d2eb06d (b11-a), B a60ee5a59612e028d (b11-b), C ae2fec1484d503959 (b11-c), D aca07dc0cfabfb739 (b11-d), V1 a15076cef2ae01540 (D:/build/b11/V1), V2 ab1d3e9f15502690d (D:/build/b11/V2). Worktrees .claude/worktrees/b11-<id>. If a report is lost: `git log b11-<id> --not dad4d3cc` or RESULTS.md.
 - E waits for a free slot (at most 4 Gradle builds at once, RAM).
@@ -39,3 +45,4 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - 21:02 V1 done (D:/build/b11/V1/RESULTS.md): B1, B2 (P1P), K all PASS on r614 = blitz 7 checks closed. Not checked: Kobra 3 arrange, two different concentric rings. New: Kobra 3 / DeltaMaker 2 show the Bambu Cool Plate decal. WSA is free.
 - 21:08 decal fix by the coordinator (Viewport.kt: Bambu plate lettering only on Bambu printers), compiles, committed, NOT pushed and not in run 50967707013; device check on the next build (Kobra 3).
 - 21:10 /clear by the user. No agents running; CI run 50967707013 still building. Resume from HANDOFF "Next step". Subagents so far: 783k tokens (1 opus/high, 4 sonnet/high, 2 sonnet/medium). WSA checks and wind-down are left.
+- 21:09 wave 3: Q 7 wake lock committed (5094bfd7, not pushed); launched F a14ceb7316b77cb84 (b11-f, base 5094bfd7). G starts from F's commit; V3 starts when run 50967707013 is green. Usage at 21:07: 17 % / 28 %.
