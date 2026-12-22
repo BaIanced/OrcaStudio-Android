@@ -466,6 +466,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
     // included (nfpplacer.hpp finalAlign), which pushed imports and copies off a filled plate.
     // The placer's own spots already avoid the fixed objects, like FillBedJob's.
     params.do_final_align = real_fixed == 0;
+    Points bedpts; // the real bed outline on this plate; empty: use the rectangle
     if (have_cfg) {
         params.is_seq_print            = cfg.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
         params.clearance_radius        = cfg.opt_float("extruder_clearance_radius");
@@ -475,16 +476,26 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
         params.nozzle_height           = cfg.opt_float("nozzle_height");
         if (params.is_seq_print)
             params.bed_shrink_x = params.bed_shrink_y = BED_SHRINK_SEQ_PRINT;
+        // Room for the skirt; must run before the inflation updates.
+        arrangement::update_arrange_params(params, &cfg, items);
         // The spacing only takes effect through the polygons' inflation.
         arrangement::update_selected_items_inflation(items, &cfg, params);
         arrangement::update_unselected_items_inflation(fixed, &cfg, params);
+        // Shrink first (it moves points towards the unshifted bed's centre), then move to this plate.
+        bedpts = arrangement::get_shrink_bedpts(&cfg, params);
+        const Point shift(scaled(origin[0]), scaled(origin[1]));
+        for (Point &p : bedpts)
+            p += shift;
     } else {
         for (ArrangePolygon &ap : items)
             ap.inflation = params.min_obj_distance / 2;
         for (ArrangePolygon &ap : fixed)
             ap.inflation = params.min_obj_distance / 2;
     }
-    arrangement::arrange(items, fixed, bed, params);
+    if (bedpts.size() >= 3)
+        arrangement::arrange(items, fixed, bedpts, params);
+    else
+        arrangement::arrange(items, fixed, bed, params);
 
     // Whatever does not fit goes onto a new plate, like the desktop app does.
     std::vector<std::pair<ModelObject *, size_t>> overflow;
