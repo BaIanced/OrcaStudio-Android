@@ -5122,3 +5122,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - D (sonnet) a3275e19: tab row rebuilt per loaded design (cause inferred); group Scale 1..10000 %.
 - E (WSA, r618, D:/build/b12/E/RESULTS.md): two undo steps after import-as-models reproduced; Recent entry whose file is gone shows a message and is removed (probably the earlier "nothing happened"). Not checked: Recent 3MF without unsaved changes, recentring, long prepare dialog, MakerLab export.
 - 666 unit tests pass, 0 failed. No device run of A-D yet.
+
+## 2026-12-22 r620 device checks
+Installed on WSA, SHIELD, phone (install only). smoke-rel 8/8. Blitz 12 checks: plugin messages + Save/Restore, one Undo/Redo (3MF and zip), Slice all notification, tab underline (one path) and Scale cap 10000: all PASS on WSA.
+
+## 2026-12-22 blitz 13 integrated
+Planner opus, 9 build agents (PLAN-BLITZ-13.md). UID, OP, CAM, MR, FW, AR cherry-picked to f3eb67d9; compile + unit tests pass. BX held, VF not integrated, SL open.
