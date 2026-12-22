@@ -45,3 +45,18 @@ SHIELD, hidden virtual display, MCP and `input -d`. TV asleep: no screenshots or
 | 7 Open button, More > recent | NOT RUN | No button positions (no UI dump or screenshot). |
 
 Cleanup: design draft restored, session empty, b15 files and recents entries removed, settings edits reset (slot colours unchanged), app stopped, virtual display and forward removed.
+
+## Wave 4 (r624)
+
+versionCode 624 confirmed. Files sent as VIEW intents to the hidden display; questions answered with BACK or key events.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | Model during filament question | PASS | app_state "filament choice", 0 objects while up; after BACK: b15_base + b15_a, once each |
+| 2 | Second project during filament question | PASS | waited; after the answer "project-or-import question" with 1 object; BACK cancelled it |
+| 3 | Model during discard question, Cancel | PASS | "discard-changes question (Open…)", 0 objects; after BACK only b15_a, once |
+| 3 | Model during discard question, Discard | PASS | keys TAB, DPAD_RIGHT, ENTER; then "filament choice" with model still waiting; after BACK b15_base + b15_a, once each |
+| 4 | New project / Ctrl+N | NOT RUN | needs a tap or a key combination (no `input keycombination` on Android 11) |
+| 5 | Two models in order, then normal import | PASS | plates 1-3: b15_base, b15_a, b15_b; later import added object 4; no app entry in the crash log |
+
+Taps on the discard dialog did not register on this display (six positions); key events did.

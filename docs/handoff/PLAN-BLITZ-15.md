@@ -41,7 +41,7 @@ Start usage 5h 0 %, weekly 38 % (2026-12-22 10:26).
 - [x] Lone part on filament 3 survives save/reopen; parts 1+3 with the first deleted keeps 3; part + modifier keeps its own.
 - [~] (offer PASS; scale + Undo not run) "Scale to mm" offer on a metre-sized and an inch-sized import; one Undo reverts.
 - [ ] New project drops unsaved edits; a preset or filament pick alone makes New project ask.
-- [~] (r623 PASS; redo on r624) Second project open during the filament question is ignored (r623); from the DLG build on it waits, then asks.
+- [x] Second project or model arriving during the filament or discard question waits, then asks/loads once, in order (r624).
 - [x] GLB with trailing bytes opens; an FBX past the data cap says "This model is too large to open."
 - [ ] Open button and More > recent ask before discarding (left from blitz 14).
 
@@ -57,3 +57,5 @@ Known open: an incoming import goes through behind the Ctrl+N question, and app_
 - DLG part 2 done (d5a3dc2d); both cherry-picked. Full tests started; push after DEV reports.
 - DEV wave 3 done on r623: no app bug; 1, 2, 5, 6 PASS, 4 offer only; 3 and 7 NOT RUN (need real taps). Left for the phone. New for r624: import arriving behind New project/Ctrl+N question waits.
 - Full tests + compile pass with DLG (exit 0). Pushed; r624 dispatched.
+- 11:46 r624 (51135559223, d9cfc628) CI green, installed on SHIELD. Phone still unreachable. DEV (ab12940fdb8887ea3) resumed for the import-waits checks, SHIELD only; output NOTES-b15-dev.md section "Wave 4 (r624)".
+- DEV wave 4 done on r624: arriving files wait and load once, in order; no FAIL, no crash. New project part NOT RUN (needs a tap). Keys (TAB / DPAD / ENTER) do work on dialogs, so DEV is resumed for the leftover tap checks by key navigation: "Wave 5 (r624, keys)".
