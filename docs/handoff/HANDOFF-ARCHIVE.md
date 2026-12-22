@@ -5089,3 +5089,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - 2026-12-15 user: "blitz should be done now until i get close to 5 hour window with useage left to utilize" -> normal mode; memory blitz-only-at-window-end.
 - 2026-12-19 Blitz 9 closed: 0.2.0 (r609) on all devices; WSA checks and two bug fixes (copy heights, Open project Back) in PLAN-BLITZ-9.md Run log; leftovers in the backlog.
 - 2026-12-21 Blitz 10 closed: Thangs, Cults3D and own sites; web download hardening; undo after a calibration test; camera recentres on a printer switch (first fix failed on r613, corrected in r614); key-field hint. Details in PLAN-BLITZ-10.md Run log.
+
+## 2026-12-21 backlog lines closed by blitz 11 (old text)
+- Blitz 9 leftovers, code: S F2-F6 and AppBackup.kt:39 `secure_settings`.
+- Blitz 10 leftovers: "Download this file?" shows a blob's internal ID instead of its name; non-model downloads (.bgcode, .txt) are saved as .stl and fail with a vague error; iframes can still pass orcaNative a huge string (needs androidx.webkit); not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 9 leftovers, findings: N 3 (undo across bed sizes), N 4 (mesh edit end bounds, OrcaMeshEdit.cpp:380), Q 2, 3, 5-8; G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone.
