@@ -70,6 +70,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md).
 - **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD except the "Scale to mm" button + Undo (needs a tap; the offer itself PASS). SHIELD hidden display ignores taps, keys work. Phone still on r622 (unreachable).
 
-- **Blitz 16** (running since 2026-12-22): `PLAN-BLITZ-16.md` Run log. The user pre-approved the merge in this loop if checks pass and Claude recommends it. No WSA or local GPU work during this loop.
+- **Blitz 16** (running since 2026-12-22): `PLAN-BLITZ-16.md` Run log. The current loop prompt no longer pre-approves a merge: offer it when the checks pass. No WSA or local GPU work in this loop (the user needs the memory for ComfyUI).
 
 Next step: finish blitz 16 from its Run log. When the phone is reachable and its screen is off: install the newest build, tap "Scale to mm", one Undo -> SONNET (medium)

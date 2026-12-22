@@ -23,3 +23,5 @@ Wave 1 launched about 14:25 (report within 25 min):
 - REV done: NOTES-b16-rev.md, 3 low findings, nothing urgent on main; all three passed to MCPN (owns the files).
 - KEY done 376248c9 (cherry-picked, unit tests pass in its worktree, device-unverified): first Tab focuses the message-bar action, timer pauses while focused. Plate type DPAD_DOWN NOT fixed: no cause in source, needs a focus trace on SHIELD (DEV).
 - MCPN done f7f5e500 + d543f13f (cherry-picked, unit tests pass in its worktree, device-unverified): files wait during every MCP "Confirm:" tool; REV findings 1-3 fixed. A client disconnect is not detected: files wait until the answer or the 60 s timeout.
+- Combined branch: compile + unit tests pass. Pushed f6716222, CI run 51176662187 (r626). Next: install on SHIELD, then DEV wave 2.
+- 14:45 usage 5h 43 %, week 43 %. Main build r625 green. New loop prompt from the user: no WSA (ComfyUI needs the memory), no merge pre-approval.
