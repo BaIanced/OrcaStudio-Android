@@ -164,6 +164,8 @@ object MeshConvert {
             "<metadata name=\"Application\">OrcaSlicer-2.3.2</metadata>" +
             "<resources>$res</resources><build><item objectid=\"$asm\"/></build></model>"
         val cfg = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><config><object id=\"$asm\"><metadata key=\"name\" value=\"$safe\"/>")
+        // The loader drops a lone part's extruder and uses the object's (bbs_3mf.cpp).
+        used.singleOrNull()?.let { cfg.append("<metadata key=\"extruder\" value=\"$it\"/>") }
         used.forEachIndexed { i, slot ->
             cfg.append("<part id=\"${i + 1}\" subtype=\"normal_part\"><metadata key=\"name\" value=\"$safe $slot\"/>")
             cfg.append("<metadata key=\"extruder\" value=\"$slot\"/></part>")

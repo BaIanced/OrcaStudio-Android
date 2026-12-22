@@ -39,6 +39,17 @@ class MeshConvertTest {
         assertEquals(1, r.readBytes().size)
     }
 
+    @Test fun loneSlotExtruderIsOnTheObject() {
+        val obj = java.io.File(tmp.newFolder(), "m.ply").apply {
+            writeText("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+                "property uchar red\nproperty uchar green\nproperty uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n" +
+                "0 0 0 0 0 255\n10 0 0 0 0 255\n0 10 0 0 0 255\n3 0 1 2\n")
+        }
+        val out = MeshConvert.convert(obj, listOf(0xFF0000, 0x0000FF))!!
+        val cfg = java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("Metadata/model_settings.config")).readBytes().toString(Charsets.UTF_8) }
+        assertTrue(cfg, cfg.substringBefore("<part").contains("<metadata key=\"extruder\" value=\"2\"/>"))
+    }
+
     private fun modelXml(gltf: java.io.File): String? {
         val out = MeshConvert.convert(gltf, listOf(0xFFFFFF)) ?: return null
         return java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("3D/3dmodel.model")).readBytes().toString(Charsets.UTF_8) }
