@@ -92,4 +92,48 @@ class MeshConvertLargeTest {
         assertEquals(1, files.size)
         assertTrue(content.contentEquals(files[0].readBytes()))
     }
+
+    /** Printables cuts long names, so two parts can end up with the same one; Android's ZipFile refuses such a zip. */
+    @Test fun zipWithTwoFilesOfOneNameKeepsBoth() {
+        val bytes = java.io.ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z ->
+                for ((name, text) in listOf("hull_a.stl" to "one", "hull_b.stl" to "two", "notes.txt" to "x")) {
+                    z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val zip = tmp.newFile("same.zip")
+        zip.writeBytes(String(bytes, Charsets.ISO_8859_1).replace("hull_b", "hull_a").toByteArray(Charsets.ISO_8859_1))
+        val files = ModelDownloads.modelFiles(zip)
+        assertEquals(listOf("hull_a.stl", "hull_a (2).stl"), files.map { it.name })
+        assertEquals(listOf("one", "two"), files.map { it.readText() })
+    }
+
+    @Test fun zipWithStoredFileAndBytesInFrontIsUnpacked() {
+        val zip = tmp.newFile("front.zip")
+        zip.outputStream().use { out ->
+            out.write(ByteArray(100))
+            val z = ZipOutputStream(out)
+            val data = "solid".toByteArray()
+            z.putNextEntry(ZipEntry("a.stl").apply {
+                method = ZipEntry.STORED; size = 5; compressedSize = 5
+                crc = java.util.zip.CRC32().apply { update(data) }.value
+            })
+            z.write(data); z.closeEntry(); z.close()
+        }
+        assertEquals(listOf("solid"), ModelDownloads.modelFiles(zip).map { it.readText() })
+    }
+
+    /** Set ORCA_TEST_ZIPS to a folder to compare every zip in it with java's own reader. */
+    @Test fun realZips() {
+        val zips = System.getenv("ORCA_TEST_ZIPS")?.let { java.io.File(it).listFiles { f -> f.extension == "zip" } } ?: return
+        for (z in zips) java.util.zip.ZipFile(z).use { ref ->
+            val copy = z.copyTo(java.io.File(tmp.root, z.name))
+            val want = ref.entries().asSequence().filter { it.name.endsWith(".stl") }.toList()
+            val got = ModelDownloads.modelFiles(copy)
+            assertEquals(want.map { it.size }, got.map { it.length() })
+            assertEquals(got.size, got.map { it.path }.toSet().size)
+            for ((e, f) in want.zip(got)) assertEquals(e.crc, java.util.zip.CRC32().apply { update(f.readBytes()) }.value)
+        }
+    }
 }

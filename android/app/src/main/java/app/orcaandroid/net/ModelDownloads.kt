@@ -189,8 +189,8 @@ object ModelDownloads {
         var entryCount = 0
         var declared = 0L
         var hasScad = false
-        java.util.zip.ZipFile(file).use { z ->
-            for (e in z.entries()) {
+        LooseZip(file).use { z ->
+            for (e in z.entries) {
                 entryCount++
                 if (e.size > 0) declared += e.size
                 if (e.name.endsWith(".scad", true)) hasScad = true
@@ -201,24 +201,28 @@ object ModelDownloads {
         var written = 0L
         val buf = ByteArray(64 * 1024)
         val out = mutableListOf<File>()
-        // Not a ZipInputStream: it stops at the sizes behind each file that Printables' zips have (64-bit ones).
-        java.util.zip.ZipFile(file).use { zip ->
-            for (e in zip.entries()) {
+        val used = HashSet<String>()
+        LooseZip(file).use { zip ->
+            for (e in zip.entries) {
                 val base = e.name.substringAfterLast('/')
                 if (e.isDirectory || base.startsWith("._") || e.name.startsWith("__MACOSX/")) continue
                 val model = base.substringAfterLast('.', "").lowercase() in MODEL_EXTENSIONS
                 if (!model && !hasScad) continue
-                val f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
+                var f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
                     else File(dir, safeName(base))
+                // Two files can have the same name: Printables cuts long ones.
+                val first = f
+                var n = 2
+                while (!used.add(f.path.lowercase())) f = File(first.parentFile, "${first.nameWithoutExtension} (${n++}).${first.extension}")
                 f.parentFile?.mkdirs()
-                zip.getInputStream(e).use { input ->
+                zip.open(e).use { input ->
                     f.outputStream().use { o ->
                         while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            written += n
+                            val count = input.read(buf)
+                            if (count < 0) break
+                            written += count
                             checkArchiveLimits(entryCount, written)
-                            o.write(buf, 0, n)
+                            o.write(buf, 0, count)
                         }
                     }
                 }
