@@ -29,13 +29,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - **r620 verified 2026-12-22** (smoke 8/8, blitz 12 four fixes PASS on WSA; installed WSA, SHIELD, phone not opened). Offer the user a merge of blitz 12 to main (needs a new yes).
 - **Blitz 13 (`PLAN-BLITZ-13.md`, detail `NOTES-b13-a.md` incl. "Device checks"): integrated f20eda66..f3eb67d9** (UID, OP, CAM, MR, FW, AR); compileRelease + all unit tests pass locally; FW/AR native compile first in this CI run.
-- Next: check that CI run (`gh run list -w android-apk.yml -L 1`; if native fails, revert only the failing one of FW/AR), install on WSA, run the NOTES-b13-a device checks (MCP over adb first = UID). Then SL (sonnet/medium, in NOTES-b13-a; not started). BX (branch b13-BX 5759ce15) goes in only after its look/speed check. VF result: Spoolman.kt bug, see PLAN. Remove `.claude/worktrees/b13-*` when done.
+- r621 (9d279a23, CI green) installed on WSA only 2026-12-22; UID PASS (MCP over adb answers); AR PASS on A1 bed and a faked round bed (unsaved printable_area, reset). Left to check (NOTES-b13-a "Device checks"): AR extras (near-bed-size object, by object, second plate, dual-nozzle), OP, MR, FW; then install on SHIELD + phone. MCP new_project/design_to_plate need an on-screen confirm tap. Then SL (sonnet/medium, in NOTES-b13-a; not started). BX (branch b13-BX 5759ce15) goes in only after its look/speed check. VF result: Spoolman.kt bug, see PLAN. Remove `.claude/worktrees/b13-*` when done.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - After the checks pass: offer the user a merge of blitz 12 to main (needs a new yes).
-Next step: CI check + device checks for blitz 13 -> SONNET (medium)
+Next step: blitz 13 device checks OP, MR, FW on WSA, then SL -> SONNET (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
