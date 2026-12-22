@@ -1,0 +1,21 @@
+# Blitz 16 (build mode, /loop, 2026-12-22 14:35)
+
+Base: d1c0991b (main = work branch, PR #101 merged blitz 12-15). Worktrees .claude/worktrees/b16-<id>, branch b16-<id>. K = android/app/src/main/java/app/orcaandroid.
+Rules for every agent: `PLAN-BLITZ-15.md` "Rules for every agent" (no WSA, no local LLM/GPU, Gradle only through the queue script).
+
+## Wave 1
+- [ ] KEY sonnet/medium: message-bar actions ("Scale to mm", ...) cannot be reached by keyboard / D-pad and vanish after about 10 s; DPAD_DOWN gets stuck on the Plate type field. Files: K/ui/AppScaffold.kt, K/ui/prepare/PreparePanel.kt, the PickerField file, tests. Done when: compile + tests pass, committed.
+- [ ] MCPN sonnet/medium: a file arriving during the MCP "new project" Allow dialog loads behind it and is discarded on Allow. Files: K/ai/*, K/ui/FileController.kt, K/ui/ImportGate.kt, tests. Done when: compile + tests pass, committed.
+- [ ] RAFT opus/medium: by-object arrange does not count raft height; bound the round-bed tower search (NOTES-b15-rev.md finding 5). Files: android/core/jni/OrcaScene.cpp. Done when: committed, uncompiled.
+- [ ] REV opus/medium (read-only): review 6902d21e..d9cfc628 (blitz 15 code) for real bugs. Output: NOTES-b16-rev.md.
+
+## Wave 2 (after integration + CI)
+- [ ] DEV sonnet/medium: SHIELD, hidden display, keys only: "Scale to mm" + one Undo, Plate type focus, import during the MCP dialog, by-object with raft.
+
+## Run log
+Start usage 5h 26 %, weekly 41 % (14:20). PR #101 merged 14:3x; main build run 51173737942.
+Wave 1 launched about 14:25 (report within 25 min):
+- KEY ab428d130e67da378, worktree/branch b16-KEY
+- MCPN abe65913548f3f1e0, worktree/branch b16-MCPN
+- RAFT a04f714227422ec7c, worktree/branch b16-RAFT
+- REV aa6eb85aaf0a727e3, output NOTES-b16-rev.md
