@@ -5131,3 +5131,6 @@ Planner opus, 9 build agents (PLAN-BLITZ-13.md). UID, OP, CAM, MR, FW, AR cherry
 
 ## 2026-12-22 r621 blitz 13 device checks (part 1)
 - WSA: UID PASS (MCP over adb). AR PASS: A1 rect 31x 30mm copies on one plate; faked 256 mm round bed 25 on plate 1 within r=123/128, 6 to plate 2.
+
+## 2026-12-22 blitz 14 (r622)
+Merged on the work branch: tower inside round beds, slice-interrupted notice, PrusaLink/Moonraker camera fixes, ask before dropping settings edits / Ctrl+N, reader hardening, single-slot import filament. 774+ unit tests and CI green; r622 on SHIELD + phone, none of it checked on a device. Details: PLAN-BLITZ-14.md, NOTES-b14-{dev,rev,col}.md.

@@ -35,7 +35,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - After the checks pass: offer the user a merge of blitz 12 to main (needs a new yes).
-Next step: integrate blitz 14 (PLAN-BLITZ-14.md Run log) -> SONNET (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -69,3 +68,6 @@ Next step: integrate blitz 14 (PLAN-BLITZ-14.md Run log) -> SONNET (medium)
 11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (reference); batch 2-4 changes per build;
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+- Blitz 14 (r622 on SHIELD + phone, PLAN-BLITZ-14.md) unchecked on device: round-bed tower, kill-during-slice toast, settings-edit/Ctrl+N prompts, one-colour import to slot 4, OP Open/Recent. Open: newProject() keeps preset edits but clears projectDirty; small-unit imports get no scale prompt.
+
+Next step: device-check the blitz 14 fixes on SHIELD/phone (virtual display) -> SONNET (medium)

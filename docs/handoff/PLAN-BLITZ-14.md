@@ -37,3 +37,4 @@ Start usage 5h 28 %, weekly 36 % (2026-12-22 03:03).
 - DT done: b6f62dca, compile + SettingsDirtyTest pass (fixed b6f62dca, unverified). Left: newProject() (FileController.kt:424) keeps preset edits but clears projectDirty
 - RD done: b63589fb, 245 core tests pass (unverified on device). All five cherry-picked
 - COL fix applied; full unit suite passes; pushing + CI
+- CI 51034644524 green; r622 installed on SHIELD + phone. End usage 5h 42 %, weekly 38 %. Blitz done.
