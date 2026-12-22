@@ -7,7 +7,6 @@ import app.orcaandroid.R
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.zip.ZipInputStream
 
 /** A zip with more entries or more uncompressed bytes than [ModelDownloads] opens. */
 class ArchiveTooLargeException : Exception("Archive too large")
@@ -202,9 +201,9 @@ object ModelDownloads {
         var written = 0L
         val buf = ByteArray(64 * 1024)
         val out = mutableListOf<File>()
-        ZipInputStream(file.inputStream()).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
+        // Not a ZipInputStream: it stops at the sizes behind each file that Printables' zips have (64-bit ones).
+        java.util.zip.ZipFile(file).use { zip ->
+            for (e in zip.entries()) {
                 val base = e.name.substringAfterLast('/')
                 if (e.isDirectory || base.startsWith("._") || e.name.startsWith("__MACOSX/")) continue
                 val model = base.substringAfterLast('.', "").lowercase() in MODEL_EXTENSIONS
@@ -212,13 +211,15 @@ object ModelDownloads {
                 val f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
                     else File(dir, safeName(base))
                 f.parentFile?.mkdirs()
-                f.outputStream().use { o ->
-                    while (true) {
-                        val n = zip.read(buf)
-                        if (n < 0) break
-                        written += n
-                        checkArchiveLimits(entryCount, written)
-                        o.write(buf, 0, n)
+                zip.getInputStream(e).use { input ->
+                    f.outputStream().use { o ->
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            written += n
+                            checkArchiveLimits(entryCount, written)
+                            o.write(buf, 0, n)
+                        }
                     }
                 }
                 if (model) out += f

@@ -72,4 +72,24 @@ class MeshConvertLargeTest {
         }
         assertThrows(ArchiveTooLargeException::class.java) { ModelDownloads.modelFiles(zip) }
     }
+
+    /** Printables' "all model files" zips have 8-byte sizes behind each file without a zip64 extra field. */
+    @Test fun zipWithLongDataDescriptorsIsUnpacked() {
+        val content = ByteArray(5000) { (it % 251).toByte() }
+        val plain = java.io.ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("part.stl")); z.write(content); z.closeEntry() }
+        }.toByteArray()
+        fun find(vararg sig: Int) = (0..plain.size - 4).last { i -> sig.indices.all { plain[i + it] == sig[it].toByte() } }
+        val d = find(0x50, 0x4b, 7, 8)
+        val end = find(0x50, 0x4b, 5, 6)
+        val dir = java.nio.ByteBuffer.wrap(plain).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        dir.putInt(end + 16, dir.getInt(end + 16) + 8)
+        val pad = ByteArray(4)
+        val zip = tmp.newFile("long.zip")
+        zip.writeBytes(plain.copyOfRange(0, d + 12) + pad + plain.copyOfRange(d + 12, d + 16) + pad +
+            plain.copyOfRange(d + 16, plain.size))
+        val files = ModelDownloads.modelFiles(zip)
+        assertEquals(1, files.size)
+        assertTrue(content.contentEquals(files[0].readBytes()))
+    }
 }
