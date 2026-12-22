@@ -5,8 +5,10 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
-- Blitz 9 leftovers, code: S F5 (Bambu sign-in messages, blitz 11 F in progress) and AppBackup.kt:39 `secure_settings` (user decision).
-- Blitz 10 leftovers: iframes can still pass orcaNative a huge string (blitz 11 F in progress); not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 9 leftovers, code: AppBackup.kt:39 `secure_settings` (user decision).
+- Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob; long slice with the screen off (wake lock 5094bfd7).
+- Blitz 11 leftovers, code: a remote iframe in a plugin page can reach `wx` / `orcaConfigHost`, also with a huge string; Undo after a 3MF import leaves an empty plate (second undo step?); Customizer tab underline stays after Restore; slicing notification says "Done" up to 20 s between plates; File > Recent tap on a 3MF did nothing visible (once); Group Scale % has no upper limit.
 - Blitz 9 leftovers, findings: G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone. The N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
 - Models tab, Thangs + Cults3D (added in 5faa795f, blitz 10): real sign-in and download on each site not confirmed in the log.
@@ -68,5 +70,3 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
 - D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
-- Blitz 6 leftovers (2026-12-15): FX 5de26312 (Measure slop, tool-switch grab reset) device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD.
-- Blitz 7 W device checks NOT CHECKED (WSA debug build never finished, 2026-12-15): FX Measure 1 px jitter = no drag + tool switch mid-grab; Push/pull label back to 0.0; Group Scale % field; A1 nearest-free-spot; Duplicate button; smoke 8/8; plus B1 bed shots + K finger ring-to-ring. Worktree builds need a src-orca junction (cmd /c rmdir it before worktree remove).
