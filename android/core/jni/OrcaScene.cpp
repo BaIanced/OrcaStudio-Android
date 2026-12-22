@@ -21,7 +21,9 @@
 
 #include <boost/log/trivial.hpp>
 
+#include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
+#include "libslic3r/GCode/WipeTower.hpp"
 #include "libslic3r/GCode/WipeTowerEstimate.hpp"
 #include "libslic3r/CutUtils.hpp"
 #include "libslic3r/Geometry.hpp"
@@ -276,6 +278,9 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     // Print::get_extruder_shared_printable_polygon, checked in validate_wipe_tower / _make_wipe_tower).
     // The full bed let the default spot land left of the X2D's right-nozzle edge (x 20.5): "partially outside".
     std::array<double, 4> bed = bed_rect();
+    Polygons outline_polys; // the same area as its real outline, for round and polygon beds
+    if (const auto *shape = config.option<ConfigOptionPoints>("printable_area"); shape && shape->values.size() >= 3)
+        outline_polys = {Polygon::new_scale(shape->values)};
     if (const auto *noz = config.option<ConfigOptionFloats>("nozzle_diameter"); noz && noz->values.size() >= 2)
         if (const auto *areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area"))
             for (const Vec2ds &area : areas->values) {
@@ -285,13 +290,35 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 for (const Vec2d &p : area)
                     ab.merge(p);
                 bed = {std::max(bed[0], ab.min.x()), std::max(bed[1], ab.min.y()), std::min(bed[2], ab.max.x()), std::min(bed[3], ab.max.y())};
+                outline_polys = intersection(outline_polys, Polygons{Polygon::new_scale(area)});
             }
+    // A rectangle is covered by the clamp to `bed`; any other outline lacks corners which that box still allows.
+    double outline_area = 0.;
+    for (const Polygon &p : outline_polys)
+        outline_area += std::abs(p.area());
+    const BoundingBox outline_box = get_extents(outline_polys);
+    const bool shaped = !outline_polys.empty() && outline_area < double(outline_box.size().x()) * double(outline_box.size().y()) * (1. - EPSILON);
+    // `grow` as in WipeTower::move_box_inside_polygon, with twice its tolerance so that its result always passes.
+    auto on_bed = [&](double x, double y) {
+        if (!shaped)
+            return true;
+        const coord_t grow = scaled<coord_t>(margin) - coord_t(2 * SCALED_EPSILON);
+        const Polygon body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(grow).polygon();
+        return diff(Polygons{body}, outline_polys).empty();
+    };
     auto fit = [&](double v, double lo, double hi, double size) {
         const double min = lo + margin;
         return std::clamp(v, min, std::max(min, hi - size - margin));
     };
-    const double x0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_x : at("wipe_tower_x", config), bed[0], bed[2], fp.width);
-    const double y0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_y : at("wipe_tower_y", config), bed[1], bed[3], fp.depth);
+    double x0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_x : at("wipe_tower_x", config), bed[0], bed[2], fp.width);
+    double y0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_y : at("wipe_tower_y", config), bed[1], bed[3], fp.depth);
+    if (shaped) {
+        // Like PartPlateList::set_default_wipe_tower_pos_for_plate: pull the tower from a missing corner onto the bed.
+        const BoundingBox body(Point::new_scale(x0, y0), Point::new_scale(x0 + fp.width, y0 + fp.depth));
+        const Vec2f move = WipeTower::move_box_inside_polygon(body, outline_polys, scaled<coord_t>(margin));
+        x0 += move.x();
+        y0 += move.y();
+    }
     // The tower never overlaps an object (user 2026-10-15): the box plus brim, cone and a clearance must stay off every
     // object's footprint. A position that clashes slides to the nearest free spot; with none, `clash` blocks slicing.
     const double pad = fp.brim_width + bulge + TOWER_CLEARANCE;
@@ -302,7 +329,8 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 return true;
         return false;
     };
-    if (!clashes(x0, y0))
+    const bool clash0 = clashes(x0, y0);
+    if (!clash0 && on_bed(x0, y0))
         return TowerBox{x0, y0, fp.width, fp.depth, height};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
@@ -310,14 +338,15 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
         for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
             const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
-            if (d < best && !clashes(x, y)) {
+            if (d < best && !clashes(x, y) && on_bed(x, y)) {
                 best = d;
                 bx = x;
                 by = y;
             }
         }
     TowerBox box{bx, by, fp.width, fp.depth, height};
-    box.clash = best >= 1e30;
+    // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
+    box.clash = clash0 && best >= 1e30;
     return box;
 }
 
