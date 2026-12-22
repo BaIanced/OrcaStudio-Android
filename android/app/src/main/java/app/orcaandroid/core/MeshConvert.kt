@@ -27,6 +27,9 @@ object MeshConvert {
     /** More than [MAX_TRIANGLES] triangles; [triangles] is the model's real count. */
     class TooManyTrianglesException(val triangles: Long) : Exception("Too many triangles: $triangles")
 
+    /** The file's data unpacks to more than a reader holds in memory, whatever its triangle count. */
+    class ModelDataTooLargeException : IllegalArgumentException("Model data too large")
+
     /** Growable primitive arrays (doubling) for the triangles read from a file, with the triangle cap. */
     internal class TriBuilder(private val limit: Long = MAX_TRIANGLES) {
         private var xyz = FloatArray(128 * 9)
@@ -328,7 +331,12 @@ object MeshConvert {
                 var text: String? = null
                 while (p + 8 <= raw.size) {
                     val len = b.getInt(p); val type = b.getInt(p + 4)
-                    require(len >= 0 && len <= raw.size - p - 8) { "GLB chunk length" }
+                    if (len < 0 || len > raw.size - p - 8) {
+                        // Stray bytes after the chunks some exporters leave. A needed chunk that is cut off stays
+                        // missing and fails below (no JSON) or in buffer() (no BIN).
+                        require(text != null) { "GLB chunk length" }
+                        break
+                    }
                     if (type == 0x4E4F534A) text = String(raw, p + 8, len) else if (type == 0x004E4942 && glbBin == null) glbBin = raw.copyOfRange(p + 8, p + 8 + len)
                     p += 8 + len
                 }

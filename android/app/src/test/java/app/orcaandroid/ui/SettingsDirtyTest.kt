@@ -2,6 +2,7 @@ package app.orcaandroid.ui
 
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.TraySource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,28 @@ class SettingsDirtyTest {
     @Test fun editThatChangesNothingLeavesTheProjectClean() {
         assertFalse(clean.withOverrides(PresetType.PRINT, 0) { it - "k" }.workspace.projectDirty)
         assertFalse(clean.withOverrides(PresetType.FILAMENT, 0) { emptyMap() }.workspace.projectDirty)
+    }
+
+    @Test fun pickingAnotherProcessPresetMarksTheProjectUnsaved() {
+        val next = clean.withPrint("fine")
+        assertTrue(next.workspace.projectDirty)
+        assertEquals("fine", next.device.print)
+    }
+
+    @Test fun pickingTheSameProcessPresetIsNoChange() {
+        assertFalse(clean.withPrint("fine").copy(workspace = clean.workspace).withPrint("fine").workspace.projectDirty)
+    }
+
+    @Test fun changingAFilamentSlotMarksTheProjectUnsaved() {
+        val slots = clean.device.filaments
+        assertTrue(clean.withFilaments(listOf(slots[0], FilamentSlot("C"))).workspace.projectDirty)
+        assertTrue(clean.withFilaments(slots.take(1)).workspace.projectDirty)
+        assertTrue(clean.withFilaments(listOf(slots[0].copy(color = "#000000"), slots[1])).workspace.projectDirty)
+    }
+
+    @Test fun aSyncThatOnlyNamesTheTrayIsNoChange() {
+        val synced = clean.device.filaments.map { it.copy(source = TraySource("s/0/0", "id", it.preset)) }
+        assertFalse(clean.withFilaments(synced).workspace.projectDirty)
     }
 
     @Test fun undoingAnEditKeepsTheProjectUnsaved() {

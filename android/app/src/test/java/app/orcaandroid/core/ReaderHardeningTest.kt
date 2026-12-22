@@ -43,6 +43,25 @@ class ReaderHardeningTest {
         assertNull(convert("a.glb", "glTF".toByteArray() + le(2, 28) + le(2_000_000_000, 0x004E4942) + le(0, 0)))
     }
 
+    /** One triangle in a GLB whose BIN chunk claims [binLength] of its 36 bytes, with [tail] after it. */
+    private fun glb(binLength: Int = 36, tail: ByteArray = ByteArray(0)): ByteArray {
+        val json = ("""{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""")
+            .let { it + " ".repeat((4 - it.length % 4) % 4) }.toByteArray()
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
+        return "glTF".toByteArray() + le(2, 12 + 8 + json.size + 8 + 36) + le(json.size, 0x4E4F534A) + json + le(binLength, 0x004E4942) + bin.array() + tail
+    }
+
+    @Test fun glbStrayBytesAfterTheLastChunkAreIgnored() {
+        assertNotNull(convert("a.glb", glb()))
+        assertNotNull(convert("a.glb", glb(tail = "trailing junk".toByteArray())))
+    }
+
+    @Test fun glbCutOffBinChunkStillFails() {
+        assertNull(convert("a.glb", glb(binLength = 400)))
+    }
+
     private fun gltf(body: String) = """{"asset":{"version":"2.0"},$body}""".toByteArray()
 
     @Test(timeout = 10_000) fun glbNegativeChunkLengthDoesNotLoop() {

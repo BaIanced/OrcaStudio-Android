@@ -265,7 +265,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val s = store.value
         val list = transform(s.device.filaments)
         settings.setLastFilaments(s.device.printer ?: return, list)
-        store.update { it.copy(device = it.device.copy(filaments = list, activeFilament = it.device.activeFilament.coerceIn(0, list.size - 1)), slicing = it.slicing.copy(results = emptyMap())) }
+        store.update { it.withFilaments(list) }
         refreshPresetValues(listOf(PresetType.FILAMENT))
     }
 
@@ -454,7 +454,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Selects process preset [name] (its unsaved edits are dropped). */
     suspend fun selectPrintNow(name: String) {
         settings.setLastPrint(store.value.device.printer ?: return, name)
-        store.update { it.copy(device = it.device.copy(print = name, overrides = it.device.overrides - PresetType.PRINT), slicing = it.slicing.copy(results = emptyMap())) }
+        store.update { it.withPrint(name) }
         refreshPresetValues(listOf(PresetType.PRINT))
     }
 
@@ -471,7 +471,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val own = s.device.setup?.filaments?.firstOrNull { it.name == name }?.color?.ifEmpty { null }
         val list = s.device.filaments.mapIndexed { i, f -> if (i in slots) FilamentSlot(name, own ?: f.color, source = f.source) else f }
         settings.setLastFilaments(s.device.printer ?: return, list)
-        store.update { it.copy(device = it.device.copy(filaments = list), slicing = it.slicing.copy(results = emptyMap())) }
+        store.update { it.withFilaments(list) }
         refreshPresetValues(listOf(PresetType.FILAMENT))
     }
 
@@ -654,6 +654,24 @@ internal fun UiState.withOverrides(type: PresetType, slot: Int, edit: (Map<Strin
     // An emptied entry equals a missing one, so a reset with nothing to reset is no change.
     val changed = next.overridesByType() != device.overridesByType() || next.filaments.map { it.overrides } != device.filaments.map { it.overrides }
     return copy(device = next, slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+}
+
+/**
+ * The state with process preset [name] picked (its unsaved edits dropped). Only picks by the user or the AI come here
+ * (opening a project and switching the printer go through selectPrinterNow), so a change marks the project unsaved.
+ */
+internal fun UiState.withPrint(name: String): UiState {
+    val changed = device.print != name || !device.overrides[PresetType.PRINT].isNullOrEmpty()
+    return copy(device = device.copy(print = name, overrides = device.overrides - PresetType.PRINT), slicing = slicing.copy(results = emptyMap()),
+        workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+}
+
+/** The state with the filament slots replaced by the user (a pick, add, remove, colour, AMS sync); see [withPrint]. */
+internal fun UiState.withFilaments(list: List<FilamentSlot>): UiState {
+    // The AMS tray a slot came from is not part of a saved project.
+    val changed = list.map { it.copy(source = null) } != device.filaments.map { it.copy(source = null) }
+    return copy(device = device.copy(filaments = list, activeFilament = device.activeFilament.coerceIn(0, (list.size - 1).coerceAtLeast(0))),
+        slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
 
 private fun DeviceState.overridesByType() = overrides.filterValues { it.isNotEmpty() }

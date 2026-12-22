@@ -221,7 +221,7 @@ object FbxReader {
             val data = if (!prop.zipped) prop.data else {
                 val size = prop.length.toLong() * when (prop.type) { 'f', 'i' -> 4; 'd', 'l' -> 8; else -> 1 }
                 inflated += size
-                if (inflated > MAX_INFLATED_BYTES) fail("decompressed arrays too large")
+                if (inflated > MAX_INFLATED_BYTES) throw MeshConvert.ModelDataTooLargeException()
                 inflate(prop.data, size.toInt())
             }
             val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
@@ -259,7 +259,7 @@ object FbxReader {
     }
 
     private const val MAX_ARRAY_ELEMENTS = 100_000_000L
-    private const val MAX_INFLATED_BYTES = 192L * 1024 * 1024 // a mesh at the triangle cap needs about 120 MB
+    private const val MAX_INFLATED_BYTES = 192L * 1024 * 1024 // a welded mesh at the triangle cap needs about 120 MB, an unwelded one far more
     private const val MAX_MODEL_DEPTH = 1000
 
     // ---------- Properties70 ----------

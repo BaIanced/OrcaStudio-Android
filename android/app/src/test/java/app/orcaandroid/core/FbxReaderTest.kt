@@ -363,6 +363,19 @@ class FbxReaderTest {
     }
 
     @Test
+    fun inflateTotalOverTheCapIsTooLargeNotBroken() {
+        // Declares 240 MB of doubles; refused before anything is allocated for it.
+        val bytes = fbxFile(7300, listOf(N("Objects", emptyList(), listOf(
+            obj("Geometry", 100, "g", "Mesh", listOf(N("Vertices", listOf(pArrD(doubleArrayOf(0.0), compress = true, declared = 30_000_000)), emptyList()),
+                N("PolygonVertexIndex", listOf(pArrI(intArrayOf(0, 1, -3))), emptyList()))),
+            model(200))), N("Connections", emptyList(), listOf(conn(100, 200), conn(200, 0)))))
+        val f = File.createTempFile("fbx-big", ".fbx")
+        f.deleteOnExit()
+        f.writeBytes(bytes)
+        org.junit.Assert.assertThrows(MeshConvert.ModelDataTooLargeException::class.java) { FbxReader.read(f) }
+    }
+
+    @Test
     fun triangleCapThrows() {
         val (objects, conns) = tri()
         val f = File.createTempFile("fbx-cap", ".fbx")
