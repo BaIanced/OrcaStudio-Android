@@ -61,6 +61,9 @@ class FileController(
 
     private val imports = ImportGate()
 
+    /** Keeps arriving files waiting while [block] runs; they then load in the order they came. [block] must not open models. */
+    suspend fun <T> holdImports(block: suspend () -> T): T = imports.hold(block)
+
     private suspend fun importModels(uris: List<Uri>, append: Boolean) {
         if (uris.isEmpty()) return
         val imported = uris.map { resources.importFile(it) }

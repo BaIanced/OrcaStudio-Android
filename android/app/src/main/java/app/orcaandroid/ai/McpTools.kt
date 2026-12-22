@@ -44,7 +44,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                private val sceneCtl: app.orcaandroid.ui.SceneController, private val files: app.orcaandroid.ui.FileController) {
 
     /** [run] returns the reply text, or a ready-made `content` [JSONArray] (e.g. an image) for [reply]. */
-    internal class Tool(val name: String, val description: String, val schema: JSONObject, val run: suspend (JSONObject) -> Any)
+    internal class Tool(val name: String, val description: String, val schema: JSONObject, val run: suspend (JSONObject) -> Any) {
+        /** Waits for the user's Allow; arriving files wait until such a tool has finished (see [call]). */
+        val confirms get() = description.startsWith("Confirm:")
+    }
 
     internal class ToolError(message: String) : Exception(message)
 
@@ -328,7 +331,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     suspend fun call(name: String, args: JSONObject): JSONObject {
         val tool = tools.firstOrNull { it.name == name } ?: return reply("Unknown tool: $name", error = true)
         return try {
-            when (val out = tool.run(args)) {
+            // A file loaded behind the question would be discarded or changed by the Allow the user gives next.
+            val result = if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
+            when (val out = result) {
                 is JSONArray -> JSONObject().put("content", out)
                 else -> reply(out.toString())
             }
@@ -726,7 +731,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     private suspend fun newProject(): String = withContext(Dispatchers.Main.immediate) {
         val n = objectCount()
         if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
-        files.newProject().join()
+        // Stopping the server must not let waiting files in while the project is still being emptied.
+        withContext(NonCancellable) { files.newProject().join() }
         "New project: ${objectCount()} objects."
     }
 
