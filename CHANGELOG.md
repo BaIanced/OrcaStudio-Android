@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+- In-app updater: checks GitHub for a new version, verifies the download and opens the installer.
+- Plate: the vendor's bed texture, excluded areas (hatched) and round or odd-shaped beds are drawn;
+  arrange keeps objects out of the excluded areas.
+- Models tab: asks before importing downloaded presets and limits the download size.
+- Moonraker: upload checksum, subfolder, print start, JWT login and clearer errors. PrusaLink:
+  Digest login.
+- A calibration test no longer overwrites the saved session while it is on the plate, and a failed
+  session save is retried and reported.
+- Cancelling a slice reacts sooner; measure picks a second concentric ring reliably.
+- MCP server: new project, undo, redo and G-code export tools.
+
 ## 0.1.2
 
 - Profile updates download only the files that changed (seconds instead of minutes) and run in

@@ -3,7 +3,9 @@ package app.orcaandroid.ui.settings
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import app.orcaandroid.plugins.webUri
 import android.util.Log
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,7 @@ import app.orcaandroid.R
 import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.net.OrcaCloudLoopback
 import app.orcaandroid.plugins.Plugins
-import app.orcaandroid.ui.device.LoginJsBridge
+import app.orcaandroid.ui.models.PageKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -249,15 +251,16 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
 
     fun reply(json: String) = web?.evaluateJavascript("window.postMessage($json, '*')", null)
 
-    fun openExternal(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    fun openExternal(url: String) = runCatching { webUri(url)?.let { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } }
 
+    // One per dialog: an iframe never learns it.
+    val key = remember { java.util.UUID.randomUUID().toString() }
     val bridge = remember {
-        LoginJsBridge { message ->
-            val j = runCatching { JSONObject(message) }.getOrNull() ?: return@LoginJsBridge
+        OrcaPageBridge(key) { message, keyed ->
             // Called on a WebView thread; the page's address is read on the main thread.
             scope.launch {
-                if (!isOrcaSite(web?.url)) {
-                    Log.w("OrcaCloud", "ignored message from ${web?.url}")
+                val j = orcaCommand(message, keyed, web?.url, waitingForBrowser) ?: run {
+                    Log.w("OrcaCloud", "ignored a message on ${PageKey.originOf(web?.url)}")
                     return@launch
                 }
                 val data = j.optJSONObject("data") ?: JSONObject()
@@ -302,7 +305,20 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
                                 settings.domStorageEnabled = true
                                 // The page looks for window.wx (or webkit.messageHandlers.wx) when it loads.
                                 addJavascriptInterface(bridge, "wx")
-                                webViewClient = app.orcaandroid.net.AdBlock.Client()
+                                webViewClient = object : app.orcaandroid.net.AdBlock.Client() {
+                                    override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                        super.onPageStarted(view, url, favicon)
+                                        view.evaluateJavascript(orcaKeyJs(key), null)
+                                    }
+                                    override fun onPageCommitVisible(view: WebView, url: String?) {
+                                        super.onPageCommitVisible(view, url)
+                                        view.evaluateJavascript(orcaKeyJs(key), null)
+                                    }
+                                    override fun onPageFinished(view: WebView, url: String?) {
+                                        super.onPageFinished(view, url)
+                                        view.evaluateJavascript(orcaKeyJs(key), null)
+                                    }
+                                }
                                 web = this
                                 loadUrl(OrcaCloud.loginUrl())
                             }
@@ -316,8 +332,44 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
 }
 
-/** Only Orca's own sites may drive the sign-in. */
-private fun isOrcaSite(url: String?): Boolean {
-    val host = url?.let { Uri.parse(it).host }?.lowercase() ?: return false
-    return host == "orcaslicer.com" || host.endsWith(".orcaslicer.com")
+/** A sign-in command is a few tokens at most; anything longer is not one. */
+private const val MAX_COMMAND_CHARS = 256 * 1024
+
+/**
+ * The command in [message] when it may be acted on, else null. [current] is the WebView's address: only Orca Cloud's
+ * sign-in origin counts. [keyed] is whether the call carried the main frame's key; without it only the page's
+ * question for the login config is answered (it can ask before the key script has run), and not while a browser
+ * sign-in that depends on the last config is under way.
+ */
+internal fun orcaCommand(message: String, keyed: Boolean, current: String?, browserPending: Boolean): JSONObject? {
+    if (message.length > MAX_COMMAND_CHARS || PageKey.originOf(current) != OrcaCloud.CLOUD_URL) return null
+    val j = runCatching { JSONObject(message) }.getOrNull() ?: return null
+    return j.takeIf { keyed || (!browserPending && it.optString("command") == "get_login_cmd") }
 }
+
+/**
+ * The `wx` object of the sign-in page. WebView shows it to every frame, and it has to be there before the page's own
+ * script runs (the page looks for it then), so it can't be a [app.orcaandroid.ui.models.PageChannel]. Instead
+ * [orcaKeyJs], run in the main frame only, makes the page's `window.wx` call [send] with [key].
+ */
+internal class OrcaPageBridge(private val key: String, private val onMessage: (message: String, keyed: Boolean) -> Unit) {
+    @JavascriptInterface
+    fun postMessage(message: String?) {
+        if (message != null) onMessage(message, false)
+    }
+
+    @JavascriptInterface
+    fun send(key: String?, message: String?) {
+        if (message != null && key == this.key) onMessage(message, true)
+    }
+}
+
+/** Gives the main frame's `window.wx` the [key], on Orca Cloud's sign-in origin only. */
+internal fun orcaKeyJs(key: String) = """(function(){
+  'use strict';
+  if (location.protocol + '//' + location.host !== ${JSONObject.quote(OrcaCloud.CLOUD_URL)}) return;
+  var app = window.wx;
+  if (!app || !app.send) return;
+  var key = ${JSONObject.quote(key)};
+  window.wx = { postMessage: function(m){ app.send(key, typeof m === 'string' ? m : JSON.stringify(m)); } };
+})()"""

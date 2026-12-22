@@ -69,6 +69,14 @@ data class MeasurePoint(val point: Vec3, val kind: String, val normal: Vec3? = n
         fun grabs(placed: MeasurePoint, aimed: MeasurePoint?): Boolean = placed.kind != "ring" || aimed == null ||
             aimed.kind == "point" || aimed.kind == "face" || aimed.kind == "bed" || (aimed.point - placed.point).length() <= SAME_MM
 
+        /**
+         * Whether a finger's long press near [placed] (index [index]) picks it up, [active] being the selected point. A finger has
+         * no hover to tell what its press is after, and a ring's centre sits in the air: a 2nd concentric ring's rim lies inside the
+         * finger's grab radius of the 1st centre, and the press took the 1st point away. So an unselected ring is not picked up
+         * (tap it first); points on the surface still are.
+         */
+        fun fingerGrabs(placed: MeasurePoint, index: Int, active: Int?): Boolean = placed.kind != "ring" || index == active
+
         /** Two points this close (mm) are the same point. */
         private const val SAME_MM = 0.01f
 

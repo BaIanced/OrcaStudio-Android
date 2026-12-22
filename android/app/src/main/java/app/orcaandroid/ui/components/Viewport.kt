@@ -412,8 +412,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                      * The placed point within [radius] px of (x, y), or of the aim [lift] px above it: its index and screen spot.
                      * [aimed]: skip points the hover's snap says the press is not after (MeasurePoint.grabs).
                      */
-                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float, aimed: Boolean = false) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
+                    private fun placedNear(x: Float, y: Float, radius: Float, lift: Float, aimed: Boolean = false, fingerPress: Boolean = false) = vm.state.value.workspace.measure.withIndex().mapNotNull { (i, m) ->
                         if (aimed && !app.orcaandroid.ui.MeasurePoint.grabs(m, vm.state.value.workspace.loupe?.preview)) return@mapNotNull null
+                        if (fingerPress && !app.orcaandroid.ui.MeasurePoint.fingerGrabs(m, i, vm.state.value.workspace.measureActive)) return@mapNotNull null
                         v.camera.project(m.point)?.let { s -> Triple(i, s, minOf(kotlin.math.hypot(s.first - x, s.second - y), kotlin.math.hypot(s.first - x, s.second - y + lift))) }
                     }.filter { it.third <= radius }.minByOrNull { it.third }
 
@@ -458,7 +459,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     override fun onMeasureLoupe(x: Float, y: Float, phase: Int, exact: Boolean) {
                         val density = v.resources.displayMetrics.density
                         val lift = if (exact) 0f else LOUPE_LIFT_DP * density
-                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift, aimed = exact)
+                        val near = if (phase != 0) null else placedNear(x, y, (if (exact) LOUPE_GRAB_EXACT_DP else LOUPE_GRAB_DP) * density, lift, aimed = exact, fingerPress = !exact)
                         // A mouse or pen aims right under itself; a finger's dot sits above it so the finger doesn't hide it.
                         // A picked-up point keeps its spot and follows the pointer 1:1 (it used to jump to the aim).
                         if (phase == 0 || phase == 4)
@@ -701,7 +702,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     }
     LaunchedEffect(v, state.workspace.realistic) { v.onGl { realistic = state.workspace.realistic } }
     LaunchedEffect(v, state.workspace.wireframe) { v.onGl { wireAll = state.workspace.wireframe } }
-    val plateTypes = scene.plates.indices.map { state.bedTypeOf(it) }
+    // The lettering is that of Bambu Lab plates: other makers' printers with plate types get none.
+    val plateTypes = scene.plates.indices.map { if (state.device.printerInfo?.isBambu == true) state.bedTypeOf(it) else null }
     val appContext = LocalContext.current.applicationContext
     LaunchedEffect(v) { v.onGl { plateAlpha = ViewDefaults.PLATE_HD_ALPHA } }
     LaunchedEffect(v, state.workspace.plateUnderAlpha) { v.onGl { plateUnderAlpha = state.workspace.plateUnderAlpha } }
@@ -717,6 +719,14 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val bedModelFile = produceState<java.io.File?>(null, printerModel, printerVendor) {
         value = withContext(Dispatchers.IO) { app.orcaandroid.render.BedModel.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel) }
     }.value
+    // The vendor's bed_texture (SVG/PNG), rasterised off the GL thread, uploaded once per printer change.
+    val bedTexture = produceState<android.graphics.Bitmap?>(null, printerModel, printerVendor) {
+        value = withContext(Dispatchers.IO) {
+            app.orcaandroid.render.BedTexture.resolve(java.io.File(appContext.filesDir, "data/system"), printerVendor, printerModel)
+                ?.let(app.orcaandroid.render.SvgRaster::load)
+        }
+    }.value
+    LaunchedEffect(v, bedTexture) { v.onGl { setBedTexture(bedTexture) } }
     LaunchedEffect(v, bedModelFile) {
         // DEBUG-only look knob: filesDir/bedlook.txt = "r g b contrast rim alpha" (temporary).
         val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
@@ -817,14 +827,17 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val badges = if (showPreview) emptyList()
         else listOfNotNull(PlateBadge.DELETE.takeIf { scene.plates.size > 1 }, PlateBadge.ARRANGE, PlateBadge.MENU)
     LaunchedEffect(v, atlas, badges) { v.onGl { setBadges(atlas, badges) } }
-    LaunchedEffect(v, setup?.bed, scene.plates.map { it.originX to it.originY }) {
+    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.plates.map { it.originX to it.originY }) {
         val bed = setup?.bed ?: return@LaunchedEffect
         val origins = scene.plates.map { it.originX to it.originY }
+        // A camera kept from before the printer changed on another tab aims at the old bed: frame the new one.
+        val otherBed = savedBed?.contentEquals(bed) == false
+        savedBed = bed
         v.onGl {
             val first = plateOriginsCount == 0
-            setBed(bed, origins)
+            setBed(bed, origins, setup.bedExclude)
             plateOriginsCount = origins.size
-            if (first && !restored) frame(state.workspace.activePlate)
+            if (first && (!restored || otherBed)) frame(state.workspace.activePlate)
         }
     }
     // Live sculpt: the stroke's changed triangles go straight into the scene buffer.
@@ -1144,6 +1157,8 @@ fun schemeKey(scheme: Int) = when (scheme) {
  * next view looks the same instead of framing plate 1 again.
  */
 private var savedCamera: FloatArray? = null
+/** The bed the 3D view last showed. */
+private var savedBed: FloatArray? = null
 
 /** The plate camera from before the paint shop or the Build workspace, restored when it closes. */
 private var shopCamera: FloatArray? = null

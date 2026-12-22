@@ -40,7 +40,8 @@ import org.json.JSONObject
  * the plate waits for the user's Allow on screen.
  */
 class McpTools(private val store: Store, private val scad: ScadController, private val shapes: ShapeController, presets: PresetController,
-               private val slicing: SliceController, private val guide: app.orcaandroid.ui.GuideController) {
+               private val slicing: SliceController, private val guide: app.orcaandroid.ui.GuideController,
+               private val sceneCtl: app.orcaandroid.ui.SceneController, private val files: app.orcaandroid.ui.FileController) {
 
     /** [run] returns the reply text, or a ready-made `content` [JSONArray] (e.g. an image) for [reply]. */
     internal class Tool(val name: String, val description: String, val schema: JSONObject, val run: suspend (JSONObject) -> Any)
@@ -161,6 +162,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj()) { plateDescribe() },
         Tool("design_to_plate", "Confirm: puts the open design on the active plate (replacing the object it made before). " +
             "Waits up to 60 s for the user to tap Allow in the app; fails with \"declined by the user\" otherwise.", obj()) { toPlate() },
+        Tool("new_project", "Confirm: discards the whole project (all objects, extra plates, slice results) and starts empty. " +
+            "Waits up to 60 s for the user's Allow. Replies with the object count.", obj()) { newProject() },
+        Tool("undo", "Plate edit: the app's Undo button. Replies with the object count and whether anything changed.", obj()) { undoRedo(true) },
+        Tool("redo", "Plate edit: the app's Redo button. Replies with the object count and whether anything changed.", obj()) { undoRedo(false) },
+        Tool("export_gcode", "Write: copies a plate's sliced G-code into the app's files/out folder; replies with name and size. " +
+            "Fails when the plate isn't sliced.", obj(emptyList(), "plate" to p("integer", "Plate number; default the active one"),
+            "name" to p("string", "File name (plain, no path); default from the project / object"))) { exportGcode(it) },
         Tool("object_transform", "Plate edit: places one copy of an object. pos = centre of its footprint [x, y] in mm from " +
             "the front-left corner of a plate (its own plate, or plate); rot = degrees about X, Y, Z (absolute, as plate_describe " +
             "lists); scale = % per axis (100 = original size). Given fields change, others stay; the copy then rests on the bed. " +
@@ -565,6 +573,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "printer setup".takeIf { s.chrome.showPrinterSetup },
                 s.chrome.filamentChoice?.let { "filament choice" },
                 s.chrome.projectOrImport?.let { "project-or-import question" },
+                s.chrome.presetImport?.let { "preset import question" },
                 s.chrome.aiConfirm?.let { "MCP confirmation: $it" },
                 s.workspace.contextMenu?.let { "3D context menu" },
             )
@@ -709,6 +718,42 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val plate = args.optInt("plate", 0) - 1
         if (plate !in scene.plates.indices) throw ToolError("No plate ${plate + 1}; there are ${scene.plates.size}")
         return plate
+    }
+
+    private fun objectCount() = store.value.workspace.scene.objects.size
+
+    private suspend fun newProject(): String = withContext(Dispatchers.Main.immediate) {
+        val n = objectCount()
+        if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        files.newProject().join()
+        "New project: ${objectCount()} objects."
+    }
+
+    private suspend fun undoRedo(undo: Boolean): String = withContext(Dispatchers.Main.immediate) {
+        val sc = store.value.workspace.scene
+        val could = if (undo) sc.canUndo else sc.canRedo
+        if (could) (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
+        val n = objectCount()
+        "${if (undo) "Undo" else "Redo"}: ${if (could) "changed" else "nothing to ${if (undo) "undo" else "redo"}"}; $n object${if (n == 1) "" else "s"} now."
+    }
+
+    private suspend fun exportGcode(args: JSONObject): String {
+        val (plate, r, name) = withContext(Dispatchers.Main.immediate) {
+            val p = plateArg(args)
+            val res = store.value.slicing.results[p] ?: throw ToolError("Plate ${p + 1} is not sliced (or changed since); run slice first")
+            val file = if (args.optString("name").isBlank()) files.gcodeFileName(p)
+                else McpExport.safeGcodeName(args.optString("name")) ?: throw ToolError("Bad name: use a plain file name without folders")
+            Triple(p, res, file)
+        }
+        return withContext(Dispatchers.IO) {
+            val src = File(r.gcodeFile)
+            if (!src.isFile) throw ToolError("Plate ${plate + 1}'s G-code file is gone; slice again")
+            val dir = File(store.app.filesDir, "out").apply { mkdirs() }
+            val dest = File(dir, name)
+            if (dest.canonicalFile.parentFile != dir.canonicalFile) throw ToolError("Bad name: use a plain file name without folders")
+            src.copyTo(dest, overwrite = true)
+            "Exported plate ${plate + 1}: files/out/$name, ${dest.length()} bytes."
+        }
     }
 
     private suspend fun slice(args: JSONObject): String {

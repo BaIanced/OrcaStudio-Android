@@ -335,8 +335,9 @@ public:
     json save_project(const std::string &path);
     // Loads a 3MF project (replacing the scene). Adds "project": { "printer", "print",
     // "filaments": [...], "print_overrides": {...}, "filament_overrides": [{...}] } describing its
-    // settings relative to presets of the same name.
-    json load_project(const std::string &path);
+    // settings relative to presets of the same name. restore: the app's own session file at its start, which leaves no
+    // undo step back to the empty plate (a project the user opens does).
+    json load_project(const std::string &path, bool restore = false);
     // Packs a sliced plate's G-code into a ".gcode.3mf" (as Bambu printers expect) with thumbnail.
     // sliced: the G-code path slice() returned, when gcode is a (post-processed) copy of it; its
     // slice statistics and used filaments go into slice_info.config.
@@ -424,6 +425,7 @@ private:
     {
         std::shared_ptr<Slic3r::Model> model;
         std::vector<PlateInfo>         plates;
+        std::array<double, 4>          layout_rect; // m_layout_rect then: the bed the positions are for
     };
 
     json select_printer_locked(const std::string &printer);
@@ -445,6 +447,8 @@ private:
     Items                 checked_items(Items items) const; // validated, sorted, without duplicates
     void                  push_undo();
     void                  trim_undo();
+    // The scene becomes the snapshot's, moved onto the current bed if it was taken on another one.
+    void                  restore_snapshot(const Snapshot &snapshot);
     // Runs an edit that replaces the scene; if it throws, the scene, history and calibration
     // state are put back as they were (Muse Task 12 finding 7).
     json                  rollback_on_error(const std::function<json()> &edit);
@@ -575,6 +579,12 @@ private:
     std::string                                 m_calib_name;
     // Undo depth right after the calibration's own snapshot: undoing below it leaves the test.
     size_t                                      m_calib_undo_depth = 0;
+    // Ends the active calibration test, if any (caller holds m_mutex).
+    void                  clear_calibration();
+    // After a load replaced a calibration test: drops Undo/Redo (they would bring the test's objects back without
+    // its settings), or the session was restored at the start; updates `scene`'s can_undo / can_redo. Call after commit(),
+    // so a failed load still rolls back.
+    void                  forget_history(json &scene);
     // Adds loaded objects to a plate (centred, arranged) - shared by load_models and add_*.
     json                  place_new_objects(const std::vector<Slic3r::ModelObject *> &objects, int plate);
     // Current selection (set_selection).

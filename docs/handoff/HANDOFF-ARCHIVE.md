@@ -4910,3 +4910,206 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
     heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+
+## 2026-12-15 Blitz 7 start: stale backlog lines archived
+- [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
+- Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
+- Why: T-010 done in 4ad1c357 + 2820738d (only resources/handy_models row stays UNCONFIRMED, documented); Measure off/on fixed by blitz 6 M(b) SceneState.withTool (55bd6c1e/e708056e), D device-checked 2026-12-14.
+
+## 2026-12-15 blitz 7 close-out (wound down by user: /next "wind down blitz")
+- Landed on claude/handoff-continuation-rseql3: T 36f98f63 (CI core C++ tests + Kotlin compile retry), B2 99c09056 (arrange avoids bed_exclude_area bbox), B1 638d8aeb (exclude hatch + round-bed grid/plate clip, BedShape.kt), K f5b98862 (Measure finger ring-to-ring: unselected ring centre no longer grabbed). Local compileReleaseKotlin OK, JVM 567/0. Native parts (B1 OrcaEngine.cpp, B2 OrcaScene.cpp) compile in CI only. R review: no confirmed bugs in T/B2.
+- C1 + W stopped early: no stacks, no device checks. Details per track: PLAN-BLITZ-7.md run log. WSA start fix -> reference device section.
+
+## 2026-12-15 PR #95 merged (user /next-merge)
+- main = 5ca6cec6 (merge commit of PR #95, branch claude/merge-r605-ci cut at 36f98f63, deleted after merge). Merged: 7aab5162 tower area (r600), 3e6bfa80 bed models (+ dfe139ad knob), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 (r603 smoke 8/8), 18eeea2e + 36f98f63 CI (r605 CI green). Checks: scan + unit-tests pass. Left on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke 8/8 WSA, features not device-checked).
+
+## 2026-12-15 03:09 full HANDOFF.md snapshot (before trim)
+
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-11-12)
+
+Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
+- `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
+- `HANDOFF-BACKLOG.md`: pending / untested / ideas / user decisions waiting. Grep it; don't read it up front.
+- `SIGNOFF-CHECKLIST.md`: short list of user feel checks for when user testing resumes.
+- `HANDOFF-ARCHIVE.md`: history, verified features, file maps, past causes. Don't read it or `NOTES-*.md` / `DEMO-rin.md`
+  up front; grep them when a question needs them (e.g. `grep -n "AMS mapping" HANDOFF-ARCHIVE.md`).
+
+## Rolling handoff rules (user, 2026-10-12; full text in the /next skill)
+- Under ~8 KB; verified -> archive (dated) + one line here; pending -> backlog. Log user verdicts first; ask before user-only retests.
+
+## State
+- One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
+  yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
+- Android main = 5ca6cec6 (PR #95, merged 2026-12-15, cut at 36f98f63: tower area, bed models, MCP text, blitz 5 + 6, CI symbols + core tests; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Signing secrets: `release` environment (main + `claude/*` only).
+- Installs: all adb devices (skip .23); **SHIELD avoided (user 2026-11-01)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
+- **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
+- **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`TARGET=wsa orca-vd.sh start`, memory devices).
+- **Test device = WSA.** Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
+- Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
+  WSA `127.0.0.1:58526`; **USB serial = the user's SHIELD TV** (rooted; installs only). No printer tests (user away).
+- **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
+- Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
+## Next task
+- Merge offer cleared (PR #95 merged 2026-12-15).
+- Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
+- r605 (run 49501892606) installed on WSA + phone 2026-12-15 (Chromebook offline, SHIELD skipped); APK + symbols in ~/orca-android-tools/builds/run-49501892606/. Phone now has weirdThingImadeSculpting.stl in /sdcard/Download.
+- **C1 hot path FOUND 2026-12-15 (phone, r605, c1-cancel-phone.sh: HANG >120 s after Cancel, ~650 % CPU; stacks shots/c1-phone-stacks-20261215-0258-*.txt):** every slicer thread is inside ONE Clipper2 call per layer: slice_mesh_ex parallel_for (TriangleMeshSlicer.cpp ~2193 patched) -> make_expolygons :1983 `offset2_ex(union_ex(loops))` -> ClipperUtils.cpp:656/530 and :827/402 -> Clipper2 clipper.engine.cpp ExecuteInternal/DoIntersections (:2392/:2459, scanbeam merge sort) and BuildTree/RecursiveCheckOwners (:3104/:3031, Path2ContainsPath1 :537). The existing per-layer throw_on_cancel never runs again because one layer's union takes minutes. Caller chain: Print.cpp:3710 -> PrintObjectSlice.cpp:944 -> :253 -> :123. Symbolize: NDK 28.2 `llvm-symbolizer --obj=<symbols lib>` with `0x`-prefixed pcs (build id e145f6f7 matched).
+- Patch 0010 plan (Claude's call): thread_local cancel hook in Clipper2 (e.g. `Clipper2Lib::poll_cancel` fn pointer, null = no-op), polled every ~1k iterations in ExecuteInternal's scanbeam loop and the BuildTree outrec loop; an RAII scope sets it to throw_on_cancel inside slice_mesh_ex's lambda around make_expolygons (tbb workers each set their own; thread_local keeps arrange/GUI unions unaffected). Throwing out of Clipper2 unwinds via ~ClipperBase -> Clear (check no raw leak). Verify: CI build, c1-cancel-phone.sh (expect slice returns < 10 s after Cancel), smoke-rel 8/8.
+- WSA start fix (WsaService stopped): reference device section. SHIELD on r602 (debug app on WSA old 0.1.2).
+- Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
+- Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- Research leads: `NOTES-next-level-research.md` (first pass; next pass list at its end).
+- Next step: C1 patch 0010 (Clipper2 cancel hook, plan above), CI, phone re-run -> Opus 5.5 (high)
+## User decisions
+- Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
+
+## Safety gotchas
+- **Any test print needs the user's OK.** User's AMS lite: A1 yellow, A2 matte black, A3 white, A4 PETG.
+- 3D Filament Profiles (3dfilamentprofiles.com) is built in (Models tab site + "Log print"): **never press Subtract** in tests.
+- **User 2026-10-15: all plates/objects on the devices are throwaway tests: move, reassign, delete freely.** Verify the selection before deleting by list position. (Prints still need the user's OK.)
+- **Never `cat missing > target`** (the redirect empties the target first).
+- **Never `adb forward tcp:X tcp:Y` on WSA** (wedges adb); use `localabstract:orcastudio_mcp` (reference "WSA").
+
+## Working rules (the user asked for these)
+1. **Verify against source before recommending any change**; cite file:line.
+2. Label anything untested as untested, inline.
+3. Before any shell command the **user** must run, print a pre-flight block: 1. BLIND SPOTS,
+   2. EXTRAPOLATED RISKS (2), 3. CAPABILITY VALIDATION (YES/NO). Direct verdicts, brief.
+4. Keep check-ins cheap: one background `gh run watch`, not polling loops.
+5. Approved: pushes and `android-apk.yml` dispatches on the work branches without asking. **Merging
+   to main or publishing releases needs the user's go-ahead.**
+6. **Never print, sign out or delete presets without asking.** Standing permission for an autonomous test-and-fix loop on
+   WSA otherwise. Don't change the user's plate (their project is on it); close the app when done.
+7. **Secrets:** the user's `slicer_cert.pem` / `slicer_key.pem` / `slicer_crl.pem` never go in a
+   repo or bundle; never explain how to obtain them. `obn.auth.json`, trace logs and session files
+   contain tokens: ask only for filtered output.
+8. **The repos are public: no identifying details** (serials, IPs, e-mail, account / display names,
+   MakerWorld handle, device models, tokens) in files, commits or PR text. Use placeholders. Run the
+   privacy scan before every push (python is `python` on this PC):
+   - Android: `python .claude/hooks/privacy_scan.py range "HEAD --not --remotes" . ':(exclude)src-orca'`
+9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
+10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
+    design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
+11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (command in the reference); batch 2-4 changes per
+    build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
+    heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
+12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+
+## 2026-12-15 full HANDOFF.md snapshot (before trim)
+
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-11-12)
+
+Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
+- `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
+- `HANDOFF-BACKLOG.md`: pending / untested / ideas / user decisions waiting. Grep it; don't read it up front.
+- `SIGNOFF-CHECKLIST.md`: short list of user feel checks for when user testing resumes.
+- `HANDOFF-ARCHIVE.md`: history, verified features, file maps, past causes. Don't read it or `NOTES-*.md` / `DEMO-rin.md`
+  up front; grep them when a question needs them (e.g. `grep -n "AMS mapping" HANDOFF-ARCHIVE.md`).
+
+## Rolling handoff rules (user, 2026-10-12; full text in the /next skill)
+- Under ~8 KB; verified -> archive (dated) + one line here; pending -> backlog. Log user verdicts first; ask before user-only retests.
+
+## State
+- One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
+  yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
+- Android main = 5ca6cec6 (PR #95, merged 2026-12-15, cut at 36f98f63: tower area, bed models, MCP text, blitz 5 + 6, CI symbols + core tests; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Signing secrets: `release` environment (main + `claude/*` only).
+- Installs: all adb devices (skip .23); **SHIELD avoided (user 2026-11-01)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
+- **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
+- **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`TARGET=wsa orca-vd.sh start`, memory devices).
+- **Test device = WSA.** Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
+- Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
+  WSA `127.0.0.1:58526`; **USB serial = the user's SHIELD TV** (rooted; installs only). No printer tests (user away).
+- **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
+- Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
+## Next task
+- Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
+- r605 (run 49501892606) on WSA + phone 2026-12-15; APK + symbols in ~/orca-android-tools/builds/run-49501892606/. Phone has weirdThingImadeSculpting.stl in /sdcard/Download (C1 repro).
+- **C1 hot path FOUND 2026-12-15** (phone r605, c1-cancel-phone.sh: hang >120 s after Cancel; full stack: archive "C1 hot path"): every slicer thread sits in ONE Clipper2 call per layer: slice_mesh_ex -> make_expolygons (TriangleMeshSlicer.cpp:1983 `offset2_ex(union_ex(loops))`) -> Clipper2 ExecuteInternal/DoIntersections and BuildTree/RecursiveCheckOwners. The per-layer throw_on_cancel never runs again.
+- **Patch 0010 pushed 2026-12-15** (`android/patches/src-orca/0010-clipper2-cancel-hook.patch`, untested on device): new `clipper2/clipper.cancel.h` (namespace-free `Clipper2Cancel::poll` thread_local std::function*, `Scope` RAII; defined once in clipper.engine.cpp under `#ifndef USINGZ`), polls in ExecuteInternal (every 256 scanbeams), BuildIntersectList + ProcessIntersectList (every 4096 nodes), BuildPaths64/BuildTree64/BuildTreeD (every 256 outrecs); Scope set in slice_mesh_ex's parallel_for lambda. Patches 0001-0010 apply clean on src-orca HEAD; header syntax-checked with NDK clang. CI run 49516022096 (= r606).
+- Verify: run green -> install WSA + phone -> `c1-cancel-phone.sh` (expect slice returns < 10 s after Cancel) -> smoke-rel 8/8 on WSA. If the build fails on the patch, fix it (likely include path or TLS); if Cancel still hangs, re-take stacks and symbolize (recipe in archive "C1 hot path").
+- Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
+- Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- Open for the user: close outside PR #93 (its fix is in main); `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- Research leads: `NOTES-next-level-research.md` (first pass; next pass list at its end).
+- Next step: C1 patch 0010 verify (r606 run 49516022096: install, c1-cancel-phone.sh, smoke-rel) -> Sonnet 5.5 (medium)
+## User decisions
+- Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
+
+## Safety gotchas
+- **Any test print needs the user's OK.** User's AMS lite: A1 yellow, A2 matte black, A3 white, A4 PETG.
+- 3D Filament Profiles (3dfilamentprofiles.com) is built in (Models tab site + "Log print"): **never press Subtract** in tests.
+- **User 2026-10-15: all plates/objects on the devices are throwaway tests: move, reassign, delete freely.** Verify the selection before deleting by list position. (Prints still need the user's OK.)
+- **Never `cat missing > target`** (the redirect empties the target first).
+- **Never `adb forward tcp:X tcp:Y` on WSA** (wedges adb); use `localabstract:orcastudio_mcp` (reference "WSA").
+
+## Working rules (the user asked for these)
+1. **Verify against source before recommending any change**; cite file:line.
+2. Label anything untested as untested, inline.
+3. Before any shell command the **user** must run, print a pre-flight block: 1. BLIND SPOTS,
+   2. EXTRAPOLATED RISKS (2), 3. CAPABILITY VALIDATION (YES/NO). Direct verdicts, brief.
+4. Keep check-ins cheap: one background `gh run watch`, not polling loops.
+5. Approved: pushes and `android-apk.yml` dispatches on the work branches without asking. **Merging
+   to main or publishing releases needs the user's go-ahead.**
+6. **Never print, sign out or delete presets without asking.** Standing permission for an autonomous test-and-fix loop on
+   WSA otherwise. Don't change the user's plate (their project is on it); close the app when done.
+7. **Secrets:** the user's `slicer_cert.pem` / `slicer_key.pem` / `slicer_crl.pem` never go in a
+   repo or bundle; never explain how to obtain them. `obn.auth.json`, trace logs and session files
+   contain tokens: ask only for filtered output.
+8. **The repos are public: no identifying details** (serials, IPs, e-mail, account / display names,
+   MakerWorld handle, device models, tokens) in files, commits or PR text. Use placeholders. Run the
+   privacy scan before every push (python is `python` on this PC):
+   - Android: `python .claude/hooks/privacy_scan.py range "HEAD --not --remotes" . ':(exclude)src-orca'`
+9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
+10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
+    design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
+11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (reference); batch 2-4 changes per build;
+    write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
+12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
+
+## 2026-12-15 C1 patch 0010 on r607
+- c1-cancel-phone.sh on phone, r607 (run 49516022096): Cancel at 11 s (Slicing mesh 5 %), slice returned 23 s after Cancel (was >120 s on r605). CPU 548-637 % throughout: remaining unpolled hot path. 16 KB page check PASS (LOAD 2**14, zipalign -P 16 OK).
+- smoke-rel r607 WSA: 8/8, 3.702 g, 81 s (first attempt FAIL start_vd = VD infra, retry PASS).
+- C1 stack-grab rerun r607 phone: FAIL import (objects empty), no stacks taken; retry next session.
+- 2026-12-15: PR #93 (outside, dual-nozzle flush fix) closed on user request ("close pr"); fix already in main.
+- 2026-12-15 C1 stack-grab rerun 2 (r607 phone, HANG_AT=6 NSTACK=3 STACK_GAP=3 LIMIT=60): import OK (plate 256x256), then "FAIL never saw 'Slicing mesh' (240 s)", slice reply empty, no stacks. Suspects: ui dump on the phone VD failing (orca-vd.sh ui), progress text renamed, or slice stalled before mesh stage. Next: check `orca-vd.sh ui` output by hand while slicing, or switch the trigger to MCP app_state phase / time-based (tap Cancel at fixed +N s).
+
+## 2026-12-15 C1 cancel PASS on r607 (phone, Claude-tested)
+- c1-cancel-phone.sh trigger rewritten: time-based CANCEL_AT (default 12 s) + root `am startservice -n <pkg>/app.orcaandroid.service.SliceService -a cancel` (same SliceController.cancelSlice path as the UI button, PrepareOverlay.kt:949 / SliceService.kt:40). Cause of rerun 2 fail: uiautomator dump fails while the app renders progress.
+- Results r607 (patch 0010): Cancel at 13 s -> slice returned <=6 s; sweep Cancel at 9 / 12 / 22 s -> 6 / 6 / 5 s, CPU 0 % at +5 s, PASS x4. Cancel-at-35 run: import flake (objects empty), not a cancel result. Log: ~/orca-android-tools/shots/c1-run3.log, c1-sweep.log.
+- The earlier 23 s tail (UI tap at 11 s) did not reproduce. Patch 0011 (NOTES-c1-patch0011.md) parked as hardening only. Side note: app_state reports "Phase ready" during an MCP slice (cosmetic).
+- Old backlog line: "[Opus] Cancel during Slicing mesh on the 830k file: r603 still FAILS 2026-12-15 ..." -> verified (Claude) on r607.
+
+- 2026-12-15 user verdict (SHIELD): "shield isn't strictly offlimits, i just wont use the shield version, at least currently. the shield, if i'm not using it, is probably a good device to have on hand for testing" -> SHIELD becomes a parallel test device (USB adb alongside wireless phone). Replaces "SHIELD avoided (user 2026-11-01)".
+- 2026-12-15 user approved the /blitz review ("i agree with everything else"); skill rewritten in both ~/.claude and ~/.claude-2 (override pattern, research|build modes, launch log, per-agent model, resource owners, waves, report caps, wind-down); OrcaStudio override at OrcaProjectsGithub/.claude/blitz-project.md.
+- 2026-12-15 user: "blitz should be done now until i get close to 5 hour window with useage left to utilize" -> normal mode; memory blitz-only-at-window-end.
+- 2026-12-19 Blitz 9 closed: 0.2.0 (r609) on all devices; WSA checks and two bug fixes (copy heights, Open project Back) in PLAN-BLITZ-9.md Run log; leftovers in the backlog.
+- 2026-12-21 Blitz 10 closed: Thangs, Cults3D and own sites; web download hardening; undo after a calibration test; camera recentres on a printer switch (first fix failed on r613, corrected in r614); key-field hint. Details in PLAN-BLITZ-10.md Run log.
+
+## 2026-12-21 backlog lines closed by blitz 11 (old text)
+- Blitz 9 leftovers, code: S F2-F6 and AppBackup.kt:39 `secure_settings`.
+- Blitz 10 leftovers: "Download this file?" shows a blob's internal ID instead of its name; non-model downloads (.bgcode, .txt) are saved as .stl and fail with a vague error; iframes can still pass orcaNative a huge string (needs androidx.webkit); not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 9 leftovers, findings: N 3 (undo across bed sizes), N 4 (mesh edit end bounds, OrcaMeshEdit.cpp:380), Q 2, 3, 5-8; G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone.
+
+## 2026-12-21 backlog lines already done in blitz 10 (5faa795f; own site passed on r613/r614)
+- (user 2026-12-19) Models tab, more sites (ModelsScreen.kt:101 `ModelSite`): Thangs first, then Cults3D. Check on each: login (Google sign-in is often blocked in a WebView), file download into the app, Thangs results that lead to other sites. Nothing tried yet.
+- (user 2026-12-19) Models tab "Add your own site": name + address, shown beside the built-in sites. Same rule as the built-in sites (user 2026-12-19): models open on the plate, preset files ask first (FileController.openDownloaded checks the file, not the site). Check: serve a local test page with an STL link, a preset link, a blob download and a preset download that starts by itself; add it as a site; the STL opens, every preset asks. No `orcaNative` bridge for added sites unless blob downloads need it (blitz 9 S, F1).
+
+## 2026-12-21 Blitz 11 closed (r618 = 0.2.0; PLAN-BLITZ-11.md Run log)
+- Landed: undo across bed-size changes, mesh edit bounds, session crash marker, Setup start restore, MCP server limits, OpenSCAD draft kept, page messages from the main frame only, wake lock while slicing, no Bambu lettering on other makers' plates, zips with stored entries or duplicate names (net/LooseZip.kt, e40e032a).
+- Device checks: WSA r615 (V3) 19 PASS, r616 + r617 + r618 smoke 8/8, V4 downloads and plate lettering PASS on r618. Phone r617: start, restore, slice, MakerWorld and Thingiverse 3MF PASS.
+- Phone hidden display: injected taps and keys take focus from the main screen, so input there only while that screen is off (reference, phone row).
+- Backlog lines closed (checked by V1 / V3, or fixed by F):
+- Blitz 9 leftovers, code: S F5 (Bambu sign-in messages, blitz 11 F in progress) and AppBackup.kt:39 `secure_settings` (user decision).
+- Blitz 10 leftovers: iframes can still pass orcaNative a huge string (blitz 11 F in progress); not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 6 leftovers (2026-12-15): FX 5de26312 (Measure slop, tool-switch grab reset) device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD.
+- Blitz 7 W device checks NOT CHECKED (WSA debug build never finished, 2026-12-15): FX Measure 1 px jitter = no drag + tool switch mid-grab; Push/pull label back to 0.0; Group Scale % field; A1 nearest-free-spot; Duplicate button; smoke 8/8; plus B1 bed shots + K finger ring-to-ring. Worktree builds need a src-orca junction (cmd /c rmdir it before worktree remove).
+- Handoff lines replaced:
+- **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
+- **Blitz 9 + 10 done (2026-12-21): `PLAN-BLITZ-10.md` Run log; open items: backlog "Blitz 9 / 10 leftovers".** r614 = 0.2.0 on WSA, SHIELD, phone (others still r611); WSA checks PASS. Next: Blitz 7 checks (below), then offer the 0.2.0 main merge. Test helpers D:/build/b10/lib.sh (+ b9/look).
+- **Blitz 11 RUNNING, wave 3 (2026-12-21). Source of truth: `PLAN-BLITZ-11.md` Wave 3 + the end of its Run log** (agent ids, branches, result files); read that before launching anything. r615 on WSA, smoke 8/8. Blitz 7 checks B1, B2, K PASS on r614.
+- **Next step:** per the Run log: integrate F (`b11-f`), handle V3's FAILs (`D:/build/b11/V3/RESULTS.md`), relay the workflow audit (`D:/build/b11/audit/REPORT.md`; apply only what the user agrees to), push, new build (F + decal fix 44ffa403 + wake lock 5094bfd7), install on all, smoke, check those three, close the blitz (calibration row, backlog), offer the 0.2.0 main merge (never unasked).

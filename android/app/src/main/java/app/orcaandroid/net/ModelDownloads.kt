@@ -2,12 +2,11 @@ package app.orcaandroid.net
 
 import android.content.Context
 import android.net.Uri
-import android.util.Base64
 import android.webkit.CookieManager
+import app.orcaandroid.R
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.zip.ZipInputStream
 
 /** A zip with more entries or more uncompressed bytes than [ModelDownloads] opens. */
 class ArchiveTooLargeException : Exception("Archive too large")
@@ -24,6 +23,14 @@ object ModelDownloads {
     val MODEL_EXTENSIONS = setOf("3mf", "stl", "obj", "step", "stp", "amf", "svg", "scad", "glb", "gltf", "ply", "off")
     /** Slicer preset files (filament profiles from 3D Filament Profiles and the like), imported as presets. */
     private val PRESET_EXTENSIONS = setOf("json", "orca_filament", "orca_bundle", "orca_printer")
+    /** Opened in the G-code preview. */
+    private val GCODE_EXTENSIONS = setOf("gcode", "gco")
+    /** Extensions that say nothing about the content: WebView's name for an unknown type, or a server script's. */
+    private val GENERIC_EXTENSIONS = setOf("bin", "dat", "tmp", "download", "file", "php", "asp", "aspx", "ashx", "cgi", "jsp")
+    /** Content that shows its type plainly enough to overrule a name that says something else. */
+    private val SURE_TYPES = setOf("3mf", "stl", "obj", "step", "glb", "ply")
+    // A letter somewhere: the ".2" of "Benchy v1.2" is no extension.
+    private val EXTENSION = Regex("(?=[0-9]*[A-Za-z_])[A-Za-z0-9_]{1,16}")
 
     fun isSlicerLink(link: String) = SLICER_LINK.containsMatchIn(link) || BAMBU_OPEN.containsMatchIn(link)
 
@@ -39,7 +46,7 @@ object ModelDownloads {
         return url to name
     }
 
-    /** Downloads [url] with the WebView's cookies and user agent; returns the saved file. */
+    /** Downloads [url] with the WebView's cookies and user agent; returns the saved file. Throws for a type the app can't open. */
     fun download(context: Context, url: String, name: String, userAgent: String?): File {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 20_000
@@ -48,15 +55,16 @@ object ModelDownloads {
         CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
         try {
             if (c.responseCode !in 200..299) throw IllegalStateException("HTTP ${c.responseCode}")
-            // The first name with a model or zip extension: the page's, the server's, the URL's.
-            // A guessed name (WebView makes "x.bin" of application/octet-stream) gets one from the content.
-            val candidates = listOfNotNull(name.ifBlank { null }, fileNameOf(c), Uri.parse(url).lastPathSegment)
-            val known = candidates.firstOrNull { hasKnownExtension(it) }
-            val file = target(context, known ?: candidates.firstOrNull().orEmpty())
-            c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
-            if (known != null) return file
-            val sniffed = File(file.parentFile, file.nameWithoutExtension + "." + sniffExtension(file))
-            return if (!sniffed.exists() && file.renameTo(sniffed)) sniffed else file
+            // The page's name, the server's or the URL's; a guessed one (WebView makes "x.bin" of
+            // application/octet-stream) gets its type from the content.
+            val file = target(context, pickName(listOf(name, fileNameOf(c), Uri.parse(url).lastPathSegment)))
+            try {
+                c.inputStream.use { input -> file.outputStream().use { copyCapped(input, it) } }
+            } catch (e: Exception) {
+                file.delete()
+                throw e
+            }
+            return openable(context, file)
         } finally {
             c.disconnect()
         }
@@ -65,10 +73,94 @@ object ModelDownloads {
     /** Saves a base64 file the page hands over (MakerWorld's generator tools). */
     fun saveBase64(context: Context, data: String, name: String): File {
         val file = target(context, name)
-        file.writeBytes(Base64.decode(data.substringAfter("base64,"), Base64.DEFAULT))
-        if (hasKnownExtension(name)) return file
-        val sniffed = File(file.parentFile, file.nameWithoutExtension + "." + sniffExtension(file))
-        return if (!sniffed.exists() && file.renameTo(sniffed)) sniffed else file
+        try {
+            file.outputStream().buffered().use { decodeBase64(data, it) }
+        } catch (e: Throwable) {
+            file.delete()
+            throw e
+        }
+        return openable(context, file)
+    }
+
+    /** [file] with the extension it opens by; a file of a type the app can't open is deleted and refused by name. */
+    private fun openable(context: Context, file: File): File {
+        val typed = typed(file)
+        if (isOpenable(typed.name)) return typed
+        val ext = extensionOf(typed.name)
+        typed.delete()
+        // The message of what is thrown here is what the user reads.
+        throw IllegalStateException(
+            if (ext.isEmpty() || ext in GENERIC_EXTENSIONS) context.getString(R.string.models_type_unknown)
+            else context.getString(R.string.models_type_unsupported, ext),
+        )
+    }
+
+    /** The extension in [name], lowercased; "" when there is none ("Benchy v1.2" has none). */
+    internal fun extensionOf(name: String): String =
+        name.substringAfterLast('.', "").takeIf { EXTENSION.matches(it) }?.lowercase().orEmpty()
+
+    internal fun isOpenable(name: String) = extensionOf(name).let {
+        it in MODEL_EXTENSIONS || it in PRESET_EXTENSIONS || it in GCODE_EXTENSIONS || it == "zip"
+    }
+
+    /** The first name that says what the file is: one the app opens, else one with a real extension, else the first. */
+    internal fun pickName(candidates: List<String?>): String {
+        val names = candidates.mapNotNull { it?.ifBlank { null } }
+        return names.firstOrNull { isOpenable(it) }
+            ?: names.firstOrNull { extensionOf(it).let { e -> e.isNotEmpty() && e !in GENERIC_EXTENSIONS } }
+            ?: names.firstOrNull().orEmpty()
+    }
+
+    /**
+     * [file] under the extension the app needs: its own when the app opens it, else the type its content shows.
+     * A name with a real extension of another kind only gives way to content that can't be mistaken (a model
+     * served as text); a file neither tells keeps its name, so the message can say what it is.
+     */
+    internal fun typed(file: File): File {
+        val ext = extensionOf(file.name)
+        // A 3MF is a zip too, and some servers say only that.
+        if (ext != "zip" && isOpenable(file.name)) return file
+        val vague = ext.isEmpty() || ext in GENERIC_EXTENSIONS
+        val type = sniff(file, loose = vague) ?: return file
+        val accept = when {
+            ext == "zip" -> type == "3mf"
+            vague -> true
+            // Preset exports served as plain text.
+            ext == "txt" -> type in SURE_TYPES || type == "json"
+            else -> type in SURE_TYPES
+        }
+        if (!accept) return file
+        val stem = if (ext.isEmpty()) file.name else file.name.substringBeforeLast('.')
+        val renamed = unused(file.absoluteFile.parentFile!!, "$stem.$type")
+        return if (file.renameTo(renamed)) renamed else file
+    }
+
+    /**
+     * The largest file a page may hand over as text (base64 page messages, blob: and data: links). The text is a
+     * third larger than the file and a page message exists twice while its JSON is read, so 64 MB needs about
+     * 170 MB of the app's large heap (usually 512 MB). That is a binary STL of 1.3 million triangles; larger
+     * files come as plain downloads, which go straight to disk ([MAX_DOWNLOAD_BYTES]).
+     */
+    const val MAX_INLINE_BYTES = 64L * 1024 * 1024
+
+    /** Where the base64 text starts in [data]: after a data: URL's header (only the start is searched), or at 0. */
+    private fun base64Start(data: String): Int =
+        data.substring(0, minOf(data.length, 1024)).indexOf("base64,").let { if (it < 0) 0 else it + 7 }
+
+    /** The size a base64 text or data: URL decodes to, from its length alone (line breaks count, so it can be a little high). */
+    internal fun base64Size(data: String): Long = (data.length - base64Start(data)).toLong() * 3 / 4
+
+    /** Decodes [data] in small steps, without further copies of it in memory; throws past [limit] bytes. */
+    internal fun decodeBase64(data: String, output: java.io.OutputStream, limit: Long = MAX_INLINE_BYTES) {
+        var i = base64Start(data)
+        val text = object : java.io.InputStream() {
+            override fun read(): Int {
+                while (i < data.length && data[i].isWhitespace()) i++
+                // A character outside Latin-1 becomes '?', which the decoder rejects.
+                return if (i < data.length) data[i++].code.let { if (it > 255) '?'.code else it } else -1
+            }
+        }
+        copyCapped(java.util.Base64.getDecoder().wrap(text), output, limit)
     }
 
     /** A preset file or a zip of presets (JSON files, no models), for the preset import. */
@@ -97,8 +189,8 @@ object ModelDownloads {
         var entryCount = 0
         var declared = 0L
         var hasScad = false
-        java.util.zip.ZipFile(file).use { z ->
-            for (e in z.entries()) {
+        LooseZip(file).use { z ->
+            for (e in z.entries) {
                 entryCount++
                 if (e.size > 0) declared += e.size
                 if (e.name.endsWith(".scad", true)) hasScad = true
@@ -109,23 +201,29 @@ object ModelDownloads {
         var written = 0L
         val buf = ByteArray(64 * 1024)
         val out = mutableListOf<File>()
-        ZipInputStream(file.inputStream()).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
+        val used = HashSet<String>()
+        LooseZip(file).use { zip ->
+            for (e in zip.entries) {
                 val base = e.name.substringAfterLast('/')
                 if (e.isDirectory || base.startsWith("._") || e.name.startsWith("__MACOSX/")) continue
                 val model = base.substringAfterLast('.', "").lowercase() in MODEL_EXTENSIONS
                 if (!model && !hasScad) continue
-                val f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
+                var f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
                     else File(dir, safeName(base))
+                // Two files can have the same name: Printables cuts long ones.
+                val first = f
+                var n = 2
+                while (!used.add(f.path.lowercase())) f = File(first.parentFile, "${first.nameWithoutExtension} (${n++}).${first.extension}")
                 f.parentFile?.mkdirs()
-                f.outputStream().use { o ->
-                    while (true) {
-                        val n = zip.read(buf)
-                        if (n < 0) break
-                        written += n
-                        checkArchiveLimits(entryCount, written)
-                        o.write(buf, 0, n)
+                zip.open(e).use { input ->
+                    f.outputStream().use { o ->
+                        while (true) {
+                            val count = input.read(buf)
+                            if (count < 0) break
+                            written += count
+                            checkArchiveLimits(entryCount, written)
+                            o.write(buf, 0, count)
+                        }
                     }
                 }
                 if (model) out += f
@@ -146,12 +244,34 @@ object ModelDownloads {
         if (entries > MAX_ARCHIVE_ENTRIES || uncompressedBytes > MAX_ARCHIVE_BYTES) throw ArchiveTooLargeException()
     }
 
-    private fun hasKnownExtension(name: String) = name.substringAfterLast('.', "").lowercase().let { it in MODEL_EXTENSIONS || it in PRESET_EXTENSIONS || it == "zip" }
+    /** The largest file a model site may hand over. */
+    const val MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024
+
+    /** Copies [input] to [output]; throws [ArchiveTooLargeException] instead of writing more than [limit] bytes. */
+    internal fun copyCapped(input: java.io.InputStream, output: java.io.OutputStream, limit: Long = MAX_DOWNLOAD_BYTES) {
+        val buf = ByteArray(64 * 1024)
+        var written = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return
+            written += n
+            if (written > limit) throw ArchiveTooLargeException()
+            output.write(buf, 0, n)
+        }
+    }
 
     private val SCAD_TEXT = Regex("""\b(cube|cylinder|sphere|polygon|polyhedron|difference|union|intersection|translate|linear_extrude|rotate_extrude)\s*\(|\b(module|function)\s+\w+\s*\(|\b(include|use)\s*<|\${'$'}fn\s*=""")
+    private val GCODE_TEXT = Regex("""(?m)^(; (HEADER_BLOCK_START|generated by|thumbnail begin)|(G0|G1|G28|G90|G92|M104|M109|M140|M190)\b)""")
+    private val OBJ_VERTEX = Regex("""(?m)^\s*v[ \t]+-?[\d.]+([eE][+-]?\d+)?[ \t]+-?[\d.]+""")
+    private val XML_COMMENT = Regex("(?s)<!--.*?-->")
+    private val XML_ELEMENT = Regex("<([A-Za-z][\\w:-]*)")
 
-    /** The model type of a downloaded file from its content: 3MF / zip, ASCII or binary STL, OBJ, OpenSCAD. */
-    private fun sniffExtension(file: File): String {
+    /**
+     * The type [file]'s content shows (as an extension), or null: 3MF / zip, GLB, STEP, PLY, OFF, ASCII or binary
+     * STL, AMF, SVG, glTF, preset JSON, G-code, OBJ, OpenSCAD, and binary G-code (which the app can't open).
+     * [loose] also takes a binary STL whose triangle count is wrong (the loader goes by the size).
+     */
+    internal fun sniff(file: File, loose: Boolean): String? {
         // 16 KB: OpenSCAD files often open with a long comment header (change logs, credits).
         val head = file.inputStream().use { input ->
             val buf = ByteArray(16384)
@@ -160,15 +280,39 @@ object ModelDownloads {
             buf.copyOf(n)
         }
         val text = String(head, Charsets.ISO_8859_1)
+        val start = text.removePrefix("\u00EF\u00BB\u00BF").trimStart()
         return when {
-            text.startsWith("PK") -> if (runCatching { java.util.zip.ZipFile(file).use { it.getEntry("3D/3dmodel.model") != null } }.getOrDefault(false)) "3mf" else "zip"
-            text.trimStart().startsWith("{") -> "json"
-            text.trimStart().startsWith("solid") && text.contains("facet") -> "stl"
-            Regex("(?m)^\\s*(v|vn|vt|f|o|g|mtllib) ").containsMatchIn(text) -> "obj"
-            // Text with OpenSCAD statements (a binary STL has zero bytes in its first 512).
-            '\u0000' !in text.take(512) && SCAD_TEXT.containsMatchIn(text) -> "scad"
-            else -> "stl" // binary STL: 80-byte header, triangle count, 50 bytes per triangle
+            text.startsWith("PK\u0003\u0004") -> if (holds3dModel(file)) "3mf" else "zip"
+            text.startsWith("glTF") -> "glb"
+            text.startsWith("GCDE") -> "bgcode"
+            start.startsWith("ISO-10303-21") -> "step"
+            start.startsWith("ply\n") || start.startsWith("ply\r") -> "ply"
+            start.startsWith("OFF\n") || start.startsWith("OFF\r") -> "off"
+            start.startsWith("solid") && text.contains("facet") -> "stl"
+            // Binary: an STL's triangle count alone puts a zero byte at offset 83.
+            '\u0000' in text.take(512) -> if (isBinaryStl(head, file.length(), loose)) "stl" else null
+            // XML by its root element: a web page with a drawing in it is not an SVG.
+            start.startsWith("<") -> XML_ELEMENT.find(start.replace(XML_COMMENT, ""))?.groupValues?.get(1)?.takeIf { it == "svg" || it == "amf" }
+            start.startsWith("{") -> if ("\"asset\"" in text && listOf("\"accessors\"", "\"meshes\"", "\"buffers\"").any { it in text }) "gltf" else "json"
+            GCODE_TEXT.containsMatchIn(text) -> "gcode"
+            OBJ_VERTEX.containsMatchIn(text) -> "obj"
+            SCAD_TEXT.containsMatchIn(text) -> "scad"
+            else -> null
         }
+    }
+
+    private fun holds3dModel(file: File) = runCatching {
+        java.util.zip.ZipFile(file).use { z ->
+            z.entries().asSequence().any { it.name.startsWith("3D/", true) && it.name.endsWith(".model", true) }
+        }
+    }.getOrDefault(false)
+
+    /** 80-byte header, triangle count, 50 bytes per triangle. */
+    private fun isBinaryStl(head: ByteArray, size: Long, loose: Boolean): Boolean {
+        if (size < 134 || head.size < 84) return false
+        val count = java.nio.ByteBuffer.wrap(head, 80, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFFFFFFL
+        val rest = size - (84 + 50 * count)
+        return (count > 0 && rest == 0L) || (loose && ((size - 84) % 50 == 0L || (count > 0 && rest in 0..1023)))
     }
 
     private fun fileNameOf(c: HttpURLConnection): String? = dispositionName(c.getHeaderField("Content-Disposition"))
@@ -190,13 +334,23 @@ object ModelDownloads {
     private fun target(context: Context, name: String): File {
         // Not "models": the import copies files there by name, and a copy onto itself truncates the file.
         val dir = File(context.cacheDir, "downloads").apply { mkdirs() }
-        val clean = safeName(name).ifEmpty { "model.3mf" }
-        var file = File(dir, clean)
+        return unused(dir, safeName(name).ifEmpty { "model" })
+    }
+
+    /** [name] in [dir], numbered when taken; a name without an extension doesn't get one. */
+    private fun unused(dir: File, name: String): File {
+        val dot = if (extensionOf(name).isEmpty()) name.length else name.lastIndexOf('.')
+        var file = File(dir, name)
         var i = 1
-        while (file.exists()) file = File(dir, "${clean.substringBeforeLast('.')}-${i++}.${clean.substringAfterLast('.', "3mf")}")
+        while (file.exists()) file = File(dir, "${name.substring(0, dot)}-${i++}${name.substring(dot)}")
         return file
     }
 
-    private fun safeName(name: String) =
-        name.substringAfterLast('/').replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_").trim('.', ' ').take(120)
+    /** A plain file name of up to 120 characters; a long one is cut before its extension. */
+    internal fun safeName(name: String): String {
+        val clean = name.substringAfterLast('/').replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_").trim('.', ' ')
+        if (clean.length <= 120) return clean
+        val tail = if (extensionOf(clean).isEmpty()) "" else clean.substring(clean.lastIndexOf('.'))
+        return clean.take(120 - tail.length) + tail
+    }
 }

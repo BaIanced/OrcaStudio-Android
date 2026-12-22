@@ -15,7 +15,10 @@ object BedModel {
      * `machine/` folder under [systemDir] (Preset.cpp system_printer_bed_model: `<vendor dir>/<bed_model>`). [vendor] is tried
      * first, then every other installed vendor (user presets may not name theirs). Null when there is none or the file is missing.
      */
-    fun resolve(systemDir: File, vendor: String, model: String): File? {
+    fun resolve(systemDir: File, vendor: String, model: String): File? = resolveFile(systemDir, vendor, model, "bed_model")
+
+    /** Like [resolve] for any file-name key of the machine model's JSON (`bed_model`, `bed_texture`). */
+    fun resolveFile(systemDir: File, vendor: String, model: String, key: String): File? {
         if (model.isBlank()) return null
         val dirs = buildList {
             if (vendor.isNotBlank()) add(File(systemDir, vendor))
@@ -23,7 +26,7 @@ object BedModel {
         }
         for (dir in dirs) {
             val json = machineModelJson(dir, model) ?: continue
-            val name = json.optString("bed_model")
+            val name = json.optString(key)
             if (name.isEmpty()) return null
             return File(dir, name).takeIf { it.isFile && it.canonicalPath.startsWith(dir.canonicalPath) }
         }

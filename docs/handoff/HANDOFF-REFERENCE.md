@@ -8,7 +8,7 @@ Nothing pending lives here: open / untested items stay in `HANDOFF.md`.
 | Role | When to use | How to reach | Exceptions |
 |---|---|---|---|
 | WSA | Default test surface (hidden virtual display) | `TARGET=wsa` `orca-vd.sh`, debug app (`PKG=...debug`), `MCP_DEV=<wsa serial>` for `mcpao.sh`; health check `~/orca-android-tools/vd-health.sh` | Never its visible window while the user uses the PC |
-| Phone (root) | Fallback when WSA is down; real-hardware checks | `orca-vd.sh` with default target, `target.sh phone` | Ask before taking over its main screen; asleep = taps dropped |
+| Phone (root) | Fallback when WSA is down; real-hardware checks | `orca-vd.sh` with default target, `target.sh phone` | Ask before taking over its main screen. Any input on its hidden display takes focus from the app in use: only while the main screen is off (the tools refuse otherwise), never a keepalive loop while it is on |
 | Chromebook (ARC) | Big-screen layout checks | wireless adb, `install-build.ps1`, no root | Only when the user is not in another app there |
 | Unrooted tablet-class devices (S Pen note, TV box) | Pen input only / installs only | `TARGET=note`, `target.sh` | No root: debug app via `run-as` |
 
@@ -31,7 +31,8 @@ Run `vd-health.sh` first: it force-stops both app packages, starts the WSA virtu
   check `tasklist | grep scrcpy` is empty (2026-10-19: two hand-started WSA scrcpy runs were left running ~30 min).
 - No PC window (user, 2026-10-19): scrcpy starts hidden via PowerShell with `--no-window` (`-N` still opened a small control
   window that took focus). Debug installs: `adb install -r -g` (+ `pm grant ... POST_NOTIFICATIONS`) so no permission dialog lands
-  on the phone's main screen. WSA: launch with `wsa-start.ps1` (parks the WSA windows off-screen, unfocused; minimized = no
+  on the phone's main screen. WSA: if WsaService is Stopped (wsa-start.ps1 NullReference, 2026-12-15), first
+  `Start-Service WsaService`, `Start-Process wsa://<package>`, ~25 s, `adb connect 127.0.0.1:58526`. Launch with `wsa-start.ps1` (parks the WSA windows off-screen, unfocused; minimized = no
   drawing; `-Show` brings them back); avoid `mdrag.ps1` there (moves the user's real cursor), use `adb shell input`.
 - `shot.sh` / `phone-ui.py` target it with `. ./.vd-phone.state; export VD=$LOGICAL,$SFID`. `mcpao.sh` works unchanged.
 - Layout differs from the real screen: get coordinates from `view_state` (3D) or a regex-cut `phone-ui.py layout` (2D),

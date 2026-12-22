@@ -1,0 +1,321 @@
+package app.orcaandroid.net
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.security.MessageDigest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** Moonraker, PrusaLink Digest and redirect handling against fake servers on the JDK HttpServer. */
+class HttpHostsTest {
+    private val servers = mutableListOf<HttpServer>()
+
+    @After
+    fun stop() = servers.forEach { it.stop(0) }
+
+    private fun server(vararg routes: Pair<String, (HttpExchange) -> Unit>): HttpServer {
+        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        routes.forEach { (path, h) -> s.createContext(path) { ex -> try { h(ex) } finally { ex.close() } } }
+        s.start()
+        servers += s
+        return s
+    }
+
+    private fun url(s: HttpServer) = "http://127.0.0.1:${s.address.port}"
+
+    private fun HttpExchange.reply(code: Int, body: String = "", vararg headers: Pair<String, String>) {
+        headers.forEach { (k, v) -> responseHeaders.add(k, v) }
+        val b = body.toByteArray()
+        sendResponseHeaders(code, if (b.isEmpty()) -1 else b.size.toLong())
+        if (b.isNotEmpty()) responseBody.write(b)
+    }
+
+    private fun moonraker(s: HttpServer, key: String = "") =
+        PrintHost.create(PrinterConnection(HostType.MOONRAKER, url(s), key))
+
+    private fun tempGcode(text: String = "G28\n"): File = File.createTempFile("orca", ".gcode").apply { writeText(text); deleteOnExit() }
+
+    @Test
+    fun moonrakerSendsApiKeyAndReportsKlippy() {
+        var key: String? = null
+        val s = server("/server/info" to { ex ->
+            key = ex.requestHeaders.getFirst("X-Api-Key")
+            ex.reply(200, """{"result":{"klippy_state":"ready"}}""")
+        })
+        assertEquals("Moonraker · Klipper: ready", moonraker(s, "abc123").test())
+        assertEquals("abc123", key)
+    }
+
+    @Test
+    fun moonrakerUploadSendsChecksumPathAndRoot() {
+        var body = ""
+        val s = server("/server/files/upload" to { ex ->
+            body = ex.requestBody.readBytes().toString(Charsets.ISO_8859_1)
+            ex.reply(201, """{"item":{"path":"a/b.gcode"},"print_started":true}""")
+        })
+        val f = tempGcode("G1 X1\n")
+        moonraker(s).upload(f, "sub/dir/b.gcode", true) {}
+        val sum = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        assertTrue(body.contains("name=\"checksum\"\r\n\r\n$sum"))
+        assertTrue(body.contains("name=\"root\"\r\n\r\ngcodes"))
+        assertTrue(body.contains("name=\"path\"\r\n\r\nsub/dir"))
+        assertTrue(body.contains("name=\"print\"\r\n\r\ntrue"))
+        assertTrue(body.contains("filename=\"b.gcode\""))
+    }
+
+    @Test
+    fun moonrakerUploadWithoutSubfolderOmitsPath() {
+        var body = ""
+        val s = server("/server/files/upload" to { ex ->
+            body = ex.requestBody.readBytes().toString(Charsets.ISO_8859_1)
+            ex.reply(201, """{"print_started":false}""")
+        })
+        moonraker(s).upload(tempGcode(), "plain.gcode", false) {}
+        assertFalse(body.contains("name=\"path\""))
+    }
+
+    @Test
+    fun moonrakerPrintNotStartedIsAnError() {
+        val s = server("/server/files/upload" to { ex ->
+            ex.requestBody.readBytes()
+            ex.reply(201, """{"print_started":false}""")
+        })
+        try {
+            moonraker(s).upload(tempGcode(), "x.gcode", true) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("did not start"))
+        }
+    }
+
+    @Test
+    fun moonrakerErrorsCarryServerMessage() {
+        val s = server("/server/files/upload" to { ex ->
+            ex.requestBody.readBytes()
+            ex.reply(503, """{"error":{"code":503,"message":"Klippy Host not connected"}}""")
+        })
+        try {
+            moonraker(s).upload(tempGcode(), "x.gcode", true) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("not ready") && e.message!!.contains("Klippy Host not connected"))
+        }
+    }
+
+    @Test
+    fun moonraker401And404HaveClearMessages() {
+        val s = server(
+            "/server/info" to { ex -> ex.reply(401, """{"error":{"message":"Unauthorized"}}""") },
+            "/printer/print/start" to { ex -> ex.reply(404, """{"error":{"message":"File not found"}}""") },
+        )
+        try {
+            moonraker(s).test()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.startsWith("HTTP 401") && e.message!!.contains("trusted_clients"))
+        }
+        try {
+            moonraker(s).startUploaded("missing.gcode")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.startsWith("HTTP 404") && e.message!!.contains("File not found"))
+        }
+    }
+
+    @Test
+    fun moonrakerStartEncodesFilename() {
+        var query: String? = null
+        var method: String? = null
+        val s = server("/printer/print/start" to { ex ->
+            query = ex.requestURI.rawQuery
+            method = ex.requestMethod
+            ex.reply(200, """{"result":"ok"}""")
+        })
+        assertTrue(moonraker(s).startUploaded("my dir/a b.gcode"))
+        assertEquals("POST", method)
+        assertEquals("filename=my%20dir%2Fa%20b.gcode", query)
+    }
+
+    @Test
+    fun moonrakerControlHitsPauseResumeCancel() {
+        val hits = mutableListOf<String>()
+        val s = server("/printer/print/" to { ex -> hits += ex.requestMethod + " " + ex.requestURI.path; ex.reply(200, """{"result":"ok"}""") })
+        val host = moonraker(s)
+        PrintHost.JobAction.entries.forEach { assertTrue(host.control(it)) }
+        assertEquals(listOf("POST /printer/print/pause", "POST /printer/print/resume", "POST /printer/print/cancel"), hits)
+    }
+
+    private fun statusServer(printStats: String, webhooks: String = """{"state":"ready","state_message":"Printer is ready"}"""): HttpServer =
+        server("/printer/objects/query" to { ex ->
+            ex.reply(200, """{"result":{"status":{"print_stats":$printStats,"display_status":{"progress":0.4},
+                "virtual_sdcard":{"progress":0.5},"extruder":{"temperature":210.5,"target":215},
+                "heater_bed":{"temperature":60.0,"target":60},"webhooks":$webhooks}}}""")
+        })
+
+    @Test
+    fun moonrakerStateMapping() {
+        fun state(s: String) = moonraker(statusServer("""{"state":"$s","filename":"x.gcode","print_duration":100,"message":""}""")).status()!!.state
+        assertEquals(PrinterStatus.State.PRINTING, state("printing"))
+        assertEquals(PrinterStatus.State.PAUSED, state("paused"))
+        assertEquals(PrinterStatus.State.FINISHED, state("complete"))
+        assertEquals(PrinterStatus.State.STOPPED, state("cancelled"))
+        assertEquals(PrinterStatus.State.ERROR, state("error"))
+        assertEquals(PrinterStatus.State.IDLE, state("standby"))
+    }
+
+    @Test
+    fun moonrakerStatusFields() {
+        val st = moonraker(statusServer("""{"state":"printing","filename":"x.gcode","print_duration":100,"message":"","info":{"current_layer":3,"total_layer":10}}""")).status()!!
+        assertEquals(0.5f, st.progress!!, 0.001f)
+        assertEquals("x.gcode", st.file)
+        assertEquals(100L, st.remainingSeconds)
+        assertEquals(210.5f, st.nozzleTemp!!, 0.001f)
+        assertEquals(215f, st.nozzleTarget!!, 0.001f)
+        assertEquals(60f, st.bedTarget!!, 0.001f)
+        assertEquals(3, st.layer)
+        assertEquals(10, st.totalLayers)
+        assertNull(st.message)
+    }
+
+    @Test
+    fun moonrakerKlippyShutdownIsErrorWithMessage() {
+        val st = moonraker(statusServer("""{"state":"standby"}""", """{"state":"shutdown","state_message":"MCU shutdown"}""")).status()!!
+        assertEquals(PrinterStatus.State.ERROR, st.state)
+        assertEquals("MCU shutdown", st.message)
+    }
+
+    @Test
+    fun moonrakerJwtLoginThenBearerAndRelogin() {
+        var logins = 0
+        var auth: String? = null
+        val s = server(
+            "/access/login" to { ex ->
+                ex.requestBody.readBytes()
+                logins++
+                ex.reply(200, """{"result":{"token":"tok$logins"}}""")
+            },
+            "/server/info" to { ex ->
+                auth = ex.requestHeaders.getFirst("Authorization")
+                if (auth == "Bearer tok1") {
+                    // First token is rejected as expired.
+                    ex.reply(401, """{"error":{"message":"expired"}}""")
+                } else ex.reply(200, """{"result":{"klippy_state":"ready"}}""")
+            },
+        )
+        assertEquals("Moonraker · Klipper: ready", moonraker(s, "user:secret").test())
+        assertEquals(2, logins)
+        assertEquals("Bearer tok2", auth)
+    }
+
+    @Test
+    fun redirectToOtherHostIsNotFollowedAndKeyNotLeaked() {
+        var leaked: String? = "untouched"
+        val other = server("/" to { ex -> leaked = ex.requestHeaders.getFirst("X-Api-Key"); ex.reply(200, "{}") })
+        val first = server("/server/info" to { ex -> ex.reply(302, "", "Location" to "http://localhost:${other.address.port}/server/info") })
+        try {
+            Http(mapOf("X-Api-Key" to "secret")).get("${url(first)}/server/info")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.startsWith("HTTP 302"))
+        }
+        assertEquals("untouched", leaked)
+    }
+
+    @Test
+    fun sameHostRedirectIsFollowed() {
+        var key: String? = null
+        val s = server(
+            "/old" to { ex -> ex.reply(301, "", "Location" to "/new") },
+            "/new" to { ex -> key = ex.requestHeaders.getFirst("X-Api-Key"); ex.reply(200, "ok") },
+        )
+        assertEquals("ok", Http(mapOf("X-Api-Key" to "k")).get("${url(s)}/old"))
+        assertEquals("k", key)
+    }
+
+    @Test
+    fun anonymousDownloadFollowsRedirectToOtherHost() {
+        val other = server("/f" to { ex -> ex.reply(200, "data") })
+        val first = server("/f" to { ex -> ex.reply(302, "", "Location" to "http://localhost:${other.address.port}/f") })
+        assertEquals("data", Http().get("${url(first)}/f"))
+    }
+
+    // --- PrusaLink --------------------------------------------------------------------------------
+
+    private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private val challenge = "Digest realm=\"Printer API\", nonce=\"abc123nonce\", qop=\"auth\", opaque=\"op\", algorithm=MD5"
+
+    /** Digest-protected fake: verifies the response hash the way a server would. */
+    private fun digestServer(user: String, pass: String, onOk: (HttpExchange) -> Unit): HttpServer =
+        server("/" to { ex ->
+            val h = ex.requestHeaders.getFirst("Authorization")
+            val p = h?.takeIf { it.startsWith("Digest ") }?.substring(7)
+                ?.let { Regex("""(\w+)=(?:"([^"]*)"|([^,\s]*))""").findAll(it).associate { m -> m.groupValues[1] to m.groupValues[2].ifEmpty { m.groupValues[3] } } }
+            val ok = p != null && p["username"] == user && run {
+                val ha1 = md5("$user:${p["realm"]}:$pass")
+                val ha2 = md5("${ex.requestMethod}:${p["uri"]}")
+                p["uri"] == ex.requestURI.toString() && p["response"] == md5("$ha1:${p["nonce"]}:${p["nc"]}:${p["cnonce"]}:${p["qop"]}:$ha2")
+            }
+            if (ok) onOk(ex) else ex.reply(401, "", "WWW-Authenticate" to challenge)
+        })
+
+    @Test
+    fun prusaLinkAnswersDigestChallenge() {
+        var apiKeyHeader: String? = "untouched"
+        val s = digestServer("maker", "pw") { ex ->
+            apiKeyHeader = ex.requestHeaders.getFirst("X-Api-Key")
+            ex.reply(200, """{"server":"1.2.3"}""")
+        }
+        val host = PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), "maker:pw"))
+        assertEquals("PrusaLink 1.2.3", host.test())
+        assertNull(apiKeyHeader)
+    }
+
+    @Test
+    fun prusaLinkDigestWrongPasswordFails() {
+        val s = digestServer("maker", "pw") { ex -> ex.reply(200, "{}") }
+        try {
+            PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), "maker:wrong")).test()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.startsWith("HTTP 401"))
+        }
+    }
+
+    @Test
+    fun prusaLinkDigestUploadSendsHeaders() {
+        var headers = ""
+        var path = ""
+        val s = digestServer("maker", "pw") { ex ->
+            ex.requestBody.readBytes()
+            headers = "${ex.requestHeaders.getFirst("Print-After-Upload")}|${ex.requestHeaders.getFirst("Overwrite")}"
+            path = ex.requestURI.path
+            ex.reply(201)
+        }
+        PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), "maker:pw")).upload(tempGcode(), "a b.gcode", true) {}
+        assertEquals("?1|?1", headers)
+        assertEquals("/api/v1/files/usb/a b.gcode", path)
+    }
+
+    @Test
+    fun prusaLinkPlainKeyStillUsesXApiKey() {
+        var key: String? = null
+        var auth: String? = "untouched"
+        val s = server("/api/version" to { ex ->
+            key = ex.requestHeaders.getFirst("X-Api-Key")
+            auth = ex.requestHeaders.getFirst("Authorization")
+            ex.reply(200, """{"server":"1.0"}""")
+        })
+        assertEquals("PrusaLink 1.0", PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), "plainkey")).test())
+        assertEquals("plainkey", key)
+        assertNull(auth)
+    }
+}

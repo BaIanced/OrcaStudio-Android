@@ -308,7 +308,7 @@ class Engine(private val cacheDir: File) {
     // --- Files -----------------------------------------------------------------------------------
 
     suspend fun saveProject(path: String) { call("saveProject", args("path" to path)) }
-    suspend fun loadProject(path: String): Pair<Scene, ProjectInfo> = call("loadProject", args("path" to path)).let { o ->
+    suspend fun loadProject(path: String, restore: Boolean = false): Pair<Scene, ProjectInfo> = call("loadProject", args("path" to path, "restore" to restore)).let { o ->
         val p = o.getJSONObject("project")
         parseScene(o) to ProjectInfo(
             printer = p.optString("printer"),
@@ -410,6 +410,7 @@ class Engine(private val cacheDir: File) {
             defaultFilament = o.getString("default_filament"),
             bedTypes = o.optJSONArray("bed_types")?.map { it as String }.orEmpty(),
             defaultBedType = o.optString("default_bed_type"),
+            bedExclude = o.optJSONArray("bed_exclude")?.let { ex -> FloatArray(ex.length() * 2) { i -> ex.getJSONArray(i / 2).getDouble(i % 2).toFloat() } } ?: FloatArray(0),
         )
     }
 

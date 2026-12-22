@@ -34,6 +34,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
     fun openPrinterSetup() = store.update { it.copy(chrome = it.chrome.copy(showPrinterSetup = true)) }
     fun closePrinterSetup() = store.update { it.copy(chrome = it.chrome.copy(showPrinterSetup = false)) }
 
+    /** Restores the last session if the start landed in Setup and so never did. Set by the view model. */
+    var restoreSession: (suspend () -> Unit)? = null
+
     /** Installs the vendors of the chosen printers (and drops unused ones), then activates a new pick. */
     fun applyPrinterSelection(keys: Set<String>) = store.launch(store.str(R.string.installing_profiles)) {
         val s = store.value
@@ -43,6 +46,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         settings.selectedPrinters = keys
         store.update { it.copy(device = it.device.copy(selectedPrinters = keys), chrome = it.chrome.copy(showPrinterSetup = false)) }
         reloadPresets(added)
+        // Before READY: from then on auto-save writes the plate over the saved session.
+        restoreSession?.invoke()
         store.update { it.copy(chrome = it.chrome.copy(phase = Phase.READY)) }
     }
 

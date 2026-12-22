@@ -3,13 +3,17 @@ package app.orcaandroid.ui
 import android.content.Intent
 import android.net.Uri
 import app.orcaandroid.R
+import app.orcaandroid.core.FailureStreak
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.Mix
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.ui.FilamentChoice
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.RecentFile
+import app.orcaandroid.core.RestoreGuard
 import app.orcaandroid.core.SessionFiles
+import app.orcaandroid.core.SessionSaveStep
+import app.orcaandroid.core.sessionSaveStep
 import app.orcaandroid.net.FilamentProfiles
 import app.orcaandroid.net.ModelDownloads
 import app.orcaandroid.plugins.Plugins
@@ -24,6 +28,9 @@ import kotlinx.coroutines.withContext
 /** Opening models, projects and G-code, saving and exporting, and the recent files. */
 /** Mesh files a zip with an OpenSCAD design ships as pre-rendered variants of it. */
 private val VARIANT_EXTENSIONS = setOf("stl", "obj", "3mf", "step", "stp", "amf")
+
+/** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
+@Volatile private var restoreRan = false
 
 class FileController(
     private val store: Store,
@@ -87,11 +94,12 @@ class FileController(
         }
         val project = files.singleOrNull()?.takeIf { it.name.endsWith(".3mf", true) && isProject(it) }
         // A project onto a plate with objects: open it as a project (its plates, settings, filaments) or import its models.
-        if (project != null && (!append || store.value.workspace.scene.isEmpty || askOpenAsProject(project.name))) {
+        val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return@launch))
+        if (project != null && asProject) {
             openProjectFile(project, uris.first())
             return@launch
         }
-        val s = if (store.value.workspace.scene.isEmpty) engine.loadModels(files.map { it.path }, append = append, plate = store.value.workspace.activePlate).also { store.applyScene(it) }
+        val s = if (store.value.workspace.scene.isEmpty) engine.loadModels(files.map { it.path }, append = append, plate = store.value.workspace.activePlate).also { store.applyScene(it); syncCalibration(it) }
         else {
             // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
             var last = store.value.workspace.scene
@@ -134,12 +142,34 @@ class FileController(
         val file = withContext(Dispatchers.IO) { fetch() }
         // Filament profiles (3D Filament Profiles and the like) go to the preset import instead.
         if (withContext(Dispatchers.IO) { ModelDownloads.isPresetFile(file) }) {
+            // The import replaces user presets of the same name, and a page can start a download by itself: ask first.
+            if (!askPresetImport(file.name)) {
+                withContext(Dispatchers.IO) { file.delete() }
+                return@launch
+            }
             val (printers, setup) = engine.importPresets(listOf(file.path))
             store.update { it.copy(device = it.device.copy(printers = printers, setup = setup)) }
             store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, 1, 1))
             return@launch
         }
         openModels(listOf(Uri.fromFile(file)))
+    }
+
+    private var presetAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+
+    /** Asks whether to import a downloaded preset file; waits for the answer. A second file while one is asked about is refused. */
+    private suspend fun askPresetImport(name: String): Boolean {
+        if (presetAnswer != null) return false
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        presetAnswer = answer
+        store.update { it.copy(chrome = it.chrome.copy(presetImport = name)) }
+        return answer.await()
+    }
+
+    fun answerPresetImport(import: Boolean) {
+        store.update { it.copy(chrome = it.chrome.copy(presetImport = null)) }
+        presetAnswer?.complete(import)
+        presetAnswer = null
     }
 
     /** 3MF files with a desktop project config are opened as projects (with plates and settings). */
@@ -149,8 +179,15 @@ class FileController(
 
     fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { openProjectFile(resources.importFile(uri), uri) }
 
+    /** Ends the calibration here too when [scene] replaced the test: the engine has dropped the test's settings. */
+    private fun syncCalibration(scene: Scene) {
+        if (store.value.workspace.calibration != null && !scene.calibrationActive)
+            store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
+    }
+
     private suspend fun openProjectFile(file: File, uri: Uri?) {
-        val (loaded, info) = engine.loadProject(file.path)
+        val (loaded, info) = engine.loadProject(file.path, restore = uri == null)
+        syncCalibration(loaded)
         val s = store.value
         // Use the project's presets where they exist here, with its setting changes on top.
         // A file the user opens or downloads never switches the printer (a MakerWorld project for another printer
@@ -200,17 +237,17 @@ class FileController(
         return answer.await()
     }
 
-    private var openAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private var openAnswer: kotlinx.coroutines.CompletableDeferred<Boolean?>? = null
 
-    /** Asks whether a project file replaces the current project (true) or only adds its models; waits for the answer. */
-    private suspend fun askOpenAsProject(name: String): Boolean {
-        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+    /** Asks whether a project file replaces the current project (true) or only adds its models (false); null = cancelled. */
+    private suspend fun askOpenAsProject(name: String): Boolean? {
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean?>()
         openAnswer = answer
         store.update { it.copy(chrome = it.chrome.copy(projectOrImport = name)) }
         return answer.await()
     }
 
-    fun answerOpenAsProject(asProject: Boolean) {
+    fun answerOpenAsProject(asProject: Boolean?) {
         store.update { it.copy(chrome = it.chrome.copy(projectOrImport = null)) }
         openAnswer?.complete(asProject)
         openAnswer = null
@@ -241,36 +278,96 @@ class FileController(
     @Volatile private var sessionLoadedOrAbsent = false
 
     /** Saves the scene, presets and setting changes as a project (called when the app goes to the background). */
-    suspend fun saveSession() = sessionLock.withLock {
+    suspend fun saveSession() = sessionLock.withLock { saveSessionLocked() }
+
+    /**
+     * Saves the session, then runs [replace], which puts a calibration test in place of the project. No other save runs
+     * in between, so the test never lands in the session. A failed save keeps the older session and does not stop the test.
+     */
+    suspend fun saveSessionThen(replace: suspend () -> Unit) = sessionLock.withLock {
+        try {
+            saveSessionLocked()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("Orca", "session save before a calibration failed", e)
+        }
+        replace()
+    }
+
+    private suspend fun saveSessionLocked() {
         val s = store.value
         if (s.chrome.phase != Phase.READY) return
-        // A calibration test cannot be resumed from a project; an empty plate needs no session.
-        if (s.workspace.scene.isEmpty || s.workspace.calibration != null) {
-            if (sessionLoadedOrAbsent) withContext(Dispatchers.IO) { session.clear() }
-            return@withLock
+        when (sessionSaveStep(s.workspace.scene.isEmpty, s.workspace.calibration != null, sessionLoadedOrAbsent)) {
+            SessionSaveStep.KEEP -> return
+            SessionSaveStep.CLEAR -> return withContext(Dispatchers.IO) { session.clear() }
+            SessionSaveStep.WRITE -> Unit
         }
-        presets.syncSelection()
-        engine.saveProject(session.tmpProject.path)
-        val info = JSONObject().apply {
-            put("projectName", s.workspace.projectName ?: "")
-            put("projectDirty", s.workspace.projectDirty)
-            put("activePlate", s.workspace.activePlate)
-        }.toString()
-        val saved = withContext(Dispatchers.IO) { session.commit(info) }
-        if (!saved) noteCrashReport("Session save failed: the new session could not replace the old one (the old one was kept).")
+        try {
+            presets.syncSelection()
+            engine.saveProject(session.tmpProject.path)
+            val info = JSONObject().apply {
+                put("projectName", s.workspace.projectName ?: "")
+                put("projectDirty", s.workspace.projectDirty)
+                put("activePlate", s.workspace.activePlate)
+            }.toString()
+            if (!withContext(Dispatchers.IO) { session.commit(info) })
+                throw java.io.IOException("the new session could not replace the old one (the old one was kept)")
+            saveFailures.succeeded()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Thrown on, so the caller does not count the state as saved and the next auto-save tries again; told once.
+            if (saveFailures.failed()) {
+                store.toast(store.str(R.string.session_save_failed))
+                if (e is java.io.IOException) noteCrashReport("Session save failed: ${e.message}.")
+            }
+            throw e
+        }
+    }
+
+    private val saveFailures = FailureStreak()
+
+    /** Present while the session is being loaded, so a load that ended the process is noticed. */
+    private val restoreGuard by lazy { RestoreGuard(File(store.app.filesDir, "session/session.restoring")) }
+
+    /**
+     * For a start that landed in Setup, once the printer is chosen and before READY: restores the session unless a restore
+     * already ran in this process. A failure does not keep the app in Setup.
+     */
+    suspend fun restoreSessionAfterSetup() {
+        if (restoreRan) return
+        store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.opening_project))) }
+        try {
+            restoreSession()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("Orca", "session not restored", e)
+        }
     }
 
     /** Restores the last session if the engine has no scene (a fresh start of the process). */
     suspend fun restoreSession() {
+        restoreRan = true
         if (!store.value.workspace.scene.isEmpty) return
         withContext(Dispatchers.IO) { session.recoverInterrupted() }
         if (!session.project.exists()) {
+            restoreGuard.end()
             sessionLoadedOrAbsent = true
             // A pair kept from an earlier failed restore is still offered.
             if (session.hasBad()) store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
             return
         }
         val info = runCatching { JSONObject(session.info.readText()) }.getOrNull()
+        if (!withContext(Dispatchers.IO) { restoreGuard.begin() }) {
+            // The last loads never came back (a native crash, or killed for memory): keep the pair aside instead.
+            android.util.Log.w("Orca", "session not restored: loading it ended the app before")
+            withContext(Dispatchers.IO) { session.quarantine(); restoreGuard.end() }
+            sessionLoadedOrAbsent = true
+            store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
+            return
+        }
         try {
             openProjectFile(session.project, null)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -281,6 +378,9 @@ class FileController(
             sessionLoadedOrAbsent = true
             store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
             return
+        } finally {
+            // Whatever way the load came back, the process is alive.
+            restoreGuard.end()
         }
         sessionLoadedOrAbsent = true
         store.update {

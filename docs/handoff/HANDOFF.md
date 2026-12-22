@@ -13,26 +13,28 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = eb950f6d (PR #94, merged 2026-12-13; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = 5ca6cec6 (PR #95, merged 2026-12-15, cut at 36f98f63: tower area, bed models, MCP text, blitz 5 + 6, CI symbols + core tests; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
-- Installs: all adb devices (skip .23); **SHIELD avoided (user 2026-11-01)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
 - **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
 - **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`TARGET=wsa orca-vd.sh start`, memory devices).
 - **Test device = WSA.** Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
 - Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
-  WSA `127.0.0.1:58526`; **USB serial = the user's SHIELD TV** (rooted; installs only). No printer tests (user away).
+  WSA `127.0.0.1:58526`; **USB serial = SHIELD TV** (rooted; test device, TV screen = ask-first, VD target untested). No printer tests (user away).
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Unmerged on the branch (not in main eb950f6d): 7aab5162 tower area (verified r600), 3e6bfa80 bed models (faint), c95e389e MCP slice_result text, blitz 5 (r602) + blitz 6 work -> main merge offered, no answer yet.
-- **BLITZ 7 RUNNING (user 2026-12-15: "blitz as hard as you can")**: `PLAN-BLITZ-7.md` is the live plan + run log; coordinator = Opus /next session (dispatch, cherry-pick, verify, tick). Resume from its run log.
-- C1 (slice Cancel on the 830k STL) is track C1 there; history: archive "C1". r604 = run 49498043315 (symbols artifact `OrcaStudio-Android-symbols-rN`).
-- WSA would not start 2026-12-15 (wsa-start.ps1 NullReference); try `Start-Service WsaService` + `Start-Process wsa://<package>`. Phone + SHIELD on r602, WSA r603.
-- Gotchas: never `git commit -a` while src-orca shows M; stop the WSA debug app before MCP on the release app (both bind `orcastudio_mcp`).
-- Pointers: Muse `NOTES-muse.md`; WSA debug loop (reference); Quest `NOTES-quest-profile.md`; audit answers `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- C1 (slice cancel) PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
+- **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
+- **Blitz 9, 10, 11 done (2026-12-21). r618 = 0.2.0** on WSA (smoke 8/8), phone and SHIELD (installed, not opened); Chromebook + Note still r611. Open items: backlog "Blitz 9 / 10 / 11 leftovers". Test helpers D:/build/b10/lib.sh, D:/build/b11.
+- **Waiting for the user: merge 0.2.0 (work branch, r618) to main?** Asked 2026-12-21; no PR open yet. Never merge unasked.
+- Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
+- Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
+- Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: Blitz 7 coordinator: resume PLAN-BLITZ-7.md run log -> Opus 5.5 (high)
+- After a yes: PR work branch -> main, merge, note it in State. Without an answer: work on the backlog.
+Next step: Undo after a 3MF import leaves an empty plate (backlog "Blitz 11 leftovers, code") -> SONNET (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -63,7 +65,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
 10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
     design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
-11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (command in the reference); batch 2-4 changes per
-    build, don't dispatch builds that will be superseded; write code with Edit or python raw strings, never plain python
-    heredocs (they ate backslashes 5x); write python scripts with Write, then run them.
+11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (reference); batch 2-4 changes per build;
+    write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).

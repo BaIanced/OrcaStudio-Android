@@ -6,24 +6,89 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Minimal blocking HTTP helper shared by the HTTP-based hosts. */
-internal class Http(private val headers: Map<String, String> = emptyMap()) {
+/** A non-2xx answer; [challenge] is the `WWW-Authenticate` header of a 401. */
+internal class HttpStatusException(val code: Int, message: String, val challenge: String? = null) : IOException(message)
+
+/**
+ * Minimal blocking HTTP helper shared by the HTTP-based hosts. Redirects are never followed
+ * automatically (the JDK would re-send our key header to any host); GET follows redirects that stay on
+ * the same host and port.
+ */
+internal class Http(private val headers: Map<String, String> = emptyMap(), private val digest: DigestAuth? = null) {
+    /** JWT for `Authorization: Bearer`, set by the host after a login. */
+    @Volatile var bearer: String? = null
 
     fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
         requestMethod = method
         connectTimeout = 8_000
         readTimeout = 120_000
+        instanceFollowRedirects = false
         doOutput = method != "GET" && method != "DELETE"
         headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
+        if (digest != null) {
+            if (!digest.hasChallenge) probeDigest(url)
+            if (digest.hasChallenge) setRequestProperty("Authorization", digest.header(method, url))
+        }
     }
 
-    fun get(url: String): String = finish(open(url))
+    /** Asks for the Digest challenge once (an unauthenticated GET of the API root). */
+    private fun probeDigest(url: String) {
+        val u = URL(url)
+        val c = URL("${u.protocol}://${u.authority}/api/version").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 15_000
+            c.instanceFollowRedirects = false
+            if (c.responseCode == 401) digest?.learn(c.getHeaderField("WWW-Authenticate"))
+        } catch (_: IOException) {
+            // The real request reports the connection problem.
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    // Without any credential there is nothing to leak, so public downloads may follow redirects anywhere.
+    private val hasCredentials get() = headers.isNotEmpty() || digest != null || bearer != null
+
+    private fun <T> guarded(block: () -> T): T {
+        try {
+            return try {
+                block()
+            } catch (e: HttpStatusException) {
+                // Stale or first Digest nonce: answer the new challenge once.
+                if (e.code == 401 && digest != null && digest.learn(e.challenge)) block() else throw e
+            }
+        } catch (e: SocketTimeoutException) {
+            throw IOException("The printer did not answer in time (timeout)")
+        }
+    }
+
+    fun get(url: String): String = guarded {
+        var u = url
+        var hops = 0
+        while (true) {
+            val c = open(u)
+            val code = c.responseCode
+            val loc = if (code in 301..308 && hops < 3) c.getHeaderField("Location")?.let { resolve(u, it) } else null
+            if (loc != null && (!hasCredentials || sameOrigin(u, loc))) {
+                c.disconnect()
+                hops++
+                u = loc
+                continue
+            }
+            return@guarded finish(c)
+        }
+        ""
+    }
+
     fun getJson(url: String): JSONObject {
         val body = get(url)
         return try {
@@ -34,7 +99,7 @@ internal class Http(private val headers: Map<String, String> = emptyMap()) {
         }
     }
 
-    fun send(url: String, method: String, body: String = "", contentType: String = "application/json"): String {
+    fun send(url: String, method: String, body: String = "", contentType: String = "application/json"): String = guarded {
         val c = open(url, method)
         if (method != "GET" && method != "DELETE") {
             c.setRequestProperty("Content-Type", contentType)
@@ -42,11 +107,11 @@ internal class Http(private val headers: Map<String, String> = emptyMap()) {
             c.setFixedLengthStreamingMode(bytes.size)
             c.outputStream.use { it.write(bytes) }
         }
-        return finish(c)
+        finish(c)
     }
 
     /** Streams [file] as a multipart field [fileField] after the plain [fields]. */
-    fun multipart(url: String, file: File, remoteName: String, fields: Map<String, String>, fileField: String = "file", onProgress: (Float) -> Unit): String {
+    fun multipart(url: String, file: File, remoteName: String, fields: Map<String, String>, fileField: String = "file", onProgress: (Float) -> Unit): String = guarded {
         val boundary = "----OrcaAndroid" + UUID.randomUUID().toString().replace("-", "")
         val head = buildString {
             for ((k, v) in fields) append("--$boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n")
@@ -62,17 +127,17 @@ internal class Http(private val headers: Map<String, String> = emptyMap()) {
             copyWithProgress(file, out, onProgress)
             out.write(tail)
         }
-        return finish(c)
+        finish(c)
     }
 
     /** Sends [file] as the raw request body. */
-    fun raw(url: String, method: String, file: File, contentType: String, extraHeaders: Map<String, String> = emptyMap(), onProgress: (Float) -> Unit): String {
+    fun raw(url: String, method: String, file: File, contentType: String, extraHeaders: Map<String, String> = emptyMap(), onProgress: (Float) -> Unit): String = guarded {
         val c = open(url, method)
         c.setRequestProperty("Content-Type", contentType)
         extraHeaders.forEach { (k, v) -> c.setRequestProperty(k, v) }
         c.setFixedLengthStreamingMode(file.length())
         c.outputStream.use { out -> copyWithProgress(file, out, onProgress) }
-        return finish(c)
+        finish(c)
     }
 
     private fun finish(c: HttpURLConnection): String {
@@ -82,11 +147,15 @@ internal class Http(private val headers: Map<String, String> = emptyMap()) {
             if (code !in 200..299) {
                 val hint = when (code) {
                     401, 403 -> " – check the API key / password (Moonraker: or add this device to trusted_clients)"
-                    404 -> " – check the address and printer type"
+                    404 -> " – not found: check the address and printer type"
                     409 -> " – the printer is busy"
+                    422 -> " – the printer rejected the data (checksum?)"
+                    503 -> " – the printer firmware is not ready (Klippy not connected or shut down)"
+                    in 300..399 -> " – redirected to another address; update the printer address"
                     else -> ""
                 }
-                throw IOException("HTTP $code$hint")
+                val detail = serverMessage(body)?.let { ": $it" }.orEmpty()
+                throw HttpStatusException(code, "HTTP $code$hint$detail", if (code == 401) c.getHeaderField("WWW-Authenticate") else null)
             }
             return body
         } finally {
@@ -112,6 +181,21 @@ internal class Http(private val headers: Map<String, String> = emptyMap()) {
         }
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+        /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any. */
+        fun serverMessage(body: String): String? = runCatching {
+            val j = JSONObject(body)
+            val e = j.opt("error")
+            (if (e is JSONObject) e.optString("message") else if (e is String) e else j.optString("message")).trim().take(200).ifBlank { null }
+        }.getOrNull()
+
+        private fun resolve(base: String, location: String): String? = runCatching { URL(URL(base), location).toString() }.getOrNull()
+
+        private fun sameOrigin(a: String, b: String): Boolean = runCatching {
+            val x = URL(a)
+            val y = URL(b)
+            x.host.equals(y.host, ignoreCase = true) && x.protocol == y.protocol && x.port.let { if (it == -1) x.defaultPort else it } == y.port.let { if (it == -1) y.defaultPort else it }
+        }.getOrDefault(false)
     }
 }
 
@@ -120,7 +204,9 @@ private fun keyHeaders(c: PrinterConnection) = if (c.apiKey.isBlank()) emptyMap(
 // --- Klipper / Moonraker -------------------------------------------------------------------------------
 
 internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
-    private val http = Http(keyHeaders(c))
+    /** "user:password" in the key field logs in with a JWT; a plain key is sent as X-Api-Key. */
+    private val login: Pair<String, String>? = c.apiKey.indexOf(':').takeIf { it > 0 }?.let { c.apiKey.substring(0, it) to c.apiKey.substring(it + 1) }
+    private val http = Http(if (login != null) emptyMap() else keyHeaders(c))
 
     /**
      * Moonraker's API is usually proxied by the web UI's nginx on port 80 (Mainsail, Fluidd,
@@ -129,37 +215,85 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
     private val base: String by lazy {
         val configured = c.baseUrl()
         val candidates = listOf(configured) + (PrinterConnection.withPort(configured, 7125)?.let { listOf(it) } ?: emptyList())
-        candidates.firstOrNull { url -> runCatching { http.getJson("$url/server/info") }.isSuccess } ?: configured
+        // A 401 still proves that Moonraker is there (only the credentials are missing).
+        candidates.firstOrNull { url ->
+            runCatching { http.getJson("$url/server/info") }.let { it.isSuccess || (it.exceptionOrNull() as? HttpStatusException)?.code == 401 }
+        } ?: configured
     }
 
-    override fun test(): String {
+    private fun jwtLogin() {
+        val (user, pass) = login ?: return
+        val r = JSONObject(http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString()))
+        http.bearer = r.optJSONObject("result")?.optString("token")?.ifBlank { null } ?: throw IOException("Moonraker login returned no token")
+    }
+
+    /** Runs [block] with a valid JWT when one is configured; logs in again once after a 401. */
+    private fun <T> authed(block: () -> T): T {
+        if (login == null) return block()
+        if (http.bearer == null) jwtLogin()
+        return try {
+            block()
+        } catch (e: HttpStatusException) {
+            if (e.code != 401) throw e
+            http.bearer = null
+            jwtLogin()
+            block()
+        }
+    }
+
+    override fun test(): String = authed {
         val info = http.getJson("$base/server/info").optJSONObject("result")
-        return "Moonraker · Klipper: ${info?.optString("klippy_state") ?: "?"}"
+        "Moonraker · Klipper: ${info?.optString("klippy_state") ?: "?"}"
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        http.multipart("$base/server/files/upload", file, remoteName, mapOf("root" to "gcodes", "print" to startPrint.toString()), onProgress = onProgress)
+        val dir = remoteName.substringBeforeLast('/', "").trim('/')
+        val name = remoteName.substringAfterLast('/')
+        val fields = linkedMapOf("root" to "gcodes", "print" to startPrint.toString(), "checksum" to sha256(file))
+        if (dir.isNotEmpty()) fields["path"] = dir
+        val body = authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+        val started = runCatching { JSONObject(body).opt("print_started") }.getOrNull()
+        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or Klippy not ready)")
+    }
+
+    override fun startUploaded(remoteName: String): Boolean {
+        authed { http.send("$base/printer/print/start?filename=${Http.enc(remoteName)}", "POST") }
+        return true
     }
 
     override fun status(): PrinterStatus {
-        val r = http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed")
-            .getJSONObject("result").getJSONObject("status")
+        val r = authed {
+            http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks")
+        }.getJSONObject("result").getJSONObject("status")
         val ps = r.optJSONObject("print_stats")
-        val progress = r.optJSONObject("virtual_sdcard")?.optDouble("progress")?.toFloat()
+        val progress = r.optJSONObject("virtual_sdcard")?.optDouble("progress")?.takeIf { !it.isNaN() }?.toFloat()
+            ?: r.optJSONObject("display_status")?.optDouble("progress")?.takeIf { !it.isNaN() }?.toFloat()
         val duration = ps?.optDouble("print_duration") ?: 0.0
-        val state = when (ps?.optString("state")) {
-            "printing" -> PrinterStatus.State.PRINTING
-            "paused" -> PrinterStatus.State.PAUSED
-            "complete" -> PrinterStatus.State.FINISHED
-            "error" -> PrinterStatus.State.ERROR
-            else -> PrinterStatus.State.IDLE
+        val klippy = r.optJSONObject("webhooks")?.optString("state").orEmpty()
+        val state = when {
+            klippy.isNotEmpty() && klippy != "ready" && klippy != "startup" -> PrinterStatus.State.ERROR
+            else -> when (ps?.optString("state")) {
+                "printing" -> PrinterStatus.State.PRINTING
+                "paused" -> PrinterStatus.State.PAUSED
+                "complete" -> PrinterStatus.State.FINISHED
+                "cancelled" -> PrinterStatus.State.STOPPED
+                "error" -> PrinterStatus.State.ERROR
+                else -> PrinterStatus.State.IDLE
+            }
         }
         val remaining = if (progress != null && progress > 0.01f) ((duration / progress) - duration).toLong() else null
+        val info = ps?.optJSONObject("info")
+        val message = ps?.optString("message")?.ifBlank { null }
+            ?: r.optJSONObject("webhooks")?.takeIf { state == PrinterStatus.State.ERROR }?.optString("state_message")?.ifBlank { null }
         return PrinterStatus(
-            state, progress, ps?.optString("filename"), remaining,
+            state, progress, ps?.optString("filename")?.ifBlank { null }, remaining,
             r.optJSONObject("extruder")?.optDouble("temperature")?.toFloat(),
             r.optJSONObject("heater_bed")?.optDouble("temperature")?.toFloat(),
-            ps?.optString("message")?.ifBlank { null },
+            message,
+            nozzleTarget = r.optJSONObject("extruder")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
+            bedTarget = r.optJSONObject("heater_bed")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
+            layer = info?.optInt("current_layer", -1)?.takeIf { it >= 0 },
+            totalLayers = info?.optInt("total_layer", -1)?.takeIf { it > 0 },
         )
     }
 
@@ -169,8 +303,21 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
             PrintHost.JobAction.RESUME -> "resume"
             PrintHost.JobAction.CANCEL -> "cancel"
         }
-        http.send("$base/printer/print/$path", "POST")
+        authed { http.send("$base/printer/print/$path", "POST") }
         return true
+    }
+
+    private fun sha256(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -222,7 +369,10 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
 // --- PrusaLink -----------------------------------------------------------------------------------------
 
 internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
-    private val http = Http(keyHeaders(c))
+    // The official spec lists only Digest, but PrusaLink (and PrusaSlicer) still take X-Api-Key, so a plain
+    // key keeps working; "user:password" in the key field answers the Digest challenge instead.
+    private val digest = DigestAuth.fromCredential(c.apiKey)
+    private val http = if (digest != null) Http(emptyMap(), digest) else Http(keyHeaders(c))
     private val base = c.baseUrl()
 
     override fun test() = "PrusaLink ${http.getJson("$base/api/version").optString("server")}"

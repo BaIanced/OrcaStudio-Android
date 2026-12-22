@@ -1,9 +1,7 @@
 package app.orcaandroid.ui.device
 
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.util.Log
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +36,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.orcaandroid.R
 import app.orcaandroid.net.BambuAccount
+import app.orcaandroid.ui.models.PageChannel
+import app.orcaandroid.ui.models.PageKey
+import app.orcaandroid.ui.models.PageMessage
+import app.orcaandroid.ui.models.WX_NAMES_JS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 /**
  * Bambu account for the Bambu printer types: sign in once, then pick a printer of the account to
@@ -134,15 +135,16 @@ private suspend fun <T> onIo(block: () -> T): Result<T> = try {
 /**
  * Bambu's sign-in page in a WebView. Like in Bambu Studio, the page reports the result through a
  * "wx" script message handler: {"command":"user_ticket_login","data":{"ticket":...}} (or a ready
- * "user_login" message). The bridge below provides that handler under the names the desktop
- * WebViews use (window.wx, webkit.messageHandlers.wx, chrome.webview).
+ * "user_login" message). [SIGN_IN_JS] provides that handler under the names the desktop
+ * WebViews use (window.wx, webkit.messageHandlers.wx, chrome.webview); it reaches the app from
+ * the main frame only ([PageChannel]).
  */
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login: () -> String) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
+    var channel by remember { mutableStateOf<PageChannel?>(null) }
     var done by remember { mutableStateOf(false) }
 
     fun close(error: String?) {
@@ -156,27 +158,6 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
         if (done) return
         done = true
         onLogin(block)
-    }
-
-    val bridge = remember {
-        LoginJsBridge { message ->
-            val j = runCatching { JSONObject(message) }.getOrNull() ?: return@LoginJsBridge
-            // Called on a WebView thread; the page's address is read on the main thread.
-            scope.launch {
-                if (!isBambuSite(web?.url)) {
-                    Log.w("BambuLogin", "ignored message from ${web?.url}")
-                    return@launch
-                }
-                when (j.optString("command")) {
-                    "user_ticket_login" -> {
-                        val ticket = j.optJSONObject("data")?.optString("ticket").orEmpty()
-                        if (ticket.isNotEmpty()) login { BambuAccount.loginWithTicket(context, ticket) }
-                    }
-                    "user_login" -> login { BambuAccount.loginWithUserInfo(context, message) }
-                    else -> Log.i("BambuLogin", "ignored sign-in page command ${j.optString("command")}")
-                }
-            }
-        }
     }
 
     Dialog(onDismissRequest = { close(null) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -195,17 +176,29 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
                                 layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
-                                addJavascriptInterface(bridge, "orcaNative")
+                                val view = this
+                                val pages = PageChannel(view, SIGN_IN_JS, MAX_SIGN_IN_CHARS, { it.mayPost(SIGN_IN_HOSTS) }) { from, message ->
+                                    when (val step = signInStep(from, view.url, message)) {
+                                        is SignInStep.Ticket -> login { BambuAccount.loginWithTicket(context, step.ticket) }
+                                        is SignInStep.UserInfo -> login { BambuAccount.loginWithUserInfo(context, step.message) }
+                                        null -> Log.i("BambuLogin", "ignored a sign-in page message")
+                                    }
+                                }
                                 webViewClient = object : app.orcaandroid.net.AdBlock.Client() {
                                     override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                         super.onPageStarted(view, url, favicon)
-                                        view.evaluateJavascript(BRIDGE_JS, null)
+                                        pages.started(url)
+                                    }
+                                    override fun onPageCommitVisible(view: WebView, url: String?) {
+                                        super.onPageCommitVisible(view, url)
+                                        pages.loaded(url)
                                     }
                                     override fun onPageFinished(view: WebView, url: String?) {
                                         super.onPageFinished(view, url)
-                                        view.evaluateJavascript(BRIDGE_JS, null)
+                                        pages.loaded(url)
                                     }
                                 }
+                                channel = pages
                                 web = this
                             }
                         },
@@ -224,27 +217,38 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
             w.loadUrl(url)
         }, { close(it.message ?: it.toString()) })
     }
-    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    DisposableEffect(Unit) { onDispose { channel?.close(); web?.destroy() } }
 }
 
-/** JavaScript interface object; a named class so WebView's reflection sees a public method. */
-internal class LoginJsBridge(private val onMessage: (String) -> Unit) {
-    @JavascriptInterface
-    fun postMessage(message: String) = onMessage(message)
+/** Only Bambu's own sign-in sites (https) get a port and may complete a sign-in. */
+private val SIGN_IN_HOSTS = listOf("bambulab.com", "bambulab.cn")
+
+/** A sign-in hand-over is a ticket or a user record; anything longer is not one. */
+private const val MAX_SIGN_IN_CHARS = 256 * 1024
+
+/** What a sign-in page's message asks for. */
+internal sealed interface SignInStep {
+    data class Ticket(val ticket: String) : SignInStep
+    data class UserInfo(val message: String) : SignInStep
 }
 
-/** Only Bambu's own sign-in sites may complete a sign-in. */
-private fun isBambuSite(url: String?): Boolean {
-    val host = url?.let { Uri.parse(it).host }?.lowercase() ?: return false
-    return listOf("bambulab.com", "bambulab.cn").any { host == it || host.endsWith(".$it") }
+/**
+ * The sign-in step in [message], sent by the document [from] while the WebView shows [current]; null unless both are
+ * Bambu's and it is one of the two hand-overs.
+ */
+internal fun signInStep(from: PageKey, current: String?, message: PageMessage): SignInStep? {
+    if (message !is PageMessage.Post || !from.mayPost(SIGN_IN_HOSTS) || !PageKey(current).mayPost(SIGN_IN_HOSTS)) return null
+    return when (message.json.optString("command")) {
+        "user_ticket_login" -> message.json.optJSONObject("data")?.optString("ticket").orEmpty()
+            .takeIf { it.isNotEmpty() }?.let(SignInStep::Ticket)
+        "user_login" -> SignInStep.UserInfo(message.text)
+        else -> null
+    }
 }
 
-private const val BRIDGE_JS = """(function(){
-  if (window.__orcaBridge) return; window.__orcaBridge = 1;
-  function send(m){ orcaNative.postMessage(typeof m === 'string' ? m : JSON.stringify(m)); }
-  window.wx = window.wx || {}; window.wx.postMessage = send;
-  window.webkit = window.webkit || {}; window.webkit.messageHandlers = window.webkit.messageHandlers || {};
-  window.webkit.messageHandlers.wx = { postMessage: send };
-  window.chrome = window.chrome || {}; window.chrome.webview = window.chrome.webview || {};
-  window.chrome.webview.postMessage = send;
-})();"""
+private const val SIGN_IN_JS = """
+  function send(m){
+    var s = String(typeof m === 'string' ? m : JSON.stringify(m));
+    if (s.length <= __MAX_CHARS__) emit({ k: 'post' }, s);
+  }
+""" + WX_NAMES_JS

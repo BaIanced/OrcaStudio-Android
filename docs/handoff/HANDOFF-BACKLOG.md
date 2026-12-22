@@ -4,12 +4,19 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
+- Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
+- Blitz 9 leftovers, code: AppBackup.kt:39 `secure_settings` (user decision).
+- Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob; long slice with the screen off (wake lock 5094bfd7).
+- Blitz 11 leftovers, code: a remote iframe in a plugin page can reach `wx` / `orcaConfigHost`, also with a huge string; Undo after a 3MF import leaves an empty plate (second undo step?); Customizer tab underline stays after Restore; slicing notification says "Done" up to 20 s between plates; File > Recent tap on a 3MF did nothing visible (once); Group Scale % has no upper limit.
+- Blitz 9 leftovers, findings: G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone. The N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
+- Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
+- Models tab, Thangs + Cults3D (added in 5faa795f, blitz 10): real sign-in and download on each site not confirmed in the log.
 - (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
-- (user 2026-12-13) Every listed printer: correct bed size and dimensions in the app (check against each machine profile's printable_area / printable_height / bed_exclude_area). Then, low priority unless easy: scrape for reusable code/assets for "HD" plate rendering. (not now, user 2026-12-13.) FINDINGS 2026-12-13 (source-checked): sizes are right by construction: setup "bed" = resolved preset printable_area points, max_height = printable_height (OrcaEngine.cpp:265-290), drawn by PlateRenderer.setBed (:401). GAPS: (a) bed_exclude_area: 36 machine JSONs set a non-empty one (Anycubic Kobra 3 / 3 Max, BBL P1P, ...; children inheriting it not counted); nothing in android/ reads it: not drawn, not in arrange/fit (upstream: PartPlate.cpp:659 draw, :2100/:2310 per-extruder exclude regions). (b) non-rectangular beds: 43 machine JSONs (36 x 72-pt round deltas, 3 x 239-pt, Artillery M1 Pro 5/6-pt); the grid quad, plate hit tests and frame use the outline bbox (PlateRenderer.kt:447-483); bedLines() (:801) not read yet, check if it draws the polygon. NEXT: read bedLines + drawPlateSurfaces; plan = draw exclude areas (grey hatched) + feed them to arrange; clip/shape the grid for round beds; WSA VD shots DeltaMaker 2 + Kobra 3 + P1P. Sonnet subagent for the code, compileReleaseKotlin + JVM.
+- (user 2026-12-13) Every listed printer bed: blitz 7 B1 (draw exclude hatched + clip grid/plate to round beds, 638d8aeb) + B2 (arrange avoids exclude bbox, 99c09056) landed 2026-12-15, native parts compiled only by CI. OPEN: WSA VD shots DeltaMaker 2 / Kobra 3 / P1P (hatch 4 mm + grey are guesses); plateAt/plateInView/frame still use the bbox; per-extruder regions + per-rect split in arrange (R plausible over-block). "HD" plate scrape: not now (user 2026-12-13). History: archive "blitz 7".
 - (2026-12-08, B2) MultiSelect/MenuTree `object.details` route untested on a layout that shows it. (Menu beside the popup: done, PrepareOverlay.kt:535.)
 - Group Scale % field seen only in unit tests (bulk filament Shift/Ctrl+click device-checked blitz 6 D, 2026-12-14).
 - Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
-- [Opus] 59 UNCONFIRMED rows in THIRD_PARTY_NOTICES.md (T-010): confirm against dependency licence files; android-v tag link dead on local builds.
 - Device run of the T-044 review fix (left over from batch 4).
 - Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
 
@@ -29,7 +36,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Paint guard plane misbehaves, no repro (user 2026-10-25): hide the tool if no repro by the next sign-off.
 - MCP token-efficiency build rule (NOTES-mcp-token-efficiency.md): proposed 2026-10-27, not adopted.
 - Upstream PR for patches 0002-0004: no go yet.
-- PR #93 (outside contributor, open 2026-12-12): multi-filament slice fails on dual-nozzle printers ("Flush volumes matrix do not match"); touches android/core/jni (FlushVolumes.hpp, OrcaEngine.cpp) + a C++ test. Cherry-picked into the branch 2026-12-13 (f2350a1e; the PR itself stays open for the user). Left: X2D 2-filament slice on WSA; a CI step that runs android/core/tests/flush_volumes_test.cpp; close or merge #93 after the main merge (user).
+- PR #93 (outside contributor, open, no activity since 2026-12-12): its fix f2350a1e is in main (PR #95, 2026-12-15) and CI runs flush_volumes_test. Left: X2D 2-filament slice on WSA; close #93 with a thank-you note (user decision; Claude checked 2026-12-15).
 - AppBackup.kt PREFS = app_settings only (T-007): should export include secure_settings?
 - Cut list of 2026-10-28 NOT approved (waits on the lighting review): corner resize gate, pie menu / stylus, view cube, PanelEdge/OpenSCAD grip fling, mismatch guard, SHIELD sign-ins, element blocker, EGL loss, nozzle match, Muse Task 12 JNI leftovers. Features and code stay as they are.
 - Cut-tool options "Flip upper part" / "Lay on cut face", and push/pull (fold into resize or remove).
@@ -58,10 +65,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Test gotcha: `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- [Opus] Cancel during "Slicing mesh" on the 830k file: r603 still FAILS 2026-12-15 (WSA c1-cancel.sh). Next: r604 (run 49498043315, symbols artifact) on the phone, debuggerd stacks symbolized, poll patch 0010. History: archive "C1".
+- Patch 0011 (C1 hardening, optional): extra Clipper2 polls per NOTES-c1-patch0011.md; C1 itself PASSES on r607 (Cancel <=6 s, Claude 2026-12-15). Only if a cancel tail shows again.
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
-- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (2nd point never registered; blitz 5 K4 theory: grab radius around the 1st ring centre, Viewport.kt:412; repro with concentric rings), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
+- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
 - Tools repo commits 1074a33..fb76c30 not pushed.
-- Measure: after toggling off/on a point may stay selected, so the next tap only deselects (ui/components/Viewport.kt:209; untested, source read 2026-12-14).
-- Blitz 6 leftovers (2026-12-15): FX 5de26312 (Measure slop, tool-switch grab reset) device check on r603; Push/pull label (line above) needs the focus room (PUSH_PULL tool) on the VD.

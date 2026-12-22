@@ -62,3 +62,16 @@ class McpDebugToolsTest {
         assertTrue(r, r.contains("worst 50.0"))
     }
 }
+
+/** export_gcode's file name check: plain names only, never a path out of files/out. */
+class McpExportNameTest {
+    @Test fun acceptsPlainNames() {
+        assertEquals("cube.gcode", app.orcaandroid.ai.McpExport.safeGcodeName("cube"))
+        assertEquals("a b.GCODE", app.orcaandroid.ai.McpExport.safeGcodeName(" a b.GCODE "))
+    }
+
+    @Test fun refusesPaths() {
+        for (bad in listOf("", "  ", "..", "../x", "a/b", "a\\b", "/etc/x", "C:x", ".hidden", ".gcode", "x\u0000y"))
+            assertEquals(bad, null, app.orcaandroid.ai.McpExport.safeGcodeName(bad))
+    }
+}

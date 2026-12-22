@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -41,7 +40,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,12 +99,31 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import app.orcaandroid.ui.prepare.Tip
 
-/** A model site in the Models tab. [hosts] may post page messages (MakerWorld's slicer commands). */
-enum class ModelSite(val label: String, val home: String, val hosts: List<String> = emptyList()) {
-    MAKERWORLD("MakerWorld", "https://makerworld.com/en", listOf("makerworld.com", "makerworld.com.cn", "bambulab.com", "bambulab.cn")),
-    PRINTABLES("Printables", "https://www.printables.com/"),
-    THINGIVERSE("Thingiverse", "https://www.thingiverse.com/"),
-    FILAMENT_PROFILES("3D Filament Profiles", FilamentProfiles.HOME),
+/**
+ * A model site in the Models tab. [hosts] may post page messages (MakerWorld's slicer commands).
+ * [custom] sites are the user's own (added with the + tab, removed with a long-press).
+ */
+data class ModelSite(val label: String, val home: String, val hosts: List<String> = emptyList(), val custom: Boolean = false) {
+    companion object {
+        val MAKERWORLD = ModelSite("MakerWorld", "https://makerworld.com/en", listOf("makerworld.com", "makerworld.com.cn", "bambulab.com", "bambulab.cn"))
+        val PRINTABLES = ModelSite("Printables", "https://www.printables.com/")
+        val THINGIVERSE = ModelSite("Thingiverse", "https://www.thingiverse.com/")
+        val FILAMENT_PROFILES = ModelSite("3D Filament Profiles", FilamentProfiles.HOME)
+        val THANGS = ModelSite("Thangs", "https://thangs.com/")
+        val CULTS3D = ModelSite("Cults3D", "https://cults3d.com/")
+        val BUILT_IN = listOf(MAKERWORLD, PRINTABLES, THINGIVERSE, FILAMENT_PROFILES, THANGS, CULTS3D)
+
+        /** The https (or http) address typed for a site of your own, or null when it isn't a web address. A bare "example.com" gets https://. */
+        fun parseAddress(input: String): String? {
+            val t = input.trim()
+            if (t.isEmpty() || t.any(Char::isWhitespace)) return null
+            val withScheme = if (t.contains("://")) t else "https://$t"
+            val u = runCatching { java.net.URI(withScheme) }.getOrNull() ?: return null
+            val host = u.host?.takeIf { it.contains('.') } ?: return null
+            if (u.scheme?.lowercase() !in setOf("http", "https") || host.isEmpty()) return null
+            return u.toString()
+        }
+    }
 }
 
 /**
@@ -110,8 +132,13 @@ enum class ModelSite(val label: String, val home: String, val hosts: List<String
  */
 class ModelBrowser(private val context: Context, private val vm: AppViewModel, dark: Boolean) {
     private val scope: CoroutineScope = MainScope()
+    private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var site by mutableStateOf(ModelSite.MAKERWORLD)
         private set
+    /** The user's own sites, shown after the built-in ones; kept in the preferences. */
+    var customSites by mutableStateOf(loadCustomSites())
+        private set
+    val sites: List<ModelSite> get() = ModelSite.BUILT_IN + customSites
     var progress by mutableIntStateOf(100)
         private set
     var canGoBack by mutableStateOf(false)
@@ -119,7 +146,6 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     var canGoForward by mutableStateOf(false)
         private set
     private var started = false
-    private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var adBlockOn by mutableStateOf(AdBlock.isEnabled(context))
         private set
     /** Listing pages with page numbers (Thingiverse, Printables) load the next page as you scroll. */
@@ -183,7 +209,16 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         var edge = 0 // -1 = started at the left edge, 1 = right edge, 0 = neither / cancelled
         var downX = 0f
         var downY = 0f
+        // A finger or mouse press that stays in place is a tap (a scroll isn't): it lets the page start one download.
+        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        var still = false
         setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> still = !autoTap
+                android.view.MotionEvent.ACTION_MOVE -> if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop) still = false
+                android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_CANCEL -> still = false
+                android.view.MotionEvent.ACTION_UP -> if (still) gate.tapped(page.origin)
+            }
             when (e.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y
@@ -202,9 +237,13 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             }
             false
         }
+        // Enter on a focused link or button (hardware keyboard, D-pad) counts as a tap too.
+        setOnKeyListener { _, code, e ->
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0 &&
+                code in setOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER)) gate.tapped(page.origin)
+            false
+        }
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        addJavascriptInterface(Bridge(), "orcaNative")
-        addJavascriptInterface(Picker(), "orcaPicker")
         webViewClient = object : AdBlock.Client() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
@@ -218,14 +257,19 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                view.evaluateJavascript(BRIDGE_JS, null)
+                pendingBlobs.clear()
+                channel.started(url)
                 picking = false
                 picked = null
                 updateNav()
             }
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                super.onPageCommitVisible(view, url)
+                channel.loaded(url)
+            }
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript(BRIDGE_JS, null)
+                channel.loaded(url)
                 view.evaluateJavascript(ZOOM_JS, null)
                 if (adBlockOn) view.evaluateJavascript(AdBlock.PICKER_JS, null)
                 if (infiniteScroll) view.evaluateJavascript(MORE_JS, null)
@@ -249,21 +293,45 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         }
         // Plain file downloads (Printables, Thingiverse, MakerWorld's "Download STL/3MF").
         setDownloadListener { url, _, disposition, mime, _ ->
-            val name = ModelDownloads.dispositionName(disposition) ?: URLUtil.guessFileName(url, disposition, mime)
-            when {
-                // Files the page builds itself (profile exports): the page reads them back for us.
-                url.startsWith("blob:") -> {
-                    pendingBlobs[url] = name
-                    evaluateJavascript(
-                        "var k=window.__orcaBlobs&&window.__orcaBlobs[${JSONObject.quote(url)}];" +
-                            "(k?Promise.resolve(k):fetch(${JSONObject.quote(url)}).then(function(r){return r.blob()})).then(function(b){" +
-                            "var f=new FileReader();f.onload=function(){orcaNative.blob(${JSONObject.quote(url)},f.result," +
-                            "window.__orcaNames&&window.__orcaNames[${JSONObject.quote(url)}]||'')};f.readAsDataURL(b)})", null)
-                }
-                url.startsWith("data:") -> saveData(url, name)
-                else -> download(url, name)
-            }
+            val named = ModelDownloads.dispositionName(disposition)
+            val guessed = URLUtil.guessFileName(url, disposition, mime)
+            // Files the page builds itself (profile exports) are blob: or data: addresses.
+            if (url.startsWith("blob:") || url.startsWith("data:")) pageFile(url, named, guessed)
+            else download(url, named ?: guessed)
         }
+    }
+
+    private fun loadCustomSites(): List<ModelSite> = runCatching {
+        val a = org.json.JSONArray(prefs.getString(PREF_CUSTOM_SITES, "[]"))
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.getJSONObject(i)
+            val home = ModelSite.parseAddress(o.getString("url")) ?: return@mapNotNull null
+            ModelSite(o.getString("name"), home, custom = true)
+        }
+    }.getOrDefault(emptyList())
+
+    /** Adds a site of your own from a name and an http(s) address, and opens it. False when the address isn't a web address or the name is empty. */
+    fun addCustomSite(name: String, address: String): Boolean {
+        val home = ModelSite.parseAddress(address) ?: return false
+        val label = name.trim().take(40).ifEmpty { return false }
+        val added = ModelSite(label, home, custom = true)
+        if (added !in customSites) customSites = customSites + added
+        saveCustomSites()
+        open(added)
+        return true
+    }
+
+    fun removeCustomSite(target: ModelSite) {
+        if (!target.custom) return
+        customSites = customSites - target
+        saveCustomSites()
+        if (site == target) open(ModelSite.MAKERWORLD)
+    }
+
+    private fun saveCustomSites() {
+        val a = org.json.JSONArray()
+        customSites.forEach { a.put(JSONObject().put("name", it.label).put("url", it.home)) }
+        prefs.edit().putString(PREF_CUSTOM_SITES, a.toString()).apply()
     }
 
     private fun updateNav() {
@@ -297,7 +365,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     fun openUrl(url: String) {
         started = true
         val host = Uri.parse(url).host.orEmpty()
-        site = ModelSite.entries.firstOrNull { Uri.parse(it.home).host?.removePrefix("www.") == host.removePrefix("www.") } ?: site
+        site = sites.firstOrNull { Uri.parse(it.home).host?.removePrefix("www.") == host.removePrefix("www.") } ?: site
         web.settings.userAgentString = mobileUserAgent
         web.loadUrl(url)
     }
@@ -371,52 +439,105 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         web.evaluateJavascript(AdBlock.applyJs(context, web.url), null)
     }
 
+    /** The pages' messages, from the main frame only; any web page gets a port, [pageMessage] checks what it sends. */
+    private val channel: PageChannel by lazy {
+        PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, ::pageMessage)
+    }
+    /** The document in the main frame; replaced whenever another one starts. */
+    private val page: PageKey get() = channel.page
+    private val gate = DownloadGate(android.os.SystemClock::elapsedRealtime)
+    /** The app's own tap on a human check is under way: it is not the user's. */
+    private var autoTap = false
+
+    /** A download the page started without a recent tap, waiting for the user's answer. */
+    class PendingDownload(val site: String, val name: String, val start: () -> Unit)
+    var pendingDownload by mutableStateOf<PendingDownload?>(null)
+        private set
+
+    fun answerDownload(yes: Boolean) {
+        val asked = pendingDownload ?: return
+        pendingDownload = null
+        if (yes) asked.start() else gate.declined()
+    }
+
+    /** Runs [start] when the user just tapped the page; otherwise asks first ([DownloadGate]). */
+    private fun gated(name: String, start: () -> Unit) {
+        if (pendingDownload != null) return
+        when (gate.request(page.origin)) {
+            DownloadGate.Answer.START -> start()
+            DownloadGate.Answer.ASK -> pendingDownload = PendingDownload(page.origin.substringAfter("://"), name.substringAfterLast('/').take(80), start)
+            DownloadGate.Answer.REFUSE -> Log.w(TAG, "refused a download without a tap")
+        }
+    }
+
     private fun download(url: String, name: String) {
-        val ua = web.settings.userAgentString
-        vm.files.openDownloaded(context.getString(R.string.models_downloading, name.ifBlank { url.substringAfterLast('/') })) {
-            ModelDownloads.download(context, url, name, ua)
+        val label = name.ifBlank { url.substringAfterLast('/') }
+        gated(label) {
+            val ua = web.settings.userAgentString
+            vm.files.openDownloaded(context.getString(R.string.models_downloading, label)) {
+                ModelDownloads.download(context, url, name, ua)
+            }
+        }
+    }
+
+    /**
+     * A blob: or data: download. Its address says nothing about the file (WebView's guess is the blob's ID), so
+     * the page is asked for the download name of the link that was clicked.
+     */
+    private fun pageFile(url: String, disposition: String?, guessed: String) {
+        web.evaluateJavascript(nameJs(url)) { result ->
+            val linkName = runCatching { org.json.JSONTokener(result).nextValue() as? String }.getOrNull()
+            val (save, shown) = pageFileName(linkName, disposition, guessed)
+            val label = shown ?: context.getString(R.string.models_download_page_file)
+            gated(label) {
+                if (url.startsWith("data:")) saveData(url, save, context.getString(R.string.models_downloading, label))
+                else {
+                    pendingBlobs[url] = save
+                    channel.connect()
+                    web.evaluateJavascript(blobJs(page, url), null)
+                }
+            }
         }
     }
 
     /** Page messages, as the desktop's MakerWorld / MakerLab WebViews receive them (window.wx etc.). */
-    // Public: WebView's reflection only calls public methods of public classes.
-    inner class Bridge {
-        @JavascriptInterface
-        fun postMessage(message: String) {
-            val j = runCatching { JSONObject(message) }.getOrNull() ?: return
-            scope.launch { handle(j) }
-        }
-
-        /** A blob download's content as a data: URL and its link's download name; only for blobs the listener asked for. */
-        @JavascriptInterface
-        fun blob(url: String, data: String, pageName: String) {
-            scope.launch { pendingBlobs.remove(url)?.let { name -> saveData(data, pageName.ifBlank { name }) } }
-        }
-    }
-
-    /** The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block. */
-    inner class Picker {
-        @JavascriptInterface
-        fun picked(selector: String, label: String) {
-            scope.launch {
-                if (!adBlockOn) return@launch
+    private fun pageMessage(from: PageKey, message: PageMessage) {
+        if (!message.allowedOn(from, site.hosts)) return
+        when (message) {
+            is PageMessage.Post -> handle(message.json)
+            PageMessage.TooLarge -> tooLarge()
+            // A blob download's content as a data: URL and its link's download name; only for blobs the listener asked for.
+            is PageMessage.Blob -> {
+                val name = pendingBlobs.remove(message.url) ?: return
+                saveData(message.data, message.name.ifBlank { name })
+            }
+            // Over the size limit, or gone.
+            is PageMessage.BlobFailed -> {
+                if (pendingBlobs.remove(message.url) == null) return
+                if (message.big) tooLarge() else vm.toast(context.getString(R.string.models_page_file_gone))
+            }
+            // The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block.
+            is PageMessage.Picked -> {
+                if (!adBlockOn) return
                 picking = false
-                picked = selector.take(1000) to label.take(80)
+                picked = message.selector.take(1000) to message.label.take(80)
             }
         }
     }
 
     private val pendingBlobs = HashMap<String, String>()
 
-    private fun saveData(data: String, name: String) =
-        vm.files.openDownloaded(context.getString(R.string.models_downloading, name)) { ModelDownloads.saveBase64(context, data, name) }
+    private fun tooLarge() = vm.toast(context.getString(R.string.models_page_file_too_large, (ModelDownloads.MAX_INLINE_BYTES shr 20).toInt()))
 
+    /** Opens a base64 file the page handed over, unless it is over the limit; checked before anything is decoded. */
+    private fun saveData(data: String, name: String,
+        busy: String = context.getString(R.string.models_downloading, name.ifEmpty { context.getString(R.string.models_download_page_file) })) {
+        if (ModelDownloads.base64Size(data) > ModelDownloads.MAX_INLINE_BYTES) return tooLarge()
+        vm.files.openDownloaded(busy) { ModelDownloads.saveBase64(context, data, name) }
+    }
+
+    /** A page command; the caller checked that the page may send them ([PageKey.mayPost]). */
     private fun handle(j: JSONObject) {
-        val host = web.url?.let { Uri.parse(it).host }?.lowercase().orEmpty()
-        if (site.hosts.none { host == it || host.endsWith(".$it") }) {
-            Log.w(TAG, "ignored page message from $host")
-            return
-        }
         when (val cmd = j.optString("command")) {
             "makerworld_model_open" -> j.optJSONObject("model")?.optString("url")?.takeIf { it.isNotEmpty() }?.let { link ->
                 val decoded = Uri.decode(link)
@@ -425,17 +546,16 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
                 parsed?.let { (file, name) -> download(file, name) }
             }
             "homepage_makerlab_open_3mf_binary" -> j.optString("3mf").takeIf { it.isNotEmpty() }?.let { data ->
-                vm.files.openDownloaded(context.getString(R.string.loading_model)) {
-                    ModelDownloads.saveBase64(context, data, j.optString("3mf_name").ifEmpty { "makerlab.3mf" }.let { if (it.endsWith(".3mf", true)) it else "$it.3mf" })
-                }
+                val name = j.optString("3mf_name").ifEmpty { "makerlab.3mf" }.let { if (it.endsWith(".3mf", true)) it else "$it.3mf" }
+                gated(name) { saveData(data, name, context.getString(R.string.loading_model)) }
             }
             "homepage_makerlab_stl_download" -> j.optString("file_data").takeIf { it.isNotEmpty() }?.let { data ->
                 val name = j.optString("file_name").ifEmpty { "makerlab.stl" }
-                vm.files.openDownloaded(context.getString(R.string.loading_model)) {
-                    ModelDownloads.saveBase64(context, data, if (name.contains('.')) name else "$name.stl")
-                }
                 val reply = JSONObject().put("command", cmd).put("sequence_id", j.opt("sequence_id")).put("file_name", name).put("result", "success")
-                web.evaluateJavascript("window.postMessage($reply)", null)
+                gated(name) {
+                    saveData(data, if (name.contains('.')) name else "$name.stl", context.getString(R.string.loading_model))
+                    web.evaluateJavascript("window.postMessage($reply)", null)
+                }
             }
             "common_openurl" -> j.optString("url").takeIf { it.startsWith("https://") }?.let {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -449,6 +569,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     fun destroy() {
         if (active?.get() === this) active = null
         (web.parent as? ViewGroup)?.removeView(web)
+        channel.close()
         web.destroy()
     }
 
@@ -498,7 +619,9 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             web.dispatchTouchEvent(this)
             recycle()
         }
+        autoTap = true
         send(android.view.MotionEvent.ACTION_DOWN)
+        autoTap = false
         delay(90)
         send(android.view.MotionEvent.ACTION_UP)
     }
@@ -538,23 +661,75 @@ fun ModelsScreen(browser: ModelBrowser) {
             )
         }
     }
+    browser.pendingDownload?.let { asked ->
+        AlertDialog(
+            onDismissRequest = { browser.answerDownload(false) },
+            title = { Text(stringResource(R.string.models_download_ask_title)) },
+            text = { Text(stringResource(R.string.models_download_ask, asked.site, asked.name)) },
+            confirmButton = { TextButton(onClick = { browser.answerDownload(true) }) { Text(stringResource(R.string.update_download)) } },
+            dismissButton = { TextButton(onClick = { browser.answerDownload(false) }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 }
 
-/** The sites as browser-style tabs: the label with a line under the active one (like the plate tabs). */
+/** The sites as browser-style tabs: the label with a line under the active one (like the plate tabs). Long-press your own site to remove it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SiteTabs(browser: ModelBrowser) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-        ModelSite.entries.forEach { site ->
+    var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<ModelSite?>(null) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        browser.sites.forEach { site ->
             val active = browser.site == site
             // IntrinsicSize.Max: in the scrolling row the width is unbounded, and the line's fillMaxWidth came out 0 wide.
-            Box(Modifier.clickable { browser.open(site) }.padding(horizontal = 14.dp).height(44.dp).width(IntrinsicSize.Max)) {
+            Box(Modifier.combinedClickable(onLongClick = if (site.custom) ({ removing = site }) else null) { browser.open(site) }
+                .padding(horizontal = 14.dp).height(44.dp).width(IntrinsicSize.Max)) {
                 Text(site.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     modifier = Modifier.align(Alignment.Center).padding(bottom = 4.dp))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(if (active) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(1.dp)))
             }
         }
+        Tip(stringResource(R.string.models_add_site)) {
+            IconButton(onClick = { adding = true }, Modifier.size(40.dp)) { Icon(Icons.Default.Add, stringResource(R.string.models_add_site)) }
+        }
     }
+    if (adding) AddSiteDialog(browser) { adding = false }
+    removing?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.models_remove_site_title, target.label)) },
+            text = { Text(target.home) },
+            confirmButton = { TextButton(onClick = { browser.removeCustomSite(target); removing = null }) { Text(stringResource(R.string.remove)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** "Add your own site": a name and an https address. */
+@Composable
+private fun AddSiteDialog(browser: ModelBrowser, onClose: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var bad by remember { mutableStateOf(false) }
+    fun submit() { if (browser.addCustomSite(name, address)) onClose() else bad = true }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.models_add_site)) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it; bad = false }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(address, { address = it; bad = false }, label = { Text(stringResource(R.string.models_site_address)) }, singleLine = true,
+                    isError = bad, supportingText = if (bad) ({ Text(stringResource(R.string.models_site_address_bad)) }) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }))
+            }
+        },
+        confirmButton = { TextButton(onClick = ::submit, enabled = name.isNotBlank() && address.isNotBlank()) { Text(stringResource(R.string.add)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The toolbar's three-dot menu: ad blocking on / off, the element picker and the site's blocked elements. */
@@ -624,6 +799,7 @@ private fun PickerBar(browser: ModelBrowser) {
 private const val TAG = "Models"
 private const val WEB_DEBUG_TAG = "OrcaWeb"
 private const val PREF_INFINITE_SCROLL = "models_infinite_scroll"
+private const val PREF_CUSTOM_SITES = "models_custom_sites"
 
 /**
  * MakerWorld's viewport meta has `maximum-scale=1.0, user-scalable=no`, which blocks pinch and
@@ -639,14 +815,70 @@ private const val ZOOM_JS = """(function(){
   unlock();
 })();"""
 
-private const val BRIDGE_JS = """(function(){
-  if (window.__orcaBridge) return; window.__orcaBridge = 1;
-  function send(m){ orcaNative.postMessage(typeof m === 'string' ? m : JSON.stringify(m)); }
-  window.wx = window.wx || {}; window.wx.postMessage = send;
-  window.webkit = window.webkit || {}; window.webkit.messageHandlers = window.webkit.messageHandlers || {};
-  window.webkit.messageHandlers.wx = { postMessage: send };
-  window.chrome = window.chrome || {}; window.chrome.webview = window.chrome.webview || {};
-  window.chrome.webview.postMessage = send;
+/** The largest page message read: a base64 file at the size limit plus its JSON. */
+private const val MAX_MESSAGE_CHARS = (ModelDownloads.MAX_INLINE_BYTES / 3 * 4 + 64 * 1024).toInt()
+
+/**
+ * Decides whether a download may start by itself. A tap allows one download of the page it was made on for
+ * [WINDOW_MS]. Without one the user is asked rather than refused, because some sites prepare a file for longer
+ * than any sensible limit. After a "no", downloads without a tap are dropped until the next tap, so a page can't
+ * keep asking.
+ */
+internal class DownloadGate(private val now: () -> Long) {
+    enum class Answer { START, ASK, REFUSE }
+
+    private var tapAt: Long? = null
+    private var tapOrigin = ""
+    private var muted = false
+
+    fun tapped(origin: String) { tapAt = now(); tapOrigin = origin; muted = false }
+
+    fun declined() { muted = true }
+
+    fun request(origin: String): Answer {
+        val at = tapAt
+        if (at != null && tapOrigin == origin && now() - at <= WINDOW_MS) {
+            tapAt = null
+            return Answer.START
+        }
+        return if (muted) Answer.REFUSE else Answer.ASK
+    }
+
+    companion object { const val WINDOW_MS = 10_000L }
+}
+
+/**
+ * The names of a blob: or data: download: the one to save it under ("" = none known, the content decides) and the
+ * one to show (null = none known). The clicked link's download name comes first, then Content-Disposition; of
+ * WebView's guess only a type the app opens is worth keeping (it is made from the MIME type).
+ */
+internal fun pageFileName(linkName: String?, disposition: String?, guessed: String): Pair<String, String?> {
+    val known = linkName?.ifBlank { null } ?: disposition?.ifBlank { null }
+    if (known != null) return known to known
+    val ext = ModelDownloads.extensionOf(guessed)
+    return (if (ModelDownloads.isOpenable(guessed)) "model.$ext" else "") to null
+}
+
+/** Where the page's script keeps [url]'s download name; a data: URL is too long to be the key itself. */
+internal fun nameKey(url: String): String = if (url.startsWith("data:")) "data:${url.length}:${url.takeLast(64)}" else url
+
+private fun nameJs(url: String) = "String(window.__orcaNames&&window.__orcaNames[${JSONObject.quote(nameKey(url))}]||'')"
+
+/** The page script for [page] with the app's message handlers ([BRIDGE_JS]). */
+internal fun bridgeJs(page: PageKey): String = pageScript(page, BRIDGE_JS, MAX_MESSAGE_CHARS)
+
+/** Has the page's script read its blob [url] back as a data: URL ([PageMessage.Blob]). */
+internal fun blobJs(page: PageKey, url: String): String =
+    "(function(){if(location.protocol+'//'+location.host!==${JSONObject.quote(page.origin)})return;" +
+        "window.__orcaReadBlob&&window.__orcaReadBlob(${JSONObject.quote(url)})})()"
+
+// Keeps blob downloads readable and notes the file names their links carry.
+private const val DOWNLOAD_NAMES_JS = """
+  // Affiliate trackers (3D Filament Profiles) add "?..." to every link on its click, which breaks a blob: address.
+  function clean(v){ return String(v).replace(/^(blob:[^?]*)\?.*$/, '$1'); }
+  var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;
+  Object.defineProperty(proto, 'href', { configurable: true, enumerable: true, get: href.get, set: function(v){ href.set.call(this, clean(v)); } });
+  proto.setAttribute = function(n, v){ return setAttr.call(this, n, /^href$/i.test(n) ? clean(v) : v); };
   // Pages revoke a download's blob: URL right after clicking it; keep the blob so the app can read it.
   window.__orcaBlobs = {};
   var create = URL.createObjectURL, revoke = URL.revokeObjectURL;
@@ -654,11 +886,46 @@ private const val BRIDGE_JS = """(function(){
   URL.revokeObjectURL = function(u){ setTimeout(function(){ delete window.__orcaBlobs[u]; revoke.call(URL, u); }, 60000); };
   // The download listener gets no <a download="name"> for blobs (Thingiverse's single files): note it on the click.
   window.__orcaNames = {};
-  function named(a){ if (a && a.download && /^blob:/.test(a.href)) window.__orcaNames[a.href] = a.download; }
+  function named(a){
+    if (!a || !a.download) return;
+    var h = a.href, k = /^blob:/.test(h) ? h : /^data:/.test(h) ? 'data:' + h.length + ':' + h.slice(-64) : '';
+    if (k) window.__orcaNames[k] = a.download;
+  }
   var click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function(){ named(this); return click.apply(this, arguments); };
+  // FileSaver.js clicks a link that isn't in the page with dispatchEvent: neither click() nor the listener below sees it.
+  var dispatch = EventTarget.prototype.dispatchEvent;
+  HTMLAnchorElement.prototype.dispatchEvent = function(e){ if (e && e.type === 'click') named(this); return dispatch.apply(this, arguments); };
   document.addEventListener('click', function(e){ named(e.target.closest && e.target.closest('a[download]')); }, true);
-})();"""
+"""
+
+// Runs inside [pageScript], which has `emit` and fills in __MAX_CHARS__.
+private const val BRIDGE_JS = """
+  function send(m){
+    var file = m && (m['3mf'] || m.file_data), s;
+    if (!(typeof file === 'string' && file.length > __MAX_CHARS__)) {
+      s = String(typeof m === 'string' ? m : JSON.stringify(m));
+      if (s.length <= __MAX_CHARS__) { emit({ k: 'post' }, s); return; }
+    }
+    emit({ k: 'large' });
+  }
+  window.__orcaSend = send;
+  window.orcaPicker = { picked: function(selector, label){
+    if (selector != null) emit({ k: 'picked', selector: String(selector).slice(0, 1000), label: String(label || '').slice(0, 80) });
+  } };
+  // A blob over the size limit is not encoded.
+  window.__orcaReadBlob = function(u){
+    function fail(big){ emit({ k: 'fail', url: u, big: big }); }
+    var k = window.__orcaBlobs && window.__orcaBlobs[u];
+    (k ? Promise.resolve(k) : fetch(u).then(function(r){ return r.blob(); })).then(function(b){
+      if (b.size > ${ModelDownloads.MAX_INLINE_BYTES}) return fail(true);
+      var f = new FileReader();
+      f.onerror = function(){ fail(false); };
+      f.onload = function(){ emit({ k: 'blob', url: u, name: String(window.__orcaNames && window.__orcaNames[u] || '') }, f.result); };
+      f.readAsDataURL(b);
+    }).catch(function(){ fail(false); });
+  };
+""" + WX_NAMES_JS + DOWNLOAD_NAMES_JS
 
 /**
  * Infinite scroll for listings with page numbers (Thingiverse; Printables' lists): near the end,
@@ -694,7 +961,7 @@ private const val PRINTER_JS = """(function(){
     if (timer && tpath !== location.pathname) { clearTimeout(timer); timer = 0; }
     if (!timer && warned !== location.pathname) { var path = tpath = location.pathname;
       timer = setTimeout(function(){ timer = 0; if (done !== path && location.pathname === path) { warned = path;
-        orcaNative.postMessage(JSON.stringify({ command: 'orca_printer_chip_missing' })); } }, 8000); }
+        window.__orcaSend({ command: 'orca_printer_chip_missing' }); } }, 8000); }
     // The chip row is the nearest ancestor (up to 4 levels) whose text starts with "All".
     function inRow(e){ for (var p = e.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) if (/^\s*All[A-Z0-9]/.test(p.textContent)) return true; return false; }
     var chip = [].find.call(document.querySelectorAll('div,span,button'), function(e){

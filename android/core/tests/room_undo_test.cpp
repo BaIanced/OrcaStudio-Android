@@ -240,6 +240,54 @@ int main()
         e.room = saved;
         assert(e.room.open && e.room.floor == 0 && e.room.tool_floor == 0 && !e.room.changed);
     }
+    // A project opened over a calibration test (load_project / a fresh load_models): Undo must not bring the test's
+    // objects back, because the test's settings are gone. The history starts over.
+    {
+        Engine e;
+        e.op(); // model 1: the user's plate
+        e.op(); // calib_start's snapshot; model 2 = the test objects
+        e.calib = e.undo.size();
+        bool test = true;
+        e.op(); // a move on the test plate
+        e.op(); // load_project: snapshot = the test, model 4 = the project; clear_calibration
+        test = false;
+        roomundo::forget_history(e.room, e.undo, e.redo, e.calib);
+        assert(!test && e.undo.empty() && e.redo.empty() && e.calib == 0);
+        assert(!e.can_undo() && !e.do_undo() && e.model == 4);
+        e.op(); // later edits on the project undo as usual
+        assert(e.do_undo() && e.model == 4 && !e.can_undo());
+    }
+    // Opening a project from inside the focus room: the floors follow the empty history.
+    {
+        Engine e;
+        e.op();
+        roomundo::begin(e.room, e.undo);
+        e.op();
+        roomundo::forget_history(e.room, e.undo, e.redo, e.calib);
+        assert(e.room.open && e.room.floor == 0 && e.room.tool_floor == 0 && e.room.changed && !e.can_undo());
+        e.op();
+        roomundo::end(e.room, e.undo, e.redo, e.calib);
+        assert(e.undo.size() == 1 && e.redo.empty());
+    }
+    // Undo below the calibration's snapshot ends the test, and drops Redo so the test objects don't come back
+    // without their settings; Undo inside the test keeps it.
+    {
+        Engine e;
+        e.op(); // model 1
+        e.op(); // calib_start: model 2 = test
+        e.calib = e.undo.size(); // 2
+        e.op(); // model 3, a move on the test
+        assert(e.do_undo() && !roomundo::undo_leaves_test(e.undo, e.redo, e.calib, true));
+        assert(e.model == 2 && e.calib == 2 && e.redo.size() == 1);
+        assert(e.do_undo() && roomundo::undo_leaves_test(e.undo, e.redo, e.calib, true));
+        assert(e.model == 1 && e.calib == 0 && e.redo.empty() && !e.do_redo());
+        // No active test: nothing to leave, Redo stays.
+        Engine f;
+        f.op();
+        f.do_undo();
+        f.calib = 5;
+        assert(!roomundo::undo_leaves_test(f.undo, f.redo, f.calib, false) && f.redo.size() == 1);
+    }
     std::printf("room_undo_test: all passed\n");
     return 0;
 }

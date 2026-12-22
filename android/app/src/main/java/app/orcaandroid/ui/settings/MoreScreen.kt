@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
@@ -252,6 +254,8 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
                 }
             }
 
+            Section(stringResource(R.string.update_title), summary = BuildConfig.VERSION_NAME, openRequest = updatesRequested) { UpdateSection() }
+
             Section(stringResource(R.string.about), summary = BuildConfig.VERSION_NAME) { About() }
 
             Text(stringResource(R.string.more_tools_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -287,13 +291,19 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
 
 /** A More section whose content folds away under its title (state kept while the screen lives). */
 @Composable
-private fun Section(title: String, initiallyOpen: Boolean = false, summary: String? = null, content: @Composable () -> Unit) {
+private fun Section(title: String, initiallyOpen: Boolean = false, summary: String? = null,
+                    openRequest: androidx.compose.runtime.MutableState<Boolean>? = null, content: @Composable () -> Unit) {
     var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(initiallyOpen) }
+    val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // Asked for from elsewhere (the update card): unfold, then scroll here once the content has its size.
+    if (openRequest != null) androidx.compose.runtime.LaunchedEffect(openRequest.value) {
+        if (openRequest.value) { open = true; kotlinx.coroutines.delay(350); reveal.bringIntoView(); openRequest.value = false }
+    }
     app.orcaandroid.ui.components.CollapsibleTitle(title, open, { open = !open }) {
         if (!open && summary != null) Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1)
     }
-    if (open) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    if (open) Column(Modifier.bringIntoViewRequester(reveal), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
 /** A recent file, desktop style: file icon, name, where it lives, and when it was used. Long press: Remove from Recent files. */
@@ -439,6 +449,9 @@ private fun AiToolsSection(state: UiState, vm: AppViewModel) {
     val context = LocalContext.current
     val port = app.orcaandroid.core.AI_TOOLS_PORT
     SwitchRow(stringResource(R.string.ai_tools_switch), state.chrome.aiTools, onChange = vm::setAiTools)
+    val socketFailed by app.orcaandroid.ai.McpServer.socketFailed.collectAsState()
+    if (socketFailed) Text(stringResource(R.string.ai_tools_socket_taken), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error)
     Text(stringResource(R.string.ai_tools_text, port), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!state.chrome.aiTools) return

@@ -46,7 +46,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val guide = GuideController(store, scene)
 
     /** MCP server for AI clients (Settings > AI tools); runs while this view model lives and the switch is on. */
-    private val aiTools = McpTools(store, scad, shapes, presets, slicing, guide)
+    private val aiTools = McpTools(store, scad, shapes, presets, slicing, guide, scene, files)
     private val mcp = McpServer(AI_TOOLS_PORT, { store.settings.aiToken }, aiTools)
 
     /** Desktop translations of option labels for the device language. */
@@ -56,7 +56,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         device.files = files
         files.scad = scad
+        presets.restoreSession = files::restoreSessionAfterSetup
         scene.freezeObject = ::freezeObject
+        scene.saveSessionThen = files::saveSessionThen
         slicing.beforeSlice = ::saveSessionIfStale
         scene.dropDesignTag = ::dropDesignTag
         aiTools.dropDesignTag = ::dropDesignTag

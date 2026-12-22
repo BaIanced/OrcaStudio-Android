@@ -98,4 +98,30 @@ template<class T> void trim(Room &r, std::deque<T> &undo, std::size_t limit, std
     }
 }
 
+// Undo went below the calibration's own snapshot (`undo` is the history after the pop): the test ends. Redo is dropped
+// too, or it would bring the test's objects back without the test's settings. True when the caller must end the test.
+template<class T> bool undo_leaves_test(const std::deque<T> &undo, std::deque<T> &redo, std::size_t &calib_depth,
+                                        bool calib_active)
+{
+    if (!calib_active || undo.size() >= calib_depth)
+        return false;
+    redo.clear();
+    calib_depth = 0;
+    return true;
+}
+
+// A project (or a fresh load) replaced a calibration test, whose settings are gone: no Undo or Redo may cross back
+// into the test, so the history starts over (the desktop opens a project as a new one, with no undo across it).
+template<class T> void forget_history(Room &r, std::deque<T> &undo, std::deque<T> &redo, std::size_t &calib_depth)
+{
+    undo.clear();
+    redo.clear();
+    calib_depth = 0;
+    if (r.open) {
+        r.floor      = 0;
+        r.tool_floor = 0;
+        r.changed    = true;
+    }
+}
+
 } // namespace roomundo

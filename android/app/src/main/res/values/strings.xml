@@ -19,6 +19,7 @@
     <string name="add_svg">SVG</string>
     <string name="add_text">Text</string>
     <string name="api_key">API key / password</string>
+    <string name="api_key_hint">API key, or user:password</string>
     <string name="app_name">OrcaStudio-Android</string>
     <string name="appearance">Appearance</string>
     <string name="apply">Apply</string>
@@ -216,6 +217,7 @@
     <string name="ai_tools_lan">Also accept connections from the local network</string>
     <string name="ai_tools_lan_text">For clients on Wi-Fi (no USB). Plain HTTP: use only on a network you trust; the token is still required. Addresses: %1$s</string>
     <string name="ai_tools_error">Not running: %1$s</string>
+    <string name="ai_tools_socket_taken">Do not connect over adb: the app could not open its socket orcastudio_mcp, so another app may be holding it and would receive your token. Restart the device or remove the unknown app, then turn AI tools off and on.</string>
     <string name="ai_token">Access token</string>
     <string name="ai_token_show">Show</string>
     <string name="ai_token_hide">Hide</string>
@@ -317,6 +319,7 @@
     <string name="session_bad_text">The last session could not be opened. It was kept.</string>
     <string name="session_try_again">Try again</string>
     <string name="session_discard">Discard</string>
+    <string name="session_save_failed">Auto-save failed. Check the free storage, or save the project to a file.</string>
     <string name="session_retry_empty_plate">Clear the plate first, then try again.</string>
     <string name="fit_title">Doesn\'t fit the printer</string>
     <string name="fit_size">%1$s is %2$s mm; the printer takes %3$s mm.</string>
@@ -383,6 +386,8 @@
     <string name="import_presets">Import presets</string>
     <string name="import_presets_text">Preset files (.json) or bundles (.orca_printer, .orca_filament, .zip)</string>
     <string name="importing_presets">Importing presets…</string>
+    <string name="preset_download_title">Import downloaded presets?</string>
+    <string name="preset_download_text">%1$s contains presets. Your own presets with the same name are replaced.</string>
     <string name="info">Info</string>
     <string name="install_updates">Install updates</string>
     <string name="installing_profiles">Installing profiles…</string>
@@ -900,6 +905,17 @@
         <item quantity="other">The design opened in Make. The zip\'s %1$d ready-made models are not on the plate.</item>
     </plurals>
     <string name="models_printer_chip_missing">Couldn\'t pick %1$s on this page. Choose your printer in the Print Files row.</string>
+    <string name="models_download_ask_title">Download this file?</string>
+    <string name="models_download_ask">%1$s wants to download %2$s and open it. This wasn\'t started by a tap in the last few seconds.</string>
+    <string name="models_page_file_too_large">This file is too large to take from the page. The limit is %1$d MB.</string>
+    <string name="models_page_file_gone">The page no longer has this file. Tap its download button again.</string>
+    <string name="models_download_page_file">a file made by this page</string>
+    <string name="models_type_unsupported">The app can\'t open .%1$s files. It opens models, G-code and preset files.</string>
+    <string name="models_type_unknown">The app can\'t open this download: it isn\'t a model, G-code or preset file.</string>
+    <string name="models_add_site">Add your own site</string>
+    <string name="models_site_address">Web address (https://…)</string>
+    <string name="models_site_address_bad">Enter an http or https web address.</string>
+    <string name="models_remove_site_title">Remove %1$s?</string>
     <string name="models_sign_in_hint">Sign in to your Bambu account under Device to use MakerWorld signed in.</string>
     <string name="orca_cloud">Orca Cloud</string>
     <string name="orca_cloud_hint">Sign in with your Orca Cloud account (needed for Orca plugins and profile sync).</string>
@@ -982,6 +998,9 @@
     <string name="scad_too_tall">Taller than the printer can print (%1$s mm)</string>
     <string name="scad_templates_title">Start from a template</string>
     <string name="scad_templates_hint">Every template has sliders in the Customizer: change it without writing code, or read the code to learn how it works.</string>
+    <string name="scad_previous_kept">Unsaved changes to \"%1$s\" were kept.</string>
+    <string name="scad_previous_restore">Restore</string>
+    <string name="scad_previous_discard">Discard</string>
     <string name="scad_insert_hint">Select lines first to put them inside a move, turn or combine.</string>
     <string name="scad_add_setting">Add a slider</string>
     <string name="scad_setting_intro">A slider is a named number you can change in the Customizer. Use its name in your shapes instead of a fixed number.</string>
@@ -1512,4 +1531,20 @@
     <string name="feature_level_dialog_title">How many tools do you want to see?</string>
     <string name="feature_level_dialog_hint">You can change this later in More &gt; Tools to show.</string>
     <string name="feature_level_continue">Continue</string>
+    <string name="update_title">Updates</string>
+    <string name="update_current">Current version: %1$s</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_auto_check">Check for updates on launch</string>
+    <string name="update_prereleases">Include prereleases</string>
+    <string name="update_checking">Checking...</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_available">Update r%1$d available</string>
+    <string name="update_download">Download</string>
+    <string name="update_downloading">Downloading %1$d%%</string>
+    <string name="update_ready">Ready to install r%1$d</string>
+    <string name="update_install">Install</string>
+    <string name="update_allow_installs">Allow installs</string>
+    <string name="update_installing">Installing...</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_dismiss">Skip</string>
 </resources>

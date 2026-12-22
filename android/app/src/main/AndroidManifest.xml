@@ -16,10 +16,13 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Slicing continues in the background; print progress is shown as a notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- In-app updater (update/UpdateManager.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".OrcaApp"
@@ -106,6 +109,9 @@
             android:name=".scad.ScadService"
             android:exported="false"
             android:process=":scad" />
+        <receiver
+            android:name=".update.UpdateReceiver"
+            android:exported="false" />
         <receiver
             android:name=".service.PrintWidget"
             android:exported="false">

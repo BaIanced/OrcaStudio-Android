@@ -264,6 +264,11 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     if (const auto *area = cfg.option<ConfigOptionPoints>("printable_area"))
         for (const Vec2d &p : area->values)
             bed.push_back({p.x(), p.y()});
+    // bed_exclude_area: one polygon (outer ring + bridged inner rings), drawn by the renderer as a keep-out.
+    json bed_exclude = json::array();
+    if (const auto *area = cfg.option<ConfigOptionPoints>("bed_exclude_area"))
+        for (const Vec2d &p : area->values)
+            bed_exclude.push_back({p.x(), p.y()});
 
     // Prefer the printer's declared defaults when they are compatible, else what update_compatible picked.
     std::string default_print = m_bundle->prints.get_selected_preset().name;
@@ -287,6 +292,7 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     return {{"prints", compatible_names(m_bundle->prints)},
             {"filaments", compatible_names(m_bundle->filaments)},
             {"bed", bed},
+            {"bed_exclude", bed_exclude},
             {"max_height", cfg.opt_float("printable_height")},
             {"default_print", default_print},
             {"default_filament", default_filament},
@@ -428,13 +434,20 @@ json OrcaEngine::save_preset(const std::string &type, const std::string &base, c
     const Preset     *existing = find_preset(presets, new_name);
     if (existing != nullptr && (existing->is_system || existing->is_default))
         throw std::runtime_error("A system preset with this name already exists");
+    const std::string selected = presets.get_selected_preset_name();
     if (!presets.select_preset_by_name(base, true))
         throw std::runtime_error("Unknown preset: " + base);
 
-    DynamicPrintConfig &config = presets.get_edited_preset().config;
-    for (const auto &[key, value] : overrides.items())
-        config.set_deserialize_strict(key, option_value(value));
-    presets.save_current_preset(new_name);
+    try {
+        DynamicPrintConfig &config = presets.get_edited_preset().config;
+        for (const auto &[key, value] : overrides.items())
+            config.set_deserialize_strict(key, option_value(value));
+        presets.save_current_preset(new_name);
+    } catch (...) {
+        // Not left on [base]: the bed is the selected printer preset's, m_printer would name another.
+        presets.select_preset_by_name(selected, true);
+        throw;
+    }
     if (Preset *saved = presets.find_preset(new_name, false))
         saved->is_visible = true;
 
@@ -451,9 +464,12 @@ json OrcaEngine::delete_preset(const std::string &type, const std::string &name)
     const Preset     *preset  = find_preset(presets, name);
     if (preset == nullptr || preset->is_system || preset->is_default)
         throw std::runtime_error("Only user presets can be deleted");
+    const std::string selected = presets.get_selected_preset_name();
     presets.select_preset_by_name(name, true);
-    if (!presets.delete_current_preset())
+    if (!presets.delete_current_preset()) {
+        presets.select_preset_by_name(selected, true); // as in save_preset()
         throw std::runtime_error("The preset is in use by other presets and cannot be deleted");
+    }
 
     std::string printer = m_printer;
     if (type == "printer" && printer == name)
@@ -558,13 +574,25 @@ std::unique_ptr<Model> OrcaEngine::plate_model(int plate) const
                 on_plate.push_back(i);
         if (on_plate.empty())
             continue;
-        ModelObject *copy = model->add_object(*obj);
-        copy->clear_instances();
+        // The slicer takes an object's height from its first copy, which would cut taller ones short:
+        // copies of another height go in as an object of their own.
+        std::vector<std::pair<double, std::vector<size_t>>> by_height;
         for (size_t i : on_plate) {
-            ModelInstance *inst = copy->add_instance(*obj->instances[i]);
-            inst->set_offset(inst->get_offset() - Vec3d(origin[0], origin[1], 0.));
+            const double top = on_plate.size() > 1 ? obj->instance_bounding_box(i).max.z() : 0.;
+            auto it = std::find_if(by_height.begin(), by_height.end(), [top](const auto &g) { return std::abs(g.first - top) < 0.001; });
+            if (it == by_height.end())
+                it = by_height.emplace(by_height.end(), top, std::vector<size_t>());
+            it->second.push_back(i);
         }
-        copy->invalidate_bounding_box();
+        for (const auto &[top, copies] : by_height) {
+            ModelObject *copy = model->add_object(*obj);
+            copy->clear_instances();
+            for (size_t i : copies) {
+                ModelInstance *inst = copy->add_instance(*obj->instances[i]);
+                inst->set_offset(inst->get_offset() - Vec3d(origin[0], origin[1], 0.));
+            }
+            copy->invalidate_bounding_box();
+        }
     }
     if (auto it = m_model->plates_custom_gcodes.find(plate); it != m_model->plates_custom_gcodes.end())
         model->plates_custom_gcodes[0] = it->second;

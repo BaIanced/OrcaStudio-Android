@@ -556,7 +556,6 @@ void OrcaEngine::write_paint_mesh()
     // The same parts as last time (a stroke over paint already there): the file and the app's copy stay as they are,
     // since rewriting and re-reading ~10 MB took ~60 ms a call on a well-painted model (r320).
     changed = changed || bytes_used.size() != m_paint_bytes.size() || m_paint_version == 0;
-    m_paint_bytes = std::move(bytes_used);
     if (!changed)
         return;
     // Written next to the target and renamed over it, so the app never reads a half-written file.
@@ -567,8 +566,13 @@ void OrcaEngine::write_paint_mesh()
     for (const auto &data : parts)
         f.write(reinterpret_cast<const char *>(data->data()), std::streamsize(data->size() * sizeof(float)));
     f.close();
-    if (std::rename(tmp.c_str(), m_paint_path.c_str()) != 0)
+    // A cut file (full storage) must not replace the good one.
+    if (f.fail() || std::rename(tmp.c_str(), m_paint_path.c_str()) != 0) {
+        std::remove(tmp.c_str());
         throw std::runtime_error("Cannot write " + m_paint_path);
+    }
+    // Only now: they describe the file, so after a failed write the next call writes again.
+    m_paint_bytes = std::move(bytes_used);
     ++m_paint_version;
 }
 

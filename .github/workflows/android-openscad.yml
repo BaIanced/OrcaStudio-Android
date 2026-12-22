@@ -150,8 +150,9 @@ jobs:
           path: ${{ env.BUILD_ROOT }}/openscad/out
           key: ${{ steps.outkey.outputs.key }}
 
+      # android-apk.yml falls back to this by name when the cache belongs to another branch.
       - uses: actions/upload-artifact@v7
         with:
-          name: libopenscad-arm64-v8a
+          name: libopenscad-${{ steps.outkey.outputs.key }}
           path: ${{ env.BUILD_ROOT }}/openscad/out
-          retention-days: 14
+          retention-days: 90

@@ -63,6 +63,8 @@ data class PrinterSetup(
     /** Plate types the printer supports ("Cool Plate", ...); empty if it has just one. */
     val bedTypes: List<String>,
     val defaultBedType: String,
+    /** bed_exclude_area as x0,y0,x1,y1,... (one polygon, even-odd); empty when the printer has none. */
+    val bedExclude: FloatArray = FloatArray(0),
 )
 
 /** Definition of one config option (libslic3r ConfigOptionDef). */

@@ -33,6 +33,20 @@ class AppSettings(context: Context) {
         get() = runCatching { ThemeMode.valueOf(prefs.getString("theme", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
         set(value) = prefs.edit().putString("theme", value.name).apply()
 
+    /** In-app updater: check on launch (at most once a day). */
+    var updateAutoCheck: Boolean
+        get() = prefs.getBoolean("update_auto_check", true)
+        set(value) = prefs.edit().putBoolean("update_auto_check", value).apply()
+
+    /** Offer prerelease builds too (every release is one today). */
+    var updatePrereleases: Boolean
+        get() = prefs.getBoolean("update_prereleases", true)
+        set(value) = prefs.edit().putBoolean("update_prereleases", value).apply()
+
+    var updateLastCheckMs: Long
+        get() = prefs.getLong("update_last_check_ms", 0L)
+        set(value) = prefs.edit().putLong("update_last_check_ms", value).apply()
+
     var dynamicColor: Boolean
         get() = prefs.getBoolean("dynamic_color", false)
         set(value) = prefs.edit().putBoolean("dynamic_color", value).apply()
