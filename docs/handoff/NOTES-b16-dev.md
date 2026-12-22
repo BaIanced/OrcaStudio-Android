@@ -62,3 +62,22 @@ Likely causes (inferred from source and screenshots, not proven):
 Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; test file removed, app stopped, display and forward removed.
 
 Next step: fix the number field trap first (it blocks D-pad use of the lower panel in both directions), then the second Tab.
+
+## Recheck (r628)
+
+TV box, versionCode 628. Keys sent two ways: `input keyevent` (virtual keyboard) and injected with a real D-pad device's id and D-pad source, to the hidden display only. No physical remote or keyboard was pressed.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | Second Tab | PASS | Stayed on Prepare; I zoomed (968 to 842 mm); bar gone about 9 s after the second Tab. |
+| 1 | First Tab + Enter; Tab with no message | PASS | Scaled 0.5 to 12.7 mm, one undo back. Tab toggled Prepare / Preview / Prepare. |
+| 2 | Sparse infill density, DOWN and UP | FAIL (still a trap, both key sources) | DOWN from Process lands on it and stays; UP from Enable support lands on it and stays. The cursor moves inside the field, only Tab leaves. |
+| 2 | DOWN order | to the field | Edit pencil, Plate type, Filaments header, slot 1, slot 3, Mix, Sync from printer, Process, Sparse infill density. After Tab: Wall loops, then Enable support, Brim, Pin settings here, tab bar. |
+| 2 | UP order | from both sides of the field | From the end: Pin settings, Brim, Enable support, Sparse infill density (stuck). From Process: Set position, Flushing volumes, slot 3, slot 1, Filaments header, Plate type, Printer field (top). |
+| 2 | Narrow rows | PASS | "Choose printers" reached by Tab from the pencil; "Set position" by UP from Process. No full-width row skipped. |
+| 3 | Object details page | NOT RUN | No key or MCP route to "Details..." found in the time. |
+| 4 | Crash log | PASS | No app crash. |
+
+Likely cause of the trap (inferred): the field handles UP / DOWN as cursor keys and consumes them, so neither `onKeyEvent` nor `onExit` in `ui/components/ScrollFocus.kt` runs. The `held` flag from 50560bb1 is on a path these keys do not reach. A fix probably has to take UP / DOWN before the field does (`onPreviewKeyEvent`, on the field or on the column for single-line fields).
+
+Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; test file removed, app stopped, display and forward removed.

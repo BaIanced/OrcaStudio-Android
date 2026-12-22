@@ -235,7 +235,7 @@ fun NumberField(
         isError = parseNumber(text) == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { commit() }),
-        modifier = modifier.onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
+        modifier = modifier.rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
     )
 }
 

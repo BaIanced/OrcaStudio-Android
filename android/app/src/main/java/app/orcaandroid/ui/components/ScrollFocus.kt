@@ -11,13 +11,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -41,7 +48,7 @@ internal suspend fun moveOrScroll(move: () -> Boolean, scroll: suspend () -> Boo
  * For a vertically scrolling column, before its verticalScroll: D-pad / arrow up and down go to the previous / next
  * row, scrolling as needed, and leave the column only from its end. Compose's 2D focus search alone picks something
  * outside (the tab bar) when the next row is scrolled out of view. Left, right and Tab are untouched; sliders and
- * text fields get the keys first.
+ * text fields other than [rowKeys] ones get the keys first.
  */
 @Composable
 internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
@@ -68,18 +75,15 @@ internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
             }
         }
     }
-    return onKeyEvent { e ->
-        val down = e.key == Key.DirectionDown
-        if (e.type != KeyEventType.KeyDown || (!down && e.key != Key.DirectionUp) ||
-            e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return@onKeyEvent false
+    return then(RowKeysElement { down ->
         when {
             running[0]?.isActive == true -> true
             move(down) -> true
             !holdsFocus(down, state.canScrollBackward, state.canScrollForward) -> false
             else -> { seek(down); true }
         }
-    }.focusProperties {
-        // A text field moves focus on the D-pad itself and doesn't pass the key on: the scroll starts here too.
+    }).focusProperties {
+        // Focus moves that don't come through the keys above (Compose's own D-pad handling) start the scroll here.
         onExit = {
             val down = requestedFocusDirection == FocusDirection.Down
             if ((down || requestedFocusDirection == FocusDirection.Up) &&
@@ -90,4 +94,50 @@ internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
             }
         }
     }.focusGroup()
+}
+
+/**
+ * For a single-line text field: up and down go to the previous / next row instead of moving the cursor, which would
+ * keep a D-pad in the field. In a [scrollingFocus] column that includes the scrolling.
+ */
+internal fun Modifier.rowKeys(): Modifier = this then FieldKeysElement
+
+/** The row a plain up or down press asks for: true for the next one, null for any other key. */
+private fun KeyEvent.rowDown(): Boolean? = when {
+    type != KeyEventType.KeyDown || isCtrlPressed || isAltPressed || isMetaPressed -> null
+    key == Key.DirectionDown -> true
+    key == Key.DirectionUp -> false
+    else -> null
+}
+
+/** The column's up / down handling. A node, so that a field finds it in its own window only, not from a dialog. */
+private data class RowKeysElement(val onRow: (down: Boolean) -> Boolean) : ModifierNodeElement<RowKeysNode>() {
+    override fun create() = RowKeysNode(onRow)
+    override fun update(node: RowKeysNode) { node.onRow = onRow }
+    override fun InspectorInfo.inspectableProperties() { name = "scrollingFocus" }
+}
+
+private class RowKeysNode(var onRow: (Boolean) -> Boolean) : Modifier.Node(), KeyInputModifierNode, TraversableNode {
+    override val traverseKey: Any get() = RowKeysNode::class
+    override fun onPreKeyEvent(event: KeyEvent) = false
+    override fun onKeyEvent(event: KeyEvent) = event.rowDown()?.let(onRow) ?: false
+}
+
+private object FieldKeysElement : ModifierNodeElement<FieldKeysNode>() {
+    override fun create() = FieldKeysNode()
+    override fun update(node: FieldKeysNode) {}
+    override fun InspectorInfo.inspectableProperties() { name = "rowKeys" }
+    override fun hashCode() = 1
+    override fun equals(other: Any?) = other === this
+}
+
+private class FieldKeysNode : Modifier.Node(), KeyInputModifierNode, CompositionLocalConsumerModifierNode {
+    // Before the field: it consumes up and down as cursor keys.
+    override fun onPreKeyEvent(event: KeyEvent): Boolean {
+        val down = event.rowDown() ?: return false
+        val column = findNearestAncestor(RowKeysNode::class) as? RowKeysNode
+        return column?.onRow?.invoke(down)
+            ?: currentValueOf(LocalFocusManager).moveFocus(if (down) FocusDirection.Down else FocusDirection.Up)
+    }
+    override fun onKeyEvent(event: KeyEvent) = false
 }
