@@ -166,6 +166,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     ) {
         if (codeTools) Header(s, onHide, onOpen = { open.launch(arrayOf("*/*")) }, onSave = { save.launch(saveName) }, onNew = { templates = true })
         else Header(s, onHide)
+        s.previous?.let { PreviousNotice(it, onRestore = vm.scad::restorePrevious, onDiscard = vm.scad::discardPrevious) }
         // Without the embedded preview (the design is on the main canvas or the plate) only the auto-render switch stays.
         // Shape designs on the plate have no preview: every edit goes to the object (Build workspace).
         if (embeddedPreview || s.shapes == null) PreviewBar(s, vm, previewOpen, toggle = embeddedPreview) { previewOpen = !previewOpen }
@@ -269,6 +270,18 @@ private fun Header(s: ScadEditorState, onHide: (() -> Unit)?, onOpen: (() -> Uni
         if (onOpen != null) Tip(stringResource(R.string.scad_open)) { IconButton(onClick = onOpen) { Icon(Icons.Default.FolderOpen, stringResource(R.string.scad_open)) } }
         if (onSave != null) Tip(stringResource(R.string.scad_save)) { IconButton(onClick = onSave) { Icon(Icons.Default.Save, stringResource(R.string.scad_save)) } }
         if (onHide != null) Tip(stringResource(R.string.scad_hide_editor)) { IconButton(onClick = onHide) { Icon(Icons.Default.VerticalAlignBottom, stringResource(R.string.scad_hide_editor)) } }
+    }
+}
+
+/** Another design replaced one with unsaved changes: it is kept, here is the way back. */
+@Composable
+private fun PreviousNotice(name: String, onRestore: () -> Unit, onDiscard: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.scad_previous_kept, name), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
+        TextButton(onClick = onRestore) { Text(stringResource(R.string.scad_previous_restore)) }
+        TextButton(onClick = onDiscard) { Text(stringResource(R.string.scad_previous_discard)) }
     }
 }
 

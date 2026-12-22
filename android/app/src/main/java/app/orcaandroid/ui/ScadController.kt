@@ -15,6 +15,9 @@ import app.orcaandroid.scad.PlateShapes
 import app.orcaandroid.scad.PlateSpot
 import app.orcaandroid.scad.ScadClient
 import app.orcaandroid.scad.ScadDeps
+import app.orcaandroid.scad.ScadDraft
+import app.orcaandroid.scad.draftKey
+import app.orcaandroid.scad.writeAtomic
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.scad.ScadExamples
 import app.orcaandroid.scad.ScadParam
@@ -76,6 +79,10 @@ data class ScadEditorState(
     val shapes: ShapeDesign? = null,
     /** Selected shape ids in the builder. */
     val selected: List<Int> = emptyList(),
+    /** Name of the unsaved design this one replaced, kept until it is restored or discarded. */
+    val previous: String? = null,
+    /** [app.orcaandroid.scad.draftKey] of the content that exists elsewhere too (see [app.orcaandroid.scad.ScadDraft]). */
+    val saved: Int? = null,
 ) {
     // A shape design's sliders read its dimensions: the params re-parsed from the code lag behind while dragging.
     fun value(p: ScadParam): Any = shapes?.dim(p.name)?.value ?: values[p.name] ?: p.initial
@@ -126,6 +133,11 @@ class ScadController(private val store: Store) {
     private val dir get() = File(store.app.filesDir, "openscad").apply { mkdirs() }
     private val draftFile get() = File(dir, "draft.scad")
     private val draftMeta get() = File(dir, "draft.json")
+    /** The unsaved design the last replacement would have lost ([restorePrevious]). */
+    private val previousFile get() = File(dir, "draft.prev.json")
+    /** The draft on disk while [open] shows its placeholder: what the caller's [load] replaces. */
+    private var closedDraft: ScadDraft? = null
+    private val draftLock = Any()
     private var paramsJob: Job? = null
     private var draftJob: Job? = null
     private var renderJob: Job? = null
@@ -194,9 +206,19 @@ class ScadController(private val store: Store) {
     fun open(newDesign: Boolean = true, draft: Boolean = true) = store.launch {
         if (st != null) return@launch
         if (!draft) {
-            val auto = withContext(Dispatchers.IO) { runCatching { JSONObject(draftMeta.readText()).optBoolean("autoRender", true) }.getOrDefault(true) }
+            val (auto, previous) = withContext(Dispatchers.IO) {
+                val meta = runCatching { JSONObject(draftMeta.readText()) }.getOrNull()
+                closedDraft = runCatching {
+                    ScadDraft(meta?.optString("name")?.takeIf { it.isNotEmpty() } ?: ScadExamples.BOX.file, meta?.optString("file").orEmpty(),
+                        draftFile.readText(), meta?.optString("values")?.takeIf { it.isNotEmpty() } ?: ScadParam.encode(emptyMap()),
+                        meta?.optString("onPlate")?.takeIf { it.isNotEmpty() }, meta?.takeIf { it.has("saved") }?.getInt("saved"),
+                        meta?.optJSONObject("shapes"))
+                }.getOrNull()
+                (meta?.optBoolean("autoRender", true) ?: true) to readPrevious()?.name
+            }
             store.update {
-                it.copy(design = it.design.copy(scad = ScadEditorState(name = ScadExamples.BOX.file, file = draftFile.path, source = "", autoRender = auto)),
+                it.copy(design = it.design.copy(scad = ScadEditorState(name = ScadExamples.BOX.file, file = draftFile.path, source = "",
+                    autoRender = auto, previous = previous)),
                     chrome = it.chrome.copy(screen = Screen.PREPARE))
             }
             return@launch
@@ -214,6 +236,8 @@ class ScadController(private val store: Store) {
                 onPlate = meta?.optString("onPlate")?.takeIf { n -> n.isNotEmpty() },
                 autoRender = meta?.optBoolean("autoRender", true) ?: true,
                 shapes = meta?.optJSONObject("shapes")?.let { j -> runCatching { ShapeDesign.of(j) }.getOrNull() },
+                saved = meta?.takeIf { m -> m.has("saved") }?.optInt("saved"),
+                previous = readPrevious()?.name,
             )), chrome = it.chrome.copy(screen = Screen.PREPARE))
         }
         val placed = st?.onPlate?.let { n -> store.value.workspace.scene.objects.any { it.name == n } } == true
@@ -375,8 +399,52 @@ class ScadController(private val store: Store) {
         load(store.str(R.string.shape_new_name), draftFile.path, d.toScad(), shapes = d)
     }
 
+    private fun readPrevious(): ScadDraft? = ScadDraft.decode(previousFile.takeIf { it.isFile }?.runCatching { readText() }?.getOrNull())
+
+    private fun ScadEditorState.draft() = ScadDraft(name, if (file != draftFile.path) file else "", source, ScadParam.encode(values),
+        onPlate, saved, shapes?.json())
+
+    /**
+     * Keeps the design about to be replaced by [source] / [values] when that would lose it (the editor's undo doesn't
+     * reach it, and a dialog would hang AI tools). Returns the kept design's name, if one was kept.
+     */
+    private fun keepReplaced(source: String, values: String): String? {
+        val cur = st ?: return null
+        // The placeholder of open(draft = false): the design being replaced is still the one on disk.
+        val old = if (cur.loadId == 0 && cur.source.isEmpty() && cur.shapes == null) closedDraft else cur.draft()
+        closedDraft = null
+        val lost = old?.lostBy(source, values) { key ->
+            store.value.workspace.scene.objects.any { o ->
+                ScadDesign.of(o)?.let { draftKey(it.source, ScadParam.encode(it.values)) == key } == true
+            }
+        } == true
+        if (!lost) return null
+        return runCatching { writeAtomic(previousFile, old!!.encode()); old.name }
+            .onFailure { android.util.Log.w("Orca", "replaced design not kept", it) }.getOrNull()
+    }
+
+    /** Swaps the kept design back in; the one it replaces is kept in turn if it would be lost. */
+    fun restorePrevious() {
+        val p = readPrevious() ?: return discardPrevious()
+        val file = p.file.takeIf { it.isNotEmpty() && File(it).isFile } ?: draftFile.path
+        val shapes = p.shapes?.let { j -> runCatching { ShapeDesign.of(j) }.getOrNull() }
+        val onPlate = p.onPlate?.takeIf { n -> store.value.workspace.scene.objects.any { it.name == n && ScadDesign.of(it) != null } }
+        load(p.name, file, p.source, ScadParam.decode(p.values), onPlate, shapes, saved = p.saved, restoring = true)
+    }
+
+    fun discardPrevious() {
+        previousFile.delete()
+        set { it.copy(previous = null) }
+    }
+
+    /** [saved]: see [ScadEditorState.saved]; a loaded design exists where it came from, a restored one only if it did. */
     private fun load(name: String, file: String, source: String, values: Map<String, Any> = emptyMap(), onPlate: String? = null,
-                     shapes: ShapeDesign? = null, onPlateAt: Int? = null) {
+                     shapes: ShapeDesign? = null, onPlateAt: Int? = null,
+                     saved: Int? = draftKey(source, ScadParam.encode(values)), restoring: Boolean = false) {
+        val kept = keepReplaced(source, ScadParam.encode(values))
+        // Restored, and nothing took its place: the kept copy is the draft again.
+        if (restoring && kept == null) previousFile.delete()
+        val previous = kept ?: readPrevious()?.name
         buildHeld = false
         failedShapes.value = emptySet()
         onDesignChanged()
@@ -386,7 +454,7 @@ class ScadController(private val store: Store) {
         previewAgain = false
         set { it.copy(name = name, file = file, source = source, loadId = it.loadId + 1, values = values,
             params = emptyList(), log = "", status = null, onPlate = onPlate, onPlateAt = onPlateAt, preview = null, shapes = shapes,
-            selected = emptyList()) }
+            selected = emptyList(), saved = saved, previous = previous) }
         refreshParams(0)
         saveDraft()
         pushToPlate = false
@@ -657,21 +725,30 @@ class ScadController(private val store: Store) {
         val write: suspend (ScadEditorState?) -> Unit = { s ->
             if (s != null && !(s.loadId == 0 && s.source.isEmpty() && s.shapes == null)) withContext(Dispatchers.IO) {
                 runCatching {
-                    // The source always goes to the draft; an opened file stays the include<> base.
-                    draftFile.writeText(s.source)
-                    draftMeta.writeText(JSONObject()
+                    val meta = JSONObject()
                         .put("name", s.name)
                         .put("file", if (s.file != draftFile.path) s.file else "")
                         .put("values", ScadParam.encode(s.values))
                         .put("onPlate", s.onPlate ?: "")
                         .put("autoRender", s.autoRender)
-                        .apply { s.shapes?.let { put("shapes", it.json()) } }
-                        .toString())
-                }
+                        .apply { s.saved?.let { put("saved", it) }; s.shapes?.let { put("shapes", it.json()) } }
+                        .toString()
+                    // A write under way can't be cancelled: the next one waits for it, they share the temporary file.
+                    synchronized(draftLock) {
+                        // The source always goes to the draft; an opened file stays the include<> base.
+                        writeAtomic(draftFile, s.source)
+                        writeAtomic(draftMeta, meta)
+                    }
+                }.onFailure { android.util.Log.w("Orca", "design draft not saved", it) }
             }
         }
         if (now) { val s = st; store.container.appScope.launch { write(s) } }
         else draftJob = store.scope.launch { delay(1500); write(st) }
+    }
+
+    /** Writes an edit still waiting in [saveDraft]'s delay: the app may be ended while in the background. */
+    fun flushDraft() {
+        if (draftJob?.isActive == true) saveDraft(now = true)
     }
 
     /**
@@ -1306,7 +1383,8 @@ class ScadController(private val store: Store) {
             store.app.contentResolver.openOutputStream(target, "wt")!!.use { it.write(text.toByteArray()) }
         }
         val name = store.resources.displayName(target)
-        set { it.copy(name = name) }
+        // The file holds the code without the Customizer values.
+        set { it.copy(name = name, saved = draftKey(s.source, ScadParam.encode(emptyMap()))) }
         saveDraft()
         store.toast(store.str(R.string.saved))
     }

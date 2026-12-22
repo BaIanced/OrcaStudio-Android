@@ -998,6 +998,9 @@
     <string name="scad_too_tall">Taller than the printer can print (%1$s mm)</string>
     <string name="scad_templates_title">Start from a template</string>
     <string name="scad_templates_hint">Every template has sliders in the Customizer: change it without writing code, or read the code to learn how it works.</string>
+    <string name="scad_previous_kept">Unsaved changes to \"%1$s\" were kept.</string>
+    <string name="scad_previous_restore">Restore</string>
+    <string name="scad_previous_discard">Discard</string>
     <string name="scad_insert_hint">Select lines first to put them inside a move, turn or combine.</string>
     <string name="scad_add_setting">Add a slider</string>
     <string name="scad_setting_intro">A slider is a named number you can change in the Customizer. Use its name in your shapes instead of a fixed number.</string>

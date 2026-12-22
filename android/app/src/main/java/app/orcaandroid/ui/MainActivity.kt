@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     /** Android may end the process any time after this; keep the state for the next start. */
     override fun onStop() {
         super.onStop()
+        vm.scad.flushDraft()
         if (!isChangingConfigurations) vm.saveSession()
     }
 
