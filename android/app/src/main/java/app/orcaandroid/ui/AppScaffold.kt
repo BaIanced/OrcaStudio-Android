@@ -208,6 +208,10 @@ internal class MessageBar {
         returnTo = back
         return true
     }
+
+    /** Tab on the action with nothing after it: back to the 3D view, instead of switching the screen under the bar. */
+    fun leaveAction(): Boolean = focused &&
+        (returnTo ?: app.orcaandroid.render.PlateView.active?.get())?.takeIf { it.isAttachedToWindow }?.requestFocus() == true
 }
 
 @Composable

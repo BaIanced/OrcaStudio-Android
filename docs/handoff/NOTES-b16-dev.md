@@ -36,3 +36,29 @@ Fix the Tab case where nothing has focus (let `MainActivity.viewKey` hand the fi
 
 Clipping as the cause of the Plate type bug is not confirmed: the Compose 1.12.1 sources measure rows unclipped. If DOWN still scrolls to the end and jumps to the tab bar, the 2D search fails for another reason.
 Same scroll pattern, not changed or checked: PreviewPanel.kt:105, DeviceScreen.kt:222/280/286/351, ScadEditor.kt:500/659, ShapeBuilder.kt:185, ToolPanel.kt:193, PaintShop.kt:74, PrepareOverlay.kt:217, MenuLevel.kt:237, ToolCard.kt:80.
+
+## Recheck (r627)
+
+TV box, versionCode 627, same method. Paths under `android/app/src/main/java/app/orcaandroid/`.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | First Tab on a fresh import | PASS | Stayed on Prepare, bar still up after 15 s, Enter scaled 0.5 to 12.7 mm, one undo gave 0.5 mm back. |
+| 1 | Second Tab | FAIL | Switched Prepare to Preview; "Scale to mm" kept focus, so the bar stayed (more than 12 s). Likely: nothing follows the bar for Compose to focus, so the Activity takes Tab (`ui/MainActivity.kt:288`). |
+| 1 | Tab with no message; 3D view keys after the bar closes | PASS | Prepare / Preview / Prepare. After Enter closed the bar, I zoomed (968 to 842 mm) and A arranged. |
+| 2 | DPAD_DOWN order, scrolling | FAIL | Edit pencil, Plate type, Filaments header, slot 1, slot 3, Mix, Sync from printer, then Process field, Sparse infill density, and stuck there. |
+| 2 | Number field | FAIL (focus trap) | Sparse infill density: DOWN, UP, LEFT, RIGHT all stay; only Tab leaves. |
+| 2 | Skipped rows | FAIL | From the Edit pencil DOWN skips "Choose printers" to Plate type. From Sync filaments DOWN skips the prime tower's "Set position" (`ui/prepare/PreparePanel.kt:530`) to the Process field. |
+| 2 | Past the number field (Tab), then DOWN | PASS | Enable support, Brim, Pin settings here, and only then the tab bar. |
+| 2 | DPAD_UP back to the top | FAIL | Stopped at the same number field. The part above it was NOT RUN. |
+| 2 | Picker (Plate type) | PASS | Opens on Cancel, UP / DOWN move through the options, Back closes, value unchanged. |
+| 2 | Slider | NOT RUN | None shown in the panel (the overhang angle slider needs the overhang view on). |
+| 3 | Crash log | PASS | No app crash. |
+
+Likely causes (inferred from source and screenshots, not proven):
+- Trap: the text field moves focus itself, `onExit` cancels and calls `seek` (`ui/components/ScrollFocus.kt:77-83`). Inside `seek`, `moveFocus` (:57) hits the same cancel and probably returns true, so `moveOrScroll` (:36) stops without scrolling.
+- Skipped rows: `moveFocus` succeeds (:71) with a row further on that lines up horizontally, so the narrow left or right aligned row in between is passed over.
+
+Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; test file removed, app stopped, display and forward removed.
+
+Next step: fix the number field trap first (it blocks D-pad use of the lower panel in both directions), then the second Tab.

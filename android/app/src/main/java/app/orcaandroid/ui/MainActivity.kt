@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         val s = vm.state.value
         // With nothing focused Compose never sees Tab: the message's action gets it before the screen switch does.
         if (keyCode == KeyEvent.KEYCODE_TAB && event.hasNoModifiers() &&
-            messageBar.focusAction(window.decorView, nothingFocused = true)) return true
+            (messageBar.focusAction(window.decorView, nothingFocused = true) || messageBar.leaveAction())) return true
         if (s.chrome.editor != null || event.isCtrlPressed) return false
         // Shift+Tab: snap on / off, as in Blender.
         if (keyCode == KeyEvent.KEYCODE_TAB && event.isShiftPressed && s.chrome.screen == Screen.PREPARE) { vm.toggleSnap(); return true }

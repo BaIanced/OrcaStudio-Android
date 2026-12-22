@@ -50,11 +50,17 @@ internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
     // Less than a row, so no row is scrolled past.
     val step = with(LocalDensity.current) { 48.dp.toPx() }
     val running = remember { arrayOfNulls<Job>(1) }
+    // Set when onExit held focus back: moveFocus counts such a cancelled move as done.
+    val held = remember { booleanArrayOf(false) }
+    fun move(down: Boolean): Boolean {
+        held[0] = false
+        return focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up) && !held[0]
+    }
     // The next step down or up, unless one is under way: scroll until a row can take focus.
     fun seek(down: Boolean) {
         if (running[0]?.isActive == true) return
         running[0] = scope.launch {
-            moveOrScroll({ focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up) }) {
+            moveOrScroll({ move(down) }) {
                 val moved = state.scrollBy(if (down) step else -step) != 0f
                 // The rows' positions are those of the last layout.
                 if (moved) withFrameNanos { }
@@ -68,7 +74,7 @@ internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
             e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return@onKeyEvent false
         when {
             running[0]?.isActive == true -> true
-            focus.moveFocus(if (down) FocusDirection.Down else FocusDirection.Up) -> true
+            move(down) -> true
             !holdsFocus(down, state.canScrollBackward, state.canScrollForward) -> false
             else -> { seek(down); true }
         }
@@ -79,6 +85,7 @@ internal fun Modifier.scrollingFocus(state: ScrollState): Modifier {
             if ((down || requestedFocusDirection == FocusDirection.Up) &&
                 holdsFocus(down, state.canScrollBackward, state.canScrollForward)) {
                 cancelFocusChange()
+                held[0] = true
                 seek(down)
             }
         }
