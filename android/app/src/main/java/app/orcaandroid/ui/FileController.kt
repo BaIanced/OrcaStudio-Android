@@ -9,10 +9,12 @@ import app.orcaandroid.core.Mix
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.ui.FilamentChoice
 import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.RecentFile
 import app.orcaandroid.core.RestoreGuard
 import app.orcaandroid.core.SessionFiles
 import app.orcaandroid.core.SessionSaveStep
+import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.sessionSaveStep
 import app.orcaandroid.net.FilamentProfiles
 import app.orcaandroid.net.ModelDownloads
@@ -93,6 +95,8 @@ class FileController(
             return@launch
         }
         val project = files.singleOrNull()?.takeIf { it.name.endsWith(".3mf", true) && isProject(it) }
+        // A project opened while another still asks about its filaments is dropped, before any question or load.
+        if (project != null && openingProject) return@launch
         // A project onto a plate with objects: open it as a project (its plates, settings, filaments) or import its models.
         val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return@launch))
         // The question above already mentions unsaved work; an empty plate can still hold some (plates, settings).
@@ -104,12 +108,58 @@ class FileController(
         // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
         // The engine picks or adds those plates inside the load, so one Undo takes back the objects and the plates.
         val ownPlates = !store.value.workspace.scene.isEmpty
+        val before = store.value.workspace.scene.objects.size
         val s = engine.loadModels(files.map { it.path }, append = append || ownPlates, plate = store.value.workspace.activePlate, ownPlates = ownPlates)
         store.applyScene(s)
         if (!ownPlates) syncCalibration(s)
         else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
         uris.forEachIndexed { i, u -> if (unpacked[i].any { it in files }) rememberRecent(u, imported[i].name, false) }
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(s.objects.lastIndex), multiSelection = emptyList()), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
+        // Not for project files (as on the desktop), and not over the zip variants' Add button on the message bar.
+        if (variants.isEmpty() && files.none { it.name.endsWith(".3mf", true) && isProject(it) }) offerUnitScale(s.objects.drop(before), before)
+    }
+
+    /** Offers on the message bar to scale [added] objects (from index [first]) that look saved in metres or inches. */
+    private fun offerUnitScale(added: List<SceneObject>, first: Int) {
+        val fix = unitFix(added.map { it.instances.firstOrNull()?.size ?: Vec3(0f, 0f, 0f) }) ?: return
+        val small = fix.objects.map { first + it to added[it] }
+        store.toast(store.str(if (fix.factor > 100f) R.string.import_maybe_metres else R.string.import_maybe_inches),
+            MessageAction(store.str(R.string.scale_to_mm)) { scaleToMillimetres(small, fix.factor) })
+    }
+
+    /**
+     * Scales the parts of each object (object index to the object as imported) like the desktop's mesh conversion, so
+     * the object's own scale stays 100 %. The room calls fold all the steps into one Undo.
+     */
+    private fun scaleToMillimetres(small: List<Pair<Int, SceneObject>>, factor: Float) = store.launch(store.str(R.string.loading_model)) {
+        val workspace = store.value.workspace
+        // Changed or gone since the offer (Undo, delete), or the focus room holds the history: leave it alone.
+        val unchanged = small.all { (i, o) ->
+            workspace.scene.objects.getOrNull(i)?.let { it.name == o.name && it.triangles == o.triangles && it.instances.firstOrNull()?.size == o.instances.firstOrNull()?.size } == true
+        }
+        if (workspace.focus != null || !unchanged) return@launch
+        val current = small.map { (i, _) -> i to workspace.scene.objects[i] }
+        engine.roomBegin()
+        try {
+            var s = workspace.scene
+            for ((i, o) in current) for (v in o.volumes)
+                s = engine.setTransform(i, 0, offset = v.offset * factor, scale = v.scale * factor, volume = v.index)
+            // Each copy grows around its own middle.
+            for ((i, o) in current) for (old in o.instances) {
+                val now = s.objects[i].instances[old.index]
+                val d = (old.min + old.size * 0.5f) - (now.min + now.size * 0.5f)
+                s = engine.moveItems(listOf(i to old.index), d.x, d.y)
+            }
+            // Copies grown into each other are arranged, on plates that hold nothing else.
+            val ids = current.map { it.first }.toSet()
+            val plates = current.flatMap { it.second.instances }.map { it.plate }.filter { it >= 0 }.groupingBy { it }.eachCount()
+            for ((plate, count) in plates) {
+                val alone = s.objects.all { o -> o.index in ids || o.instances.none { it.plate == plate } }
+                if (count > 1 && alone && store.value.device.printer != null) s = engine.arrange(plate)
+            }
+        } finally {
+            store.applyScene(engine.roomEnd())
+        }
     }
 
     private fun addVariants(files: List<File>) = store.launch(store.str(R.string.loading_model)) {
@@ -161,7 +211,7 @@ class FileController(
         ZipFile(file).use { z -> z.getEntry("Metadata/project_settings.config") != null }
     }.getOrDefault(false)
 
-    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { if (confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { if (!openingProject && confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
 
     private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
 
@@ -187,7 +237,23 @@ class FileController(
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
     }
 
+    /** A project the user opened is being loaded, possibly waiting for the filament answer. */
+    private var openingProject = false
+
     private suspend fun openProjectFile(file: File, uri: Uri?) {
+        // The session restore asks nothing and is never refused.
+        if (uri == null) return loadProjectFile(file, null)
+        // One at a time: a second load would replace the engine's model under the first one's question, which would never be answered.
+        if (openingProject) return
+        openingProject = true
+        try {
+            loadProjectFile(file, uri)
+        } finally {
+            openingProject = false
+        }
+    }
+
+    private suspend fun loadProjectFile(file: File, uri: Uri?) {
         val (loaded, info) = engine.loadProject(file.path, restore = uri == null)
         syncCalibration(loaded)
         val s = store.value
@@ -246,6 +312,8 @@ class FileController(
 
     /** Asks whether a project file replaces the current project (true) or only adds its models (false); null = cancelled. */
     private suspend fun askOpenAsProject(name: String): Boolean? {
+        // A second file while one is asked about is refused (cancelled).
+        if (openAnswer != null) return null
         val answer = kotlinx.coroutines.CompletableDeferred<Boolean?>()
         openAnswer = answer
         store.update { it.copy(chrome = it.chrome.copy(projectOrImport = name)) }
@@ -427,7 +495,11 @@ class FileController(
         // Like the desktop, a new project starts with one plate.
         val extra = (1 until store.value.workspace.scene.plates.size).toList()
         if (extra.isNotEmpty()) store.applyScene(engine.deletePlates(extra))
-        store.update { it.copy(workspace = it.workspace.copy(activePlate = 0, projectName = null, projectDirty = false, calibration = null), slicing = it.slicing.copy(results = emptyMap(), external = null, sliceError = null, fitIssue = null)) }
+        // Unsaved setting changes go too, as on the desktop after "discard" (Plater::new_project reloads the presets).
+        // Mixed-filament slots keep their definition; saved presets are not touched.
+        store.update { it.copy(workspace = it.workspace.copy(activePlate = 0, projectName = null, projectDirty = false, calibration = null), slicing = it.slicing.copy(results = emptyMap(), external = null, sliceError = null, fitIssue = null),
+            device = it.device.copy(overrides = emptyMap(), filaments = it.device.filaments.map { f -> f.copy(overrides = f.overrides.filterKeys { k -> k in Mix.KEYS }) })) }
+        presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT, PresetType.PRINTER))
     }
 
     fun saveProject(target: Uri) = store.launch(store.str(R.string.saving_project)) {

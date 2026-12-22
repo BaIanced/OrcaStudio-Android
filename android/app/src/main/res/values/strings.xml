@@ -590,6 +590,9 @@
     <string name="saving_preset">Saving preset…</string>
     <string name="saving_project">Saving project…</string>
     <string name="scale">Scale</string>
+    <string name="scale_to_mm">Scale to mm</string>
+    <string name="import_maybe_metres">Very small model. Saved in metres?</string>
+    <string name="import_maybe_inches">Very small model. Saved in inches?</string>
     <string name="scheme_fan">Fan speed</string>
     <string name="scheme_filament">Filament</string>
     <string name="scheme_height">Layer height</string>
