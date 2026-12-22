@@ -33,8 +33,10 @@
 #include "libslic3r/ModelArrange.hpp"
 #include "libslic3r/Orient.hpp"
 #include "libslic3r/PresetBundle.hpp"
+#include "libslic3r/Print.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/QuadricEdgeCollapse.hpp"
+#include "libslic3r/Slicing.hpp"
 #include "libslic3r/TriangleMesh.hpp"
 
 namespace orca {
@@ -304,8 +306,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
         if (!shaped)
             return true;
         const coord_t grow = scaled<coord_t>(margin) - coord_t(2 * SCALED_EPSILON);
-        const Polygon body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(grow).polygon();
-        return diff(Polygons{body}, outline_polys).empty();
+        const BoundingBox body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(grow);
+        // Cheap test first: a box with a corner off the bed never fits, and only this runs for most spots when nothing
+        // fits. The corners are pulled in a little, so that rounding never rejects a spot which the exact test accepts.
+        const BoundingBox inner = body.inflated(-2 * SCALED_EPSILON);
+        for (const Point &corner : {inner.min, Point(inner.max.x(), inner.min.y()), inner.max, Point(inner.min.x(), inner.max.y())})
+            if (!contains(outline_polys, corner))
+                return false;
+        return diff(Polygons{body.polygon()}, outline_polys).empty();
     };
     auto fit = [&](double v, double lo, double hi, double size) {
         const double min = lo + margin;
@@ -453,7 +461,15 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
                 return true;
         return false;
     };
-    for (ModelObject *obj : m_model->objects)
+    // By object the slicer checks heights with the raft included (PrintObject::print_z_max), so the nester needs them too.
+    // The mesh height passed on does not matter: only the raft's part of the result is used.
+    const bool by_object = have_cfg && cfg.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
+    auto raft_height = [&cfg, by_object](ModelObject &obj) {
+        const auto *layers = by_object ? obj.get_config_value<ConfigOptionInt>(cfg, "raft_layers") : nullptr;
+        return layers && layers->value > 0 ? PrintObject::slicing_parameters(cfg, obj, 1.f, Vec3d::Ones()).object_print_z_min : 0.;
+    };
+    for (ModelObject *obj : m_model->objects) {
+        const double raft = raft_height(*obj);
         for (size_t i = 0; i < obj->instances.size(); ++i) {
             const bool mov = is_movable(obj, i);
             if (!mov && plate_of(*obj, i) != plate)
@@ -467,7 +483,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
                 continue;
             // Like ArrangeJob: the nester skips items still marked UNARRANGED (== BIN_ID_UNFIT).
             ap.bed_idx = 0;
-            ap.height  = obj->instance_bounding_box(i).size().z();
+            ap.height  = obj->instance_bounding_box(i).size().z() + raft;
             if (ap.extrude_ids.empty())
                 ap.extrude_ids.push_back(1);
             if (mov) {
@@ -478,6 +494,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
                 fixed.push_back(std::move(ap));
             }
         }
+    }
     if (items.empty())
         return;
 
@@ -524,7 +541,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
     params.do_final_align = real_fixed == 0;
     Points bedpts; // the real bed outline on this plate; empty: use the rectangle
     if (have_cfg) {
-        params.is_seq_print            = cfg.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
+        params.is_seq_print            = by_object;
         params.clearance_radius        = cfg.opt_float("extruder_clearance_radius");
         params.clearance_height_to_rod = cfg.opt_float("extruder_clearance_height_to_rod");
         params.clearance_height_to_lid = cfg.opt_float("extruder_clearance_height_to_lid");
