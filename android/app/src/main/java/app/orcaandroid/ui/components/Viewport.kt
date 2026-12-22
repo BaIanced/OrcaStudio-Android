@@ -702,7 +702,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     }
     LaunchedEffect(v, state.workspace.realistic) { v.onGl { realistic = state.workspace.realistic } }
     LaunchedEffect(v, state.workspace.wireframe) { v.onGl { wireAll = state.workspace.wireframe } }
-    val plateTypes = scene.plates.indices.map { state.bedTypeOf(it) }
+    // The lettering is that of Bambu Lab plates: other makers' printers with plate types get none.
+    val plateTypes = scene.plates.indices.map { if (state.device.printerInfo?.isBambu == true) state.bedTypeOf(it) else null }
     val appContext = LocalContext.current.applicationContext
     LaunchedEffect(v) { v.onGl { plateAlpha = ViewDefaults.PLATE_HD_ALPHA } }
     LaunchedEffect(v, state.workspace.plateUnderAlpha) { v.onGl { plateUnderAlpha = state.workspace.plateUnderAlpha } }
