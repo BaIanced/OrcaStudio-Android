@@ -25,7 +25,7 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 ## Wave 3 (base 5094bfd7, worktree b11-<id>; F and G share ModelsScreen.kt, so G starts from F's commit)
 - [x] Q 7 (coordinator): partial wake lock in SliceService while a slice runs (30 min timeout, re-armed by progress). Compiles. Device check: long slice on battery, screen off.
 - [ ] F sonnet/high: page messages reach the app from the main frame only: replace the `orcaNative` bridge in ui/models/ModelsScreen.kt and ui/device/BambuAccountSection.kt (S F5) with a message port. Done when: compiled, message parsing unit-tested.
-- [ ] G sonnet/high (after F): Models tab: Thangs, Cults3D and "Add your own site" (backlog lines 12-13). Done when: compiled, address/storage logic unit-tested.
+- [x] G dropped: already done in blitz 10 (5faa795f).
 - [ ] V3 sonnet/high, WSA (once r615 is green): device checks A-E + the four V2 leftovers. Output D:/build/b11/V3/RESULTS.md.
 
 ## Run log
@@ -46,3 +46,5 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
 - 21:08 decal fix by the coordinator (Viewport.kt: Bambu plate lettering only on Bambu printers), compiles, committed, NOT pushed and not in run 50967707013; device check on the next build (Kobra 3).
 - 21:10 /clear by the user. No agents running; CI run 50967707013 still building. Resume from HANDOFF "Next step". Subagents so far: 783k tokens (1 opus/high, 4 sonnet/high, 2 sonnet/medium). WSA checks and wind-down are left.
 - 21:09 wave 3: Q 7 wake lock committed (5094bfd7, not pushed); launched F a14ceb7316b77cb84 (b11-f, base 5094bfd7). G starts from F's commit; V3 starts when run 50967707013 is green. Usage at 21:07: 17 % / 28 %.
+- 21:18 run 50967707013 green; r615 on WSA, smoke 8/8. Launching V3 (WSA, D:/build/b11/V3) and AU (workflow audit asked by the user, read-only, D:/build/b11/audit/REPORT.md).
+- V3 = agent ae2a4569e43b734a5 (WSA, 35 min box), AU = agent ae094a082c3ccacbd (read-only, 20 min box), both launched ~21:18.
