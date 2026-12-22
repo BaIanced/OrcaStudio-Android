@@ -56,3 +56,4 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. Finding texts: `D:/b
   Left for the backlog: a remote iframe in a plugin page can reach "wx"/"orcaConfigHost"; e-mail + browser sign-in to Orca Cloud and Bambu sign-in need the user's accounts.
 - 21:40 run 50972605706 green = r616; installed on the SHIELD. WSA waits for V3's report (no FAIL so far). Phone, Chromebook, Note not connected.
 - 21:43 r616 installed on the phone too (was r611), not launched: the user had another app open. Left: WSA after V3, Chromebook + Note when connected.
+- 21:50 V3 done: 19 PASS, 1 FAIL, 7 NOT CHECKED (D:/build/b11/V3/RESULTS.md). FAIL: Printables "ALL MODEL FILES" zip -> "invalid entry size" (ZipInputStream in net/ModelDownloads.kt modelFiles(); old bug, 13b183d2): fix = ZipFile. Minor: Customizer tab underline stays after Restore; slicing notification says "Done" up to 20 s between plates. Installing r616 on WSA + smoke; then check F (Models messages), decals on Kobra 3.
