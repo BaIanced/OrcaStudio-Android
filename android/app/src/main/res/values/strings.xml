@@ -489,6 +489,7 @@
     <string name="pinned">Pinned</string>
     <string name="open_project">Open…</string>
     <string name="opening_project">Opening project…</string>
+    <string name="project_opened">Opened %1$s</string>
     <string name="project_printer_kept">This project is for %1$s. Kept your printer %2$s; switch it in Device if intended.</string>
     <string name="orienting">Orienting…</string>
     <string name="paint">Paint</string>

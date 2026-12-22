@@ -99,33 +99,15 @@ class FileController(
             openProjectFile(project, uris.first())
             return@launch
         }
-        val s = if (store.value.workspace.scene.isEmpty) engine.loadModels(files.map { it.path }, append = append, plate = store.value.workspace.activePlate).also { store.applyScene(it); syncCalibration(it) }
-        else {
-            // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
-            var last = store.value.workspace.scene
-            for (f in files) {
-                useEmptyPlate()
-                last = engine.loadModels(listOf(f.path), append = true, plate = store.value.workspace.activePlate)
-                store.applyScene(last)
-            }
-            last
-        }
+        // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
+        // The engine picks or adds those plates inside the load, so one Undo takes back the objects and the plates.
+        val ownPlates = !store.value.workspace.scene.isEmpty
+        val s = engine.loadModels(files.map { it.path }, append = append || ownPlates, plate = store.value.workspace.activePlate, ownPlates = ownPlates)
+        store.applyScene(s)
+        if (!ownPlates) syncCalibration(s)
+        else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
         uris.forEachIndexed { i, u -> if (unpacked[i].any { it in files }) rememberRecent(u, imported[i].name, false) }
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(s.objects.lastIndex), multiSelection = emptyList()), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
-    }
-
-    private fun Scene.plateEmpty(plate: Int) = objects.none { o -> o.instances.any { it.plate == plate } }
-
-    /** The plate a new file goes on: the active plate if it is empty, else the first empty one, else a new one. */
-    private suspend fun useEmptyPlate() {
-        val s = store.value.workspace.scene
-        if (s.plates.isEmpty() || s.plateEmpty(store.value.workspace.activePlate)) return
-        val free = s.plates.indices.firstOrNull { s.plateEmpty(it) }
-        if (free != null) { store.update { it.copy(workspace = it.workspace.copy(activePlate = free)) }; return }
-        // At the plate limit the file stays on the active plate.
-        val added = runCatching { engine.addPlate() }.getOrNull() ?: return
-        store.applyScene(added)
-        store.update { it.copy(workspace = it.workspace.copy(activePlate = added.plates.lastIndex)) }
     }
 
     private fun addVariants(files: List<File>) = store.launch(store.str(R.string.loading_model)) {
@@ -194,7 +176,8 @@ class FileController(
         // or nozzle would slice for the wrong machine; user 2026-10-15). Only the session restore brings its printer back.
         val projectPrinter = s.device.printers.firstOrNull { it.name == info.printer }?.name
         val printer = if (uri == null) projectPrinter ?: s.device.printer else s.device.printer ?: projectPrinter
-        if (uri != null && info.printer.isNotBlank() && s.device.printer != null && info.printer != s.device.printer)
+        val printerKept = uri != null && info.printer.isNotBlank() && s.device.printer != null && info.printer != s.device.printer
+        if (printerKept)
             store.toast(store.str(R.string.project_printer_kept, info.printer, s.device.printer))
         var filaments = PresetController.withColors(info.filaments.mapIndexed { i, name ->
             FilamentSlot(name, info.filamentColors.getOrNull(i)?.ifBlank { null }, info.filamentOverrides.getOrNull(i).orEmpty())
@@ -225,6 +208,8 @@ class FileController(
         store.applyScene(loaded, dirty = false)
         uri?.let { rememberRecent(it, file.name, true) }
         store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), projectName = file.name.removeSuffix(".3mf"), projectDirty = false), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
+        // Said, because reopening the project already on screen changes nothing visible.
+        if (uri != null && !printerKept) store.toast(store.str(R.string.project_opened, file.name))
     }
 
     private var filamentAnswer: kotlinx.coroutines.CompletableDeferred<String>? = null

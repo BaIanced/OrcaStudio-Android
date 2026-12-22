@@ -810,14 +810,14 @@ json OrcaEngine::scene()
     return commit();
 }
 
-json OrcaEngine::load_models(const std::vector<std::string> &paths, bool append, int plate)
+json OrcaEngine::load_models(const std::vector<std::string> &paths, bool append, int plate, bool own_plates)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     // A file without printable objects (or one that fails to read) must not leave the plate wiped.
-    return rollback_on_error([&] { return load_models_locked(paths, append, plate); });
+    return rollback_on_error([&] { return load_models_locked(paths, append, plate, own_plates); });
 }
 
-json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool append, int plate)
+json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool append, int plate, bool own_plates)
 {
     require_printer();
     push_undo();
@@ -832,22 +832,63 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
     plate = std::clamp(plate, 0, int(m_plates.size()) - 1);
 
     const std::array<double, 4> rect = bed_rect();
-    const auto origin = plate_origin(plate);
-    const Vec3d plate_center(origin[0] + (rect[0] + rect[2]) / 2, origin[1] + (rect[1] + rect[3]) / 2, 0.);
-    bool plate_was_empty = true;
-    for (const ModelObject *obj : m_model->objects)
-        for (size_t i = 0; i < obj->instances.size(); ++i)
-            if (plate_of(*obj, i) == plate)
-                plate_was_empty = false;
-
+    auto plate_used = [&](int p) {
+        for (const ModelObject *obj : m_model->objects)
+            for (size_t i = 0; i < obj->instances.size(); ++i)
+                if (plate_of(*obj, i) == p)
+                    return true;
+        return false;
+    };
+    // A group is what is placed together: all files, or with own_plates each file by itself.
+    Vec3d plate_center;
+    bool plate_was_empty = true, keep_layout = false;
     std::vector<std::pair<ModelObject *, size_t>> added;
-    bool keep_layout = plate_was_empty && paths.size() == 1;
+    auto begin_group = [&] {
+        const auto origin = plate_origin(plate);
+        plate_center = Vec3d(origin[0] + (rect[0] + rect[2]) / 2, origin[1] + (rect[1] + rect[3]) / 2, 0.);
+        plate_was_empty = !plate_used(plate);
+        keep_layout = plate_was_empty && (own_plates || paths.size() == 1);
+        added.clear();
+    };
+    auto finish_group = [&] {
+        // A placed layout wider than one bed (e.g. a multi-plate 3MF imported as models) would leave
+        // objects beside the plates; arrange it instead, which spills the rest onto new plates.
+        if (keep_layout)
+            for (const auto &[obj, i] : added)
+                if (plate_at(obj->instance_bounding_box(i).center(), m_plates.size(), rect) < 0)
+                    keep_layout = false;
+        // A single placed file (e.g. a 3MF plate) keeps its layout; everything else is arranged
+        // around what is already on the plate.
+        if (!keep_layout && (added.size() > 1 || !plate_was_empty))
+            arrange_plate(plate, &added);
+    };
+
+    const size_t old_objects = m_model->objects.size();
+    if (!own_plates)
+        begin_group();
     for (const std::string &path : paths) {
         DynamicPrintConfig        file_config;
         ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::EnableSilent);
         Model loaded = read_model_file(path, &file_config, &substitutions);
         if (loaded.objects.empty())
             continue;
+        if (own_plates) {
+            // At the plate limit the file stays on the requested plate.
+            if (plate_used(plate)) {
+                int spot = 0;
+                while (spot < int(m_plates.size()) && plate_used(spot))
+                    ++spot;
+                if (spot < int(m_plates.size()))
+                    plate = spot;
+                else if (m_plates.size() < MAX_PLATES) {
+                    const size_t old_count = m_plates.size();
+                    m_plates.push_back({});
+                    relayout(old_count, m_layout_rect);
+                    plate = spot;
+                }
+            }
+            begin_group();
+        }
 
         std::vector<ModelObject *> file_objects;
         for (const ModelObject *src : loaded.objects) {
@@ -874,20 +915,13 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
             for (size_t i = 0; i < obj->instances.size(); ++i)
                 added.emplace_back(obj, i);
         }
+        if (own_plates)
+            finish_group();
     }
-    if (added.empty())
+    if (m_model->objects.size() == old_objects)
         throw std::runtime_error("The file does not contain any printable object");
-    // A placed layout wider than one bed (e.g. a multi-plate 3MF imported as models) would leave
-    // objects beside the plates; arrange it instead, which spills the rest onto new plates.
-    if (keep_layout)
-        for (const auto &[obj, i] : added)
-            if (plate_at(obj->instance_bounding_box(i).center(), m_plates.size(), rect) < 0)
-                keep_layout = false;
-
-    // A single placed file (e.g. a 3MF plate) keeps its layout; everything else is arranged
-    // around what is already on the plate.
-    if (!keep_layout && (added.size() > 1 || !plate_was_empty))
-        arrange_plate(plate, &added);
+    if (!own_plates)
+        finish_group();
     json out = commit();
     if (replaced_test)
         forget_history(out);

@@ -103,8 +103,8 @@ class Engine(private val cacheDir: File) {
     // --- Scene -----------------------------------------------------------------------------------
 
     suspend fun scene() = parseScene(call("scene"))
-    suspend fun loadModels(paths: List<String>, append: Boolean, plate: Int) =
-        parseScene(call("loadModels", args("paths" to paths, "append" to append, "plate" to plate)))
+    suspend fun loadModels(paths: List<String>, append: Boolean, plate: Int, ownPlates: Boolean = false) =
+        parseScene(call("loadModels", args("paths" to paths, "append" to append, "plate" to plate, "own_plates" to ownPlates)))
     /** [volume] >= 0 transforms that part within its object instead of the copy. */
     suspend fun setTransform(obj: Int, instance: Int, offset: Vec3? = null, rotation: Vec3? = null, scale: Vec3? = null, mirror: Vec3? = null, volume: Int = -1) =
         parseScene(call("setTransform", args("object" to obj, "instance" to instance, "volume" to volume,
