@@ -19,3 +19,7 @@ Wave 1 launched about 14:25 (report within 25 min):
 - MCPN abe65913548f3f1e0, worktree/branch b16-MCPN
 - RAFT a04f714227422ec7c, worktree/branch b16-RAFT
 - REV aa6eb85aaf0a727e3, output NOTES-b16-rev.md
+- RAFT done b01523bc (cherry-picked, uncompiled): by-object arrange adds raft height; corner test before the tower's bed diff.
+- REV done: NOTES-b16-rev.md, 3 low findings, nothing urgent on main; all three passed to MCPN (owns the files).
+- KEY done 376248c9 (cherry-picked, unit tests pass in its worktree, device-unverified): first Tab focuses the message-bar action, timer pauses while focused. Plate type DPAD_DOWN NOT fixed: no cause in source, needs a focus trace on SHIELD (DEV).
+- MCPN done f7f5e500 + d543f13f (cherry-picked, unit tests pass in its worktree, device-unverified): files wait during every MCP "Confirm:" tool; REV findings 1-3 fixed. A client disconnect is not detected: files wait until the answer or the 60 s timeout.
