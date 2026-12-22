@@ -35,7 +35,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - After the checks pass: offer the user a merge of blitz 12 to main (needs a new yes).
-Next step: blitz 13 device checks OP, MR, FW on WSA, then SL -> SONNET (medium)
+Next step: integrate blitz 14 (PLAN-BLITZ-14.md Run log) -> SONNET (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
