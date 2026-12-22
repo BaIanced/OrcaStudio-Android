@@ -25,7 +25,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     /** JWT for `Authorization: Bearer`, set by the host after a login. */
     @Volatile var bearer: String? = null
 
-    fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+    fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as? HttpURLConnection
+        // ftp:, file: and the like, e.g. from a camera list or a redirect.
+        ?: throw IOException("Not an http or https address")).apply {
         requestMethod = method
         connectTimeout = 8_000
         readTimeout = 120_000
@@ -252,7 +254,8 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
 
     private fun jwtLogin() {
         val (user, pass) = login ?: return
-        val r = JSONObject(http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString()))
+        val body = http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        val r = runCatching { JSONObject(body) }.getOrElse { throw IOException("Moonraker login got a web page instead of data") }
         http.bearer = r.optJSONObject("result")?.optString("token")?.ifBlank { null } ?: throw IOException("Moonraker login returned no token")
     }
 
@@ -439,7 +442,9 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             if (e.code == 404) return null
             throw e
         }
-        val cams = runCatching { JSONArray(list) }.getOrElse { throw IOException("The printer sent no camera list") }
+        // The server wraps the list in "camera_list"; its published spec says a bare array.
+        val cams = runCatching { if (list.trimStart().startsWith("[")) JSONArray(list) else JSONObject(list).getJSONArray("camera_list") }
+            .getOrElse { throw IOException("The printer sent no camera list") }
         val id = (0 until cams.length()).mapNotNull { cams.optJSONObject(it) }
             .filter { it.optBoolean("connected", true) }
             .firstNotNullOfOrNull { it.optString("camera_id").ifEmpty { null } } ?: return null

@@ -367,20 +367,55 @@ class HttpHostsTest {
         )).cameraSnapshot()
     }
 
+    private fun prusaCamera(list: String) = server(
+        "/api/v1/cameras" to { ex ->
+            if (ex.requestURI.path.endsWith("/cam1/snap")) ex.reply(200, "PNG")
+            else ex.reply(200, list)
+        },
+    )
+
     @Test
     fun prusaLinkSnapshotAsksForTheListedCamera() {
-        val s = server(
-            "/api/v1/cameras" to { ex ->
-                if (ex.requestURI.path.endsWith("/cam1/snap")) ex.reply(200, "PNG")
-                else ex.reply(200, """[{"camera_id":"cam1","connected":true}]""")
-            },
-        )
+        val s = prusaCamera("""{"camera_list":[{"camera_id":"cam1","connected":true}]}""")
+        assertEquals("PNG", prusa(s).cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun prusaLinkSnapshotAcceptsABareCameraArray() {
+        val s = prusaCamera("""[{"camera_id":"cam1","connected":true}]""")
         assertEquals("PNG", prusa(s).cameraSnapshot()?.toString(Charsets.ISO_8859_1))
     }
 
     @Test
     fun prusaLinkWithoutACameraReturnsNull() {
-        assertNull(prusa(server("/api/v1/cameras" to { ex -> ex.reply(200, "[]") })).cameraSnapshot())
+        assertNull(prusa(prusaCamera("[]")).cameraSnapshot())
+        assertNull(prusa(prusaCamera("""{"camera_list":[]}""")).cameraSnapshot())
         assertNull(prusa(server("/api/v1/cameras" to { ex -> ex.reply(404) })).cameraSnapshot())
+    }
+
+    @Test(expected = IOException::class)
+    fun prusaLinkReplyWithoutACameraListIsAnError() {
+        prusa(prusaCamera("""{"message":"no"}""")).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerFtpSnapshotUrlIsAnError() {
+        moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, webcams("ftp://127.0.0.1/snap")) })).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerFileSnapshotUrlIsAnError() {
+        moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, webcams("file:///snap")) })).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerNonJsonLoginReplyIsAnError() {
+        moonraker(server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/access/login" to { ex ->
+                ex.requestBody.readBytes()
+                ex.reply(200, "<html>proxy</html>")
+            },
+        ), "user:password").cameraSnapshot()
     }
 }

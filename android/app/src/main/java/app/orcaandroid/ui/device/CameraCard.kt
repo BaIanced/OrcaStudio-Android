@@ -39,6 +39,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -84,13 +85,12 @@ private fun SnapshotCameraCard(connection: PrinterConnection) {
                         present = false
                         live = false
                     } else picture.getOrNull()?.let { frame = it }
-                } catch (e: IOException) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Whatever a printer or proxy sends back must not take the app down.
                     failure = if (e is ConnectException || e is UnknownHostException || e is NoRouteToHostException) R.string.camera_unreachable
                     else R.string.camera_broken
-                    live = false
-                } catch (e: IllegalArgumentException) {
-                    // A snapshot address the URL classes cannot use.
-                    failure = R.string.camera_broken
                     live = false
                 }
                 delay(2_000)
