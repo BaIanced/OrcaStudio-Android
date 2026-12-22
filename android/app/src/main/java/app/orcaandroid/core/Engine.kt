@@ -308,7 +308,7 @@ class Engine(private val cacheDir: File) {
     // --- Files -----------------------------------------------------------------------------------
 
     suspend fun saveProject(path: String) { call("saveProject", args("path" to path)) }
-    suspend fun loadProject(path: String): Pair<Scene, ProjectInfo> = call("loadProject", args("path" to path)).let { o ->
+    suspend fun loadProject(path: String, restore: Boolean = false): Pair<Scene, ProjectInfo> = call("loadProject", args("path" to path, "restore" to restore)).let { o ->
         val p = o.getJSONObject("project")
         parseScene(o) to ProjectInfo(
             printer = p.optString("printer"),

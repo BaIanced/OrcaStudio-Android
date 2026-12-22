@@ -186,7 +186,7 @@ class FileController(
     }
 
     private suspend fun openProjectFile(file: File, uri: Uri?) {
-        val (loaded, info) = engine.loadProject(file.path)
+        val (loaded, info) = engine.loadProject(file.path, restore = uri == null)
         syncCalibration(loaded)
         val s = store.value
         // Use the project's presets where they exist here, with its setting changes on top.
