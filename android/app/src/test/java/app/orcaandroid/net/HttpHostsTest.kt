@@ -4,8 +4,11 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -245,6 +248,44 @@ class HttpHostsTest {
         val other = server("/f" to { ex -> ex.reply(200, "data") })
         val first = server("/f" to { ex -> ex.reply(302, "", "Location" to "http://localhost:${other.address.port}/f") })
         assertEquals("data", Http().get("${url(first)}/f"))
+    }
+
+    @Test
+    fun oversizedTextReplyIsAnError() {
+        val s = server("/big" to { ex -> runCatching { ex.reply(200, "a".repeat(Http.MAX_TEXT + 1)) } })
+        try {
+            Http().get("${url(s)}/big")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("too large"))
+        }
+    }
+
+    @Test
+    fun oversizedErrorBodyIsCutOffAndKeepsTheStatus() {
+        val body = """{"pad":"${"a".repeat(1024 * 1024)}","error":{"message":"past the cap"}}"""
+        val s = server("/big" to { ex -> runCatching { ex.reply(500, body) } })
+        try {
+            Http().get("${url(s)}/big")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("HTTP 500", e.message)
+        }
+    }
+
+    /** Waits out the 10 s read timeout of getBytes. */
+    @Test
+    fun timeoutIsReportedAsUnreachable() {
+        val done = CountDownLatch(1)
+        val s = server("/slow" to { done.await(20, TimeUnit.SECONDS) })
+        try {
+            Http().getBytes("${url(s)}/slow")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.toString(), e is ConnectException)
+        } finally {
+            done.countDown()
+        }
     }
 
     // --- PrusaLink --------------------------------------------------------------------------------

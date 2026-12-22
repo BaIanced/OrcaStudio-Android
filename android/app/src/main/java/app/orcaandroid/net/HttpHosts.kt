@@ -3,6 +3,7 @@ package app.orcaandroid.net
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -69,7 +70,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 if (e.code == 401 && digest != null && digest.learn(e.challenge)) block() else throw e
             }
         } catch (e: SocketTimeoutException) {
-            throw IOException("The printer did not answer in time (timeout)")
+            // A ConnectException, so callers report an unreachable printer and not a broken reply.
+            throw ConnectException("The printer did not answer in time (timeout)")
         }
     }
 
@@ -172,7 +174,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     private fun finish(c: HttpURLConnection): String {
         try {
             val code = c.responseCode
-            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val ok = code in 200..299
+            // An error body is cut off rather than refused, so the status still gets reported.
+            val body = (if (ok) c.inputStream else c.errorStream)?.use { readCapped(it, if (ok) MAX_TEXT else MAX_ERROR_TEXT, truncate = !ok) }.orEmpty()
             if (code !in 200..299) {
                 val hint = when (code) {
                     401, 403 -> " – check the API key / password (Moonraker: or add this device to trusted_clients)"
@@ -194,6 +198,24 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
 
     companion object {
         const val MAX_SNAPSHOT = 10 * 1024 * 1024
+        const val MAX_TEXT = 16 * 1024 * 1024
+        private const val MAX_ERROR_TEXT = 64 * 1024
+
+        private fun readCapped(input: java.io.InputStream, limit: Int, truncate: Boolean): String {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > limit) {
+                    if (!truncate) throw IOException("The reply is too large")
+                    out.write(buf, 0, limit - out.size())
+                    break
+                }
+                out.write(buf, 0, n)
+            }
+            return out.toString("UTF-8")
+        }
 
         fun copyWithProgress(file: File, out: OutputStream, onProgress: (Float) -> Unit) {
             val total = file.length().coerceAtLeast(1)
