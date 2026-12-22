@@ -25,16 +25,15 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Unmerged + unverified on the branch: blitz 7 B2 99c09056, B1 638d8aeb, K f5b98862 (r605 smoke-rel 8/8 on WSA 2026-12-15, 3.702 g; no feature checks of bed_exclude_area / finger ring-to-ring yet).
 - **C1 PASS on r607 (patch 0010, phone, Claude 2026-12-15): Cancel at 9/12/13/22 s -> back in <=6 s** (archive "C1 cancel PASS on r607"). c1-cancel-phone.sh now time-based (CANCEL_AT) + SliceService cancel intent. Patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
 - **Blitz 9 + 10 done (2026-12-21): `PLAN-BLITZ-10.md` Run log; open items: backlog "Blitz 9 / 10 leftovers".** r614 = 0.2.0 on WSA, SHIELD, phone (others still r611); WSA checks PASS. Next: Blitz 7 checks (below), then offer the 0.2.0 main merge. Test helpers D:/build/b10/lib.sh (+ b9/look).
-- **Blitz 11 RUNNING (2026-12-21 20:45): `PLAN-BLITZ-11.md` Run log; it covers the Blitz 7 checks (V1).**
+- **Blitz 11 RUNNING, all agents reported (2026-12-21): `PLAN-BLITZ-11.md` Run log.** A-E pushed (fdd7cd88), CI run 50967707013 = r615; the decal fix 44ffa403 is newer than that build. Blitz 7 checks B1, B2, K PASS on r614.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Next step: feature checks of the unmerged bed-exclude-area draw (B1) + arrange avoidance (B2) + Measure ring-to-ring fix (K) on WSA VD (bed_exclude_area draw + arrange on a P1P/Kobra 3 preset, Measure ring-to-ring), then offer merge with patch 0010 -> Sonnet 5.5 (medium)
+- **Next step:** check run 50967707013 is green (native code of A compiles there for the first time), install r615 on WSA, smoke-rel, then the "Device checks" lines (A-E) in the plan + the 4 V2 leftovers (push/pull label, Measure jitter + tool switch, Duplicate, Group Scale %) with one sonnet/high WSA agent (private tool copies: D:/build/b11/V1/tools). Then a new build with the decal fix, install on all, close the blitz (calibration row, backlog), offer the 0.2.0 main merge.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
