@@ -15,6 +15,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * What a slice progress step shows. The engine reports 100 % "Done" and then still writes the preview, which can take
+ * many seconds; while Slice all has plates left that reads as finished, so it shows [preparing] with a busy bar instead.
+ */
+internal fun sliceStep(percent: Int, text: String, platesLeft: Boolean, preparing: String): SliceProgress =
+    if (platesLeft && percent >= 100) SliceProgress(0, preparing) else SliceProgress(percent, text)
+
 /** Slicing with progress, the preview state and viewing external G-code files. */
 class SliceController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
@@ -62,7 +69,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         if (promoted) {
             if (!batch) userCancelled = false
             // Before the service starts: it stops itself when the first value it sees is null.
-            progress.value = SliceProgress(current?.percent ?: 0, current?.text ?: store.str(R.string.preparing))
+            progress.value = step(current?.plate ?: 0, current?.percent ?: 0, current?.text ?: store.str(R.string.preparing))
             runCatching { SliceService.start(store.app) }
         }
         return promoted
@@ -89,7 +96,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         try {
             beforeSlice?.invoke(background)
             presets.syncSelection()
-            val result = engine.slice(plate, background) { p, t ->
+            val result = engine.slice(plate, background) { percent, text ->
+                val (p, t) = step(plate, percent, text)
                 // Keeps the flag a promote() may have cleared meanwhile.
                 store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
                 if (store.value.slicing.isSlicing) progress.value = SliceProgress(p, t)
@@ -131,6 +139,12 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
         }
+    }
+
+    private fun step(plate: Int, percent: Int, text: String): SliceProgress {
+        val scene = store.value.workspace.scene
+        val left = batch && (plate + 1 until scene.plates.size).any { scene.objectsOn(it).isNotEmpty() }
+        return sliceStep(percent, text, left, store.str(R.string.preparing))
     }
 
     // --- Background auto-slice (G4) ---------------------------------------------------------------
