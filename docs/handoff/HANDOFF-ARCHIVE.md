@@ -5138,3 +5138,6 @@ Merged on the work branch: tower inside round beds, slice-interrupted notice, Pr
 
 ## 2026-12-22 blitz 15 (r623, r624)
 By-object arrange leaves room for per-object skirts; a lone part keeps its filament on save; printer text replies capped, timeouts shown as unreachable; New project drops unsaved edits as the desktop does; "Scale to mm" offer; preset/filament picks count as unsaved; stray GLB bytes tolerated; "too large to open" for big FBX; arriving files wait while a project question is up (r624). Checked on SHIELD with r623 (NOTES-b15-dev.md); r624 PASS for the rest by key navigation; only the "Scale to mm" button + Undo is unverified. Details: PLAN-BLITZ-15.md.
+
+## 2026-12-22 blitz 16 (r626-r629)
+Tab reaches the message bar's action and a second Tab returns to the 3D view; D-pad up / down scrolls through the Prepare panel; files arriving during an AI client's confirmation wait for the answer; New project keeps the mixed sublayer switch; by-object arrange counts raft height; faster round-bed tower search. SHIELD checks PASS (NOTES-b16-dev.md). The number field "trap" of r627 / r628 was the TV's on-screen keyboard, not the app's focus code. Details: PLAN-BLITZ-16.md.

@@ -4,13 +4,13 @@ Base: d1c0991b (main = work branch, PR #101 merged blitz 12-15). Worktrees .clau
 Rules for every agent: `PLAN-BLITZ-15.md` "Rules for every agent" (no WSA, no local LLM/GPU, Gradle only through the queue script).
 
 ## Wave 1
-- [ ] KEY sonnet/medium: message-bar actions ("Scale to mm", ...) cannot be reached by keyboard / D-pad and vanish after about 10 s; DPAD_DOWN gets stuck on the Plate type field. Files: K/ui/AppScaffold.kt, K/ui/prepare/PreparePanel.kt, the PickerField file, tests. Done when: compile + tests pass, committed.
-- [ ] MCPN sonnet/medium: a file arriving during the MCP "new project" Allow dialog loads behind it and is discarded on Allow. Files: K/ai/*, K/ui/FileController.kt, K/ui/ImportGate.kt, tests. Done when: compile + tests pass, committed.
-- [ ] RAFT opus/medium: by-object arrange does not count raft height; bound the round-bed tower search (NOTES-b15-rev.md finding 5). Files: android/core/jni/OrcaScene.cpp. Done when: committed, uncompiled.
-- [ ] REV opus/medium (read-only): review 6902d21e..d9cfc628 (blitz 15 code) for real bugs. Output: NOTES-b16-rev.md.
+- [x] KEY sonnet/medium: message-bar actions ("Scale to mm", ...) cannot be reached by keyboard / D-pad and vanish after about 10 s; DPAD_DOWN gets stuck on the Plate type field. Files: K/ui/AppScaffold.kt, K/ui/prepare/PreparePanel.kt, the PickerField file, tests. Done when: compile + tests pass, committed.
+- [x] MCPN sonnet/medium: a file arriving during the MCP "new project" Allow dialog loads behind it and is discarded on Allow. Files: K/ai/*, K/ui/FileController.kt, K/ui/ImportGate.kt, tests. Done when: compile + tests pass, committed.
+- [x] RAFT opus/medium: by-object arrange does not count raft height; bound the round-bed tower search (NOTES-b15-rev.md finding 5). Files: android/core/jni/OrcaScene.cpp. Done when: committed, uncompiled.
+- [x] REV opus/medium (read-only): review 6902d21e..d9cfc628 (blitz 15 code) for real bugs. Output: NOTES-b16-rev.md.
 
 ## Wave 2 (after integration + CI)
-- [ ] DEV sonnet/medium: SHIELD, hidden display, keys only: "Scale to mm" + one Undo, Plate type focus, import during the MCP dialog, by-object with raft.
+- [x] DEV sonnet/medium: SHIELD, hidden display, keys only: "Scale to mm" + one Undo, Plate type focus, import during the MCP dialog, by-object with raft.
 
 ## Run log
 Start usage 5h 26 %, weekly 41 % (14:20). PR #101 merged 14:3x; main build run 51173737942.
@@ -33,3 +33,6 @@ Wave 1 launched about 14:25 (report within 25 min):
 - DEV recheck done (r627): first Tab PASS. FAIL: number field traps DOWN/UP (a cancelled moveFocus counts as done), second Tab switches the screen under the bar. Both fixed by the coordinator (compile + unit tests pass, device-unverified). Skipped narrow rows (Edit pencil -> Plate type passes "Choose printers") left as is: normal 2D focus, the row needs LEFT/RIGHT or Tab. Wave 5: CI, then recheck number field both ways, second Tab.
 - CI run 51191760538 (r628, 50560bb1) green, installed on the TV box. Wave 5 recheck: DEV af9b77e12965ef610 resumed 16:03, 20 min.
 - 16:30 r628 recheck: all pass except the number field trap (the field consumes up / down). Fix: `rowKeys` in `ScrollFocus.kt`, on every `NumberField`; unit tests pass, needs a device check.
+- 16:35 r629 (50310d30) CI green, installed on the SHIELD; DEV resumed for the number field recheck.
+- r629 recheck: number field PASS both ways once the TV's on-screen keyboard is closed. The r627 / r628 "trap" was that keyboard: it opens when a field gets focus and takes the D-pad until Back. `rowKeys` (50310d30) kept; whether it was needed with the keyboard closed was not tested.
+- Blitz 16 finished; merge waits for the user. Not run: object details page, prime tower X / Y dialog, a fully hidden row next to a number field.

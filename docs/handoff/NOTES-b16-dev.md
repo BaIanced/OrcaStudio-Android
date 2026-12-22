@@ -81,3 +81,23 @@ TV box, versionCode 628. Keys sent two ways: `input keyevent` (virtual keyboard)
 Likely cause of the trap (inferred): the field handles UP / DOWN as cursor keys and consumes them, so neither `onKeyEvent` nor `onExit` in `ui/components/ScrollFocus.kt` runs. The `held` flag from 50560bb1 is on a path these keys do not reach. A fix probably has to take UP / DOWN before the field does (`onPreviewKeyEvent`, on the field or on the column for single-line fields).
 
 Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; test file removed, app stopped, display and forward removed.
+
+## Recheck (r629)
+
+TV box, versionCode 629, hidden display, `input keyevent`.
+
+**The number field "trap" in the r627 and r628 sections was a test artefact, and the causes inferred there were wrong.** A focused field opens the TV's on-screen keyboard. That keyboard sits on the main display (asleep, so it was never in the captures) and takes the D-pad keys; Tab and digits pass through. Checked with `dumpsys input_method` (`mInputShown=true`). Sending Back closes the keyboard, the field keeps focus, and the D-pad reaches the app.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | Prepare panel both ways, keyboard closed | PASS | DOWN: Sparse infill density, Enable support, Brim, Pin settings here, tab bar. UP: Pin, Brim, Enable support, Sparse infill density, Process, Set position. No trap; tab bar only after the last row. Rows above the field are as in the r628 UP list. |
+| 1 | Keyboard open | expected | UP / DOWN / LEFT / RIGHT do nothing in the field until Back. |
+| 2 | LEFT / RIGHT, typing, DOWN commits | PASS | Cursor edits gave 20 from 15 (only possible if LEFT and RIGHT moved it); DOWN left the field and MCP showed 20%. Reset. |
+| 3 | Next row out of view | PASS (partly hidden rows) | DOWN scrolled to Enable support, UP to the Process row. A row fully out of view was not set up. |
+| 4 | Flushing volumes dialog | PASS | DOWN moves row by row, then Auto-calculate, then Cancel; UP goes back. The keyboard reopens on each field, so Back is needed each time. Apply not focused, not pressed. |
+| 4 | Prime tower X / Y fields | NOT RUN | |
+| 5 | Crash log | PASS | No app crash. |
+
+For a TV remote user this means Back once per number field before the D-pad moves on. Whether that is acceptable is a product choice (for example, open the keyboard only on OK).
+
+Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; app stopped, display and forward removed.
