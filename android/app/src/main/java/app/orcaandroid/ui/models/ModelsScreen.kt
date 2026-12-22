@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -245,8 +244,6 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             false
         }
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        // Every frame sees this object; its calls only work with the page's key ([PageKey]), which only the main frame gets.
-        addJavascriptInterface(Bridge(), "orcaNative")
         webViewClient = object : AdBlock.Client() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
@@ -260,16 +257,19 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                page = PageKey(url)
                 pendingBlobs.clear()
-                view.evaluateJavascript(bridgeJs(page), null)
+                channel.started(url)
                 picking = false
                 picked = null
                 updateNav()
             }
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                super.onPageCommitVisible(view, url)
+                channel.loaded(url)
+            }
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript(bridgeJs(page), null)
+                channel.loaded(url)
                 view.evaluateJavascript(ZOOM_JS, null)
                 if (adBlockOn) view.evaluateJavascript(AdBlock.PICKER_JS, null)
                 if (infiniteScroll) view.evaluateJavascript(MORE_JS, null)
@@ -439,8 +439,12 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         web.evaluateJavascript(AdBlock.applyJs(context, web.url), null)
     }
 
-    /** The document in the main frame; replaced whenever another one starts. Read on the bridge's thread too. */
-    @Volatile private var page = PageKey(null)
+    /** The pages' messages, from the main frame only; any web page gets a port, [pageMessage] checks what it sends. */
+    private val channel: PageChannel by lazy {
+        PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, ::pageMessage)
+    }
+    /** The document in the main frame; replaced whenever another one starts. */
+    private val page: PageKey get() = channel.page
     private val gate = DownloadGate(android.os.SystemClock::elapsedRealtime)
     /** The app's own tap on a human check is under way: it is not the user's. */
     private var autoTap = false
@@ -489,6 +493,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
                 if (url.startsWith("data:")) saveData(url, save, context.getString(R.string.models_downloading, label))
                 else {
                     pendingBlobs[url] = save
+                    channel.connect()
                     web.evaluateJavascript(blobJs(page, url), null)
                 }
             }
@@ -496,49 +501,27 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     }
 
     /** Page messages, as the desktop's MakerWorld / MakerLab WebViews receive them (window.wx etc.). */
-    // Public: WebView's reflection only calls public methods of public classes.
-    // Every call carries the page's key; one without it comes from an iframe or a page already left.
-    inner class Bridge {
-        /** Runs [block] on the main thread when [token] is still the shown page's. */
-        private fun fromPage(token: String?, block: (PageKey) -> Unit) {
-            val from = page
-            if (token != from.token) { Log.w(TAG, "ignored a call without the page's key"); return }
-            scope.launch { if (page === from) block(from) }
-        }
-
-        @JavascriptInterface
-        fun postMessage(token: String?, message: String?) {
-            val from = page
-            if (message == null || token != from.token || !from.mayPost(site.hosts)) return
-            if (message.length > MAX_MESSAGE_CHARS) return messageTooLarge(token)
-            val j = runCatching { JSONObject(message) }.getOrNull() ?: return
-            fromPage(token) { handle(j) }
-        }
-
-        /** The page's script held back a message over the size limit. */
-        @JavascriptInterface
-        fun messageTooLarge(token: String?) = fromPage(token) { if (it.mayPost(site.hosts)) tooLarge() }
-
-        /** A blob download's content as a data: URL and its link's download name; only for blobs the listener asked for. */
-        @JavascriptInterface
-        fun blob(token: String?, url: String?, data: String?, pageName: String?) = fromPage(token) {
-            val name = pendingBlobs.remove(url) ?: return@fromPage
-            if (data != null) saveData(data, pageName.orEmpty().ifBlank { name })
-        }
-
-        /** The page's script could not hand over a blob the listener asked for: over the size limit, or gone. */
-        @JavascriptInterface
-        fun blobFailed(token: String?, url: String?, big: Boolean) = fromPage(token) {
-            if (pendingBlobs.remove(url) == null) return@fromPage
-            if (big) tooLarge() else vm.toast(context.getString(R.string.models_page_file_gone))
-        }
-
-        /** The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block. */
-        @JavascriptInterface
-        fun picked(token: String?, selector: String?, label: String?) = fromPage(token) {
-            if (!adBlockOn || selector == null) return@fromPage
-            picking = false
-            picked = selector.take(1000) to label.orEmpty().take(80)
+    private fun pageMessage(from: PageKey, message: PageMessage) {
+        if (!message.allowedOn(from, site.hosts)) return
+        when (message) {
+            is PageMessage.Post -> handle(message.json)
+            PageMessage.TooLarge -> tooLarge()
+            // A blob download's content as a data: URL and its link's download name; only for blobs the listener asked for.
+            is PageMessage.Blob -> {
+                val name = pendingBlobs.remove(message.url) ?: return
+                saveData(message.data, message.name.ifBlank { name })
+            }
+            // Over the size limit, or gone.
+            is PageMessage.BlobFailed -> {
+                if (pendingBlobs.remove(message.url) == null) return
+                if (message.big) tooLarge() else vm.toast(context.getString(R.string.models_page_file_gone))
+            }
+            // The element picker's reports ([AdBlock.PICKER_JS]); blocking still needs the user's tap on Block.
+            is PageMessage.Picked -> {
+                if (!adBlockOn) return
+                picking = false
+                picked = message.selector.take(1000) to message.label.take(80)
+            }
         }
     }
 
@@ -586,6 +569,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     fun destroy() {
         if (active?.get() === this) active = null
         (web.parent as? ViewGroup)?.removeView(web)
+        channel.close()
         web.destroy()
     }
 
@@ -835,29 +819,6 @@ private const val ZOOM_JS = """(function(){
 private const val MAX_MESSAGE_CHARS = (ModelDownloads.MAX_INLINE_BYTES / 3 * 4 + 64 * 1024).toInt()
 
 /**
- * One document of the browser's main frame: its origin and a random key for its bridge calls. WebView shows
- * `orcaNative` to every frame, but evaluateJavascript only runs in the main frame, so an iframe never gets the key.
- */
-internal class PageKey(url: String?) {
-    val origin = originOf(url)
-    val token: String = java.util.UUID.randomUUID().toString()
-
-    /** Only https pages of the site's own hosts may send slicer commands. */
-    fun mayPost(hosts: List<String>): Boolean {
-        val host = origin.removePrefix("https://").takeIf { it != origin }?.substringBefore(':') ?: return false
-        return hosts.any { host == it || host.endsWith(".$it") }
-    }
-
-    companion object {
-        /** "scheme://host[:port]" of a page address, the same text as the page's `location.protocol + '//' + location.host`. */
-        fun originOf(url: String?): String {
-            val m = Regex("^([a-z][a-z0-9+.-]*):(?://([^/?#\\\\]*))?", RegexOption.IGNORE_CASE).find(url.orEmpty()) ?: return "about://"
-            return (m.groupValues[1] + "://" + m.groupValues[2].substringAfterLast('@')).lowercase()
-        }
-    }
-}
-
-/**
  * Decides whether a download may start by itself. A tap allows one download of the page it was made on for
  * [WINDOW_MS]. Without one the user is asked rather than refused, because some sites prepare a file for longer
  * than any sensible limit. After a "no", downloads without a tap are dropped until the next tap, so a page can't
@@ -903,47 +864,16 @@ internal fun nameKey(url: String): String = if (url.startsWith("data:")) "data:$
 
 private fun nameJs(url: String) = "String(window.__orcaNames&&window.__orcaNames[${JSONObject.quote(nameKey(url))}]||'')"
 
-/** [BRIDGE_JS] for [page]: does nothing when another origin's document is in the main frame by the time it runs. */
-internal fun bridgeJs(page: PageKey): String = BRIDGE_JS
-    .replace("__ORIGIN__", JSONObject.quote(page.origin))
-    .replace("__TOKEN__", JSONObject.quote(page.token))
-    .replace("__MAX_CHARS__", MAX_MESSAGE_CHARS.toString())
+/** The page script for [page] with the app's message handlers ([BRIDGE_JS]). */
+internal fun bridgeJs(page: PageKey): String = pageScript(page, BRIDGE_JS, MAX_MESSAGE_CHARS)
 
-/** Reads the page's blob [url] back as a data: URL for [ModelBrowser.Bridge.blob]; a blob over the size limit is not encoded. */
-internal fun blobJs(page: PageKey, url: String): String {
-    val u = JSONObject.quote(url)
-    val t = JSONObject.quote(page.token)
-    return "(function(){'use strict';if(location.protocol+'//'+location.host!==${JSONObject.quote(page.origin)})return;" +
-        "function fail(big){orcaNative.blobFailed($t,$u,big)}" +
-        "var k=window.__orcaBlobs&&window.__orcaBlobs[$u];" +
-        "(k?Promise.resolve(k):fetch($u).then(function(r){return r.blob()})).then(function(b){" +
-        "if(b.size>${ModelDownloads.MAX_INLINE_BYTES})return fail(true);" +
-        "var f=new FileReader();f.onerror=function(){fail(false)};f.onload=function(){orcaNative.blob($t,$u,f.result," +
-        "String(window.__orcaNames&&window.__orcaNames[$u]||''))};f.readAsDataURL(b)}).catch(function(){fail(false)})})()"
-}
+/** Has the page's script read its blob [url] back as a data: URL ([PageMessage.Blob]). */
+internal fun blobJs(page: PageKey, url: String): String =
+    "(function(){if(location.protocol+'//'+location.host!==${JSONObject.quote(page.origin)})return;" +
+        "window.__orcaReadBlob&&window.__orcaReadBlob(${JSONObject.quote(url)})})()"
 
-// Strict: a page function called from here can't read this source (and the key in it) through arguments.callee.caller.
-private const val BRIDGE_JS = """(function(){
-  'use strict';
-  if (location.protocol + '//' + location.host !== __ORIGIN__) return;
-  var key = __TOKEN__;
-  if (typeof window.__orcaBridge === 'function') { window.__orcaBridge(key); return; }
-  window.__orcaBridge = function(k){ key = k; };
-  function send(m){
-    var file = m && (m['3mf'] || m.file_data), s;
-    if (!(typeof file === 'string' && file.length > __MAX_CHARS__)) {
-      s = typeof m === 'string' ? m : JSON.stringify(m);
-      if (String(s).length <= __MAX_CHARS__) { orcaNative.postMessage(key, s); return; }
-    }
-    orcaNative.messageTooLarge(key);
-  }
-  window.__orcaSend = send;
-  window.orcaPicker = { picked: function(selector, label){ orcaNative.picked(key, selector, label); } };
-  window.wx = window.wx || {}; window.wx.postMessage = send;
-  window.webkit = window.webkit || {}; window.webkit.messageHandlers = window.webkit.messageHandlers || {};
-  window.webkit.messageHandlers.wx = { postMessage: send };
-  window.chrome = window.chrome || {}; window.chrome.webview = window.chrome.webview || {};
-  window.chrome.webview.postMessage = send;
+// Keeps blob downloads readable and notes the file names their links carry.
+private const val DOWNLOAD_NAMES_JS = """
   // Affiliate trackers (3D Filament Profiles) add "?..." to every link on its click, which breaks a blob: address.
   function clean(v){ return String(v).replace(/^(blob:[^?]*)\?.*$/, '$1'); }
   var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;
@@ -967,7 +897,35 @@ private const val BRIDGE_JS = """(function(){
   var dispatch = EventTarget.prototype.dispatchEvent;
   HTMLAnchorElement.prototype.dispatchEvent = function(e){ if (e && e.type === 'click') named(this); return dispatch.apply(this, arguments); };
   document.addEventListener('click', function(e){ named(e.target.closest && e.target.closest('a[download]')); }, true);
-})();"""
+"""
+
+// Runs inside [pageScript], which has `emit` and fills in __MAX_CHARS__.
+private const val BRIDGE_JS = """
+  function send(m){
+    var file = m && (m['3mf'] || m.file_data), s;
+    if (!(typeof file === 'string' && file.length > __MAX_CHARS__)) {
+      s = String(typeof m === 'string' ? m : JSON.stringify(m));
+      if (s.length <= __MAX_CHARS__) { emit({ k: 'post' }, s); return; }
+    }
+    emit({ k: 'large' });
+  }
+  window.__orcaSend = send;
+  window.orcaPicker = { picked: function(selector, label){
+    if (selector != null) emit({ k: 'picked', selector: String(selector).slice(0, 1000), label: String(label || '').slice(0, 80) });
+  } };
+  // A blob over the size limit is not encoded.
+  window.__orcaReadBlob = function(u){
+    function fail(big){ emit({ k: 'fail', url: u, big: big }); }
+    var k = window.__orcaBlobs && window.__orcaBlobs[u];
+    (k ? Promise.resolve(k) : fetch(u).then(function(r){ return r.blob(); })).then(function(b){
+      if (b.size > ${ModelDownloads.MAX_INLINE_BYTES}) return fail(true);
+      var f = new FileReader();
+      f.onerror = function(){ fail(false); };
+      f.onload = function(){ emit({ k: 'blob', url: u, name: String(window.__orcaNames && window.__orcaNames[u] || '') }, f.result); };
+      f.readAsDataURL(b);
+    }).catch(function(){ fail(false); });
+  };
+""" + WX_NAMES_JS + DOWNLOAD_NAMES_JS
 
 /**
  * Infinite scroll for listings with page numbers (Thingiverse; Printables' lists): near the end,
