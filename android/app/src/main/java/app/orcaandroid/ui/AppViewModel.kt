@@ -56,6 +56,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         device.files = files
         files.scad = scad
+        presets.restoreSession = files::restoreSessionAfterSetup
         scene.freezeObject = ::freezeObject
         scene.saveSessionThen = files::saveSessionThen
         slicing.beforeSlice = ::saveSessionIfStale

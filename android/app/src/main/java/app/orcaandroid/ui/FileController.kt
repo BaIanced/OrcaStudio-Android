@@ -10,6 +10,7 @@ import app.orcaandroid.core.PresetType
 import app.orcaandroid.ui.FilamentChoice
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.RecentFile
+import app.orcaandroid.core.RestoreGuard
 import app.orcaandroid.core.SessionFiles
 import app.orcaandroid.core.SessionSaveStep
 import app.orcaandroid.core.sessionSaveStep
@@ -27,6 +28,9 @@ import kotlinx.coroutines.withContext
 /** Opening models, projects and G-code, saving and exporting, and the recent files. */
 /** Mesh files a zip with an OpenSCAD design ships as pre-rendered variants of it. */
 private val VARIANT_EXTENSIONS = setOf("stl", "obj", "3mf", "step", "stp", "amf")
+
+/** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
+@Volatile private var restoreRan = false
 
 class FileController(
     private val store: Store,
@@ -324,17 +328,46 @@ class FileController(
 
     private val saveFailures = FailureStreak()
 
+    /** Present while the session is being loaded, so a load that ended the process is noticed. */
+    private val restoreGuard by lazy { RestoreGuard(File(store.app.filesDir, "session/session.restoring")) }
+
+    /**
+     * For a start that landed in Setup, once the printer is chosen and before READY: restores the session unless a restore
+     * already ran in this process. A failure does not keep the app in Setup.
+     */
+    suspend fun restoreSessionAfterSetup() {
+        if (restoreRan) return
+        store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.opening_project))) }
+        try {
+            restoreSession()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("Orca", "session not restored", e)
+        }
+    }
+
     /** Restores the last session if the engine has no scene (a fresh start of the process). */
     suspend fun restoreSession() {
+        restoreRan = true
         if (!store.value.workspace.scene.isEmpty) return
         withContext(Dispatchers.IO) { session.recoverInterrupted() }
         if (!session.project.exists()) {
+            restoreGuard.end()
             sessionLoadedOrAbsent = true
             // A pair kept from an earlier failed restore is still offered.
             if (session.hasBad()) store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
             return
         }
         val info = runCatching { JSONObject(session.info.readText()) }.getOrNull()
+        if (!withContext(Dispatchers.IO) { restoreGuard.begin() }) {
+            // The last loads never came back (a native crash, or killed for memory): keep the pair aside instead.
+            android.util.Log.w("Orca", "session not restored: loading it ended the app before")
+            withContext(Dispatchers.IO) { session.quarantine(); restoreGuard.end() }
+            sessionLoadedOrAbsent = true
+            store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
+            return
+        }
         try {
             openProjectFile(session.project, null)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -345,6 +378,9 @@ class FileController(
             sessionLoadedOrAbsent = true
             store.update { it.copy(chrome = it.chrome.copy(sessionBad = true)) }
             return
+        } finally {
+            // Whatever way the load came back, the process is alive.
+            restoreGuard.end()
         }
         sessionLoadedOrAbsent = true
         store.update {

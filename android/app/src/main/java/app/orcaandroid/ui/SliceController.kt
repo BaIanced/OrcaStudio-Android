@@ -39,6 +39,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         }
         stopAutoSlice()
         autoJob?.join()
+        // Cancel tapped while Slice all waited here.
+        if (batch && userCancelled) return@launch
         runSlice(plate, background = false)
     }
 
@@ -58,7 +60,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (r == null || !r.background) s else { promoted = true; current = r; s.copy(slicing = s.slicing.copy(slice = r.copy(background = false), sliceError = null)) }
         }
         if (promoted) {
-            userCancelled = false
+            if (!batch) userCancelled = false
             // Before the service starts: it stops itself when the first value it sees is null.
             progress.value = SliceProgress(current?.percent ?: 0, current?.text ?: store.str(R.string.preparing))
             runCatching { SliceService.start(store.app) }
@@ -75,7 +77,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     private suspend fun runSlice(plate: Int, background: Boolean) {
         parseJobs.remove(plate)?.cancel()
-        if (!background) userCancelled = false
+        if (!background && !batch) userCancelled = false
         val preparing = store.str(R.string.preparing)
         store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(plate, 0, preparing, background), sliceError = if (background) it.slicing.sliceError else null,
             fitIssue = if (background) it.slicing.fitIssue else null)) }
@@ -125,7 +127,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // print volume": an oversized object often fails first on the prime tower spot (WSA r524, 2026-11-04).
             if (!userCancelled) store.checkFit()
         } finally {
-            progress.value = null
+            // Slice all keeps it until its last plate: null stops the service, which may not start again from the background.
+            if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
         }
     }
@@ -187,18 +190,31 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     /** Slices every non-empty plate one after the other, stopping at the first error. */
     fun sliceAll() = store.launch {
-        for (p in store.value.workspace.scene.plates.indices) {
-            if (store.value.workspace.scene.objectsOn(p).isEmpty()) continue
-            slice(p).join()
-            if (store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
+        if (batch) return@launch
+        batch = true
+        userCancelled = false
+        try {
+            for (p in store.value.workspace.scene.plates.indices) {
+                if (store.value.workspace.scene.objectsOn(p).isEmpty()) continue
+                slice(p).join()
+                if (store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
+            }
+        } finally {
+            batch = false
+            // A slice that was already running when Slice all was tapped clears it itself.
+            if (!store.value.slicing.isSlicing) progress.value = null
         }
     }
 
-    /** Set by [cancelSlice] while a slice runs (cleared when the next one starts), so the failure the cancel causes raises no error badge and Slice all stops. */
+    /** True while [sliceAll] runs: the progress, and with it the foreground service, stays between its plates. */
+    private var batch = false
+
+    /** Set by [cancelSlice] while a slice or Slice all runs (cleared when the next one starts), so the failure the cancel causes raises no error badge and Slice all stops. */
     @Volatile private var userCancelled = false
 
     fun cancelSlice() {
-        if (store.value.slicing.isSlicing) userCancelled = true
+        // Also between two plates of Slice all (the notification's Cancel).
+        if (store.value.slicing.isSlicing || batch) userCancelled = true
         engine.cancel()
     }
 
