@@ -69,7 +69,7 @@ object MeshConvert {
 
     /**
      * The converted 3MF next to [file], or null when it can't be read (compressed glTF, a broken file).
-     * Throws [TooManyTrianglesException] past the triangle cap; an OutOfMemoryError is not swallowed either.
+     * Throws [TooManyTrianglesException] past the triangle cap, [ModelDataTooLargeException] past a reader's memory cap; an OutOfMemoryError is not swallowed either.
      */
     fun convert(file: File, slotColors: List<Int?>): File? {
         val tris = try {
@@ -82,6 +82,8 @@ object MeshConvert {
                 "dae" -> ColladaReader.read(file).let { Tris(it.first, it.second) }
                 else -> null
             }
+        } catch (e: ModelDataTooLargeException) {
+            throw e
         } catch (e: TooManyTrianglesException) {
             throw e
         } catch (e: Exception) {

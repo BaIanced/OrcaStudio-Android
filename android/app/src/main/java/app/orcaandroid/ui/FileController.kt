@@ -56,11 +56,15 @@ class FileController(
         val slotColors = store.value.device.filaments.map { app.orcaandroid.core.MeshConvert.parseColor(it.color) }
         var failedConvert = 0
         var tooLarge: Long? = null
+        var dataTooLarge = false
         val all = withContext(Dispatchers.IO) {
             unpacked.flatten().mapNotNull { f ->
                 if (f.extension.lowercase() !in app.orcaandroid.core.MeshConvert.EXTENSIONS) f
                 else try {
                     app.orcaandroid.core.MeshConvert.convert(f, slotColors) ?: run { failedConvert++; null }
+                } catch (e: app.orcaandroid.core.MeshConvert.ModelDataTooLargeException) {
+                    dataTooLarge = true
+                    null
                 } catch (e: app.orcaandroid.core.MeshConvert.TooManyTrianglesException) {
                     tooLarge = e.triangles
                     null
@@ -69,10 +73,11 @@ class FileController(
         }
         val tooLargeCount = tooLarge
         if (tooLargeCount != null) store.toast(store.str(R.string.mesh_too_large, String.format(java.util.Locale.US, "%.1f", tooLargeCount / 1e6)))
+        else if (dataTooLarge) store.toast(store.str(R.string.mesh_data_too_large))
         else if (failedConvert > 0) store.toast(store.str(R.string.mesh_convert_failed))
         if (all.isEmpty()) {
             // A conversion message above already says why nothing opened.
-            if (tooLarge == null && failedConvert == 0) store.toast(store.str(R.string.models_no_files))
+            if (tooLarge == null && !dataTooLarge && failedConvert == 0) store.toast(store.str(R.string.models_no_files))
             return@launch
         }
         // OpenSCAD sources open in the editor; with several (a design and its libraries), the one no other includes.

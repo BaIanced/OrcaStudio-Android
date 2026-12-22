@@ -905,6 +905,7 @@
     <string name="models_no_files">The download has no model files.</string>
     <string name="mesh_convert_failed">Couldn\'t read this 3D file (compressed glTF files aren\'t supported).</string>
     <string name="mesh_too_large">This model has %1$s million triangles. The limit is 5 million.</string>
+    <string name="mesh_data_too_large">This model is too large to open.</string>
     <string name="archive_too_large">This archive is too large to open.</string>
     <string name="out_of_memory">Not enough memory for this model.</string>
     <plurals name="scad_zip_variants">
