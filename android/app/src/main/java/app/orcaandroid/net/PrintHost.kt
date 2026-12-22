@@ -129,6 +129,11 @@ interface PrintHost {
     /** Bambu: the status right after a full report (pushall), with the loaded filaments. */
     fun fullStatus(): PrinterStatus? = status()
 
+    /**
+     * One still picture from the printer's camera; null = the host reports no camera, empty = no picture yet.
+     */
+    fun cameraSnapshot(): ByteArray? = null
+
     fun close() {}
 
     enum class JobAction { PAUSE, RESUME, CANCEL }

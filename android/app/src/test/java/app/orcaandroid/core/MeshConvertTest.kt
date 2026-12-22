@@ -1,6 +1,8 @@
 package app.orcaandroid.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -35,5 +37,99 @@ class MeshConvertTest {
         val r = MeshConvert.resolveSibling(f, "m.bin")
         assertEquals(f.parentFile.canonicalFile, r.parentFile)
         assertEquals(1, r.readBytes().size)
+    }
+
+    @Test fun loneSlotExtruderIsOnTheObject() {
+        val obj = java.io.File(tmp.newFolder(), "m.ply").apply {
+            writeText("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+                "property uchar red\nproperty uchar green\nproperty uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n" +
+                "0 0 0 0 0 255\n10 0 0 0 0 255\n0 10 0 0 0 255\n3 0 1 2\n")
+        }
+        val out = MeshConvert.convert(obj, listOf(0xFF0000, 0x0000FF))!!
+        val cfg = java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("Metadata/model_settings.config")).readBytes().toString(Charsets.UTF_8) }
+        assertTrue(cfg, cfg.substringBefore("<part").contains("<metadata key=\"extruder\" value=\"2\"/>"))
+    }
+
+    private fun modelXml(gltf: java.io.File): String? {
+        val out = MeshConvert.convert(gltf, listOf(0xFFFFFF)) ?: return null
+        return java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("3D/3dmodel.model")).readBytes().toString(Charsets.UTF_8) }
+    }
+
+    private fun gltf(bin: ByteArray, body: String): java.io.File {
+        val dir = tmp.newFolder()
+        java.io.File(dir, "m.bin").writeBytes(bin)
+        return java.io.File(dir, "m.gltf").apply { writeText("""{"asset":{"version":"2.0"},"meshes":[{"primitives":[$body}""") }
+    }
+
+    @Test fun signedNormalizedPositionsAreScaled() {
+        // KHR_mesh_quantization: 127 and 32767 are 1.0, and -128 / -32768 clamp to -1.0.
+        for ((type, max) in listOf(5120 to 127, 5122 to 32767)) {
+            val size = if (type == 5120) 1 else 2
+            val values = intArrayOf(-max - 1, 0, 0, max, 0, 0, 0, max, 0)
+            val bin = java.nio.ByteBuffer.allocate(values.size * size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            for (v in values) if (size == 1) bin.put(v.toByte()) else bin.putShort(v.toShort())
+            val xml = modelXml(gltf(bin.array(), """{"attributes":{"POSITION":0}}]}],
+                "accessors":[{"bufferView":0,"componentType":$type,"normalized":true,"count":3,"type":"VEC3"}],
+                "bufferViews":[{"buffer":0,"byteLength":${bin.array().size}}],
+                "buffers":[{"uri":"m.bin","byteLength":${bin.array().size}}]"""))!!
+            // Y up -> Z up: (x, y, z) -> (x, -z, y).
+            assertEquals(listOf("-1.0,-0.0,0.0", "1.0,-0.0,0.0", "0.0,-0.0,1.0"),
+                Regex("<vertex x=\"([^\"]*)\" y=\"([^\"]*)\" z=\"([^\"]*)\"/>").findAll(xml).map { "${it.groupValues[1]},${it.groupValues[2]},${it.groupValues[3]}" }.toList())
+        }
+    }
+
+    /** A version 0 vertex stream with every byte stored literally: deltas from an all-zero seed vertex. */
+    private fun packVertices(data: ByteArray, stride: Int): ByteArray {
+        val count = data.size / stride
+        require(count <= 16)
+        val out = java.io.ByteArrayOutputStream()
+        out.write(0xA0)
+        for (k in 0 until stride) {
+            out.write(3) // one group, 8 bits per byte
+            var prev = 0
+            val plane = ByteArray(16)
+            for (i in 0 until count) {
+                val v = data[i * stride + k].toInt() and 255
+                val d = (v - prev).toByte().toInt()
+                plane[i] = (if (d < 0) -2 * d - 1 else 2 * d).toByte()
+                prev = v
+            }
+            out.write(plane)
+        }
+        out.write(ByteArray(maxOf(stride, 32)))
+        return out.toByteArray()
+    }
+
+    /** An index sequence of small ascending indices. */
+    private fun packIndices(vararg idx: Int): ByteArray {
+        var last = 0
+        val codes = idx.map { i -> val d = i - last; last = i; ((if (d < 0) -2 * d - 1 else 2 * d) shl 1).toByte() }
+        return byteArrayOf(0xD1.toByte()) + codes.toByteArray() + ByteArray(4)
+    }
+
+    private fun packed(filter: String): java.io.File {
+        val raw = java.nio.ByteBuffer.allocate(36).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (v in floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f)) raw.putFloat(v)
+        val pos = packVertices(raw.array(), 12)
+        val idx = packIndices(0, 1, 2)
+        fun ext(at: Int, len: Int, stride: Int, mode: String, f: String) =
+            """"extensions":{"EXT_meshopt_compression":{"buffer":0,"byteOffset":$at,"byteLength":$len,"byteStride":$stride,"count":3,"mode":"$mode","filter":"$f"}}"""
+        return gltf(pos + idx, """{"attributes":{"POSITION":0},"indices":1}]}],
+            "extensionsRequired":["EXT_meshopt_compression"],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],
+            "bufferViews":[{"buffer":1,"byteLength":36,"byteStride":12,${ext(0, pos.size, 12, "ATTRIBUTES", filter)}},
+              {"buffer":1,"byteOffset":36,"byteLength":6,${ext(pos.size, idx.size, 2, "INDICES", "NONE")}}],
+            "buffers":[{"uri":"m.bin","byteLength":${pos.size + idx.size}},{"byteLength":42}]""")
+    }
+
+    @Test fun meshoptViewsAreDecoded() {
+        val xml = modelXml(packed("NONE"))!!
+        assertTrue(xml.contains("<vertex x=\"10.0\" y=\"-0.0\" z=\"0.0\"/>"))
+        assertTrue(xml.contains("<vertex x=\"0.0\" y=\"-0.0\" z=\"10.0\"/>"))
+        assertTrue(xml.contains("<triangle v1=\"0\" v2=\"1\" v3=\"2\"/>"))
+    }
+
+    @Test fun unknownMeshoptFilterIsRefused() {
+        assertNull(modelXml(packed("COLOR")))
     }
 }

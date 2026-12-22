@@ -151,7 +151,6 @@ import androidx.compose.ui.text.withStyle
 import app.orcaandroid.ui.EditorTarget
 import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
-import app.orcaandroid.ui.components.ConfirmDialog
 import app.orcaandroid.ui.components.CutoutRow
 import app.orcaandroid.ui.components.PickerDialog
 import app.orcaandroid.ui.components.PickerItem
@@ -695,11 +694,10 @@ internal fun ProjectMenu(state: UiState, vm: AppViewModel, open: Boolean, onDism
     val openProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm.files::openProject) }
     val saveProject = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf")) { it?.let(vm.files::saveProject) }
     val exportStl = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { it?.let { u -> vm.files.exportStl(u, state.workspace.activePlate) } }
-    var confirmNew by remember { mutableStateOf(false) }
     // Like the desktop: an unsaved project is named after its first object.
     val base = state.workspace.projectName ?: state.workspace.scene.objects.firstOrNull()?.name?.substringBeforeLast('.') ?: "project"
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.new_project)) }, onClick = { onDismiss(); if (state.workspace.projectDirty) confirmNew = true else vm.files.newProject() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.new_project)) }, onClick = { onDismiss(); vm.files.requestNewProject() })
         DropdownMenuItem(text = { Text(stringResource(R.string.open_project)) }, onClick = { onDismiss(); openProject.launch(arrayOf("*/*")) })
         DropdownMenuItem(text = { Text(stringResource(R.string.save_project)) }, onClick = { onDismiss(); saveProject.launch("$base.3mf") },
             enabled = !state.workspace.scene.isEmpty)
@@ -713,8 +711,6 @@ internal fun ProjectMenu(state: UiState, vm: AppViewModel, open: Boolean, onDism
             }
         }
     }
-    if (confirmNew) ConfirmDialog(stringResource(R.string.new_project), stringResource(R.string.discard_changes), stringResource(R.string.discard),
-        vm.files::newProject) { confirmNew = false }
 }
 
 /** Context-dependent tool buttons: plate tools always, object tools once something is selected. */

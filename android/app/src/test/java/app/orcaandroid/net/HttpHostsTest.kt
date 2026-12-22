@@ -4,8 +4,11 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -247,6 +250,44 @@ class HttpHostsTest {
         assertEquals("data", Http().get("${url(first)}/f"))
     }
 
+    @Test
+    fun oversizedTextReplyIsAnError() {
+        val s = server("/big" to { ex -> runCatching { ex.reply(200, "a".repeat(Http.MAX_TEXT + 1)) } })
+        try {
+            Http().get("${url(s)}/big")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("too large"))
+        }
+    }
+
+    @Test
+    fun oversizedErrorBodyIsCutOffAndKeepsTheStatus() {
+        val body = """{"pad":"${"a".repeat(1024 * 1024)}","error":{"message":"past the cap"}}"""
+        val s = server("/big" to { ex -> runCatching { ex.reply(500, body) } })
+        try {
+            Http().get("${url(s)}/big")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("HTTP 500", e.message)
+        }
+    }
+
+    /** Waits out the 10 s read timeout of getBytes. */
+    @Test
+    fun timeoutIsReportedAsUnreachable() {
+        val done = CountDownLatch(1)
+        val s = server("/slow" to { done.await(20, TimeUnit.SECONDS) })
+        try {
+            Http().getBytes("${url(s)}/slow")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.toString(), e is ConnectException)
+        } finally {
+            done.countDown()
+        }
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -317,5 +358,105 @@ class HttpHostsTest {
         assertEquals("PrusaLink 1.0", PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), "plainkey")).test())
         assertEquals("plainkey", key)
         assertNull(auth)
+    }
+
+    private fun prusa(s: HttpServer, key: String = "") = PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), key))
+
+    private fun webcams(snapshot: String) = """{"result":{"webcams":[{"name":"off","snapshot_url":""},{"name":"example","snapshot_url":"$snapshot"}]}}"""
+
+    @Test
+    fun moonrakerSnapshotResolvesARelativeUrlAndSendsTheKey() {
+        var key: String? = null
+        var query: String? = null
+        val s = server(
+            "/server/webcams/list" to { ex -> ex.reply(200, webcams("/webcam/?action=snapshot")) },
+            "/webcam/" to { ex ->
+                key = ex.requestHeaders.getFirst("X-Api-Key")
+                query = ex.requestURI.query
+                ex.reply(200, "JPEG")
+            },
+        )
+        assertEquals("JPEG", moonraker(s, "abc123").cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+        assertEquals("abc123", key)
+        assertEquals("action=snapshot", query)
+    }
+
+    @Test
+    fun moonrakerSnapshotKeepsTheKeyFromOtherHosts() {
+        var key: String? = "unset"
+        val other = server("/snap" to { ex ->
+            key = ex.requestHeaders.getFirst("X-Api-Key")
+            ex.reply(200, "JPEG")
+        })
+        // "localhost" is another host name than the printer's 127.0.0.1.
+        val s = server("/server/webcams/list" to { ex -> ex.reply(200, webcams("http://localhost:${other.address.port}/snap")) })
+        assertEquals(4, moonraker(s, "abc123").cameraSnapshot()?.size)
+        assertNull(key)
+    }
+
+    @Test
+    fun moonrakerWithoutACameraReturnsNull() {
+        assertNull(moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, """{"result":{"webcams":[]}}""") })).cameraSnapshot())
+        assertNull(moonraker(server("/server/webcams/list" to { ex -> ex.reply(404) })).cameraSnapshot())
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerMissingSnapshotIsAnError() {
+        moonraker(server(
+            "/server/webcams/list" to { ex -> ex.reply(200, webcams("/gone")) },
+            "/gone" to { ex -> ex.reply(404) },
+        )).cameraSnapshot()
+    }
+
+    private fun prusaCamera(list: String) = server(
+        "/api/v1/cameras" to { ex ->
+            if (ex.requestURI.path.endsWith("/cam1/snap")) ex.reply(200, "PNG")
+            else ex.reply(200, list)
+        },
+    )
+
+    @Test
+    fun prusaLinkSnapshotAsksForTheListedCamera() {
+        val s = prusaCamera("""{"camera_list":[{"camera_id":"cam1","connected":true}]}""")
+        assertEquals("PNG", prusa(s).cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun prusaLinkSnapshotAcceptsABareCameraArray() {
+        val s = prusaCamera("""[{"camera_id":"cam1","connected":true}]""")
+        assertEquals("PNG", prusa(s).cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun prusaLinkWithoutACameraReturnsNull() {
+        assertNull(prusa(prusaCamera("[]")).cameraSnapshot())
+        assertNull(prusa(prusaCamera("""{"camera_list":[]}""")).cameraSnapshot())
+        assertNull(prusa(server("/api/v1/cameras" to { ex -> ex.reply(404) })).cameraSnapshot())
+    }
+
+    @Test(expected = IOException::class)
+    fun prusaLinkReplyWithoutACameraListIsAnError() {
+        prusa(prusaCamera("""{"message":"no"}""")).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerFtpSnapshotUrlIsAnError() {
+        moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, webcams("ftp://127.0.0.1/snap")) })).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerFileSnapshotUrlIsAnError() {
+        moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, webcams("file:///snap")) })).cameraSnapshot()
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerNonJsonLoginReplyIsAnError() {
+        moonraker(server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/access/login" to { ex ->
+                ex.requestBody.readBytes()
+                ex.reply(200, "<html>proxy</html>")
+            },
+        ), "user:password").cameraSnapshot()
     }
 }

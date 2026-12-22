@@ -112,7 +112,9 @@ public:
     json scene();
 
     // Loads model files onto `plate` (append) or replaces the scene (append=false).
-    json load_models(const std::vector<std::string> &paths, bool append, int plate);
+    // With own_plates each file gets a plate of its own (`plate` if empty, else the first empty one, else a new one);
+    // the added plates are part of the same undo step as the objects.
+    json load_models(const std::vector<std::string> &paths, bool append, int plate, bool own_plates = false);
 
     // Partial update of an instance transform; json keys: offset [x,y,z] (mm), rotation [x,y,z]
     // (degrees), scale [x,y,z] (factor), mirror [x,y,z] (+1/-1). Objects are dropped onto the bed.
@@ -452,7 +454,7 @@ private:
     // Runs an edit that replaces the scene; if it throws, the scene, history and calibration
     // state are put back as they were (Muse Task 12 finding 7).
     json                  rollback_on_error(const std::function<json()> &edit);
-    json                  load_models_locked(const std::vector<std::string> &paths, bool append, int plate);
+    json                  load_models_locked(const std::vector<std::string> &paths, bool append, int plate, bool own_plates = false);
     json                  calib_start_locked(const std::string &type, const json &params);
     json                  scene_json();
     json                  commit(); // writes the mesh and returns scene_json()

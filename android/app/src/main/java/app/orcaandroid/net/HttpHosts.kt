@@ -3,6 +3,7 @@ package app.orcaandroid.net
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -25,7 +26,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     /** JWT for `Authorization: Bearer`, set by the host after a login. */
     @Volatile var bearer: String? = null
 
-    fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+    fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as? HttpURLConnection
+        // ftp:, file: and the like, e.g. from a camera list or a redirect.
+        ?: throw IOException("Not an http or https address")).apply {
         requestMethod = method
         connectTimeout = 8_000
         readTimeout = 120_000
@@ -67,15 +70,44 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 if (e.code == 401 && digest != null && digest.learn(e.challenge)) block() else throw e
             }
         } catch (e: SocketTimeoutException) {
-            throw IOException("The printer did not answer in time (timeout)")
+            // A ConnectException, so callers report an unreachable printer and not a broken reply.
+            throw ConnectException("The printer did not answer in time (timeout)")
         }
     }
 
-    fun get(url: String): String = guarded {
+    fun get(url: String): String = guarded { finish(follow(url)) }
+
+    /** GET of a binary reply of at most [limit] bytes. */
+    fun getBytes(url: String, limit: Int = MAX_SNAPSHOT): ByteArray = guarded {
+        val c = follow(url) { readTimeout = 10_000 }
+        val code = c.responseCode
+        // finish() turns an error status into the usual exception.
+        if (code !in 200..299) finish(c)
+        try {
+            val deadline = System.nanoTime() + 20_000_000_000L
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            c.inputStream.use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    if (out.size() + n > limit) throw IOException("The camera picture is too large")
+                    if (System.nanoTime() > deadline) throw IOException("The camera picture took too long")
+                    out.write(buf, 0, n)
+                }
+            }
+            out.toByteArray()
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Opens a GET and follows the redirects that may carry our credentials. */
+    private fun follow(url: String, setup: HttpURLConnection.() -> Unit = {}): HttpURLConnection {
         var u = url
         var hops = 0
         while (true) {
-            val c = open(u)
+            val c = open(u).apply(setup)
             val code = c.responseCode
             val loc = if (code in 301..308 && hops < 3) c.getHeaderField("Location")?.let { resolve(u, it) } else null
             if (loc != null && (!hasCredentials || sameOrigin(u, loc))) {
@@ -84,9 +116,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 u = loc
                 continue
             }
-            return@guarded finish(c)
+            return c
         }
-        ""
     }
 
     fun getJson(url: String): JSONObject {
@@ -143,7 +174,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     private fun finish(c: HttpURLConnection): String {
         try {
             val code = c.responseCode
-            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val ok = code in 200..299
+            // An error body is cut off rather than refused, so the status still gets reported.
+            val body = (if (ok) c.inputStream else c.errorStream)?.use { readCapped(it, if (ok) MAX_TEXT else MAX_ERROR_TEXT, truncate = !ok) }.orEmpty()
             if (code !in 200..299) {
                 val hint = when (code) {
                     401, 403 -> " – check the API key / password (Moonraker: or add this device to trusted_clients)"
@@ -164,6 +197,26 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     }
 
     companion object {
+        const val MAX_SNAPSHOT = 10 * 1024 * 1024
+        const val MAX_TEXT = 16 * 1024 * 1024
+        private const val MAX_ERROR_TEXT = 64 * 1024
+
+        private fun readCapped(input: java.io.InputStream, limit: Int, truncate: Boolean): String {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > limit) {
+                    if (!truncate) throw IOException("The reply is too large")
+                    out.write(buf, 0, limit - out.size())
+                    break
+                }
+                out.write(buf, 0, n)
+            }
+            return out.toString("UTF-8")
+        }
+
         fun copyWithProgress(file: File, out: OutputStream, onProgress: (Float) -> Unit) {
             val total = file.length().coerceAtLeast(1)
             val buf = ByteArray(64 * 1024)
@@ -223,7 +276,8 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
 
     private fun jwtLogin() {
         val (user, pass) = login ?: return
-        val r = JSONObject(http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString()))
+        val body = http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        val r = runCatching { JSONObject(body) }.getOrElse { throw IOException("Moonraker login got a web page instead of data") }
         http.bearer = r.optJSONObject("result")?.optString("token")?.ifBlank { null } ?: throw IOException("Moonraker login returned no token")
     }
 
@@ -244,6 +298,31 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
     override fun test(): String = authed {
         val info = http.getJson("$base/server/info").optJSONObject("result")
         "Moonraker · Klipper: ${info?.optString("klippy_state") ?: "?"}"
+    }
+
+    override fun cameraSnapshot(): ByteArray? {
+        val url = try {
+            authed { http.getJson("$base/server/webcams/list") }
+        } catch (e: HttpStatusException) {
+            // Moonraker without the webcam API.
+            if (e.code == 404) return null
+            throw e
+        }.optJSONObject("result")?.optJSONArray("webcams")?.let { cams ->
+            (0 until cams.length()).mapNotNull { cams.optJSONObject(it) }
+                .filter { it.optBoolean("enabled", true) && !it.isNull("snapshot_url") }
+                .firstNotNullOfOrNull { it.optString("snapshot_url").trim().ifEmpty { null } }
+        } ?: return null
+        // A relative URL belongs to the web UI's server, which also serves the camera (not Moonraker's own port).
+        var web = c.webUiUrl()
+        if (c.webUrl.isBlank() && URL(web).port == 7125) web = web.replaceFirst(":7125", "")
+        val target = URL(URL(web), url)
+        val own = URL(base)
+        // The login stays on the printer's own host, and never goes from https to plain http.
+        return if (target.host.equals(own.host, ignoreCase = true) && (target.protocol == own.protocol || target.protocol == "https")) {
+            authed { http.getBytes(target.toString()) }
+        } else {
+            Http().getBytes(target.toString())
+        }
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
@@ -376,6 +455,23 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
     private val base = c.baseUrl()
 
     override fun test() = "PrusaLink ${http.getJson("$base/api/version").optString("server")}"
+
+    override fun cameraSnapshot(): ByteArray? {
+        val list = try {
+            http.get("$base/api/v1/cameras")
+        } catch (e: HttpStatusException) {
+            // Firmware without cameras.
+            if (e.code == 404) return null
+            throw e
+        }
+        // The server wraps the list in "camera_list"; its published spec says a bare array.
+        val cams = runCatching { if (list.trimStart().startsWith("[")) JSONArray(list) else JSONObject(list).getJSONArray("camera_list") }
+            .getOrElse { throw IOException("The printer sent no camera list") }
+        val id = (0 until cams.length()).mapNotNull { cams.optJSONObject(it) }
+            .filter { it.optBoolean("connected", true) }
+            .firstNotNullOfOrNull { it.optString("camera_id").ifEmpty { null } } ?: return null
+        return http.getBytes("$base/api/v1/cameras/${Http.enc(id)}/snap")
+    }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val headers = mutableMapOf("Overwrite" to "?1")

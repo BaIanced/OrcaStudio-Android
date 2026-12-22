@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -230,7 +231,7 @@ class MainActivity : ComponentActivity() {
             keyCode == KeyEvent.KEYCODE_Z -> vm.scene.undo()
             keyCode == KeyEvent.KEYCODE_Y -> vm.scene.redo()
             keyCode == KeyEvent.KEYCODE_R -> vm.slicing.slice()
-            keyCode == KeyEvent.KEYCODE_N -> vm.files.newProject()
+            keyCode == KeyEvent.KEYCODE_N -> vm.files.requestNewProject()
             onPlate && keyCode == KeyEvent.KEYCODE_A && shift -> vm.scene.selectAllPlates()
             onPlate && keyCode == KeyEvent.KEYCODE_A -> vm.scene.selectAll()
             onPlate && keyCode == KeyEvent.KEYCODE_C -> vm.scene.copySelected()

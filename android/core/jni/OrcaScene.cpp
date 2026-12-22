@@ -21,9 +21,12 @@
 
 #include <boost/log/trivial.hpp>
 
+#include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
+#include "libslic3r/GCode/WipeTower.hpp"
 #include "libslic3r/GCode/WipeTowerEstimate.hpp"
 #include "libslic3r/CutUtils.hpp"
+#include "libslic3r/Flow.hpp"
 #include "libslic3r/Geometry.hpp"
 #include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/Model.hpp"
@@ -276,6 +279,9 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     // Print::get_extruder_shared_printable_polygon, checked in validate_wipe_tower / _make_wipe_tower).
     // The full bed let the default spot land left of the X2D's right-nozzle edge (x 20.5): "partially outside".
     std::array<double, 4> bed = bed_rect();
+    Polygons outline_polys; // the same area as its real outline, for round and polygon beds
+    if (const auto *shape = config.option<ConfigOptionPoints>("printable_area"); shape && shape->values.size() >= 3)
+        outline_polys = {Polygon::new_scale(shape->values)};
     if (const auto *noz = config.option<ConfigOptionFloats>("nozzle_diameter"); noz && noz->values.size() >= 2)
         if (const auto *areas = config.option<ConfigOptionPointsGroups>("extruder_printable_area"))
             for (const Vec2ds &area : areas->values) {
@@ -285,13 +291,35 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 for (const Vec2d &p : area)
                     ab.merge(p);
                 bed = {std::max(bed[0], ab.min.x()), std::max(bed[1], ab.min.y()), std::min(bed[2], ab.max.x()), std::min(bed[3], ab.max.y())};
+                outline_polys = intersection(outline_polys, Polygons{Polygon::new_scale(area)});
             }
+    // A rectangle is covered by the clamp to `bed`; any other outline lacks corners which that box still allows.
+    double outline_area = 0.;
+    for (const Polygon &p : outline_polys)
+        outline_area += std::abs(p.area());
+    const BoundingBox outline_box = get_extents(outline_polys);
+    const bool shaped = !outline_polys.empty() && outline_area < double(outline_box.size().x()) * double(outline_box.size().y()) * (1. - EPSILON);
+    // `grow` as in WipeTower::move_box_inside_polygon, with twice its tolerance so that its result always passes.
+    auto on_bed = [&](double x, double y) {
+        if (!shaped)
+            return true;
+        const coord_t grow = scaled<coord_t>(margin) - coord_t(2 * SCALED_EPSILON);
+        const Polygon body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(grow).polygon();
+        return diff(Polygons{body}, outline_polys).empty();
+    };
     auto fit = [&](double v, double lo, double hi, double size) {
         const double min = lo + margin;
         return std::clamp(v, min, std::max(min, hi - size - margin));
     };
-    const double x0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_x : at("wipe_tower_x", config), bed[0], bed[2], fp.width);
-    const double y0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_y : at("wipe_tower_y", config), bed[1], bed[3], fp.depth);
+    double x0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_x : at("wipe_tower_x", config), bed[0], bed[2], fp.width);
+    double y0 = fit(pi.has_wipe_tower_pos ? pi.wipe_tower_y : at("wipe_tower_y", config), bed[1], bed[3], fp.depth);
+    if (shaped) {
+        // Like PartPlateList::set_default_wipe_tower_pos_for_plate: pull the tower from a missing corner onto the bed.
+        const BoundingBox body(Point::new_scale(x0, y0), Point::new_scale(x0 + fp.width, y0 + fp.depth));
+        const Vec2f move = WipeTower::move_box_inside_polygon(body, outline_polys, scaled<coord_t>(margin));
+        x0 += move.x();
+        y0 += move.y();
+    }
     // The tower never overlaps an object (user 2026-10-15): the box plus brim, cone and a clearance must stay off every
     // object's footprint. A position that clashes slides to the nearest free spot; with none, `clash` blocks slicing.
     const double pad = fp.brim_width + bulge + TOWER_CLEARANCE;
@@ -302,7 +330,8 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 return true;
         return false;
     };
-    if (!clashes(x0, y0))
+    const bool clash0 = clashes(x0, y0);
+    if (!clash0 && on_bed(x0, y0))
         return TowerBox{x0, y0, fp.width, fp.depth, height};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
@@ -310,14 +339,15 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
         for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
             const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
-            if (d < best && !clashes(x, y)) {
+            if (d < best && !clashes(x, y) && on_bed(x, y)) {
                 best = d;
                 bx = x;
                 by = y;
             }
         }
     TowerBox box{bx, by, fp.width, fp.depth, height};
-    box.clash = best >= 1e30;
+    // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
+    box.clash = clash0 && best >= 1e30;
     return box;
 }
 
@@ -368,6 +398,32 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
                 obj.instances[i]->set_offset(Z, obj.instances[i]->get_offset(Z) - z);
         obj.invalidate_bounding_box();
     }
+}
+
+// Print::object_skirt_offset() without a Print (Print.cpp:6089): how far each object's own skirt reaches past the room
+// that by-object printing keeps anyway. [all_short]: Print::is_all_objects_are_short() for the plate. 0 without one.
+static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
+{
+    PrintConfig pc;
+    pc.apply(cfg, true);
+    // No first layer height: skirt_flow() throws, and slicing reports it.
+    if (pc.skirt_loops.value == 0 || pc.skirt_type.value != stPerObject || pc.initial_layer_print_height.value <= 0)
+        return 0.f;
+    const double max_nozzle = *std::max_element(pc.nozzle_diameter.values.begin(), pc.nozzle_diameter.values.end());
+    const double max_layer  = *std::max_element(pc.max_layer_height.values.begin(), pc.max_layer_height.values.end());
+    // Print::skirt_flow(), with the widest nozzle for a width in percent.
+    ConfigOptionFloatOrPercent width = pc.initial_layer_line_width;
+    if (width.value <= 0)
+        if (const auto *line = cfg.option<ConfigOptionFloatOrPercent>("line_width"))
+            width = *line;
+    const Flow   flow  = Flow::new_from_config_width(frPerimeter, width, float(max_nozzle), float(pc.initial_layer_print_height.value));
+    const double reach = pc.skirt_distance.value + flow.width() + (pc.skirt_loops.value - 1) * flow.spacing();
+    if (all_short)
+        return float(reach);
+    // A skirt taller than the nozzle keeps the whole toolhead away.
+    if (pc.draft_shield.value == dsEnabled || pc.skirt_height.value * max_layer > pc.nozzle_height.value)
+        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle));
+    return float(std::max(0., reach - pc.extruder_clearance_radius.value / 2));
 }
 
 void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObject *, size_t>> *movable)
@@ -466,6 +522,7 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
     // included (nfpplacer.hpp finalAlign), which pushed imports and copies off a filled plate.
     // The placer's own spots already avoid the fixed objects, like FillBedJob's.
     params.do_final_align = real_fixed == 0;
+    Points bedpts; // the real bed outline on this plate; empty: use the rectangle
     if (have_cfg) {
         params.is_seq_print            = cfg.opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject;
         params.clearance_radius        = cfg.opt_float("extruder_clearance_radius");
@@ -473,18 +530,39 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
         params.clearance_height_to_lid = cfg.opt_float("extruder_clearance_height_to_lid");
         params.printable_height        = cfg.opt_float("printable_height");
         params.nozzle_height           = cfg.opt_float("nozzle_height");
-        if (params.is_seq_print)
+        if (params.is_seq_print) {
             params.bed_shrink_x = params.bed_shrink_y = BED_SHRINK_SEQ_PRINT;
+            // Room for the skirts around the objects, as the slicer's "too close" check wants it (init_arrange_params()).
+            auto is_short = [&params](const ArrangePolygon &ap) { return ap.is_virt_object || ap.height < params.nozzle_height; };
+            const bool fixed_short = std::all_of(fixed.begin(), fixed.end(), is_short);
+            const bool all_short   = fixed_short && std::all_of(items.begin(), items.end(), is_short);
+            params.object_skirt_offset = object_skirt_offset(cfg, all_short);
+            params.clearance_radius += 2 * params.object_skirt_offset;
+            // update_selected_items_inflation() only looks at the new items: short ones next to a tall object that
+            // stays put need the full clearance too.
+            if (!fixed_short)
+                params.min_obj_distance = std::max(params.min_obj_distance, coord_t(scaled(params.clearance_radius + 0.001)));
+        }
+        // Room for the skirt; must run before the inflation updates.
+        arrangement::update_arrange_params(params, &cfg, items);
         // The spacing only takes effect through the polygons' inflation.
         arrangement::update_selected_items_inflation(items, &cfg, params);
         arrangement::update_unselected_items_inflation(fixed, &cfg, params);
+        // Shrink first (it moves points towards the unshifted bed's centre), then move to this plate.
+        bedpts = arrangement::get_shrink_bedpts(&cfg, params);
+        const Point shift(scaled(origin[0]), scaled(origin[1]));
+        for (Point &p : bedpts)
+            p += shift;
     } else {
         for (ArrangePolygon &ap : items)
             ap.inflation = params.min_obj_distance / 2;
         for (ArrangePolygon &ap : fixed)
             ap.inflation = params.min_obj_distance / 2;
     }
-    arrangement::arrange(items, fixed, bed, params);
+    if (bedpts.size() >= 3)
+        arrangement::arrange(items, fixed, bedpts, params);
+    else
+        arrangement::arrange(items, fixed, bed, params);
 
     // Whatever does not fit goes onto a new plate, like the desktop app does.
     std::vector<std::pair<ModelObject *, size_t>> overflow;
@@ -700,8 +778,26 @@ void OrcaEngine::write_mesh()
     ++m_mesh_version;
 }
 
+// The 3MF loader drops the filament of an object's only volume and uses the object's (bbs_3mf.cpp:2407), so a project came
+// back in another filament. Keep it on the object, where the object's filament picker reads it too.
+static void lone_part_filament_to_object(Model &model)
+{
+    for (ModelObject *obj : model.objects) {
+        if (obj->volumes.size() != 1)
+            continue;
+        ModelConfigObject &part = obj->volumes.front()->config;
+        if (!part.has("extruder"))
+            continue;
+        if (const int filament = part.extruder(); filament > 0)
+            obj->config.set_key_value("extruder", new ConfigOptionInt(filament));
+        part.erase("extruder");
+    }
+}
+
 json OrcaEngine::scene_json()
 {
+    // Here because every edit ends here, also those that skip commit().
+    lone_part_filament_to_object(*m_model);
     const std::array<double, 4> rect = bed_rect();
     json plates = json::array();
     std::vector<int> per_plate(m_plates.size(), 0);
@@ -810,14 +906,14 @@ json OrcaEngine::scene()
     return commit();
 }
 
-json OrcaEngine::load_models(const std::vector<std::string> &paths, bool append, int plate)
+json OrcaEngine::load_models(const std::vector<std::string> &paths, bool append, int plate, bool own_plates)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     // A file without printable objects (or one that fails to read) must not leave the plate wiped.
-    return rollback_on_error([&] { return load_models_locked(paths, append, plate); });
+    return rollback_on_error([&] { return load_models_locked(paths, append, plate, own_plates); });
 }
 
-json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool append, int plate)
+json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool append, int plate, bool own_plates)
 {
     require_printer();
     push_undo();
@@ -832,22 +928,63 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
     plate = std::clamp(plate, 0, int(m_plates.size()) - 1);
 
     const std::array<double, 4> rect = bed_rect();
-    const auto origin = plate_origin(plate);
-    const Vec3d plate_center(origin[0] + (rect[0] + rect[2]) / 2, origin[1] + (rect[1] + rect[3]) / 2, 0.);
-    bool plate_was_empty = true;
-    for (const ModelObject *obj : m_model->objects)
-        for (size_t i = 0; i < obj->instances.size(); ++i)
-            if (plate_of(*obj, i) == plate)
-                plate_was_empty = false;
-
+    auto plate_used = [&](int p) {
+        for (const ModelObject *obj : m_model->objects)
+            for (size_t i = 0; i < obj->instances.size(); ++i)
+                if (plate_of(*obj, i) == p)
+                    return true;
+        return false;
+    };
+    // A group is what is placed together: all files, or with own_plates each file by itself.
+    Vec3d plate_center;
+    bool plate_was_empty = true, keep_layout = false;
     std::vector<std::pair<ModelObject *, size_t>> added;
-    bool keep_layout = plate_was_empty && paths.size() == 1;
+    auto begin_group = [&] {
+        const auto origin = plate_origin(plate);
+        plate_center = Vec3d(origin[0] + (rect[0] + rect[2]) / 2, origin[1] + (rect[1] + rect[3]) / 2, 0.);
+        plate_was_empty = !plate_used(plate);
+        keep_layout = plate_was_empty && (own_plates || paths.size() == 1);
+        added.clear();
+    };
+    auto finish_group = [&] {
+        // A placed layout wider than one bed (e.g. a multi-plate 3MF imported as models) would leave
+        // objects beside the plates; arrange it instead, which spills the rest onto new plates.
+        if (keep_layout)
+            for (const auto &[obj, i] : added)
+                if (plate_at(obj->instance_bounding_box(i).center(), m_plates.size(), rect) < 0)
+                    keep_layout = false;
+        // A single placed file (e.g. a 3MF plate) keeps its layout; everything else is arranged
+        // around what is already on the plate.
+        if (!keep_layout && (added.size() > 1 || !plate_was_empty))
+            arrange_plate(plate, &added);
+    };
+
+    const size_t old_objects = m_model->objects.size();
+    if (!own_plates)
+        begin_group();
     for (const std::string &path : paths) {
         DynamicPrintConfig        file_config;
         ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::EnableSilent);
         Model loaded = read_model_file(path, &file_config, &substitutions);
         if (loaded.objects.empty())
             continue;
+        if (own_plates) {
+            // At the plate limit the file stays on the requested plate.
+            if (plate_used(plate)) {
+                int spot = 0;
+                while (spot < int(m_plates.size()) && plate_used(spot))
+                    ++spot;
+                if (spot < int(m_plates.size()))
+                    plate = spot;
+                else if (m_plates.size() < MAX_PLATES) {
+                    const size_t old_count = m_plates.size();
+                    m_plates.push_back({});
+                    relayout(old_count, m_layout_rect);
+                    plate = spot;
+                }
+            }
+            begin_group();
+        }
 
         std::vector<ModelObject *> file_objects;
         for (const ModelObject *src : loaded.objects) {
@@ -874,20 +1011,13 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
             for (size_t i = 0; i < obj->instances.size(); ++i)
                 added.emplace_back(obj, i);
         }
+        if (own_plates)
+            finish_group();
     }
-    if (added.empty())
+    if (m_model->objects.size() == old_objects)
         throw std::runtime_error("The file does not contain any printable object");
-    // A placed layout wider than one bed (e.g. a multi-plate 3MF imported as models) would leave
-    // objects beside the plates; arrange it instead, which spills the rest onto new plates.
-    if (keep_layout)
-        for (const auto &[obj, i] : added)
-            if (plate_at(obj->instance_bounding_box(i).center(), m_plates.size(), rect) < 0)
-                keep_layout = false;
-
-    // A single placed file (e.g. a 3MF plate) keeps its layout; everything else is arranged
-    // around what is already on the plate.
-    if (!keep_layout && (added.size() > 1 || !plate_was_empty))
-        arrange_plate(plate, &added);
+    if (!own_plates)
+        finish_group();
     json out = commit();
     if (replaced_test)
         forget_history(out);

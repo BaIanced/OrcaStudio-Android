@@ -1020,10 +1020,13 @@ class ShapeController(private val store: Store, private val scad: ScadController
             else -> 0.0
         }
 
-        /** [v] kept to what [field] can hold, the same whether the field is its own or a slider's: a size at least 0.01 mm, a Scale at least 1 %. */
+        /** A group's Scale stops where an object's Scale % does ([SceneController] keeps a factor to 100): a mistyped number is clamped. */
+        const val MAX_GROUP_SCALE = 10000.0
+
+        /** [v] kept to what [field] can hold, the same whether the field is its own or a slider's: a size at least 0.01 mm, a Scale 1 to [MAX_GROUP_SCALE] %. */
         fun clampField(field: String, v: Double): Double = when {
             field.startsWith("size.") -> v.coerceAtLeast(0.01)
-            field == Shape.SCALE -> v.coerceAtLeast(1.0)
+            field == Shape.SCALE -> v.coerceIn(1.0, MAX_GROUP_SCALE)
             else -> v
         }
 

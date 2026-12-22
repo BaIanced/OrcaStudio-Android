@@ -61,6 +61,11 @@ class McpServer(private val port: Int, private val token: () -> String, private 
                 while (isActive && local === l) {
                     val client = runCatching { l.accept() }.getOrNull() ?: break
                     if (local !== l) { runCatching { client.close() }; break }
+                    if (!allowedPeer(client)) {
+                        Log.w(TAG, "refused an adb socket connection")
+                        runCatching { client.close() }
+                        continue
+                    }
                     adbGate.submit(this, { runCatching { client.close() } }) {
                         runCatching { client.soTimeout = TIMEOUT; handle(client.inputStream, client.outputStream, "adb") }
                             .onFailure { Log.w(TAG, "request failed", it) }
@@ -85,6 +90,12 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         sessions.clear()
         socketFailed.value = false
     }
+
+    /** The abstract socket is open to every app: only adbd (root or shell) and this app may use it. */
+    private fun allowedPeer(client: LocalSocket): Boolean = runCatching {
+        val uid = client.peerCredentials.uid
+        uid == 0 || uid == android.os.Process.SHELL_UID || uid == android.os.Process.myUid()
+    }.getOrDefault(false)
 
     // --- HTTP ---------------------------------------------------------------------------------------
 

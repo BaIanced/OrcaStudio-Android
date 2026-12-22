@@ -5113,3 +5113,27 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Blitz 9 + 10 done (2026-12-21): `PLAN-BLITZ-10.md` Run log; open items: backlog "Blitz 9 / 10 leftovers".** r614 = 0.2.0 on WSA, SHIELD, phone (others still r611); WSA checks PASS. Next: Blitz 7 checks (below), then offer the 0.2.0 main merge. Test helpers D:/build/b10/lib.sh (+ b9/look).
 - **Blitz 11 RUNNING, wave 3 (2026-12-21). Source of truth: `PLAN-BLITZ-11.md` Wave 3 + the end of its Run log** (agent ids, branches, result files); read that before launching anything. r615 on WSA, smoke 8/8. Blitz 7 checks B1, B2, K PASS on r614.
 - **Next step:** per the Run log: integrate F (`b11-f`), handle V3's FAILs (`D:/build/b11/V3/RESULTS.md`), relay the workflow audit (`D:/build/b11/audit/REPORT.md`; apply only what the user agrees to), push, new build (F + decal fix 44ffa403 + wake lock 5094bfd7), install on all, smoke, check those three, close the blitz (calibration row, backlog), offer the 0.2.0 main merge (never unasked).
+
+## 2026-12-21 Blitz 12 (23:27-23:43, one wave) + merge of 0.2.0
+- User: "/blitz yes merge if you recommmend", "13 minute blitz". PR #98 merged to main as 236fbfb8 (r618 code). Main build r619 = run 50990739069.
+- A (sonnet) 3ac67540: plugin pages and plugin settings use a message channel to the main frame, no JavaScript interface; 4 Mi character cap. PluginChannel.kt.
+- B (sonnet) 2e8015f2: import plates are added inside the load's undo step (`own_plates`, OrcaScene.cpp load_models_locked); a failed file rolls the whole import back; "Opened <name>" message.
+- C (sonnet) a18d0ebe: "Done" came from OrcaEngine.cpp:702 before write_preview; Slice all shows Preparing while plates are left.
+- D (sonnet) a3275e19: tab row rebuilt per loaded design (cause inferred); group Scale 1..10000 %.
+- E (WSA, r618, D:/build/b12/E/RESULTS.md): two undo steps after import-as-models reproduced; Recent entry whose file is gone shows a message and is removed (probably the earlier "nothing happened"). Not checked: Recent 3MF without unsaved changes, recentring, long prepare dialog, MakerLab export.
+- 666 unit tests pass, 0 failed. No device run of A-D yet.
+
+## 2026-12-22 r620 device checks
+Installed on WSA, SHIELD, phone (install only). smoke-rel 8/8. Blitz 12 checks: plugin messages + Save/Restore, one Undo/Redo (3MF and zip), Slice all notification, tab underline (one path) and Scale cap 10000: all PASS on WSA.
+
+## 2026-12-22 blitz 13 integrated
+Planner opus, 9 build agents (PLAN-BLITZ-13.md). UID, OP, CAM, MR, FW, AR cherry-picked to f3eb67d9; compile + unit tests pass. BX held, VF not integrated, SL open.
+
+## 2026-12-22 r621 blitz 13 device checks (part 1)
+- WSA: UID PASS (MCP over adb). AR PASS: A1 rect 31x 30mm copies on one plate; faked 256 mm round bed 25 on plate 1 within r=123/128, 6 to plate 2.
+
+## 2026-12-22 blitz 14 (r622)
+Merged on the work branch: tower inside round beds, slice-interrupted notice, PrusaLink/Moonraker camera fixes, ask before dropping settings edits / Ctrl+N, reader hardening, single-slot import filament. 774+ unit tests and CI green; r622 on SHIELD + phone, none of it checked on a device. Details: PLAN-BLITZ-14.md, NOTES-b14-{dev,rev,col}.md.
+
+## 2026-12-22 blitz 15 (r623, r624)
+By-object arrange leaves room for per-object skirts; a lone part keeps its filament on save; printer text replies capped, timeouts shown as unreachable; New project drops unsaved edits as the desktop does; "Scale to mm" offer; preset/filament picks count as unsaved; stray GLB bytes tolerated; "too large to open" for big FBX; arriving files wait while a project question is up (r624). Checked on SHIELD with r623 (NOTES-b15-dev.md); r624 PASS for the rest by key navigation; only the "Scale to mm" button + Undo is unverified. Details: PLAN-BLITZ-15.md.

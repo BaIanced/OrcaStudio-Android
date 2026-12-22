@@ -239,6 +239,7 @@
     <string name="back_again_quit">Press Back again to quit</string>
     <string name="open_or_import_title">Open project?</string>
     <string name="open_or_import_text">%1$s is a project. Open it (replaces the current project, with its plates, settings and filaments) or import only its models?</string>
+    <string name="open_or_import_unsaved">The current project has unsaved changes.</string>
     <string name="open_as_project">Open project</string>
     <string name="import_models_only">Import models</string>
     <string name="filament_choice_title">Filaments in this project</string>
@@ -489,6 +490,7 @@
     <string name="pinned">Pinned</string>
     <string name="open_project">Open…</string>
     <string name="opening_project">Opening project…</string>
+    <string name="project_opened">Opened %1$s</string>
     <string name="project_printer_kept">This project is for %1$s. Kept your printer %2$s; switch it in Device if intended.</string>
     <string name="orienting">Orienting…</string>
     <string name="paint">Paint</string>
@@ -588,6 +590,9 @@
     <string name="saving_preset">Saving preset…</string>
     <string name="saving_project">Saving project…</string>
     <string name="scale">Scale</string>
+    <string name="scale_to_mm">Scale to mm</string>
+    <string name="import_maybe_metres">Very small model. Saved in metres?</string>
+    <string name="import_maybe_inches">Very small model. Saved in inches?</string>
     <string name="scheme_fan">Fan speed</string>
     <string name="scheme_filament">Filament</string>
     <string name="scheme_height">Layer height</string>
@@ -690,6 +695,8 @@
     <string name="slicing_stuck_title">Slicing will not stop yet</string>
     <string name="slicing_stuck_text">It is inside one long step of a very dense model and stops at the end of it, which can take minutes. You can wait, or restart the app: your project reopens from its last save (a few edits made just before the slice began may be lost).</string>
     <string name="slicing_stuck_restart">Restart app</string>
+    <string name="slicing_interrupted">Slicing was interrupted. Tap Slice to start again.</string>
+    <string name="slicing_interrupted_memory">Slicing was interrupted: the device ran out of memory. Tap Slice to start again.</string>
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>
@@ -898,6 +905,7 @@
     <string name="models_no_files">The download has no model files.</string>
     <string name="mesh_convert_failed">Couldn\'t read this 3D file (compressed glTF files aren\'t supported).</string>
     <string name="mesh_too_large">This model has %1$s million triangles. The limit is 5 million.</string>
+    <string name="mesh_data_too_large">This model is too large to open.</string>
     <string name="archive_too_large">This archive is too large to open.</string>
     <string name="out_of_memory">Not enough memory for this model.</string>
     <plurals name="scad_zip_variants">

@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -172,7 +173,9 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
         if (embeddedPreview || s.shapes == null) PreviewBar(s, vm, previewOpen, toggle = embeddedPreview) { previewOpen = !previewOpen }
         if (embeddedPreview && previewOpen) ScadPreviewPane(s, vm, Modifier.fillMaxWidth().height(previewHeight))
         // A single tab (a shape design below Everything) needs no tab row.
-        if (tabs.size > 1) PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
+        // A new design can move the selection (a restored code design opens on Code): the row is built afresh then, as its
+        // indicator was left under the old tab.
+        if (tabs.size > 1) key(s.loadId) { PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
             tabs.forEachIndexed { i, t ->
                 Tab(current == t, { tab = i }, text = {
                     Text(when (t) {
@@ -182,7 +185,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
                     })
                 })
             }
-        }
+        } }
         val paneName = stringResource(when (current) {
             "shapes" -> R.string.shape_tab
             "code" -> R.string.scad_code

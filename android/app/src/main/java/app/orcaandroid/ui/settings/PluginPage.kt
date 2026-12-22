@@ -2,7 +2,6 @@ package app.orcaandroid.ui.settings
 
 import android.annotation.SuppressLint
 import android.util.Log
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,7 @@ import org.json.JSONObject
  * bridge; window.orca.postMessage() reaches the plugin's on_message(), and the plugin's
  * post_message() reaches the page's window.orca.onMessage() handlers.
  */
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -64,25 +63,24 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
         onDispose { scope.launch { Plugins.closePage(pluginKey, capability) } }
     }
 
-    val bridge = remember {
-        object {
-            // Called on a WebView thread.
-            @JavascriptInterface
-            fun postMessage(payload: String) {
-                val j = runCatching { JSONObject(payload) }.getOrNull() ?: return
-                if (j.optString("channel") != "orca") return
-                if (j.optString("kind") != "message") {
-                    Log.w("OrcaPlugins", "page used window.orca '${j.optString("kind")}', not supported by pages")
-                    return
-                }
-                // on_message() takes the value as JSON text.
-                val data = when (val d = j.opt("data")) {
-                    null, JSONObject.NULL -> "null"
-                    is String -> JSONObject.quote(d)
-                    else -> d.toString()
-                }
-                scope.launch { Plugins.pageMessage(pluginKey, capability, data) }
+    // One per dialog: an iframe never learns it.
+    val key = remember { java.util.UUID.randomUUID().toString() }
+    val channel = remember {
+        PluginChannel(key) { kind, payload ->
+            if (kind != 'm') return@PluginChannel
+            val j = runCatching { JSONObject(payload) }.getOrNull() ?: return@PluginChannel
+            if (j.optString("channel") != "orca") return@PluginChannel
+            if (j.optString("kind") != "message") {
+                Log.w("OrcaPlugins", "page used window.orca '${j.optString("kind")}', not supported by pages")
+                return@PluginChannel
             }
+            // on_message() takes the value as JSON text.
+            val data = when (val d = j.opt("data")) {
+                null, JSONObject.NULL -> "null"
+                is String -> JSONObject.quote(d)
+                else -> d.toString()
+            }
+            scope.launch { Plugins.pageMessage(pluginKey, capability, data) }
         }
     }
 
@@ -108,10 +106,9 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
                                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                                         settings.javaScriptEnabled = true
                                         settings.domStorageEnabled = true
-                                        addJavascriptInterface(bridge, "wx")
-                                        webViewClient = app.orcaandroid.net.AdBlock.Client()
+                                        webViewClient = channel
                                         // Like the desktop's SetPage content: an opaque origin, links load in place.
-                                        loadDataWithBaseURL(null, withBridge(page), "text/html", "utf-8", null)
+                                        loadDataWithBaseURL(null, pluginDocument(withBridge(page), pluginScript(key, PAGE_WX_JS)), "text/html", "utf-8", null)
                                         web = this
                                     }
                                 },
@@ -140,6 +137,9 @@ private fun dispatchScript(message: String): String {
         "if (attempts < 100) window.setTimeout(function() { dispatch(payload, attempts + 1); }, 25);" +
         "})({data: $json}, 0);"
 }
+
+/** `window.wx`, the name the desktop's message handler has, over the page's port ([pluginScript]). */
+internal const val PAGE_WX_JS = "window.wx = { postMessage: function(m){ send('m', String(m)); } };"
 
 // PLUGIN_PAGE_BRIDGE_JS from src-orca src/slic3r/plugin/host/PluginPages.cpp.
 private const val PAGE_BRIDGE_JS = """

@@ -1,0 +1,275 @@
+package app.orcaandroid.core
+
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.DeflaterOutputStream
+
+/** Malformed or hostile downloads must end in "could not read" (or the triangle cap), never a crash or a hang. */
+class ReaderHardeningTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun file(name: String, bytes: ByteArray) = File(tmp.newFolder(), name).apply { writeBytes(bytes) }
+    private fun convert(name: String, bytes: ByteArray) = MeshConvert.convert(file(name, bytes), listOf(0xFFFFFF))
+    private fun le(vararg v: Int) = ByteBuffer.allocate(v.size * 4).order(ByteOrder.LITTLE_ENDIAN).also { b -> v.forEach { b.putInt(it) } }.array()
+
+    // ---------- OFF / PLY ----------
+
+    @Test fun offVertexCountBeyondTheFile() {
+        assertNull(convert("a.off", "OFF 200000000 1 0".toByteArray()))
+    }
+
+    @Test fun offCornerCountBeyondTheFile() {
+        assertNull(convert("a.off", "OFF 3 1 0 0 0 0 1 0 0 0 1 0 500000000 0 1 2".toByteArray()))
+    }
+
+    @Test fun plyVertexCountBeyondTheFile() {
+        assertNull(convert("a.ply", "ply\nformat ascii 1.0\nelement vertex 200000000\nproperty float x\nend_header\n".toByteArray()))
+    }
+
+    // ---------- glTF ----------
+
+    @Test fun glbChunkLongerThanTheFile() {
+        assertNull(convert("a.glb", "glTF".toByteArray() + le(2, 28) + le(2_000_000_000, 0x004E4942) + le(0, 0)))
+    }
+
+    /** One triangle in a GLB whose BIN chunk claims [binLength] of its 36 bytes, with [tail] after it. */
+    private fun glb(binLength: Int = 36, tail: ByteArray = ByteArray(0)): ByteArray {
+        val json = ("""{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""")
+            .let { it + " ".repeat((4 - it.length % 4) % 4) }.toByteArray()
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
+        return "glTF".toByteArray() + le(2, 12 + 8 + json.size + 8 + 36) + le(json.size, 0x4E4F534A) + json + le(binLength, 0x004E4942) + bin.array() + tail
+    }
+
+    @Test fun glbStrayBytesAfterTheLastChunkAreIgnored() {
+        assertNotNull(convert("a.glb", glb()))
+        assertNotNull(convert("a.glb", glb(tail = "trailing junk".toByteArray())))
+    }
+
+    @Test fun glbCutOffBinChunkStillFails() {
+        assertNull(convert("a.glb", glb(binLength = 400)))
+    }
+
+    private fun gltf(body: String) = """{"asset":{"version":"2.0"},$body}""".toByteArray()
+
+    @Test(timeout = 10_000) fun glbNegativeChunkLengthDoesNotLoop() {
+        assertNull(convert("a.glb", "glTF".toByteArray() + le(2, 28) + le(-8, 0) + le(0, 0)))
+    }
+
+    @Test fun gltfNodeCycle() {
+        assertNull(convert("a.gltf", gltf(""""scenes":[{"nodes":[0]}],"nodes":[{"children":[0]}]""")))
+    }
+
+    @Test(timeout = 10_000) fun gltfNodesInstancedExponentially() {
+        val nodes = (0 until 40).joinToString(",") { """{"children":[${it + 1},${it + 1}]}""" } + ",{}"
+        assertNull(convert("a.gltf", gltf(""""scenes":[{"nodes":[0]}],"nodes":[$nodes]""")))
+    }
+
+    @Test fun gltfVeryDeepNodeChain() {
+        val nodes = (0 until 50_000).joinToString(",") { """{"children":[${it + 1}]}""" } + ",{}"
+        assertNull(convert("a.gltf", gltf(""""scenes":[{"nodes":[0]}],"nodes":[$nodes]""")))
+    }
+
+    @Test fun gltfDeeplyNestedJson() {
+        assertNull(convert("a.gltf", gltf(""""extras":${"[".repeat(200_000)}${"]".repeat(200_000)}""")))
+    }
+
+    /** A glTF next to its m.bin (android.util.Base64 is a stub on the JVM, so no data: URIs). */
+    private fun withBin(bin: ByteArray, body: String): String? {
+        val dir = tmp.newFolder()
+        File(dir, "m.bin").writeBytes(bin)
+        return MeshConvert.convert(File(dir, "m.gltf").apply { writeBytes(gltf(body)) }, listOf(0xFFFFFF))?.path
+    }
+
+    private fun accessorModel(accessor: String) = (
+        """"buffers":[{"uri":"m.bin"}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[$accessor],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]""")
+
+    @Test fun gltfAccessorCountBeyondItsData() {
+        assertNull(withBin(ByteArray(12), accessorModel("""{"bufferView":0,"componentType":5126,"type":"VEC3","count":200000000}""")))
+    }
+
+    @Test fun gltfAccessorCountWithoutData() {
+        assertNull(withBin(ByteArray(12), accessorModel("""{"componentType":5126,"type":"VEC3","count":200000000}""")))
+    }
+
+    @Test fun gltfWithoutAScenesListStillReadsChildNodes() {
+        val tri = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { tri.putFloat(it) }
+        assertNotNull(withBin(tri.array(), accessorModel("""{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}""") +
+            ""","nodes":[{"mesh":0},{"children":[0]}]"""))
+    }
+
+    /** A version 1 vertex stream in which every byte plane is "all zero": a few bytes per thousand decoded. */
+    private fun zeroStream(count: Int, stride: Int): ByteArray {
+        val block = minOf(8192 / stride and 15.inv(), 256)
+        val control = ByteArray((count + block - 1) / block * (stride / 4)) { 0xAA.toByte() }
+        return byteArrayOf(0xA1.toByte()) + control + ByteArray(maxOf(stride + stride / 4, 24))
+    }
+
+    @Test fun gltfMeshoptViewsShareOneBudget() {
+        val count = 750_000; val stride = 256 // 192 MB each
+        val data = zeroStream(count, stride)
+        val len = data.size
+        val view = """{"buffer":0,"byteStride":$stride,"extensions":{"EXT_meshopt_compression":{"buffer":0,"byteLength":$len,"byteStride":$stride,"count":$count,"mode":"ATTRIBUTES"}}}"""
+        val acc = { v: Int -> """{"bufferView":$v,"componentType":5126,"type":"VEC3","count":3}""" }
+        assertNull(withBin(data, """"buffers":[{"uri":"m.bin"}],"bufferViews":[$view,$view],""" +
+            """"accessors":[${acc(0)},${acc(1)}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}},{"attributes":{"POSITION":1}}]}]"""))
+    }
+
+    @Test fun meshoptTinyStreamForHugeCountIsRefusedBeforeAllocating() {
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            MeshoptDecoder.decodeVertexBuffer(byteArrayOf(0xA1.toByte()) + ByteArray(400), 1_000_000, 256)
+        }
+        assertTrue(e.message, e.message!!.contains("vertex count"))
+    }
+
+    @Test fun hugeTexturesAreDownsampled() {
+        assertEquals(2, MeshConvert.textureSampleSize(4096, 4096))
+        assertEquals(16, MeshConvert.textureSampleSize(30_000, 30_000))
+    }
+
+    // ---------- FBX (32-bit layout) ----------
+
+    private class N(val name: String, val props: List<ByteArray>, val children: List<N> = emptyList())
+
+    private fun write(n: N, at: Int): ByteArray {
+        val name = n.name.toByteArray()
+        val props = ByteArrayOutputStream().also { o -> n.props.forEach(o::write) }.toByteArray()
+        val kids = ByteArrayOutputStream()
+        var pos = at + 13 + name.size + props.size
+        for (c in n.children) { val b = write(c, pos); kids.write(b); pos += b.size }
+        if (n.children.isNotEmpty()) { kids.write(ByteArray(13)); pos += 13 }
+        return le(pos, n.props.size, props.size) + byteArrayOf(name.size.toByte()) + name + props + kids.toByteArray()
+    }
+
+    private fun fbx(vararg roots: N): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write("Kaydara FBX Binary  ".toByteArray()); out.write(byteArrayOf(0, 0x1A, 0)); out.write(le(7400))
+        for (r in roots) out.write(write(r, out.size()))
+        out.write(ByteArray(13))
+        return out.toByteArray()
+    }
+
+    private fun long(v: Long) = byteArrayOf('L'.code.toByte()) + le(v.toInt(), (v shr 32).toInt())
+    private fun str(s: String) = byteArrayOf('S'.code.toByte()) + le(s.length) + s.toByteArray()
+    private fun array(type: Char, length: Int, zipped: Boolean, data: ByteArray) =
+        byteArrayOf(type.code.toByte()) + le(length, if (zipped) 1 else 0, data.size) + data
+    private fun zipped(write: (OutputStream) -> Unit): ByteArray =
+        ByteArrayOutputStream().also { o -> DeflaterOutputStream(o).use(write) }.toByteArray()
+    private fun zeros(type: Char, length: Int, elem: Int) = array(type, length, true, zipped { o ->
+        val chunk = ByteArray(1 shl 16)
+        var left = length.toLong() * elem
+        while (left > 0) { val n = minOf(left, chunk.size.toLong()).toInt(); o.write(chunk, 0, n); left -= n }
+    })
+
+    private val triVerts = array('d', 9, false, ByteBuffer.allocate(72).order(ByteOrder.LITTLE_ENDIAN)
+        .also { b -> listOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0).forEach { b.putDouble(it) } }.array())
+    private val triIndices = array('i', 3, false, le(0, 1, -3))
+
+    private fun obj(name: String, id: Long, children: List<N> = emptyList()) = N(name, listOf(long(id), str("x"), str("Mesh")), children)
+    private fun link(src: Long, dst: Long) = N("C", listOf(str("OO"), long(src), long(dst)))
+    private fun scene(geometry: List<N>, models: Int = 1, links: List<N> = listOf(link(1, 100))) = fbx(
+        N("Objects", emptyList(), listOf(obj("Geometry", 1, geometry)) + (0 until models).map { obj("Model", 100L + it) }),
+        N("Connections", emptyList(), links))
+
+    @Test fun fbxUnusedCompressedArraysAreNotInflated() {
+        val extra = (0 until 4).map { N("Normals", listOf(zeros('d', 25_000_000, 8))) }
+        val f = file("a.fbx", scene(listOf(N("Vertices", listOf(triVerts)), N("PolygonVertexIndex", listOf(triIndices))) + extra))
+        assertEquals(1, FbxReader.read(f).second.size)
+    }
+
+    @Test fun fbxVertexBomb() {
+        val f = file("a.fbx", scene(listOf(N("Vertices", listOf(zeros('d', 27_000_000, 8))), N("PolygonVertexIndex", listOf(triIndices)))))
+        assertThrows(IllegalArgumentException::class.java) { FbxReader.read(f) }
+    }
+
+    @Test fun fbxPolygonBombHitsTheTriangleCap() {
+        val polys = 8_000_000
+        val pattern = le(0, 1, -3)
+        val block = ByteArray(pattern.size * 4000) { pattern[it % pattern.size] }
+        val pvi = array('i', polys * 3, true, zipped { o -> repeat(polys / 4000) { o.write(block) } })
+        val f = file("a.fbx", scene(listOf(N("Vertices", listOf(triVerts)), N("PolygonVertexIndex", listOf(pvi)))))
+        assertThrows(MeshConvert.TooManyTrianglesException::class.java) { FbxReader.read(f) }
+    }
+
+    @Test(timeout = 60_000) fun fbxVeryDeepModelChain() {
+        val n = 100_000
+        val links = listOf(link(1, 100)) + (0 until n - 1).map { link(100L + it, 101L + it) }
+        assertNull(convert("a.fbx", scene(listOf(N("Vertices", listOf(triVerts)), N("PolygonVertexIndex", listOf(triIndices))), n, links)))
+    }
+
+    // ---------- 3DS ----------
+
+    private fun chunk(id: Int, vararg parts: ByteArray): ByteArray {
+        val body = parts.fold(ByteArray(0)) { a, b -> a + b }
+        return byteArrayOf(id.toByte(), (id shr 8).toByte()) + le(body.size + 6) + body
+    }
+
+    @Test fun max3dsRepeatedFaceListsAreRefused() {
+        // Each extra list copied all earlier faces again: quadratic time.
+        val verts = chunk(0x4110, byteArrayOf(3, 0), ByteArray(36))
+        val faces = chunk(0x4120, byteArrayOf(1, 0, 0, 0, 1, 0, 2, 0, 0, 0))
+        val f = file("a.3ds", chunk(0x4D4D, chunk(0x3D3D, chunk(0x4000, byteArrayOf('a'.code.toByte(), 0), chunk(0x4100, verts, faces, faces)))))
+        assertThrows(IllegalArgumentException::class.java) { Max3dsReader.read(f) }
+    }
+
+    // ---------- Collada ----------
+
+    private fun source(floats: String, count: Int, accessor: String) =
+        """<source id="p"><float_array count="$count">$floats</float_array><technique_common>$accessor</technique_common></source>"""
+
+    private val triangle = """<triangles count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles>"""
+
+    private fun dae(source: String = source("0 0 0 1 0 0 0 1 0", 9, """<accessor count="3" stride="3"/>"""),
+                    prims: String = triangle, scene: String = "", prolog: String = "") =
+        """<?xml version="1.0"?>$prolog<COLLADA><library_geometries><geometry id="g"><mesh>$source
+           <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>$prims</mesh></geometry></library_geometries>$scene</COLLADA>"""
+
+    @Test fun daeDeeplyNestedElements() {
+        val deep = "<node>".repeat(100_000) + "</node>".repeat(100_000)
+        assertNull(convert("a.dae", dae(scene = "<library_visual_scenes><visual_scene>$deep</visual_scene></library_visual_scenes>").toByteArray()))
+    }
+
+    @Test fun daeAccessorCountThatOverflows() {
+        // 67108864 * 64 wraps to 0.
+        assertNull(convert("a.dae", dae(source = source("0 0 0", 3, """<accessor count="67108864" stride="64"/>""")).toByteArray()))
+    }
+
+    @Test(timeout = 20_000) fun daeNodesInstancedExponentially() {
+        val nodes = (0 until 30).joinToString("") { """<node id="n$it"><instance_node url="#n${it + 1}"/><instance_node url="#n${it + 1}"/></node>""" }
+        val scene = """<library_nodes/><library_visual_scenes>$nodes<node id="n30"/><visual_scene><node><instance_node url="#n0"/></node></visual_scene></library_visual_scenes>"""
+        assertNull(convert("a.dae", dae(scene = scene).toByteArray()))
+    }
+
+    @Test(timeout = 20_000) fun daeManyPrimitivesParseTheirSourceOnce() {
+        val n = 150_000
+        val src = source("1 ".repeat(n), n, """<accessor count="${n / 3}" stride="3"/>""")
+        val f = file("a.dae", dae(source = src, prims = triangle.repeat(2000)).toByteArray())
+        assertEquals(2000, ColladaReader.read(f).second.size)
+    }
+
+    private val entity = """<!DOCTYPE COLLADA [<!ENTITY a "aaaa">]>"""
+
+    @Test fun daeEntityBehindACommentIsRefused() {
+        val f = file("a.dae", dae(prolog = "<!-- <COLLADA -->$entity").toByteArray())
+        assertThrows(IllegalArgumentException::class.java) { ColladaReader.read(f) }
+    }
+
+    @Test fun daeEntityInUtf16IsRefused() {
+        val f = file("a.dae", dae(prolog = entity).replace("?>", " encoding=\"UTF-16\"?>").toByteArray(Charsets.UTF_16))
+        assertThrows(IllegalArgumentException::class.java) { ColladaReader.read(f) }
+    }
+}

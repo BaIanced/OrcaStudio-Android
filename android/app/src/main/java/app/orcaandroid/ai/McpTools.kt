@@ -573,6 +573,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "printer setup".takeIf { s.chrome.showPrinterSetup },
                 s.chrome.filamentChoice?.let { "filament choice" },
                 s.chrome.projectOrImport?.let { "project-or-import question" },
+                s.chrome.discardConfirm?.let { "discard-changes question (${ctx.getString(it)})" },
                 s.chrome.presetImport?.let { "preset import question" },
                 s.chrome.aiConfirm?.let { "MCP confirmation: $it" },
                 s.workspace.contextMenu?.let { "3D context menu" },
