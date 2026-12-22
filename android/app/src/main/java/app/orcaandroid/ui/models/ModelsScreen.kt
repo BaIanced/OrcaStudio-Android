@@ -293,16 +293,11 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         }
         // Plain file downloads (Printables, Thingiverse, MakerWorld's "Download STL/3MF").
         setDownloadListener { url, _, disposition, mime, _ ->
-            val name = ModelDownloads.dispositionName(disposition) ?: URLUtil.guessFileName(url, disposition, mime)
-            when {
-                // Files the page builds itself (profile exports): the page reads them back for us.
-                url.startsWith("blob:") -> gated(name) {
-                    pendingBlobs[url] = name
-                    evaluateJavascript(blobJs(page, url), null)
-                }
-                url.startsWith("data:") -> saveData(url, name)
-                else -> download(url, name)
-            }
+            val named = ModelDownloads.dispositionName(disposition)
+            val guessed = URLUtil.guessFileName(url, disposition, mime)
+            // Files the page builds itself (profile exports) are blob: or data: addresses.
+            if (url.startsWith("blob:") || url.startsWith("data:")) pageFile(url, named, guessed)
+            else download(url, named ?: guessed)
         }
     }
 
@@ -481,6 +476,25 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         }
     }
 
+    /**
+     * A blob: or data: download. Its address says nothing about the file (WebView's guess is the blob's ID), so
+     * the page is asked for the download name of the link that was clicked.
+     */
+    private fun pageFile(url: String, disposition: String?, guessed: String) {
+        web.evaluateJavascript(nameJs(url)) { result ->
+            val linkName = runCatching { org.json.JSONTokener(result).nextValue() as? String }.getOrNull()
+            val (save, shown) = pageFileName(linkName, disposition, guessed)
+            val label = shown ?: context.getString(R.string.models_download_page_file)
+            gated(label) {
+                if (url.startsWith("data:")) saveData(url, save, context.getString(R.string.models_downloading, label))
+                else {
+                    pendingBlobs[url] = save
+                    web.evaluateJavascript(blobJs(page, url), null)
+                }
+            }
+        }
+    }
+
     /** Page messages, as the desktop's MakerWorld / MakerLab WebViews receive them (window.wx etc.). */
     // Public: WebView's reflection only calls public methods of public classes.
     // Every call carries the page's key; one without it comes from an iframe or a page already left.
@@ -533,7 +547,8 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     private fun tooLarge() = vm.toast(context.getString(R.string.models_page_file_too_large, (ModelDownloads.MAX_INLINE_BYTES shr 20).toInt()))
 
     /** Opens a base64 file the page handed over, unless it is over the limit; checked before anything is decoded. */
-    private fun saveData(data: String, name: String, busy: String = context.getString(R.string.models_downloading, name)) {
+    private fun saveData(data: String, name: String,
+        busy: String = context.getString(R.string.models_downloading, name.ifEmpty { context.getString(R.string.models_download_page_file) })) {
         if (ModelDownloads.base64Size(data) > ModelDownloads.MAX_INLINE_BYTES) return tooLarge()
         vm.files.openDownloaded(busy) { ModelDownloads.saveBase64(context, data, name) }
     }
@@ -871,6 +886,23 @@ internal class DownloadGate(private val now: () -> Long) {
     companion object { const val WINDOW_MS = 10_000L }
 }
 
+/**
+ * The names of a blob: or data: download: the one to save it under ("" = none known, the content decides) and the
+ * one to show (null = none known). The clicked link's download name comes first, then Content-Disposition; of
+ * WebView's guess only a type the app opens is worth keeping (it is made from the MIME type).
+ */
+internal fun pageFileName(linkName: String?, disposition: String?, guessed: String): Pair<String, String?> {
+    val known = linkName?.ifBlank { null } ?: disposition?.ifBlank { null }
+    if (known != null) return known to known
+    val ext = ModelDownloads.extensionOf(guessed)
+    return (if (ModelDownloads.isOpenable(guessed)) "model.$ext" else "") to null
+}
+
+/** Where the page's script keeps [url]'s download name; a data: URL is too long to be the key itself. */
+internal fun nameKey(url: String): String = if (url.startsWith("data:")) "data:${url.length}:${url.takeLast(64)}" else url
+
+private fun nameJs(url: String) = "String(window.__orcaNames&&window.__orcaNames[${JSONObject.quote(nameKey(url))}]||'')"
+
 /** [BRIDGE_JS] for [page]: does nothing when another origin's document is in the main frame by the time it runs. */
 internal fun bridgeJs(page: PageKey): String = BRIDGE_JS
     .replace("__ORIGIN__", JSONObject.quote(page.origin))
@@ -924,9 +956,16 @@ private const val BRIDGE_JS = """(function(){
   URL.revokeObjectURL = function(u){ setTimeout(function(){ delete window.__orcaBlobs[u]; revoke.call(URL, u); }, 60000); };
   // The download listener gets no <a download="name"> for blobs (Thingiverse's single files): note it on the click.
   window.__orcaNames = {};
-  function named(a){ if (a && a.download && /^blob:/.test(a.href)) window.__orcaNames[a.href] = a.download; }
+  function named(a){
+    if (!a || !a.download) return;
+    var h = a.href, k = /^blob:/.test(h) ? h : /^data:/.test(h) ? 'data:' + h.length + ':' + h.slice(-64) : '';
+    if (k) window.__orcaNames[k] = a.download;
+  }
   var click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function(){ named(this); return click.apply(this, arguments); };
+  // FileSaver.js clicks a link that isn't in the page with dispatchEvent: neither click() nor the listener below sees it.
+  var dispatch = EventTarget.prototype.dispatchEvent;
+  HTMLAnchorElement.prototype.dispatchEvent = function(e){ if (e && e.type === 'click') named(this); return dispatch.apply(this, arguments); };
   document.addEventListener('click', function(e){ named(e.target.closest && e.target.closest('a[download]')); }, true);
 })();"""
 

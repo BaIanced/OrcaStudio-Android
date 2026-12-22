@@ -909,6 +909,9 @@
     <string name="models_download_ask">%1$s wants to download %2$s and open it. This wasn\'t started by a tap in the last few seconds.</string>
     <string name="models_page_file_too_large">This file is too large to take from the page. The limit is %1$d MB.</string>
     <string name="models_page_file_gone">The page no longer has this file. Tap its download button again.</string>
+    <string name="models_download_page_file">a file made by this page</string>
+    <string name="models_type_unsupported">The app can\'t open .%1$s files. It opens models, G-code and preset files.</string>
+    <string name="models_type_unknown">The app can\'t open this download: it isn\'t a model, G-code or preset file.</string>
     <string name="models_add_site">Add your own site</string>
     <string name="models_site_address">Web address (https://…)</string>
     <string name="models_site_address_bad">Enter an http or https web address.</string>
