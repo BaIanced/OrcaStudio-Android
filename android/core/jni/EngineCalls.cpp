@@ -229,7 +229,7 @@ const std::unordered_map<std::string, Handler> &handlers()
         {"calibStop", [](OrcaEngine &e, const json &) { return e.calib_stop(); }},
         // Files
         {"saveProject", [](OrcaEngine &e, const json &a) { return e.save_project(a.at("path")); }},
-        {"loadProject", [](OrcaEngine &e, const json &a) { return e.load_project(a.at("path")); }},
+        {"loadProject", [](OrcaEngine &e, const json &a) { return e.load_project(a.at("path"), a.value("restore", false)); }},
         {"exportGcode3mf", [](OrcaEngine &e, const json &a) { return e.export_gcode_3mf(a.at("plate"), a.at("gcode"), a.at("path"), a.value("sliced", std::string())); }},
         {"exportStl", [](OrcaEngine &e, const json &a) { return e.export_stl(a.at("path"), a.value("plate", -1)); }},
         {"exportVolumes", [](OrcaEngine &e, const json &a) { return e.export_volumes(a.at("object"), a.at("dir")); }},

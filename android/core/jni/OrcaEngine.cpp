@@ -434,13 +434,20 @@ json OrcaEngine::save_preset(const std::string &type, const std::string &base, c
     const Preset     *existing = find_preset(presets, new_name);
     if (existing != nullptr && (existing->is_system || existing->is_default))
         throw std::runtime_error("A system preset with this name already exists");
+    const std::string selected = presets.get_selected_preset_name();
     if (!presets.select_preset_by_name(base, true))
         throw std::runtime_error("Unknown preset: " + base);
 
-    DynamicPrintConfig &config = presets.get_edited_preset().config;
-    for (const auto &[key, value] : overrides.items())
-        config.set_deserialize_strict(key, option_value(value));
-    presets.save_current_preset(new_name);
+    try {
+        DynamicPrintConfig &config = presets.get_edited_preset().config;
+        for (const auto &[key, value] : overrides.items())
+            config.set_deserialize_strict(key, option_value(value));
+        presets.save_current_preset(new_name);
+    } catch (...) {
+        // Not left on [base]: the bed is the selected printer preset's, m_printer would name another.
+        presets.select_preset_by_name(selected, true);
+        throw;
+    }
     if (Preset *saved = presets.find_preset(new_name, false))
         saved->is_visible = true;
 
@@ -457,9 +464,12 @@ json OrcaEngine::delete_preset(const std::string &type, const std::string &name)
     const Preset     *preset  = find_preset(presets, name);
     if (preset == nullptr || preset->is_system || preset->is_default)
         throw std::runtime_error("Only user presets can be deleted");
+    const std::string selected = presets.get_selected_preset_name();
     presets.select_preset_by_name(name, true);
-    if (!presets.delete_current_preset())
+    if (!presets.delete_current_preset()) {
+        presets.select_preset_by_name(selected, true); // as in save_preset()
         throw std::runtime_error("The preset is in use by other presets and cannot be deleted");
+    }
 
     std::string printer = m_printer;
     if (type == "printer" && printer == name)

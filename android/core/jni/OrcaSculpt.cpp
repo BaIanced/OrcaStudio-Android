@@ -459,13 +459,22 @@ bool OrcaEngine::sculpt_flush()
 void OrcaEngine::sculpt_hulls_locked(bool wait)
 {
     for (auto it = m_hull_jobs.begin(); it != m_hull_jobs.end();) {
-        HullJob &job = **it;
-        if (!wait && job.result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        if (!wait && (*it)->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
             ++it;
             continue;
         }
+        // Off the list before get(): a job that threw would stay with a used-up future and fail every later flush.
+        const std::shared_ptr<HullJob> open = std::move(*it);
+        it = m_hull_jobs.erase(it);
+        HullJob &job = *open;
         const auto t0 = std::chrono::steady_clock::now();
-        TriangleMesh hull = job.result.get();
+        TriangleMesh hull;
+        try {
+            hull = job.result.get();
+        } catch (const std::exception &e) {
+            BOOST_LOG_TRIVIAL(error) << "sculpt: hull failed, the part keeps its box hull: " << e.what();
+            continue;
+        }
         if (job.hull.use_count() > 1) {
             const_cast<TriangleMesh &>(*job.hull) = std::move(hull);
             for (ModelObject *obj : m_model->objects)
@@ -477,7 +486,6 @@ void OrcaEngine::sculpt_hulls_locked(bool wait)
         }
         BOOST_LOG_TRIVIAL(warning) << "sculpt: hull in, waited "
                                    << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() << " ms";
-        it = m_hull_jobs.erase(it);
     }
 }
 
@@ -841,6 +849,11 @@ std::string OrcaEngine::sculpt_patch(const std::vector<int> &faces)
                     }
                 }
             }
+        out.close();
+        if (out.fail()) { // full storage: a cut patch must not reach the app
+            std::remove(patch.c_str());
+            throw std::runtime_error("Cannot write " + patch);
+        }
     }
     return patch;
 }

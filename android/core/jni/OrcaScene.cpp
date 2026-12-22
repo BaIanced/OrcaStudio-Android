@@ -138,11 +138,22 @@ OrcaEngine::Items OrcaEngine::checked_items(Items items) const
 
 void OrcaEngine::push_undo()
 {
-    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates});
+    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
     trim_undo();
     m_redo.clear();
     if (m_room.open)
         m_room.changed = true;
+}
+
+void OrcaEngine::restore_snapshot(const Snapshot &snapshot)
+{
+    m_model       = std::make_unique<Model>(*snapshot.model);
+    m_plates      = snapshot.plates;
+    m_layout_rect = snapshot.layout_rect;
+    // Taken on a printer with another bed: onto this bed's plate grid, as select_printer() did with the scene. Without
+    // a printer (presets being reloaded) the next select_printer() does it.
+    if (!m_printer.empty() && bed_rect() != m_layout_rect)
+        relayout(m_plates.size(), m_layout_rect);
 }
 
 void OrcaEngine::trim_undo()
@@ -151,7 +162,7 @@ void OrcaEngine::trim_undo()
     roomundo::trim(m_room, m_undo, m_undo_limit, m_calib_undo_depth);
 }
 
-void OrcaEngine::forget_history_after_test(json &scene)
+void OrcaEngine::forget_history(json &scene)
 {
     roomundo::forget_history(m_room, m_undo, m_redo, m_calib_undo_depth);
     m_room_redo.clear();
@@ -173,9 +184,10 @@ json OrcaEngine::rollback_on_error(const std::function<json()> &edit)
     } catch (...) {
         // The edit's own snapshot is the scene from before it.
         if (!m_undo.empty() && m_undo.back().model.get() != top) {
-            m_model  = std::make_unique<Model>(*m_undo.back().model);
-            m_plates = m_undo.back().plates;
+            restore_snapshot(m_undo.back());
             m_undo.pop_back();
+            // Its volume went with the replaced model, and the undo top it is checked against is the same again.
+            m_fill_preview.reset();
         }
         m_redo             = std::move(redo);
         m_calib            = std::move(calib);
@@ -680,8 +692,11 @@ void OrcaEngine::write_mesh()
         emit(tower, -2.f - float(p), 99.f);
     }
     f.close();
-    if (std::rename(tmp.c_str(), m_mesh_path.c_str()) != 0)
+    // A cut file (full storage) must not replace the good one.
+    if (f.fail() || std::rename(tmp.c_str(), m_mesh_path.c_str()) != 0) {
+        std::remove(tmp.c_str());
         throw std::runtime_error("Cannot write " + m_mesh_path);
+    }
     ++m_mesh_version;
 }
 
@@ -875,7 +890,7 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
         arrange_plate(plate, &added);
     json out = commit();
     if (replaced_test)
-        forget_history_after_test(out);
+        forget_history(out);
     return out;
 }
 
@@ -1920,9 +1935,8 @@ json OrcaEngine::undo()
         throw std::runtime_error("Nothing to undo");
     if (m_room.open)
         m_room.changed = true;
-    m_redo.push_back({std::make_shared<Model>(*m_model), m_plates});
-    m_model  = std::make_unique<Model>(*m_undo.back().model);
-    m_plates = m_undo.back().plates;
+    m_redo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    restore_snapshot(m_undo.back());
     m_undo.pop_back();
     // Back before the calibration started: its test settings no longer apply (the desktop starts
     // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
@@ -1938,9 +1952,8 @@ json OrcaEngine::redo()
         throw std::runtime_error("Nothing to redo");
     if (m_room.open)
         m_room.changed = true;
-    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates});
-    m_model  = std::make_unique<Model>(*m_redo.back().model);
-    m_plates = m_redo.back().plates;
+    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    restore_snapshot(m_redo.back());
     m_redo.pop_back();
     return commit();
 }
@@ -1966,11 +1979,8 @@ json OrcaEngine::room_end(bool discard)
     std::lock_guard<std::mutex> lock(m_mutex);
     if (discard && m_room.open) {
         // The visit leaves nothing behind: the model is the entry snapshot again, no step stays, Redo is as at entry.
-        if (m_undo.size() > m_room.floor) {
-            const Snapshot entry = m_undo[m_room.floor];
-            m_model  = std::make_unique<Model>(*entry.model);
-            m_plates = entry.plates;
-        }
+        if (m_undo.size() > m_room.floor)
+            restore_snapshot(m_undo[m_room.floor]);
         roomundo::discard(m_room, m_undo, m_redo, m_room_redo, m_calib_undo_depth);
         m_room_redo.clear();
         return commit();

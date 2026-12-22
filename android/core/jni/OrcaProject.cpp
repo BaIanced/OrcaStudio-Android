@@ -201,7 +201,7 @@ json OrcaEngine::save_project(const std::string &path)
     return {{"path", path}};
 }
 
-json OrcaEngine::load_project(const std::string &path)
+json OrcaEngine::load_project(const std::string &path, bool restore)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
@@ -221,6 +221,9 @@ json OrcaEngine::load_project(const std::string &path)
         throw std::runtime_error("The project does not contain any object");
     }
 
+    // The session restored at the app's start: the empty plate before it is no step to go back to. With earlier steps (the
+    // user worked before trying a failed restore again) the history stays.
+    const bool first_scene = restore && m_undo.empty() && m_model->objects.empty();
     push_undo();
     m_model = std::make_unique<Model>(std::move(loaded));
     // The project replaces a calibration test: the test's settings must not apply to it.
@@ -264,8 +267,8 @@ json OrcaEngine::load_project(const std::string &path)
     project["filament_colors"]    = colors;
 
     json out = commit();
-    if (replaced_test)
-        forget_history_after_test(out);
+    if (replaced_test || first_scene)
+        forget_history(out);
     out["project"] = project;
     return out;
 }

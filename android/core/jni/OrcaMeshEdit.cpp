@@ -121,6 +121,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
     std::optional<json> scene; // a commit's scene
     if (op == "select" || op == "clear" || op == "grow" || op == "shrink" || op == "all") {
         ss.edit_moving = false;
+        ss.edit_extruded = false; // edit_orig belongs to the selection before; "end" must not compare the new one with it
         if (op == "clear")
             ss.edit_sel.clear();
         else if (op == "all") {
@@ -383,8 +384,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.edit_extruded = false;
         if (flat && !m_undo.empty()) {
             const std::vector<int> before = ss.edit_before;
-            m_model = std::make_unique<Model>(*m_undo.back().model);
-            m_plates = m_undo.back().plates;
+            restore_snapshot(m_undo.back());
             m_undo.pop_back();
             m_sculpt.reset();
             scene = commit();
