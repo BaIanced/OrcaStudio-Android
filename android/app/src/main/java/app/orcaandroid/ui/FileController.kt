@@ -47,8 +47,22 @@ class FileController(
     private val outDir get() = File(store.app.cacheDir, "out").apply { mkdirs() }
 
     /** Opens models (appended to the plate), a project (replacing the scene) or a G-code file (preview). */
-    fun openModels(uris: List<Uri>, append: Boolean = true) = store.launch(store.str(R.string.loading_model)) {
-        if (uris.isEmpty()) return@launch
+    fun openModels(uris: List<Uri>, append: Boolean = true) = store.launch {
+        // Files arriving while a question is up (or a project is half open) wait and then load into what was chosen.
+        imports.enter {
+            store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.loading_model), busyCancel = null)) }
+            try {
+                importModels(uris, append)
+            } finally {
+                store.update { it.copy(chrome = it.chrome.copy(busy = null, busyCancel = null)) }
+            }
+        }
+    }
+
+    private val imports = ImportGate()
+
+    private suspend fun importModels(uris: List<Uri>, append: Boolean) {
+        if (uris.isEmpty()) return
         val imported = uris.map { resources.importFile(it) }
         // A zip (a model site's download, "open with") opens the model files inside it.
         val unpacked = withContext(Dispatchers.IO) { imported.map { ModelDownloads.modelFiles(it) } }
@@ -78,7 +92,7 @@ class FileController(
         if (all.isEmpty()) {
             // A conversion message above already says why nothing opened.
             if (tooLarge == null && !dataTooLarge && failedConvert == 0) store.toast(store.str(R.string.models_no_files))
-            return@launch
+            return
         }
         // OpenSCAD sources open in the editor; with several (a design and its libraries), the one no other includes.
         val sources = all.filter { it.name.endsWith(".scad", true) }
@@ -94,21 +108,19 @@ class FileController(
         if (variants.isNotEmpty()) store.toast(store.app.resources.getQuantityString(R.plurals.scad_zip_variants, variants.size, variants.size),
             MessageAction(store.str(R.string.add)) { addVariants(variants) })
         val files = all - sources.toSet() - variants.toSet()
-        if (files.isEmpty()) return@launch
+        if (files.isEmpty()) return
         files.firstOrNull { it.name.endsWith(".gcode", true) || it.name.endsWith(".gco", true) }?.let {
             slicing.viewGcodeFile(it)
-            return@launch
+            return
         }
         val project = files.singleOrNull()?.takeIf { it.name.endsWith(".3mf", true) && isProject(it) }
-        // A project opened while another still asks about its filaments is dropped, before any question or load.
-        if (project != null && openingProject) return@launch
         // A project onto a plate with objects: open it as a project (its plates, settings, filaments) or import its models.
-        val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return@launch))
+        val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return))
         // The question above already mentions unsaved work; an empty plate can still hold some (plates, settings).
-        if (asProject && append && store.value.workspace.scene.isEmpty && !confirmDiscard()) return@launch
+        if (asProject && append && store.value.workspace.scene.isEmpty && !confirmDiscard()) return
         if (project != null && asProject) {
             openProjectFile(project, uris.first())
-            return@launch
+            return
         }
         // Objects already in the project stay where they are: each new file gets a plate of its own (user, 2026-10-14).
         // The engine picks or adds those plates inside the load, so one Undo takes back the objects and the plates.
@@ -216,7 +228,9 @@ class FileController(
         ZipFile(file).use { z -> z.getEntry("Metadata/project_settings.config") != null }
     }.getOrDefault(false)
 
-    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { if (!openingProject && confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) {
+        imports.hold { if (!openingProject && confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+    }
 
     private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
 
