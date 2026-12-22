@@ -318,4 +318,69 @@ class HttpHostsTest {
         assertEquals("plainkey", key)
         assertNull(auth)
     }
+
+    private fun prusa(s: HttpServer, key: String = "") = PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), key))
+
+    private fun webcams(snapshot: String) = """{"result":{"webcams":[{"name":"off","snapshot_url":""},{"name":"example","snapshot_url":"$snapshot"}]}}"""
+
+    @Test
+    fun moonrakerSnapshotResolvesARelativeUrlAndSendsTheKey() {
+        var key: String? = null
+        var query: String? = null
+        val s = server(
+            "/server/webcams/list" to { ex -> ex.reply(200, webcams("/webcam/?action=snapshot")) },
+            "/webcam/" to { ex ->
+                key = ex.requestHeaders.getFirst("X-Api-Key")
+                query = ex.requestURI.query
+                ex.reply(200, "JPEG")
+            },
+        )
+        assertEquals("JPEG", moonraker(s, "abc123").cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+        assertEquals("abc123", key)
+        assertEquals("action=snapshot", query)
+    }
+
+    @Test
+    fun moonrakerSnapshotKeepsTheKeyFromOtherHosts() {
+        var key: String? = "unset"
+        val other = server("/snap" to { ex ->
+            key = ex.requestHeaders.getFirst("X-Api-Key")
+            ex.reply(200, "JPEG")
+        })
+        // "localhost" is another host name than the printer's 127.0.0.1.
+        val s = server("/server/webcams/list" to { ex -> ex.reply(200, webcams("http://localhost:${other.address.port}/snap")) })
+        assertEquals(4, moonraker(s, "abc123").cameraSnapshot()?.size)
+        assertNull(key)
+    }
+
+    @Test
+    fun moonrakerWithoutACameraReturnsNull() {
+        assertNull(moonraker(server("/server/webcams/list" to { ex -> ex.reply(200, """{"result":{"webcams":[]}}""") })).cameraSnapshot())
+        assertNull(moonraker(server("/server/webcams/list" to { ex -> ex.reply(404) })).cameraSnapshot())
+    }
+
+    @Test(expected = IOException::class)
+    fun moonrakerMissingSnapshotIsAnError() {
+        moonraker(server(
+            "/server/webcams/list" to { ex -> ex.reply(200, webcams("/gone")) },
+            "/gone" to { ex -> ex.reply(404) },
+        )).cameraSnapshot()
+    }
+
+    @Test
+    fun prusaLinkSnapshotAsksForTheListedCamera() {
+        val s = server(
+            "/api/v1/cameras" to { ex ->
+                if (ex.requestURI.path.endsWith("/cam1/snap")) ex.reply(200, "PNG")
+                else ex.reply(200, """[{"camera_id":"cam1","connected":true}]""")
+            },
+        )
+        assertEquals("PNG", prusa(s).cameraSnapshot()?.toString(Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun prusaLinkWithoutACameraReturnsNull() {
+        assertNull(prusa(server("/api/v1/cameras" to { ex -> ex.reply(200, "[]") })).cameraSnapshot())
+        assertNull(prusa(server("/api/v1/cameras" to { ex -> ex.reply(404) })).cameraSnapshot())
+    }
 }

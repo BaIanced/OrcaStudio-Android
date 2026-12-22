@@ -94,6 +94,8 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
         // A slim bar above the web UI, so Mainsail/Fluidd keep the full width.
         Column(Modifier.fillMaxSize()) {
             StatusBar(state, vm, connection) { editing = true }
+            // These hosts show their web UI, so their camera sits above it.
+            if (connection.type == HostType.MOONRAKER || connection.type == HostType.PRUSALINK) CameraCard(connection)
             if (connection.type.hasWebUi) WebUi(connection, Modifier.weight(1f).fillMaxWidth())
             else PrinterPanel(state, vm, Modifier.weight(1f).fillMaxWidth())
         }
