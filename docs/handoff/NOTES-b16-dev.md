@@ -1,0 +1,33 @@
+# Blitz 16 DEV
+
+## Blitz 16 (r626, keys and MCP)
+
+TV box, hidden virtual display, key events and MCP only. TV asleep. Screenshots work from the scrcpy recording (flush it with a few MCP `view_set` calls); accessibility dumps do not (no windows while the display is off).
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | "Scale to mm" by keys | FAIL on the first Tab, PASS once focus is in the UI | Fresh import, nothing focused: Tab switched Prepare to Preview (MainActivity.kt:284), action not focused, Enter did nothing. With one DPAD_DOWN first: Tab kept Prepare, bar still up after 16 s, Enter scaled 0.5 to 12.7 mm (inches), one MCP undo gave 0.5 mm back. |
+| 2 | Model during MCP new_project dialog | PASS | Allow, Deny, 60 s timeout: the file waited, then loaded once. "Unsaved setting changes are dropped too." only with a setting edit. |
+| 3 | Mixed slot + sublayer on, new project | PASS | Mixed slot injected through the saved filament list; switch stayed an edit of 1, wall_loops edit dropped. |
+| 4 | By object + raft 5, P1S 0.4, 4 boxes 20x20x33.5 | PASS | Height to rod 34. Raft 5: three on plate 1 in separate rows (Y 40, 128, 216), one on plate 2, slice no warnings. Raft 0: two boxes share a row (Y 84), no warnings. |
+| 5 | Round bed + prime tower | PASS (substitute bed) | FLSun QQ-S Pro not installed: P1S with a 72-point circle r128 as unsaved edit, 2 filaments. Tower asked at (215,200) was moved to (197,185), inside the circle; slice no warnings. Width 250 with rectangle wall: auto placement returned in about 1 s (250 x 7.9 mm), slice refused with "Prime tower is partially outside the printable area"; no crash. |
+| 6 | Plate type + DPAD_DOWN | reproduced | See below. |
+
+No app crash in the crash log after the checks.
+
+Focus trace (screenshots, A1 panel at rest height):
+- First DPAD_DOWN focuses the Slice button, then the printer's Edit pencil. Further DPAD_DOWN on the pencil does nothing.
+- DPAD_LEFT from the pencil lands on Plate type.
+- DPAD_DOWN from Plate type: focus goes to the bottom bar's "Prepare" item (already the selected tab, so it looks as if nothing moved); more DPAD_DOWN stays there.
+- In one other run, with the Filaments header more visible, DOWN did go on to the header and the slots.
+- Likely cause (inferred, not proven): the panel is a `verticalScroll` column (`ui/prepare/PreparePanel.kt:151`, field at :200); the next row is clipped under the bottom bar, so the 2D focus search picks the nav item instead of scrolling.
+
+Check 1 cause: `ui/AppScaffold.kt:160` handles Tab in `onPreviewKeyEvent`, which only sees keys while something inside Compose has focus. With no focus the Activity gets Tab and switches tabs (`ui/MainActivity.kt:284`).
+
+Side note: VIEW intents now open only content:// URIs (`ui/MainActivity.kt:158`); test files need `--grant-read-uri-permission` from the adb shell user, not su.
+
+Cleanup: app_settings.xml and session restored from a backup (byte-compared, printer, presets, filaments, no unsaved edits, empty plate), test files and media entries removed, app stopped, virtual display and port forwards removed. No presets added or deleted, nothing printed.
+
+## Recommended next step
+
+Fix the Tab case where nothing has focus (let `MainActivity.viewKey` hand the first Tab to the message action), then make DPAD_DOWN in the Prepare panel scroll to the next row; recheck both on the TV box.

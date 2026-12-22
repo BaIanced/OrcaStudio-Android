@@ -26,3 +26,5 @@ Wave 1 launched about 14:25 (report within 25 min):
 - Combined branch: compile + unit tests pass. Pushed f6716222, CI run 51176662187 (r626). Next: install on SHIELD, then DEV wave 2.
 - 14:45 usage 5h 43 %, week 43 %. Main build r625 green. New loop prompt from the user: no WSA (ComfyUI needs the memory), no merge pre-approval.
 - CI r626 green, installed on the TV box. Wave 2 launched 14:57 (5h 45 %, week 44 %): DEV af9b77e12965ef610 sonnet/medium, output NOTES-b16-dev.md, due 15:25.
+- DEV done 15:17 (5h 49 %, week 44 %, 153k tokens): NOTES-b16-dev.md. Verified on r626: import during MCP new_project, sublayer switch, raft arrange, tower on a round bed (substitute bed). FAIL: first Tab with nothing focused switches to Preview instead of reaching the message bar. Plate type DPAD_DOWN reproduced: goes to the bottom bar.
+- Wave 3 launched 15:19: FOC a9f63328b0fbb40be sonnet/high, worktree/branch b16-FOC (base 971af60b), both focus bugs, due 15:45. Then: cherry-pick, push, CI, device recheck of those two.
