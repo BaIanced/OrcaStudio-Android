@@ -440,13 +440,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
 
     /** [editOverrides] for filament slot [slot], waiting until the engine has the new edits. */
     suspend fun editOverridesNow(type: PresetType, slot: Int, edit: (Map<String, String>) -> Map<String, String>) {
-        store.update { s ->
-            if (type == PresetType.FILAMENT) {
-                s.copy(device = s.device.copy(filaments = s.device.filaments.mapIndexed { i, f -> if (i == slot) f.copy(overrides = edit(f.overrides)) else f }), slicing = s.slicing.copy(results = emptyMap()))
-            } else {
-                s.copy(device = s.device.copy(overrides = s.device.overrides + (type to edit(s.device.overrides[type].orEmpty()))), slicing = s.slicing.copy(results = emptyMap()))
-            }
-        }
+        store.update { it.withOverrides(type, slot, edit) }
         syncSelection()
         refreshOptionStates()
     }
@@ -646,3 +640,20 @@ class PresetController(private val store: Store, private val device: DeviceContr
             slots.mapIndexed { i, f -> if (f.color.isNullOrBlank()) f.copy(color = SLOT_COLORS[i % SLOT_COLORS.size]) else f }
     }
 }
+
+/**
+ * The state with [edit] applied to the edits of [type] (filament: of slot [slot]). A change marks the project unsaved:
+ * opening another project drops these edits, so it has to ask first.
+ */
+internal fun UiState.withOverrides(type: PresetType, slot: Int, edit: (Map<String, String>) -> Map<String, String>): UiState {
+    val next = if (type == PresetType.FILAMENT) {
+        device.copy(filaments = device.filaments.mapIndexed { i, f -> if (i == slot) f.copy(overrides = edit(f.overrides)) else f })
+    } else {
+        device.copy(overrides = device.overrides + (type to edit(device.overrides[type].orEmpty())))
+    }
+    // An emptied entry equals a missing one, so a reset with nothing to reset is no change.
+    val changed = next.overridesByType() != device.overridesByType() || next.filaments.map { it.overrides } != device.filaments.map { it.overrides }
+    return copy(device = next, slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+}
+
+private fun DeviceState.overridesByType() = overrides.filterValues { it.isNotEmpty() }
