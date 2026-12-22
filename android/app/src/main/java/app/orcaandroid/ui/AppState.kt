@@ -364,8 +364,8 @@ data class ChromeState(
     val filamentChoice: FilamentChoice? = null,
     /** A project file dropped onto a plate with objects: its name while asking open-as-project vs import. */
     val projectOrImport: String? = null,
-    /** Opening a project over unsaved work: asking whether to discard it. */
-    val discardConfirm: Boolean = false,
+    /** Opening or starting a project over unsaved work: the title of the discard question while it is asked. */
+    val discardConfirm: Int? = null,
     /** A preset file downloaded in the Models tab: its name while asking whether to import it. */
     val presetImport: String? = null,
     /** Interface size, one of [app.orcaandroid.core.ViewDefaults.INTERFACE_SIZES] (More > Appearance). */

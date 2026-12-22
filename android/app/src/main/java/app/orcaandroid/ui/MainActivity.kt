@@ -41,7 +41,6 @@ import androidx.lifecycle.lifecycleScope
 import app.orcaandroid.R
 import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.render.PlateView
-import app.orcaandroid.ui.components.ConfirmDialog
 import app.orcaandroid.ui.components.framePlate
 import java.io.File
 import kotlinx.coroutines.launch
@@ -50,7 +49,6 @@ class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
 
     /** Ctrl+N over unsaved work: asking first, as the File menu does. */
-    private var confirmNew by mutableStateOf(false)
 
     /** The launcher shortcut "Import": the system picker opened on Downloads. */
     private val importFromDownloads = registerForActivityResult(object : ActivityResultContracts.OpenMultipleDocuments() {
@@ -80,8 +78,6 @@ class MainActivity : ComponentActivity() {
                     Box(if (landscape || state.chrome.fullscreenPortrait) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
                         else Modifier.safeDrawingPadding()) { AppScaffold(state, vm); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
                 }
-                if (confirmNew) ConfirmDialog(stringResource(R.string.new_project), stringResource(R.string.discard_changes), stringResource(R.string.discard),
-                    vm.files::newProject) { confirmNew = false }
             }
         } }) })
     }
@@ -239,7 +235,7 @@ class MainActivity : ComponentActivity() {
             keyCode == KeyEvent.KEYCODE_Z -> vm.scene.undo()
             keyCode == KeyEvent.KEYCODE_Y -> vm.scene.redo()
             keyCode == KeyEvent.KEYCODE_R -> vm.slicing.slice()
-            keyCode == KeyEvent.KEYCODE_N -> { if (s.workspace.projectDirty) confirmNew = true else vm.files.newProject() }
+            keyCode == KeyEvent.KEYCODE_N -> vm.files.requestNewProject()
             onPlate && keyCode == KeyEvent.KEYCODE_A && shift -> vm.scene.selectAllPlates()
             onPlate && keyCode == KeyEvent.KEYCODE_A -> vm.scene.selectAll()
             onPlate && keyCode == KeyEvent.KEYCODE_C -> vm.scene.copySelected()

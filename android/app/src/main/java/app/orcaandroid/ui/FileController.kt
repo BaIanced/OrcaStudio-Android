@@ -235,17 +235,17 @@ class FileController(
     private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
 
     /** Before a project replaces the current one: true at once when nothing is unsaved, else asks and waits. A second request while one is asked about is refused. */
-    private suspend fun confirmDiscard(): Boolean {
+    private suspend fun confirmDiscard(title: Int = R.string.open_project): Boolean {
         if (!store.value.workspace.projectDirty) return true
         if (discardAnswer != null) return false
         val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
         discardAnswer = answer
-        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = true)) }
+        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = title)) }
         return answer.await()
     }
 
     fun answerDiscard(discard: Boolean) {
-        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = false)) }
+        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = null)) }
         discardAnswer?.complete(discard)
         discardAnswer = null
     }
@@ -508,6 +508,12 @@ class FileController(
         runCatching { File(store.app.filesDir, "crash_report.txt").appendText(text + "\n") }
     }
 
+    /** New project from the menu or Ctrl+N: asks about unsaved work first; arriving files wait for the answer. */
+    fun requestNewProject() = store.launch {
+        imports.hold { if (!openingProject && confirmDiscard(R.string.new_project)) newProject().join() }
+    }
+
+    /** Starts an empty project without asking. */
     fun newProject() = store.launch {
         scene.deleteAll()?.join()
         if (store.value.workspace.calibration != null) store.applyScene(engine.calibStop())

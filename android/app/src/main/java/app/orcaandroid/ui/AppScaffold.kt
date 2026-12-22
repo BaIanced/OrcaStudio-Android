@@ -625,10 +625,10 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
             dismissButton = { androidx.compose.material3.TextButton({ vm.files.answerOpenAsProject(false) }) { Text(stringResource(R.string.import_models_only)) } },
         )
     }
-    if (state.chrome.discardConfirm) {
+    state.chrome.discardConfirm?.let { title ->
         AlertDialog(
             onDismissRequest = { vm.files.answerDiscard(false) },
-            title = { Text(stringResource(R.string.open_project)) },
+            title = { Text(stringResource(title)) },
             text = { Text(stringResource(R.string.discard_changes)) },
             confirmButton = { TextButton({ vm.files.answerDiscard(true) }) { Text(stringResource(R.string.discard)) } },
             dismissButton = { TextButton({ vm.files.answerDiscard(false) }) { Text(stringResource(R.string.cancel)) } },
@@ -643,7 +643,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
             dismissButton = { TextButton({ vm.files.answerPresetImport(false) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    if (state.chrome.busy != null && state.chrome.phase != Phase.LOADING && state.chrome.filamentChoice == null && state.chrome.projectOrImport == null && state.chrome.presetImport == null && !state.chrome.discardConfirm) {
+    if (state.chrome.busy != null && state.chrome.phase != Phase.LOADING && state.chrome.filamentChoice == null && state.chrome.projectOrImport == null && state.chrome.presetImport == null && state.chrome.discardConfirm == null) {
         AlertDialog(
             onDismissRequest = {},
             confirmButton = { state.chrome.busyCancel?.let { TextButton(onClick = it) { Text(stringResource(R.string.cancel)) } } },
