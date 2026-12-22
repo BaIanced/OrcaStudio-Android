@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = 5ca6cec6 (PR #95, merged 2026-12-15, cut at 36f98f63: tower area, bed models, MCP text, blitz 5 + 6, CI symbols + core tests; history: archive "2026-12-14 Main merge history"). Unmerged: see Next task. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = 236fbfb8 (PR #98, merged 2026-12-21, 0.2.0, app code = r618; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 12, see Next task. A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -27,14 +27,15 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - C1 (slice cancel) PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater framework (wound down): `PLAN-BLITZ-8.md` Run log** (U1 50a1d320 WIP uncompiled; U2 b8-u2 56d46fd0 compiled vs stub).
-- **Blitz 9, 10, 11 done (2026-12-21). r618 = 0.2.0** on WSA (smoke 8/8), phone and SHIELD (installed, not opened); Chromebook + Note still r611. Open items: backlog "Blitz 9 / 10 / 11 leftovers". Test helpers D:/build/b10/lib.sh, D:/build/b11.
-- **Waiting for the user: merge 0.2.0 (work branch, r618) to main?** Asked 2026-12-21; no PR open yet. Never merge unasked.
+- **Blitz 9-12 done (2026-12-21). r618 = 0.2.0** on WSA (smoke 8/8), phone and SHIELD (installed, not opened); Chromebook + Note still r611. Open items: backlog "Blitz 9 / 10 / 11 / 12 leftovers". Test helpers D:/build/b10/lib.sh, D:/build/b11.
+- **Builds running at 23:43 on 2026-12-21:** main r619 = run 50990739069 (publishes the prerelease; earlier main runs 599 + 606 failed at "Stage OpenSCAD core"); work branch with the blitz 12 fixes = run 50992901550. Check both with `gh run view`.
+- When the work branch build is green: install on WSA, phone, SHIELD (don't open on the phone while its screen is on), smoke on WSA, then the four checks in backlog "Blitz 12, to check". C++ of the Undo fix is first compiled by that build.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); move docs/handoff to a private repo before T-038; maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- After a yes: PR work branch -> main, merge, note it in State. Without an answer: work on the backlog.
-Next step: Undo after a 3MF import leaves an empty plate (backlog "Blitz 11 leftovers, code") -> SONNET (medium)
+- After the checks pass: offer the user a merge of blitz 12 to main (needs a new yes).
+Next step: device-check the blitz 12 fixes on WSA (backlog "Blitz 12, to check") -> SONNET (medium)
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 

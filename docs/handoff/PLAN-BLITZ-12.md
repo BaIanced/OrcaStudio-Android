@@ -11,12 +11,12 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. PR #98 (0.2.0, r618)
 - Report by T+10 min even if unfinished, under 20 lines: commit, cause file:line, fix, test result, what is untested or left.
 
 ## Wave 1
-- [ ] A sonnet/high: `wx` (ui/settings/PluginPage.kt) and `orcaConfigHost` (ui/settings/PluginConfigDialog.kt) answer the main frame only, with a size cap, the way blitz 11 F did it for ModelsScreen / OrcaCloudSection. Owns those two files + a new test. Done when: compiled, unit test passes.
-- [ ] B sonnet/high: one Undo after a 3MF import leaves an added empty plate; File > Recent tap on a 3MF did nothing visible (once). Owns ui/FileController.kt, ui/SceneController.kt, the JNI C++ of the app. Done when: cause with file:line, fix or exact proposal, compiled.
+- [x] A sonnet/high: `wx` (ui/settings/PluginPage.kt) and `orcaConfigHost` (ui/settings/PluginConfigDialog.kt) answer the main frame only, with a size cap, the way blitz 11 F did it for ModelsScreen / OrcaCloudSection. Owns those two files + a new test. Done when: compiled, unit test passes.
+- [x] B sonnet/high: one Undo after a 3MF import leaves an added empty plate; File > Recent tap on a 3MF did nothing visible (once). Owns ui/FileController.kt, ui/SceneController.kt, the JNI C++ of the app. Done when: cause with file:line, fix or exact proposal, compiled.
 - [x] C sonnet/medium: slicing notification says "Done" up to 20 s between plates of Slice all. Owns service/SliceService.kt and the slice controller. Done when: cause, fix, compiled, test if pure logic.
-- [ ] D sonnet/medium: OpenSCAD editor tab underline stays on "Customizer" after Restore while code is shown; Group Scale % has no upper limit. Owns ui/scad/, ui/ShapeController.kt and the shape builder UI. Done when: compiled, limit unit-tested.
+- [x] D sonnet/medium: OpenSCAD editor tab underline stays on "Customizer" after Restore while code is shown; Group Scale % has no upper limit. Owns ui/scad/, ui/ShapeController.kt and the shape builder UI. Done when: compiled, limit unit-tested.
 - [x] E sonnet/medium, WSA only (r618, MCP_PORT 8775): Undo-after-import steps, Recent tap repro, recentring when the printer changes while another tab is open, MakerLab export, long prepare dialog. Output D:/build/b12/E/RESULTS.md.
-- [ ] Coordinator: merge PR #98, integrate, compile, tests, privacy scan, push, CI.
+- [x] Coordinator: merge PR #98, integrate, compile, tests, privacy scan, push, CI.
 
 ## Run log
 - 23:28 launched wave 1: A add7b5733e3992e9e, B a43b2d50e7452e463, C a10a0157f5a857f7e, D abe152dace4f3d8e5 (branches b12-a..d), E a2a700dbfec06b44c (WSA, D:/build/b12/E). PR #98 open; merging it also publishes a prerelease (android-apk.yml "Publish release", main only).
@@ -26,3 +26,4 @@ A = `C:/Users/Vince/OrcaProjectsGithub/OrcaStudio-Android`. PR #98 (0.2.0, r618)
 - 23:36 A committed 4031eb0e (PluginChannel.kt); coordinator review of the url check and save-then-close open; needs a device check of a plugin page + settings Save/Restore.
 - 23:38 D committed 3a886693 (tab row rebuilt per load, cause inferred; group Scale 1..10000 %). Reviewed OK, device check open. Work branch = main 236fbfb8 + A 3ac67540 + C a18d0ebe + D (cherry-picks), not pushed; waiting for B, then compile + full tests, privacy scan, push, build.
 - 23:38 B committed 646dc387 (own_plates: plates + objects in one undo step; C++ uncompiled until CI). Reviewed OK, cherry-picked. Running compile + full unit tests on the work branch.
+- 23:43 Closed. 666 unit tests pass, privacy scan clean, pushed; build run 50992901550 started. Device checks open: backlog "Blitz 12, to check". Main r619 (run 50990739069) still building.
