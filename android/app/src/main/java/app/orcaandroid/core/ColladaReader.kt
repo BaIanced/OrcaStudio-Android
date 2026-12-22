@@ -127,7 +127,7 @@ object ColladaReader {
         val count = accessor.getAttribute("count").toIntOrNull()
             ?: fail("accessor without count")
         if (stride < 3) fail("accessor stride $stride < 3")
-        if (count < 0 || offset < 0 || offset + count * stride > raw.size) {
+        if (count < 0 || offset < 0 || offset + count.toLong() * stride > raw.size) {
             fail("accessor range outside float_array")
         }
         val out = FloatArray(count * 3)
@@ -146,6 +146,7 @@ object ColladaReader {
         val prims = ArrayList<Prim>()
         var positions: FloatArray? = null
         var positionSourceId: String? = null
+        val parsedSources = HashMap<String, FloatArray>() // many primitives share one source: read it once
 
         for (mesh in geomEl.children("mesh")) {
             for (el in mesh.children("source")) sources[el.idAttr()] = el
@@ -160,7 +161,7 @@ object ColladaReader {
             primEls.addAll(mesh.children("polygons"))
             for (prim in primEls) {
                 val (parsed, srcId, srcPositions) =
-                    parsePrimitive(prim, sources, verticesById, fileBytes)
+                    parsePrimitive(prim, sources, verticesById, parsedSources, fileBytes)
                 if (positionSourceId == null) {
                     positionSourceId = srcId
                     positions = srcPositions
@@ -179,6 +180,7 @@ object ColladaReader {
         prim: Element,
         sources: Map<String, Element>,
         verticesById: Map<String, String>,
+        parsedSources: MutableMap<String, FloatArray>,
         fileBytes: Long,
     ): Triple<Prim, String, FloatArray> {
         val inputs = prim.children("input")
@@ -200,7 +202,7 @@ object ColladaReader {
         val vRef = vertexRef ?: fail("${prim.tagName} without VERTEX input")
         val sourceId = verticesById[vRef] ?: vRef // vertices id, or a source id directly
         val source = sources[sourceId] ?: fail("unknown source #$sourceId")
-        val positions = sourcePositions(source, fileBytes)
+        val positions = parsedSources.getOrPut(sourceId) { sourcePositions(source, fileBytes) }
         val vcount = positions.size / 3
 
         val pEls = prim.children("p")
@@ -319,11 +321,50 @@ object ColladaReader {
 
     // ---------- main entry ----------
 
-    /** An entity with an inline value before the root element: a COLLADA file needs none, and nested ones blow up. */
-    private fun declaresEntityValue(bytes: ByteArray): Boolean {
-        val head = String(bytes, 0, minOf(bytes.size, 65536), Charsets.ISO_8859_1).substringBefore("<COLLADA")
-        return INLINE_ENTITY.containsMatchIn(head)
+    /**
+     * Looks at the markup before any XML parser does. Refuses an entity with an inline value (a COLLADA file needs
+     * none, and nested ones blow up) and element nesting that would overflow the stack of the parser or of the
+     * recursive walks below. Zero bytes are dropped, so UTF-16 and UTF-32 files read like ASCII.
+     */
+    private fun checkMarkup(bytes: ByteArray) {
+        val ascii = if (0.toByte() !in bytes) bytes else ByteArray(bytes.count { it != 0.toByte() }).also { out ->
+            var n = 0
+            for (b in bytes) if (b != 0.toByte()) out[n++] = b
+        }
+        val s = String(ascii, Charsets.ISO_8859_1)
+        fun after(mark: String, from: Int) = s.indexOf(mark, from).let { if (it < 0) s.length else it + mark.length }
+        /** The '>' closing the tag at [from], stepping over quoted text; a DTD's '[' or a '<' also ends it. */
+        fun tagEnd(from: Int): Int {
+            var j = from
+            while (j < s.length) {
+                val c = s[j]
+                if (c == '>' || c == '<' || c == '[') break
+                if (c == '"' || c == '\'') j = after(c.toString(), j + 1) else j++
+            }
+            return j
+        }
+        var depth = 0
+        var i = s.indexOf('<')
+        while (i >= 0) {
+            val next = when {
+                s.startsWith("<!--", i) -> after("-->", i + 4)
+                s.startsWith("<![CDATA[", i) -> after("]]>", i + 9)
+                s.startsWith("<?", i) -> after("?>", i + 2)
+                s.startsWith("<!", i) -> {
+                    if (INLINE_ENTITY.toPattern().matcher(s).region(i, s.length).lookingAt()) fail("entity declarations are not supported")
+                    tagEnd(i + 2)
+                }
+                s.startsWith("</", i) -> { depth--; i + 2 }
+                else -> tagEnd(i + 1).also { end ->
+                    if (end < s.length && s[end - 1] != '/' && ++depth > MAX_ELEMENT_DEPTH) fail("elements nested too deeply")
+                }
+            }
+            i = s.indexOf('<', next)
+        }
     }
+
+    private const val MAX_ELEMENT_DEPTH = 256
+    private const val MAX_SCENE_STEPS = 500_000
 
     private val INLINE_ENTITY = Regex("<!ENTITY\\s+(%\\s+)?[^\\s>]+\\s+[\"']")
 
@@ -333,7 +374,7 @@ object ColladaReader {
         } catch (e: Exception) {
             throw IllegalArgumentException("dae: cannot read file", e)
         }
-        if (declaresEntityValue(bytes)) fail("entity declarations are not supported")
+        checkMarkup(bytes)
         val doc = try {
             val factory = DocumentBuilderFactory.newInstance()
             // Android's factory throws on every feature but namespaces and validation (its parser loads
@@ -427,8 +468,12 @@ object ColladaReader {
 
         // visual scenes: walk nodes, instancing geometry with world matrices
         var sawScene = false
+        // instance_node can double the work at every level, so the total is capped, not only the depth.
+        var steps = 0
         fun walkNode(node: Element, parentWorld: FloatArray, nodesById: Map<String, Element>, depth: Int) {
             if (depth > 32) fail("node nesting too deep")
+            steps += 1 + node.childNodes.length
+            if (steps > MAX_SCENE_STEPS) fail("scene too large")
             val world = mul(parentWorld, nodeLocalMatrix(node))
             for (childEl in node.children("instance_geometry")) {
                 val geom = geometries[refId(childEl.getAttribute("url"))]

@@ -59,6 +59,10 @@ object MeshoptDecoder {
         val tailMin = if (version == 0) TAIL_MIN_V0 else TAIL_MIN_V1
         val tailPad = maxOf(tailSize, tailMin)
         if (data.size - pos < tailPad) fail("stream too small for its tail")
+        // Each block costs at least its control (v1) or group header (v0) bytes, so a tiny stream cannot ask for a huge buffer.
+        val size = getVertexBlockSize(vertexSize)
+        val minBytes = (vertexCount + size - 1L) / size * (if (version == 0) vertexSize else vertexSize / 4)
+        if (data.size - pos - tailPad < minBytes) fail("vertex count $vertexCount needs more data")
 
         // The tail holds the FIRST vertex (the delta seed) and, for v1, the
         // per-group channel descriptors.

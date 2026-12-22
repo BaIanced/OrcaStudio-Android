@@ -181,6 +181,13 @@ object MeshConvert {
         return out
     }
 
+    /** Subsampling that keeps a texture (only sampled for triangle colours) within 2048 pixels a side. */
+    internal fun textureSampleSize(width: Int, height: Int): Int {
+        var sample = 1
+        while (maxOf(width, height) / sample > 2048) sample *= 2
+        return sample
+    }
+
     // ---- OFF / PLY
 
     private fun readOff(file: File): Tris {
@@ -188,10 +195,13 @@ object MeshConvert {
         var p = 0
         if (tokens[p].endsWith("OFF")) p++
         val nv = tokens[p++].toInt(); val nf = tokens[p++].toInt(); p++
+        // Every count in the file is checked against the file's size before anything is allocated for it.
+        require(nv >= 0 && nv <= tokens.size / 3 && nf >= 0 && nf <= tokens.size) { "OFF counts" }
         val v = FloatArray(nv * 3) { tokens[p++].toFloat() }
         val out = TriBuilder()
         repeat(nf) {
             val k = tokens[p++].toInt()
+            require(k >= 0 && k <= tokens.size - p) { "OFF face" }
             val idx = IntArray(k) { tokens[p++].toInt() }
             var color = -1
             // Optional face color: 3 ints (0-255) or 4 with alpha; the rest of the face line is not marked, so only
@@ -264,6 +274,7 @@ object MeshConvert {
         var v = FloatArray(0); var vcol: IntArray? = null
         val out = TriBuilder()
         for (e in elems) {
+            require(e.count >= 0 && e.count.toLong() * maxOf(1, e.props.size) <= bytes.size) { "PLY element count" }
             if (e.name == "vertex") {
                 v = FloatArray(e.count * 3)
                 val hasColor = e.props.any { it.last() == "red" }
@@ -285,6 +296,7 @@ object MeshConvert {
                     for (p in e.props) {
                         if (p[1] == "list") {
                             val k = read(p[2]).toInt()
+                            require(k >= 0 && k <= bytes.size) { "PLY list" }
                             val list = IntArray(k) { read(p[3]).toInt() }
                             if (p.last() == "vertex_indices" || p.last() == "vertex_index") idx = list
                         } else read(p[1])
@@ -292,7 +304,7 @@ object MeshConvert {
                     if (idx.size >= 3) fan(v, idx, out, -1, vcol)
                 }
             } else {
-                for (i in 0 until e.count) for (p in e.props) if (p[1] == "list") { val k = read(p[2]).toInt(); repeat(k) { read(p[3]) } } else read(p[1])
+                for (i in 0 until e.count) for (p in e.props) if (p[1] == "list") { val k = read(p[2]).toInt(); require(k <= bytes.size) { "PLY list" }; repeat(k) { read(p[3]) } } else read(p[1])
             }
         }
         return out.finish()
@@ -314,25 +326,30 @@ object MeshConvert {
                 var text: String? = null
                 while (p + 8 <= raw.size) {
                     val len = b.getInt(p); val type = b.getInt(p + 4)
+                    require(len >= 0 && len <= raw.size - p - 8) { "GLB chunk length" }
                     if (type == 0x4E4F534A) text = String(raw, p + 8, len) else if (type == 0x004E4942 && glbBin == null) glbBin = raw.copyOfRange(p + 8, p + 8 + len)
                     p += 8 + len
                 }
-                json = JSONObject(text ?: error("no JSON chunk"))
-            } else json = JSONObject(String(raw))
+                json = parseJson(text ?: error("no JSON chunk"))
+            } else json = parseJson(String(raw))
             val used = (json.optJSONArray("extensionsRequired") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getString(it) } }
             require(used.none { it.contains("draco") || (it.contains("meshopt") && it != MESHOPT) }) { "compressed glTF" }
             val out = TriBuilder()
             val nodes = json.optJSONArray("nodes") ?: JSONArray()
             val scenes = json.optJSONArray("scenes")
             val roots = scenes?.optJSONObject(json.optInt("scene", 0))?.optJSONArray("nodes")?.let { a -> (0 until a.length()).map { a.getInt(it) } }
-                ?: (0 until nodes.length()).toList()
-            fun walk(i: Int, parent: FloatArray) {
+                ?: rootNodes(nodes)
+            // The spec makes the nodes a tree: a second visit is a cycle, or sharing that multiplies without bound.
+            val visited = HashSet<Int>()
+            fun walk(i: Int, parent: FloatArray, depth: Int) {
+                require(depth <= MAX_NODE_DEPTH) { "node tree too deep" }
+                if (!visited.add(i)) return
                 val node = nodes.getJSONObject(i)
                 val m = mul(parent, local(node))
                 if (node.has("mesh")) mesh(json.getJSONArray("meshes").getJSONObject(node.getInt("mesh")), m, out)
-                node.optJSONArray("children")?.let { c -> for (k in 0 until c.length()) walk(c.getInt(k), m) }
+                node.optJSONArray("children")?.let { c -> for (k in 0 until c.length()) walk(c.getInt(k), m, depth + 1) }
             }
-            roots.forEach { walk(it, IDENTITY) }
+            roots.forEach { walk(it, IDENTITY, 0) }
             if (nodes.length() == 0) json.optJSONArray("meshes")?.let { ms -> for (i in 0 until ms.length()) mesh(ms.getJSONObject(i), IDENTITY, out) }
             // glTF is Y up in meters: Y up -> Z up, and a model under 1 unit tall is taken as meters (-> mm).
             val tris = out.finish()
@@ -344,6 +361,32 @@ object MeshConvert {
             val scale = if (a.isNotEmpty() && max - min < 1f) 1000f else 1f
             if (scale != 1f) for (k in a.indices) a[k] *= scale
             return tris
+        }
+
+        /** Without a scene, start at the nodes that are nobody's child. */
+        fun rootNodes(nodes: JSONArray): List<Int> {
+            val children = HashSet<Int>()
+            for (i in 0 until nodes.length()) nodes.getJSONObject(i).optJSONArray("children")?.let { c -> for (k in 0 until c.length()) children.add(c.getInt(k)) }
+            return (0 until nodes.length()).filter { it !in children }
+        }
+
+        /** org.json parses recursively, so nesting is bounded before it sees the text. */
+        fun parseJson(text: String): JSONObject {
+            var depth = 0
+            var i = 0
+            while (i < text.length) {
+                when (val c = text[i]) {
+                    '{', '[' -> require(++depth <= MAX_JSON_DEPTH) { "JSON nested too deeply" }
+                    '}', ']' -> depth--
+                    '"', '\'' -> { i++; while (i < text.length && text[i] != c) i += if (text[i] == '\\') 2 else 1 }
+                    // Comments, which Android's org.json accepts and which may hold stray quotes.
+                    '/' -> if (text.startsWith("/*", i)) i = text.indexOf("*/", i + 2).let { if (it < 0) text.length else it + 1 }
+                        else if (text.startsWith("//", i)) i = text.indexOf('\n', i).let { if (it < 0) text.length else it }
+                    '#' -> i = text.indexOf('\n', i).let { if (it < 0) text.length else it }
+                }
+                i++
+            }
+            return JSONObject(text)
         }
 
         fun local(node: JSONObject): FloatArray {
@@ -385,10 +428,14 @@ object MeshConvert {
 
         val decoded = HashMap<Int, ByteArray>()
 
+        var unpacked = 0L
+
         /** An EXT_meshopt_compression buffer view, decompressed (the view's own buffer is only a fallback). */
         fun unpack(e: JSONObject): ByteArray {
             val count = e.getInt("count"); val stride = e.getInt("byteStride")
             require(count >= 0 && stride in 1..256 && count.toLong() * stride <= 256L * 1024 * 1024) { "meshopt view size" }
+            unpacked += count.toLong() * stride
+            require(unpacked <= 256L * 1024 * 1024) { "meshopt data too large" }
             val from = e.optInt("byteOffset", 0)
             val src = buffer(e.getInt("buffer"))
             val len = e.getInt("byteLength")
@@ -423,13 +470,18 @@ object MeshConvert {
             require(!a.has("sparse")) { "sparse accessor" }
             val comps = when (a.getString("type")) { "SCALAR" -> 1; "VEC2" -> 2; "VEC3" -> 3; "VEC4" -> 4; else -> error("accessor type") }
             val count = a.getInt("count"); val ct = a.getInt("componentType"); val norm = a.optBoolean("normalized")
-            val out = FloatArray(count * comps)
-            if (!a.has("bufferView")) return out to comps
+            require(count >= 0) { "accessor count" }
+            if (!a.has("bufferView")) {
+                require(count <= MAX_ZERO_ACCESSOR) { "accessor count" }
+                return FloatArray(count * comps) to comps
+            }
             val (data, off, stride0) = viewBytes(a.getInt("bufferView"))
             val csize = when (ct) { 5120, 5121 -> 1; 5122, 5123 -> 2; else -> 4 }
             val stride = if (stride0 > 0) stride0 else csize * comps
             val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
             val base = off + a.optInt("byteOffset", 0)
+            require(count == 0 || (base >= 0 && base + (count - 1L) * stride + comps * csize <= data.size)) { "accessor outside its buffer" }
+            val out = FloatArray(count * comps)
             for (e in 0 until count) for (c in 0 until comps) {
                 val p = base + e * stride + c * csize
                 out[e * comps + c] = when (ct) {
@@ -455,7 +507,9 @@ object MeshConvert {
                 im.has("uri") -> resolveSibling(file, im.getString("uri")).readBytes()
                 else -> return@getOrPut null
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = textureSampleSize(bounds.outWidth, bounds.outHeight) })
         }
 
         fun mesh(mesh: JSONObject, m: FloatArray, out: TriBuilder) {
@@ -534,6 +588,9 @@ object MeshConvert {
 
         companion object {
             const val MESHOPT = "EXT_meshopt_compression"
+            const val MAX_NODE_DEPTH = 1000
+            const val MAX_JSON_DEPTH = 256
+            const val MAX_ZERO_ACCESSOR = 1_000_000
             val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         }
     }

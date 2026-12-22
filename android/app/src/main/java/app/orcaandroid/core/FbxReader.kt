@@ -54,6 +54,9 @@ object FbxReader {
         fun childNodes(name: String): List<Node> = children.filter { it.name == name }
     }
 
+    /** A typed array property, still packed: only the arrays the mesh needs are ever unpacked. */
+    private class Packed(val type: Char, val length: Int, val zipped: Boolean, val data: ByteArray)
+
     private class Cursor(val bytes: ByteArray) {
         var pos: Int = 0
         fun remaining(): Int = bytes.size - pos
@@ -196,26 +199,39 @@ object FbxReader {
         }
         if (length > MAX_ARRAY_ELEMENTS) fail("array length $length too large")
         val rawLen = length * elemSize
-        val data: ByteArray = when (encoding) {
+        return when (encoding) {
             0L -> {
                 if (compressedLen != rawLen) fail("raw array length mismatch")
-                cur.take(rawLen.toInt(), "array data")
+                Packed(type, length.toInt(), false, cur.take(rawLen.toInt(), "array data"))
             }
             1L -> {
                 if (compressedLen > cur.remaining()) fail("compressed array overruns file")
-                if (rawLen > MAX_ARRAY_BYTES) fail("decompressed array too large")
-                val comp = cur.take(compressedLen.toInt(), "array data")
-                inflate(comp, rawLen.toInt())
+                Packed(type, length.toInt(), true, cur.take(compressedLen.toInt(), "array data"))
             }
             else -> fail("unknown array encoding $encoding")
         }
-        val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        return when (type) {
-            'f' -> FloatArray(length.toInt()) { buf.getFloat(it * 4) }
-            'd' -> DoubleArray(length.toInt()) { buf.getDouble(it * 8) }
-            'i' -> IntArray(length.toInt()) { buf.getInt(it * 4) }
-            'l' -> LongArray(length.toInt()) { buf.getLong(it * 8) }
-            else -> BooleanArray(length.toInt()) { data[it].toInt() != 0 }
+    }
+
+    /** Unpacks the arrays of one file. What zlib may produce in total is capped: a few KB can declare gigabytes. */
+    private class Unpacker {
+        private var inflated = 0L
+
+        operator fun invoke(prop: Any?): Any? {
+            if (prop !is Packed) return prop
+            val data = if (!prop.zipped) prop.data else {
+                val size = prop.length.toLong() * when (prop.type) { 'f', 'i' -> 4; 'd', 'l' -> 8; else -> 1 }
+                inflated += size
+                if (inflated > MAX_INFLATED_BYTES) fail("decompressed arrays too large")
+                inflate(prop.data, size.toInt())
+            }
+            val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            return when (prop.type) {
+                'f' -> FloatArray(prop.length) { buf.getFloat(it * 4) }
+                'd' -> DoubleArray(prop.length) { buf.getDouble(it * 8) }
+                'i' -> IntArray(prop.length) { buf.getInt(it * 4) }
+                'l' -> LongArray(prop.length) { buf.getLong(it * 8) }
+                else -> BooleanArray(prop.length) { data[it].toInt() != 0 }
+            }
         }
     }
 
@@ -243,7 +259,8 @@ object FbxReader {
     }
 
     private const val MAX_ARRAY_ELEMENTS = 100_000_000L
-    private const val MAX_ARRAY_BYTES = 256L * 1024 * 1024
+    private const val MAX_INFLATED_BYTES = 192L * 1024 * 1024 // a mesh at the triangle cap needs about 120 MB
+    private const val MAX_MODEL_DEPTH = 1000
 
     // ---------- Properties70 ----------
 
@@ -399,9 +416,9 @@ object FbxReader {
         val materialForPolygon: IntArray?, // material index per polygon, or null
     )
 
-    private fun parseGeometry(node: Node): MeshData {
+    private fun parseGeometry(node: Node, unpack: Unpacker): MeshData {
         val verticesNode = node.child("Vertices") ?: fail("geometry without Vertices")
-        val rawVerts = verticesNode.props.firstOrNull()
+        val rawVerts = unpack(verticesNode.props.firstOrNull())
         val positions: DoubleArray = when (rawVerts) {
             is DoubleArray -> rawVerts
             is FloatArray -> DoubleArray(rawVerts.size) { rawVerts[it].toDouble() }
@@ -411,7 +428,7 @@ object FbxReader {
         val vcount = positions.size / 3
 
         val pviNode = node.child("PolygonVertexIndex") ?: fail("geometry without PolygonVertexIndex")
-        val pvi: IntArray = when (val raw = pviNode.props.firstOrNull()) {
+        val pvi: IntArray = when (val raw = unpack(pviNode.props.firstOrNull())) {
             is IntArray -> raw
             is LongArray -> IntArray(raw.size) {
                 val v = raw[it]
@@ -420,6 +437,9 @@ object FbxReader {
             }
             else -> fail("PolygonVertexIndex is not an int array")
         }
+        // Refused before the per-polygon arrays are built.
+        val fanned = pvi.size - 2L * pvi.count { it < 0 }
+        if (fanned > MeshConvert.MAX_TRIANGLES) throw MeshConvert.TooManyTrianglesException(fanned)
         // Split into polygons: a negative entry ends a polygon (index = ~entry).
         val polygons = ArrayList<IntArray>()
         var current = ArrayList<Int>()
@@ -446,7 +466,7 @@ object FbxReader {
         if (lem != null) {
             val mapping = (lem.child("MappingInformationType")?.props?.firstOrNull() as? String)
                 ?: fail("material layer without MappingInformationType")
-            val indices = when (val raw = lem.child("Materials")?.props?.firstOrNull()) {
+            val indices = when (val raw = unpack(lem.child("Materials")?.props?.firstOrNull())) {
                 is IntArray -> raw
                 is LongArray -> IntArray(raw.size) { raw[it].toInt() }
                 else -> fail("material layer without Materials indices")
@@ -546,11 +566,12 @@ object FbxReader {
         val models = HashMap<Long, Node>()
         val modelProps = HashMap<Long, Map<String, List<Any>>>()
         val materialColours = HashMap<Long, Int>()
+        val unpack = Unpacker()
         for (obj in objectsNode.children) {
             if (obj.props.size < 3) continue
             val id = obj.props[0] as? Long ?: continue
             when (obj.name) {
-                "Geometry" -> geometries[id] = parseGeometry(obj)
+                "Geometry" -> geometries[id] = parseGeometry(obj, unpack)
                 "Model" -> {
                     models[id] = obj
                     modelProps[id] = properties70(obj)
@@ -588,6 +609,7 @@ object FbxReader {
         fun worldOf(modelId: Long, seen: MutableSet<Long>): DoubleArray {
             worldCache[modelId]?.let { return it }
             if (!seen.add(modelId)) fail("model hierarchy cycle")
+            if (seen.size > MAX_MODEL_DEPTH) fail("model hierarchy too deep")
             val local = localMatrix(modelProps[modelId] ?: emptyMap())
             val parent = modelParent[modelId]
             val world = if (parent == null || parent == 0L) local else mul(worldOf(parent, seen), local)

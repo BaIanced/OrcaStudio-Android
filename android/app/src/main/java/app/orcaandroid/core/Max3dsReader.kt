@@ -170,6 +170,8 @@ object Max3dsReader {
     }
 
     private fun parseFaces(r: Reader, mesh: Mesh) {
+        // A mesh has one face list; repeats would each copy all the earlier faces again.
+        if (mesh.faces.isNotEmpty()) throw IllegalArgumentException("3ds: second face list in one mesh")
         val base = mesh.faceMaterial.size
         val count = r.u16()
         r.require(count * 8, r.end, "3ds: face list overruns its chunk")
