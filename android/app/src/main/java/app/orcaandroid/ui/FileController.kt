@@ -95,6 +95,8 @@ class FileController(
         val project = files.singleOrNull()?.takeIf { it.name.endsWith(".3mf", true) && isProject(it) }
         // A project onto a plate with objects: open it as a project (its plates, settings, filaments) or import its models.
         val asProject = project != null && (!append || store.value.workspace.scene.isEmpty || (askOpenAsProject(project.name) ?: return@launch))
+        // The question above already mentions unsaved work; an empty plate can still hold some (plates, settings).
+        if (asProject && append && store.value.workspace.scene.isEmpty && !confirmDiscard()) return@launch
         if (project != null && asProject) {
             openProjectFile(project, uris.first())
             return@launch
@@ -159,7 +161,25 @@ class FileController(
         ZipFile(file).use { z -> z.getEntry("Metadata/project_settings.config") != null }
     }.getOrDefault(false)
 
-    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { openProjectFile(resources.importFile(uri), uri) }
+    fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) { if (confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+
+    private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+
+    /** Before a project replaces the current one: true at once when nothing is unsaved, else asks and waits. A second request while one is asked about is refused. */
+    private suspend fun confirmDiscard(): Boolean {
+        if (!store.value.workspace.projectDirty) return true
+        if (discardAnswer != null) return false
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        discardAnswer = answer
+        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = true)) }
+        return answer.await()
+    }
+
+    fun answerDiscard(discard: Boolean) {
+        store.update { it.copy(chrome = it.chrome.copy(discardConfirm = false)) }
+        discardAnswer?.complete(discard)
+        discardAnswer = null
+    }
 
     /** Ends the calibration here too when [scene] replaced the test: the engine has dropped the test's settings. */
     private fun syncCalibration(scene: Scene) {
