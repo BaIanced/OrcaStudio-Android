@@ -45,3 +45,4 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 ## Wave 3
 - [x] DEV3 sonnet/medium, a0c15ac1ceb45f522, 09:06, owns WSA (r640): the never-run checks of blitz 17 and 18. Output NOTES-b18-dev3.md.
 - 09:42 DEV3 done on r640 (NOTES-b18-dev3.md): 10 of 10 checks PASS. One finding fixed: Repair mesh with nothing to repair says so and adds no undo step (needs the next build). Nothing larger is left that needs neither a decision nor a real printer.
+- 10:20 r642 green, installed on all three devices, smoke on WSA 8/8 (90 s). Repair checked there: a clean cube shows "Nothing to repair" and adds no undo step; a cube with 24 unshared points is repaired with one undo step. The fix waits on the work branch for the next merge. Blitz 18 closed.
