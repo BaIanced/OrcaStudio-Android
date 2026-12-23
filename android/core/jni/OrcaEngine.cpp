@@ -134,7 +134,12 @@ Model read_model_file(const std::string &path, DynamicPrintConfig *config, Confi
         options = options | LoadStrategy::AddDefaultInstances;
     if (boost::algorithm::iends_with(path, ".step") || boost::algorithm::iends_with(path, ".stp"))
         return Model::read_from_step(path, options, nullptr, nullptr, nullptr, 0.003, 0.5, false);
-    return Model::read_from_file(path, config, substitutions, options);
+    // Without a list of ours, read_from_file() puts a 3MF's plates in one of its own and never frees them.
+    struct Plates {
+        PlateDataPtrs list;
+        ~Plates() { release_PlateData_list(list); }
+    } plates;
+    return Model::read_from_file(path, config, substitutions, options, &plates.list);
 }
 
 OrcaEngine &OrcaEngine::instance()
