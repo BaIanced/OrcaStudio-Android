@@ -548,7 +548,7 @@ private fun OptionEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tr
         def.pluginType.isNotEmpty() && def.type == "strings" -> PluginPicker(def, value, enabled, tr, onChange)
         def.baseType == "bool" && single -> Switch(checked = value == "1", onCheckedChange = { onChange(if (it) "1" else "0") }, enabled = enabled)
         def.enumValues.isNotEmpty() && single -> EnumEditor(def, value, enabled, tr, onChange)
-        def.isCode || def.multiline -> CodeEditor(tr.tr(def.label), value, enabled, onChange)
+        def.isCode || def.multiline -> CodeEditor(tr.tr(def.label), def.type, value, enabled, onChange)
         else -> TextEditor(def, value, enabled, tr, onChange)
     }
 }
@@ -671,15 +671,15 @@ private fun isValidNumber(def: OptionDef, text: String): Boolean {
 
 /** Multi-line values (G-code, notes, post-processing) open a full-size editor. */
 @Composable
-private fun CodeEditor(title: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
+private fun CodeEditor(title: String, type: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val empty = stringResource(R.string.empty)
     OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text(unescape(value).lineSequence().firstOrNull()?.ifEmpty { empty } ?: empty, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(codeText(type, value).lineSequence().firstOrNull()?.ifEmpty { empty } ?: empty, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (open) {
         // Values are stored escaped ("\n" as two characters); edit them as real lines.
-        var text by remember { mutableStateOf(unescape(value)) }
+        var text by remember { mutableStateOf(codeText(type, value)) }
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
@@ -689,14 +689,14 @@ private fun CodeEditor(title: String, value: String, enabled: Boolean, onChange:
                         modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 600.dp).then(tv))
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false; onChange(escape(text)) }) { Text(stringResource(R.string.apply)) } },
+            confirmButton = { TextButton(onClick = { open = false; if (text != codeText(type, value)) onChange(codeValue(type, value, text)) }) { Text(stringResource(R.string.apply)) } },
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
 /** Inverse of libslic3r's escape_string_cstyle for the characters G-code templates use. */
-private fun unescape(s: String): String {
+internal fun unescape(s: String): String {
     val v = if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) s.substring(1, s.length - 1) else s
     val out = StringBuilder()
     var i = 0
@@ -715,9 +715,6 @@ private fun unescape(s: String): String {
     }
     return out.toString()
 }
-
-private fun escape(s: String): String =
-    s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\"", "\\\"").replace("\t", "\\t")
 
 /**
  * The process options the user pinned, edited in place under the process picker, plus the button that
