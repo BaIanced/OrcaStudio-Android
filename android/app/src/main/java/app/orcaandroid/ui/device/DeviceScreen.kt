@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.orcaandroid.ui.prepare.Tip
 import app.orcaandroid.ui.preview.AmsMappingDialog
+import app.orcaandroid.ui.preview.MismatchDialog
 
 /** Device tab: printer status and job control, plus the printer's own web UI (Mainsail, Fluidd, ...). */
 @Composable
@@ -105,8 +106,9 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
         }
     }
     if (editing) ConnectionDialog(state, vm) { editing = false }
-    // A reprint asks for its trays here; the Preview tab shows the same question for the sliced plate.
+    // A reprint asks for its trays and warns about another printer model here; the Preview tab shows the same questions for the sliced plate.
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
+    state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }
 }
 
 @Composable

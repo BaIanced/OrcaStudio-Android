@@ -47,6 +47,7 @@ class DeviceController(private val store: Store) {
         store.container.printerStatus.value = null
         val asked = store.value.device.amsPrompt != null
         pendingPrint = null
+        sendAnyway = null
         store.update { it.copy(device = it.device.copy(printerStatus = null, printerStatusError = null, amsPrompt = null, mismatchPrompt = null)) }
         if (asked) store.toast(store.str(R.string.print_printer_changed))
     }
@@ -91,18 +92,14 @@ class DeviceController(private val store: Store) {
      * with an AMS first asks which tray each used filament prints from ([UiState.amsPrompt]), as the
      * desktop's print dialog does; [confirmPrint] then starts it.
      */
-    fun upload(startPrint: Boolean, confirmed: Boolean = false) = store.launch {
+    fun upload(startPrint: Boolean, confirmed: Boolean = false): Job = store.launch {
         val s = store.value
         val result = s.slicing.shownResult ?: return@launch
         val target = target() ?: return@launch
         val connection = target.connection
         if (s.device.upload is UploadState.Running) return@launch
-        if (!confirmed && !result.external) {
-            PrinterModel.mismatch(s.device.printer, connection.serial)?.let { (sliced, connected) ->
-                store.update { it.copy(device = it.device.copy(mismatchPrompt = MismatchPrompt(sliced, connected, startPrint))) }
-                return@launch
-            }
-        }
+        if (!confirmed && !result.external &&
+            asksForModel(s.device.printer, connection, startPrint) { upload(startPrint, confirmed = true) }) return@launch
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, startPrint), amsPrompt = null)) }
         try {
             val bambu = connection.type.isBambu && !result.external
@@ -152,11 +149,12 @@ class DeviceController(private val store: Store) {
         send(out, startPrint, null)
     }
 
-    /** Sends a file of the print history again and starts it. */
-    fun reprint(entry: PrintHistoryEntry) = store.launch {
+    /** Sends a file of the print history again and starts it; asks first when it was sliced for another printer model, as [upload] does. */
+    fun reprint(entry: PrintHistoryEntry, confirmed: Boolean = false): Job = store.launch {
         val target = target() ?: return@launch
         if (store.value.device.upload is UploadState.Running) return@launch
         val file = store.printHistory.file(entry) ?: return@launch store.toast(store.str(R.string.history_file_missing))
+        if (!confirmed && asksForModel(entry.printer, target.connection, true) { reprint(entry, confirmed = true) }) return@launch
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, true), amsPrompt = null)) }
         try {
             dispatch(Outgoing(target, file, entry.sentName, null, entry.filaments.size), true, entry.sentName.endsWith(".3mf"))
@@ -178,13 +176,27 @@ class DeviceController(private val store: Store) {
         store.update { it.copy(device = it.device.copy(printHistory = all)) }
     }
 
-    fun dismissMismatch() = store.update { it.copy(device = it.device.copy(mismatchPrompt = null)) }
+    /** What the model warning ([DeviceState.mismatchPrompt]) holds back: an upload or a reprint. */
+    private var sendAnyway: (() -> Unit)? = null
+
+    /** Shows the model warning and keeps [send] for its answer when the preset [slicedFor] and the printer of [connection] are known to differ. */
+    private fun asksForModel(slicedFor: String?, connection: PrinterConnection, startPrint: Boolean, send: () -> Unit): Boolean {
+        val (sliced, connected) = PrinterModel.mismatch(slicedFor, connection.serial) ?: return false
+        sendAnyway = send
+        store.update { it.copy(device = it.device.copy(mismatchPrompt = MismatchPrompt(sliced, connected, startPrint))) }
+        return true
+    }
+
+    fun dismissMismatch() {
+        sendAnyway = null
+        store.update { it.copy(device = it.device.copy(mismatchPrompt = null)) }
+    }
 
     /** Sends anyway after the user confirmed the model warning. */
     fun confirmMismatch() {
-        val prompt = store.value.device.mismatchPrompt ?: return
+        val send = sendAnyway ?: return
         dismissMismatch()
-        upload(prompt.startPrint, confirmed = true)
+        send()
     }
 
     /** The exported archive waiting for the user's tray choice, with the printer whose trays the question lists. */
