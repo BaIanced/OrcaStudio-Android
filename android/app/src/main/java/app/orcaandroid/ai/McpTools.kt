@@ -6,6 +6,7 @@ import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.meshEditMatrix
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
+import app.orcaandroid.core.footprintCentre
 import app.orcaandroid.core.plateBox
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
@@ -897,7 +898,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     /** Centre of [i]'s footprint in its plate's frame (mm from the plate's front-left corner). */
     private fun footprint(scene: Scene, i: Instance, plate: Int = i.plate): Pair<Double, Double> {
         val p = scene.plates.getOrNull(plate) ?: scene.plates.firstOrNull()
-        return (i.min.x + i.size.x / 2 - (p?.originX ?: 0f)).toDouble() to (i.min.y + i.size.y / 2 - (p?.originY ?: 0f)).toDouble()
+        return scene.footprintCentre(i, p, store.value.device.setup?.bed)
     }
 
     /** The 0-based object and copy that [args] name (1-based "object" / "copy"). */
