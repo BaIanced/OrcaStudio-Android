@@ -36,6 +36,14 @@ internal class BambuCommands(
         return reply
     }
 
+    /** The state in a new complete report, for [printStarted]; null when the printer sends none in time. Sends no command. */
+    fun freshStatus(report: BambuReport): PrinterStatus? {
+        val before = report.fullCount
+        val now = request(BambuReport.pushAll())
+        val seen = if (now === report) before else 0
+        return if (now.await(replyMs, pump) { now.fullCount > seen }) now.status() else null
+    }
+
     /** Waits for a late [reply] to [name], or for a complete report (and the changes after it) that shows [done]. */
     fun confirm(name: String, report: BambuReport, reply: (BambuReport) -> JSONObject?, done: (PrinterStatus) -> Boolean) {
         val before = report.fullCount
@@ -101,9 +109,9 @@ internal class BambuCommands(
             }
         }
 
-        /** Whether the state shows that the print [name] started; never when it ran already [before] the command. */
-        fun printStarted(name: String, before: PrinterStatus): (PrinterStatus) -> Boolean {
-            val ran = before.isActive && before.file == name
+        /** Whether the state shows that the print [name] started; never when it ran already [before] the command, or may have (null: not known). */
+        fun printStarted(name: String, before: PrinterStatus?): (PrinterStatus) -> Boolean {
+            val ran = before == null || before.isActive && before.file == name
             return { !ran && it.isActive && it.file == name }
         }
     }

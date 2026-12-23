@@ -3,6 +3,7 @@ package app.orcaandroid.net
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,17 +147,71 @@ class BambuHostTest {
         assertFalse(answered(11, PrinterStatus(PrinterStatus.State.OFFLINE)))
     }
 
+    /** The host is new for each send, so it has to ask what the printer does before it sends the print. */
+    @Test
+    fun aPrintOfTheSameNameThatRanBeforeDoesNotConfirmANewOne() {
+        val prints = AtomicInteger()
+        FakeBambuPrinter {
+            if (it.has("pushing")) fullReport("RUNNING", "a")
+            if (it.has("print")) prints.incrementAndGet()
+        }.use { printer ->
+            val host = printer.host(replyMs = 1_000, confirmMs = 1_000)
+            assertThrows(NotConfirmedException::class.java) { host.startPrint(printFile(), "a.gcode.3mf", null) }
+            assertEquals(1, prints.get())
+            host.close()
+        }
+    }
+
+    /** A printer that sends no complete report still gets the print, once; only its answer can confirm it. */
+    @Test
+    fun aPrinterWithoutACompleteReportStillPrints() {
+        for (answers in listOf(true, false)) {
+            val prints = AtomicInteger()
+            FakeBambuPrinter {
+                it.optJSONObject("print")?.let { p ->
+                    prints.incrementAndGet()
+                    if (answers) report("""{"print":{"command":"project_file","sequence_id":"${p.getString("sequence_id")}","result":"SUCCESS"}}""")
+                }
+            }.use { printer ->
+                val host = printer.host(replyMs = 1_000, confirmMs = 500)
+                if (answers) host.startPrint(printFile(), "a.gcode.3mf", null)
+                else assertThrows(NotConfirmedException::class.java) { host.startPrint(printFile(), "a.gcode.3mf", null) }
+                assertEquals(1, prints.get())
+                host.close()
+            }
+        }
+    }
+
+    /** Cancelled while the host still asks for the printer's state: the print is not sent. */
+    @Test
+    fun aCancelBeforeThePrintCommandStopsIt() {
+        val prints = AtomicInteger()
+        lateinit var host: BambuHost
+        FakeBambuPrinter {
+            if (it.has("pushing")) { host.cancelUpload(); fullReport("IDLE") }
+            if (it.has("print")) prints.incrementAndGet()
+        }.use { printer ->
+            host = printer.host(replyMs = 1_000, confirmMs = 500)
+            assertThrows(UploadCancelledException::class.java) { host.startPrint(printFile(), "a.gcode.3mf", null) }
+            Thread.sleep(200)
+            assertEquals(0, prints.get())
+            host.close()
+        }
+    }
+
     /** A slow printer: no answer, but its state follows later. */
     @Test
     fun theStateConfirmsACommandWithoutAReply() {
         var state = "IDLE"
+        var sent = false
         FakeBambuPrinter {
+            if (it.has("print")) sent = true
             if (it.has("pushing")) {
                 fullReport(state, "a")
-                report("""{"print":{"command":"push_status","msg":1,"gcode_state":"PREPARE"}}""")
+                if (sent) report("""{"print":{"command":"push_status","msg":1,"gcode_state":"PREPARE"}}""")
             }
         }.use { printer ->
-            val host = printer.host(replyMs = 200, confirmMs = 5_000)
+            val host = printer.host(replyMs = 1_000, confirmMs = 5_000)
             host.startPrint(printFile(), "a.gcode.3mf", null)
             host.close()
         }

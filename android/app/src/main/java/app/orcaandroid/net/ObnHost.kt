@@ -181,9 +181,11 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             throw IOException("The printer did not complete the certificate exchange; check the slicer credentials")
         }
         val name = remoteName.removeSuffix(".gcode.3mf")
+        // After a (re)connect the report may be empty or old. A cloud print is not confirmed below.
+        val before = if (cloudPrint) null else commands.freshStatus(ensureConnected())
         val report = ensureConnected()
         report.anyReply(BambuCommands.PRINT)
-        val started = BambuCommands.printStarted(name, report.status())
+        val started = BambuCommands.printStarted(name, before)
         var failure: String? = null
         // ObnNative.print() forgets an earlier cancel when it starts, so its progress calls repeat it.
         val rc = cancel.run(ObnNative::cancelPrint) {

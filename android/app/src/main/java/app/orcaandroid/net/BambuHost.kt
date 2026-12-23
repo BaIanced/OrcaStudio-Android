@@ -85,6 +85,9 @@ internal class BambuHost(
     /** Prints the uploaded [file]; throws when the printer refuses, or [NotConfirmedException]. */
     internal fun startPrint(file: File, remoteName: String, ams: AmsMapping?) {
         val name = remoteName.removeSuffix(".gcode.3mf")
+        // This host may just have connected and know nothing about the printer yet.
+        val before = commands.freshStatus(report)
+        cancel.check()
         commands.sendConfirmed(JSONObject()
             .put("command", BambuCommands.PRINT)
             .put("param", "Metadata/plate_1.gcode")
@@ -99,7 +102,7 @@ internal class BambuHost(
             .put("use_ams", ams?.useAms ?: false)
             .put("ams_mapping", JSONArray(ams?.v0() ?: "[]"))
             .put("ams_mapping2", JSONArray(ams?.v1() ?: "[]"))
-            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0"), report, BambuCommands.printStarted(name, report.status()))
+            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0"), report, BambuCommands.printStarted(name, before))
     }
 
     override fun status(): PrinterStatus {
