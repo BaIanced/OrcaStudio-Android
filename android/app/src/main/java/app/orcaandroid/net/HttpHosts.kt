@@ -265,13 +265,27 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
      * Moonraker's API is usually proxied by the web UI's nginx on port 80 (Mainsail, Fluidd,
      * Qidi, Creality); if not, it listens on its own port 7125.
      */
-    private val base: String by lazy {
+    private val base: String get() = foundBase ?: findBase()
+
+    /** Set only once Moonraker answered: a printer that is still off must not pin the wrong port. */
+    @Volatile private var foundBase: String? = null
+
+    private fun findBase(): String {
         val configured = c.baseUrl()
-        val candidates = listOf(configured) + (PrinterConnection.withPort(configured, 7125)?.let { listOf(it) } ?: emptyList())
-        // A 401 still proves that Moonraker is there (only the credentials are missing).
-        candidates.firstOrNull { url ->
-            runCatching { http.getJson("$url/server/info") }.let { it.isSuccess || (it.exceptionOrNull() as? HttpStatusException)?.code == 401 }
-        } ?: configured
+        var unreachable: IOException? = null
+        for (url in listOfNotNull(configured, PrinterConnection.withPort(configured, 7125))) {
+            try {
+                http.getJson("$url/server/info")
+            } catch (e: IOException) {
+                if (url == configured && (e is java.net.SocketException || e is java.net.UnknownHostException)) unreachable = e
+                // A 401 still proves that Moonraker is there (only the credentials are missing).
+                if ((e as? HttpStatusException)?.code != 401) continue
+            }
+            foundBase = url
+            return url
+        }
+        // Something answered at the address, so the real request can report what is wrong.
+        throw unreachable ?: return configured
     }
 
     private fun jwtLogin() {

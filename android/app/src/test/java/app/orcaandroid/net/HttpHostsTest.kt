@@ -288,6 +288,23 @@ class HttpHostsTest {
         }
     }
 
+    /** Uses its own loopback address, so that the fixed port 7125 is free. */
+    @Test
+    fun moonrakerFoundOnItsOwnPortAfterThePrinterWasOff() {
+        val host = PrintHost.create(PrinterConnection(HostType.MOONRAKER, "http://127.0.0.77"))
+        try {
+            host.status()
+            fail("expected IOException")
+        } catch (_: IOException) {
+        }
+        val s = HttpServer.create(InetSocketAddress("127.0.0.77", 7125), 0)
+        s.createContext("/server/info") { ex -> ex.reply(200, """{"result":{"klippy_state":"ready"}}"""); ex.close() }
+        s.createContext("/printer/objects/query") { ex -> ex.reply(200, """{"result":{"status":{"print_stats":{"state":"printing"}}}}"""); ex.close() }
+        s.start()
+        servers += s
+        assertEquals(PrinterStatus.State.PRINTING, host.status()!!.state)
+    }
+
     // --- OctoPrint --------------------------------------------------------------------------------
 
     private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
