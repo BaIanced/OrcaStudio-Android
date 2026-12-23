@@ -328,7 +328,8 @@ class FileController(
             st.copy(device = st.device.copy(filaments = slots, overrides = if (info.printOverrides.isEmpty()) st.device.overrides else st.device.overrides + (PresetType.PRINT to info.printOverrides)))
         }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
-        store.applyScene(loaded, dirty = false)
+        // Selecting the printer re-laid the plates for its bed, so [loaded] may hold the bed and positions of the one before.
+        store.applyScene(if (printer != null) engine.scene() else loaded, dirty = false)
         uri?.let { rememberRecent(it, file.name, true) }
         store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), projectName = file.name.removeSuffix(".3mf"), projectDirty = false),
             // An opened G-code file and the last slice error belong to what was open before.
