@@ -64,7 +64,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scene.saveSessionThen = files::saveSessionThen
         slicing.beforeSlice = ::saveSessionIfStale
         scene.dropDesignTag = ::dropDesignTag
-        aiTools.dropDesignTag = ::dropDesignTag
+        // The AI tools ask this right before each edit of a mesh; one that fails half way leaves no scene to tell of its change.
+        aiTools.dropDesignTag = { obj -> store.dropResults(); dropDesignTag(obj) }
         viewModelScope.launch {
             runCatching { start() }
                 .onFailure { e -> store.update { it.copy(chrome = it.chrome.copy(phase = Phase.SETUP, error = e.message ?: e.toString())) } }

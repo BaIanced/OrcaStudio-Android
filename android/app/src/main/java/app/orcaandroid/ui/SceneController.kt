@@ -120,7 +120,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Ctrl+V: a copy of each copied object, placed next to the others (like Duplicate). */
     fun paste() {
         val items = pasteItems(clipboard, store.value.workspace.scene.objects).ifEmpty { return }
-        store.sceneOp { engine.duplicate(items, 1) }
+        store.sceneOp(commits = 1) { engine.duplicate(items, 1) }
     }
 
     /** Arrow keys: moves the selected copies by (dx, dy) mm. */
@@ -130,14 +130,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun rotateSelected(degrees: Float) {
         val sel = selection ?: return
         val inst = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.getOrNull(sel.instance) ?: return
-        store.sceneOp { engine.setTransform(sel.obj, sel.instance, rotation = inst.rotation.copy(z = inst.rotation.z + degrees)) }
+        store.sceneOp(commits = 1) { engine.setTransform(sel.obj, sel.instance, rotation = inst.rotation.copy(z = inst.rotation.z + degrees)) }
     }
 
     /** "-" key: removes the selected object's last copy (never the only one). */
     fun removeCopy() {
         val sel = selection ?: return
         val copies = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.size ?: return
-        if (copies > 1) store.sceneOp { engine.deleteInstance(sel.obj, copies - 1) }
+        if (copies > 1) store.sceneOp(commits = 1) { engine.deleteInstance(sel.obj, copies - 1) }
     }
 
     /** Ctrl+wheel while painting: scales the brush within the panel slider's range. */
@@ -162,10 +162,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     // --- Objects -----------------------------------------------------------------------------------------
+    // `commits` below: the edit is that many engine commits and the scene shows all it did, so plates it leaves alone keep
+    // their slices (Store.applyScene). Leave it out for anything that changes a mesh, paint or layer heights.
 
     fun moveSelected(dx: Float, dy: Float): Job? {
         val items = selectedItems.ifEmpty { return null }
-        return store.sceneOp { engine.moveItems(items, dx, dy) }
+        return store.sceneOp(commits = 1) { engine.moveItems(items, dx, dy) }
     }
 
     /** The selected copies as footprints on the plate (one per copy, volumes folded into their copy). */
@@ -186,7 +188,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val plate = scene.plates.getOrNull(items.first().third.plate.takeIf { it >= 0 } ?: activePlate) ?: return
         val (lo, hi) = scene.plateBox(plate, store.value.device.setup?.bed)
         val (dx, dy) = AlignMath.center(items.map { Footprint.of(it.third) }, (lo.x + hi.x) / 2, (lo.y + hi.y) / 2)
-        if (dx != 0f || dy != 0f) store.sceneOp { engine.moveItems(items.map { it.first to it.second }, dx, dy) }
+        if (dx != 0f || dy != 0f) store.sceneOp(commits = 1) { engine.moveItems(items.map { it.first to it.second }, dx, dy) }
     }
 
     /**
@@ -198,7 +200,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (items.size < 2) return
         val moves = items.zip(AlignMath.align(items.map { Footprint.of(it.third) }, kind)).filter { (_, d) -> d.first != 0f || d.second != 0f }
         if (moves.isEmpty()) return
-        store.sceneOp {
+        store.sceneOp(commits = moves.size) {
             var scene = store.value.workspace.scene
             val fold = store.value.workspace.focus == null && moves.size > 1
             if (fold) engine.roomBegin()
@@ -206,7 +208,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
                 for ((item, d) in moves) scene = engine.moveItems(listOf(item.first to item.second), d.first, d.second)
             } finally {
                 // Also after a failed move or a cancel: a history left open would swallow every later step.
-                if (fold) withContext(NonCancellable) { scene = engine.roomEnd(); store.applyScene(scene) }
+                if (fold) withContext(NonCancellable) { scene = engine.roomEnd(); store.applyScene(scene, commits = moves.size) }
             }
             scene
         }
@@ -217,7 +219,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     fun setTransform(offset: Vec3? = null, rotation: Vec3? = null, scale: Vec3? = null, mirror: Vec3? = null) {
         val sel = selection ?: return
-        store.sceneOp { engine.setTransform(sel.obj, sel.instance, offset, rotation, scale?.sane(), mirror) }
+        store.sceneOp(commits = 1) { engine.setTransform(sel.obj, sel.instance, offset, rotation, scale?.sane(), mirror) }
     }
 
     /**
@@ -242,7 +244,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Moves, turns or scales the selected part (or modifier) inside its object. */
     fun setVolumeTransform(offset: Vec3? = null, rotation: Vec3? = null, scale: Vec3? = null) {
         val sel = selection?.takeIf { it.volume >= 0 } ?: return
-        store.sceneOp { engine.setTransform(sel.obj, sel.instance, offset, rotation, scale?.sane(), volume = sel.volume) }
+        store.sceneOp(commits = 1) { engine.setTransform(sel.obj, sel.instance, offset, rotation, scale?.sane(), volume = sel.volume) }
     }
 
     /** Deletes the selected part, else the selected copy, else the whole object; or all selected copies. */
@@ -250,14 +252,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val multi = store.value.workspace.multiSelection
         if (multi.isNotEmpty()) {
             store.update { it.copy(workspace = it.workspace.copy(multiSelection = emptyList(), tool = Tool.None)) }
-            store.sceneOp { engine.deleteItems(multi.map { it.obj to it.instance }) }
+            store.sceneOp(commits = 1) { engine.deleteItems(multi.map { it.obj to it.instance }) }
             return
         }
         val sel = selection ?: return
         val copies = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.size ?: 1
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
         val vol = store.value.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.firstOrNull { it.index == sel.volume }
-        store.sceneOp {
+        store.sceneOp(commits = if (sel.volume >= 0) 0 else 1) {
             when {
                 sel.volume >= 0 -> if (volumeRebuiltByDesign(vol?.type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume)
                 copies > 1 -> engine.deleteInstance(sel.obj, sel.instance)
@@ -270,7 +272,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun deleteAll(): Job? {
         val all = store.value.workspace.scene.objects.flatMap { o -> o.instances.map { o.index to it.index } }.ifEmpty { return null }
         store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), tool = Tool.None)) }
-        return store.sceneOp { engine.deleteItems(all) }
+        return store.sceneOp(commits = 1) { engine.deleteItems(all) }
     }
 
     /** Opens the cut tool at the middle height of the selected copy. */
@@ -283,10 +285,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Adds copies of every selected copy. */
     fun duplicate(copies: Int) {
         val items = selectedItems.ifEmpty { return }
-        store.sceneOp { engine.duplicate(items, copies) }
+        store.sceneOp(commits = 1) { engine.duplicate(items, copies) }
     }
-    fun arrange(allPlates: Boolean) = store.sceneOp(store.str(R.string.arranging)) { engine.arrange(if (allPlates) -1 else activePlate).also { noticeIfUnchanged(it, R.string.already_arranged) } }
-    fun autoOrient() = store.sceneOp(store.str(R.string.orienting)) { engine.autoOrient(selection?.obj ?: -1).also { noticeIfUnchanged(it, R.string.already_oriented) } }
+    fun arrange(allPlates: Boolean) = store.sceneOp(store.str(R.string.arranging), commits = 1) { engine.arrange(if (allPlates) -1 else activePlate).also { noticeIfUnchanged(it, R.string.already_arranged) } }
+    fun autoOrient() = store.sceneOp(store.str(R.string.orienting), commits = 1) { engine.autoOrient(selection?.obj ?: -1).also { noticeIfUnchanged(it, R.string.already_oriented) } }
 
     /** Toasts [message] when [scene] poses every copy as the current scene does (the operation changed nothing). */
     private fun noticeIfUnchanged(scene: Scene, message: Int) {
@@ -401,22 +403,22 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     /** Per-object/part setting (null removes it). */
-    fun setObjectSetting(obj: Int, volume: Int, key: String, value: String?) = store.sceneOp { engine.setObjectSetting(obj, volume, key, value) }
+    fun setObjectSetting(obj: Int, volume: Int, key: String, value: String?) = store.sceneOp(commits = 1) { engine.setObjectSetting(obj, volume, key, value) }
 
     /** The same setting on every selected object (e.g. the filament of a multi-selection). */
     fun setSelectedObjectsSetting(key: String, value: String?) {
         val objs = store.value.workspace.selectedItems.map { it.obj }.distinct().ifEmpty { return }
-        store.sceneOp { engine.setObjectsSetting(objs, key, value) }
+        store.sceneOp(commits = 1) { engine.setObjectsSetting(objs, key, value) }
     }
 
-    fun setRangeSetting(obj: Int, range: Int, key: String, value: String?) = store.sceneOp {
+    fun setRangeSetting(obj: Int, range: Int, key: String, value: String?) = store.sceneOp(commits = 1) {
         val ranges = store.value.workspace.scene.objects[obj].layerRanges.mapIndexed { i, r ->
             if (i != range) r else r.copy(settings = if (value == null) r.settings - key else r.settings + (key to value))
         }
         engine.setLayerRanges(obj, ranges)
     }
 
-    fun setLayerRanges(obj: Int, ranges: List<LayerRange>) = store.sceneOp { engine.setLayerRanges(obj, ranges) }
+    fun setLayerRanges(obj: Int, ranges: List<LayerRange>) = store.sceneOp(commits = 1) { engine.setLayerRanges(obj, ranges) }
 
     // --- Plates ------------------------------------------------------------------------------------------
 
@@ -443,7 +445,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
      * Sets the plate's type. It also becomes the default for new plates until the user picks another
      * (user, 2026-10-13); other plates that followed the old default keep it.
      */
-    fun setPlateBedType(plate: Int, bedType: String) = store.sceneOp {
+    fun setPlateBedType(plate: Int, bedType: String) = store.sceneOp(commits = 1) {
         val s = store.value
         val old = s.device.setup?.defaultBedType.orEmpty()
         if (bedType.isNotEmpty() && old.isNotEmpty() && bedType != old)
@@ -451,9 +453,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (bedType.isNotEmpty()) presets.rememberBedType(bedType)
         engine.setPlateBedType(plate, bedType)
     }
-    fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp { engine.setLayerGcodes(plate, items) }
+    fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp(commits = 1) { engine.setLayerGcodes(plate, items) }
     /** Places [plate]'s prime tower at [pos] (printer coordinates of its lower left corner), or back to automatic with null. */
-    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos?.let { towerSpot(plate, it) }) }
+    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp(commits = 1) { engine.setWipeTower(plate, pos?.let { towerSpot(plate, it) }) }
 
     /** [pos] kept on the printer's bed ([TowerPlace.asked]). */
     internal fun towerSpot(plate: Int, pos: Pair<Float, Float>): Pair<Float, Float> {
@@ -1068,10 +1070,13 @@ class SceneController(private val store: Store, private val presets: PresetContr
         meshEditSel.value = meshEditSelOf(sel.target, step.selection)
     }
 
+    /** Runs a [step] that may change the mesh without a new scene to tell of it: the slice results go, also when it fails half way. */
+    private suspend fun <T> unseen(step: suspend () -> T): T = try { step() } finally { store.dropResults() }
+
     /** Mesh edit typed transform: [matrix] ([meshEditMatrix]) about the selection's centroid, one undo step. */
     fun meshEditTransform(matrix: List<Double>) = store.launch {
         val sel = liveMeshEditSel() ?: return@launch
-        engine.meshEdit(sel.target, "move", matrix = matrix)
+        unseen { engine.meshEdit(sel.target, "move", matrix = matrix) }
         val step = engine.meshEdit(sel.target, "end", kind = (store.value.workspace.tool as? Tool.MeshEdit)?.kind ?: "face", angle = meshEditAngle())
         step.scene?.let { store.applyScene(it) }
         meshEditSel.value = meshEditSelOf(sel.target, step.selection)
@@ -1095,7 +1100,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val t = sel.normal * mm
         val step = if (op != "extrude") engine.meshEdit(sel.target, op, kind = kind, angle = meshEditAngle(), amount = mm)
         else {
-            engine.meshEdit(sel.target, "extrude", matrix = translation(t))
+            unseen { engine.meshEdit(sel.target, "extrude", matrix = translation(t)) }
             engine.meshEdit(sel.target, "end", kind = kind, angle = meshEditAngle())
         }
         step.scene?.let { store.applyScene(it) }
@@ -1122,7 +1127,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
                     val sel = liveMeshEditSel() ?: continue
                     if (mm != 0f || meshEditMoved) {
                         val extrude = !meshEditMoved && (store.value.workspace.tool as? Tool.MeshEdit)?.extrude == true
-                        val step = engine.meshEdit(sel.target, if (extrude) "extrude" else "move", matrix = translation(sel.normal * mm))
+                        val step = unseen { engine.meshEdit(sel.target, if (extrude) "extrude" else "move", matrix = translation(sel.normal * mm)) }
                         if (extrude) {
                             // A new mesh (walls, cap copies): its scene first, then the cap as the selection for the version check.
                             step.scene?.let { store.applyScene(it) }
@@ -1253,7 +1258,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
                         val t0 = android.os.SystemClock.elapsedRealtime()
                         // Pen pressure scales the strength (mean over the batch, floor 5 % so a light touch still marks).
                         val strength = tool.strength * batch.filter { !it.end }.map { it.pressure }.average().toFloat().coerceAtLeast(0.05f)
-                        val step = engine.sculpt(target, rays, tool.brush, tool.radius, strength, tool.invert, first.newStroke, mirror = tool.mirror)
+                        val step = unseen { engine.sculpt(target, rays, tool.brush, tool.radius, strength, tool.invert, first.newStroke, mirror = tool.mirror) }
                         android.util.Log.d("OrcaSculpt", "${rays.size} ray(s) ${android.os.SystemClock.elapsedRealtime() - t0} ms, patch ${step.patch?.counts?.sum() ?: 0} tris")
                         step.scene?.let { store.applyScene(it) }
                         step.patch?.let { meshPatches.tryEmit(it) }
