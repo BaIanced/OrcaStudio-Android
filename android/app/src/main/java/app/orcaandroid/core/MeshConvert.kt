@@ -68,7 +68,7 @@ object MeshConvert {
     }
 
     /**
-     * The converted 3MF next to [file], or null when it can't be read (compressed glTF, a broken file).
+     * The converted 3MF in a folder next to [file], or null when it can't be read (compressed glTF, a broken file).
      * Throws [TooManyTrianglesException] past the triangle cap, [ModelDataTooLargeException] past a reader's memory cap; an OutOfMemoryError is not swallowed either.
      */
     fun convert(file: File, slotColors: List<Int?>): File? {
@@ -90,7 +90,9 @@ object MeshConvert {
             null
         }?.takeIf { it.rgb.isNotEmpty() } ?: return null
         return try {
-            write3mf(File(file.parentFile, file.nameWithoutExtension + ".3mf"), file.nameWithoutExtension, tris, slotColors)
+            // A folder per format: a.glb, a.ply and the user's own a.3mf are often opened together.
+            val dir = File(file.parentFile, "converted-" + file.extension.lowercase()).apply { mkdirs() }
+            write3mf(File(dir, file.nameWithoutExtension + ".3mf"), file.nameWithoutExtension, tris, slotColors)
         } catch (e: Exception) {
             null
         }

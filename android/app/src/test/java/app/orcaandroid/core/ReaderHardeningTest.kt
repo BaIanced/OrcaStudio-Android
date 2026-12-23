@@ -333,4 +333,15 @@ class ReaderHardeningTest {
     @Test fun nonFiniteAndCollapsedTrianglesAreNotWritten() {
         assertNull(convert("a.off", "OFF\n3 2 0\nNaN 0 0\n10 0 0\n0 10 0\n3 0 1 2\n3 1 1 2\n".toByteArray()))
     }
+
+    @Test fun sameNameInTwoFormatsKeepsBothAndTheUsersOwn3mf() {
+        val dir = tmp.newFolder()
+        val own = File(dir, "a.3mf").apply { writeText("mine") }
+        val off = File(dir, "a.off").apply { writeText("OFF\n3 1 0\n0 0 0\n10 0 0\n0 10 0\n3 0 1 2\n") }
+        val glb = File(dir, "a.glb").apply { writeBytes(glb()) }
+        val out = listOf(off, glb).map { MeshConvert.convert(it, listOf(0xFFFFFF))!! }
+        assertEquals(2, out.map { it.canonicalPath }.toSet().size)
+        assertEquals("a.3mf", out[0].name)
+        assertEquals("mine", own.readText())
+    }
 }
