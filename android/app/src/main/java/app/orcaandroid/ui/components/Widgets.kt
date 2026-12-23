@@ -123,14 +123,16 @@ fun PickerDialog(
         text = {
             Column {
                 if (items.size > 8) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        placeholder = { Text(stringResource(R.string.search)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            placeholder = { Text(stringResource(R.string.search)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().then(tv).rowKeys(),
+                        )
+                    }
                 }
                 LazyColumn(Modifier.heightIn(max = 460.dp).padding(top = 8.dp)) {
                     // One section per path element; callers' lists are not always sorted by group (synced
@@ -214,6 +216,8 @@ fun NumberField(
     decimals: Int = 2,
     live: Boolean = false,
     labelColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    /** Changes with every answer to a commit: one that left [value] as it was (a limit) then shows the value again. */
+    answer: Any? = null,
 ) {
     val formatted = "%.${decimals}f".format(Locale.ROOT, value + 0f)
         .let { if (it.contains('.')) it.trimEnd('0').trimEnd('.') else it }
@@ -221,9 +225,11 @@ fun NumberField(
     var text by remember { mutableStateOf(formatted) }
     // Follow outside changes of the value, but not the echo of an edit ("0." stays while typing "0.5").
     LaunchedEffect(value) { if (parseNumber(text) != value) text = formatted }
+    var sent by remember { mutableStateOf(false) }
+    LaunchedEffect(answer) { if (sent) { sent = false; if (parseNumber(text) != value) text = formatted } }
     var focused by remember { mutableStateOf(false) }
     // Only real edits count: the field shows a rounded value, which must not be written back.
-    val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) onCommit(it) } }
+    val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) { sent = true; onCommit(it) } } }
     KeyboardOnOk { keyboardOnOk, done ->
         OutlinedTextField(
             value = text,
@@ -277,7 +283,12 @@ fun TextInputDialog(title: String, initial: String, label: String, onConfirm: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(label) }, singleLine = true) },
+        text = {
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(label) }, singleLine = true,
+                    modifier = tv.rowKeys())
+            }
+        },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

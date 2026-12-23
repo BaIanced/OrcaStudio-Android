@@ -263,19 +263,16 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
                 picked.push_back(c);
         if (picked.empty())
             throw std::runtime_error("Select an edge or a face first");
-        // Region flatness: every face within 0.5 deg of the region's first face.
+        // Region flatness: every face within 0.5 deg of the region's first face (slivers, whose normal is noise, left out).
         using namespace meshsculpt::detail;
         const int nreg = ss.edit_region.empty() ? 0 : *std::max_element(ss.edit_region.begin(), ss.edit_region.end()) + 1;
         std::vector<meshdeform::Vec3> first(size_t(nreg), meshdeform::Vec3{0, 0, 0});
         std::vector<char> flat(size_t(nreg), 1);
-        for (size_t f = 0; f < ss.mesh.faces.size(); ++f) {
-            const auto &t = ss.mesh.faces[f];
-            const auto &a = ss.mesh.vertices[size_t(t[0])];
-            meshdeform::Vec3 n = cross(sub(ss.mesh.vertices[size_t(t[1])], a), sub(ss.mesh.vertices[size_t(t[2])], a));
-            const double l = std::sqrt(dot(n, n));
-            if (l < 1e-12)
+        const std::vector<meshdeform::Vec3> normals = meshedit::face_normals(ss.mesh);
+        for (size_t f = 0; f < normals.size(); ++f) {
+            const meshdeform::Vec3 &n = normals[f];
+            if (dot(n, n) == 0.)
                 continue;
-            n = mul(n, 1. / l);
             auto &r0 = first[size_t(ss.edit_region[f])];
             if (dot(r0, r0) == 0.)
                 r0 = n;
@@ -394,6 +391,18 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         } else if (sculpt_flush_locked()) {
             // Regions follow the moved faces from here (kept during the drag: the overlay's creases stay put).
             ss.edit_region.clear();
+            // The unmoved corners of the moved faces turned too: a sculpt stroke next (same session) pushes along these normals.
+            std::vector<int> corners;
+            for (int v : ss.edit_sel)
+                for (int j = ss.topo.fstart[size_t(v)]; j < ss.topo.fstart[size_t(v) + 1]; ++j) {
+                    const auto &t = ss.mesh.faces[size_t(ss.topo.faces[size_t(j)])];
+                    corners.insert(corners.end(), t.begin(), t.end());
+                }
+            std::sort(corners.begin(), corners.end());
+            corners.erase(std::unique(corners.begin(), corners.end()), corners.end());
+            meshsculpt::update_normals(ss.mesh, ss.topo, corners);
+            // The drag may have stretched edges past the brush's refine length: the next stroke checks them again.
+            ss.refined_to = std::numeric_limits<double>::max();
             drop_to_bed(obj);
             scene = commit();
             // The drop moved the copy: overlay positions follow the new frame.

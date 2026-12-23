@@ -9,7 +9,9 @@ import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.Volume
 import app.orcaandroid.core.VolumeSpec
 import app.orcaandroid.core.VolumeType
+import app.orcaandroid.core.plateBox
 import app.orcaandroid.render.PreviewMesh
+import app.orcaandroid.scad.OpenDrawing
 import app.orcaandroid.scad.PieceMatch
 import app.orcaandroid.scad.PlateShapes
 import app.orcaandroid.scad.PlateSpot
@@ -135,6 +137,10 @@ class ScadController(private val store: Store) {
     private val draftMeta get() = File(dir, "draft.json")
     /** The unsaved design the last replacement would have lost ([restorePrevious]). */
     private val previousFile get() = File(dir, "draft.prev.json")
+    /** The drawing open in the sketch editor ([keepDrawing]). */
+    private val drawingFile get() = File(dir, "drawing.json")
+    @Volatile private var drawing: OpenDrawing? = null
+    private var drawingJob: Job? = null
     /** The draft on disk while [open] shows its placeholder: what the caller's [load] replaces. */
     private var closedDraft: ScadDraft? = null
     private val draftLock = Any()
@@ -157,6 +163,8 @@ class ScadController(private val store: Store) {
     /** The STL [ScadEditorState.preview] was read from and the input it was rendered from. */
     private var previewStl: File? = null
     private var previewKey: String? = null
+    /** That render's console output and status (null for a coarse one): shown again when a failed edit is taken back. */
+    private var previewNote: Pair<String, String>? = null
 
     /** Path of the STL the current preview mesh was read from, for [design_snapshot]; null when none rendered. */
     val previewStlPath: String? get() = previewStl?.takeIf { it.isFile }?.path
@@ -188,11 +196,21 @@ class ScadController(private val store: Store) {
 
     /** The open design was replaced, closed or turned into code: what the shape builder picked in it (a face) is stale. */
     var onDesignChanged: () -> Unit = {}
+    /** A design is open (the saved draft or a loaded one), nothing of it is rendered yet: a drawing kept for it can go on ([keptDrawing]). */
+    var onDesignOpened: () -> Unit = {}
     /** The shape design goes from the first to the second ([setShapes], every edit incl. a slider): a face pick on it may be stale. */
     var onShapesChanged: (ShapeDesign?, ShapeDesign) -> Unit = { _, _ -> }
 
     private fun set(transform: (ScadEditorState) -> ScadEditorState) =
         store.update { s -> s.copy(design = s.design.copy(scad = s.design.scad?.let(transform))) }
+
+    /**
+     * After an edit: the preview is of older code until it is rendered again, which without live preview only happens on
+     * request. Not while a slider is dragged: its previews follow at once.
+     */
+    private fun markPreview() { if (!dragging) set { it.copy(previewStale = staleFor(it)) } }
+
+    private fun staleFor(s: ScadEditorState) = s.preview != null && previewKey != key(s)
 
     /**
      * Opens the editor on the saved draft (or the first example). A [newDesign] (not an object's own design)
@@ -240,6 +258,7 @@ class ScadController(private val store: Store) {
                 previous = readPrevious()?.name,
             )), chrome = it.chrome.copy(screen = Screen.PREPARE))
         }
+        onDesignOpened()
         val placed = st?.onPlate?.let { n -> store.value.workspace.scene.objects.any { it.name == n } } == true
         if (newDesign && !placed) useEmptyPlate()
         refreshParams(0)
@@ -264,9 +283,7 @@ class ScadController(private val store: Store) {
     }
 
     /** The plate [useEmptyPlate] added; it goes again when the editor closes while it is still empty. */
-    private var addedPlate: Int? = null
-
-    private fun Scene.plateEmpty(plate: Int) = objects.none { o -> o.instances.any { it.plate == plate } }
+    private var addedPlate: AddedPlate? = null
 
     /**
      * A new design starts on an empty plate (user, 2026-10-13), so placing it can't land on or move the
@@ -279,8 +296,10 @@ class ScadController(private val store: Store) {
         if (free != null) { store.update { it.copy(workspace = it.workspace.copy(activePlate = free)) }; return }
         // At the plate limit (or without a printer) the design stays on the active plate.
         val scene = runCatching { engine.addPlate() }.getOrNull() ?: return
+        val added = AddedPlate(scene.plates.lastIndex, store.value.workspace.activePlate, scene)
         store.applyScene(scene)
-        addedPlate = scene.plates.lastIndex
+        addedPlate = added
+        store.addedPlate = added
         store.update { it.copy(workspace = it.workspace.copy(activePlate = scene.plates.lastIndex)) }
     }
 
@@ -455,6 +474,7 @@ class ScadController(private val store: Store) {
         set { it.copy(name = name, file = file, source = source, loadId = it.loadId + 1, values = values,
             params = emptyList(), log = "", status = null, onPlate = onPlate, onPlateAt = onPlateAt, preview = null, shapes = shapes,
             selected = emptyList(), saved = saved, previous = previous) }
+        onDesignOpened()
         refreshParams(0)
         saveDraft()
         pushToPlate = false
@@ -504,14 +524,17 @@ class ScadController(private val store: Store) {
         renderJob?.cancel()
         previewDelay?.cancel()
         previewJob?.cancel()
-        previewStl?.delete(); previewStl = null; previewKey = null
+        previewStl?.delete(); previewStl = null; previewKey = null; previewNote = null
         saveDraft(now = true)
         store.update { it.copy(design = it.design.copy(scad = null, scadOnPlate = false)) }
         client.release()
         // The plate added for the design goes again if nothing was placed on it.
-        val plate = addedPlate ?: return null
+        val added = addedPlate ?: return null
         addedPlate = null
         return store.launch {
+            // Undone already, or the plate in its place is the user's.
+            if (store.addedPlate !== added || added.undone) return@launch
+            val plate = added.index
             val s = store.value.workspace.scene
             if (s.plates.size < 2 || plate !in s.plates.indices || !s.plateEmpty(plate)) return@launch
             val scene = engine.deletePlates(listOf(plate))
@@ -531,7 +554,14 @@ class ScadController(private val store: Store) {
         // An empty design has nothing to preview: drop the last mesh.
         set { it.copy(shapes = design, selected = selected, source = source, values = emptyMap(),
             preview = if (design.shapes.isEmpty()) null else it.preview) }
-        if (s.source == source) return
+        if (s.source == source) {
+            // The code doesn't say everything (a part's filament, a sketch's constraints): the draft and the plate still need it.
+            if (s.shapes != design) {
+                saveDraft()
+                if (store.value.buildObject != null && s.shapes?.pieces() != design.pieces()) pushBuild()
+            }
+            return
+        }
         refreshParams(300)
         saveDraft()
         // A dimension change is a Customizer-like change: the object on the plate follows.
@@ -559,6 +589,7 @@ class ScadController(private val store: Store) {
         if (st?.shapes != null) return
         if (st?.source == source) return
         set { it.copy(source = source) }
+        markPreview()
         refreshParams(600)
         saveDraft()
         pushToPlate = false
@@ -575,6 +606,7 @@ class ScadController(private val store: Store) {
         }
         if (st?.value(p) == value) return
         set { s -> s.copy(values = if (value == p.initial) s.values - p.name else s.values + (p.name to value)) }
+        markPreview()
         saveDraft()
         onCustomizerChange()
     }
@@ -594,6 +626,7 @@ class ScadController(private val store: Store) {
 
     fun resetValues() {
         set { it.copy(values = emptyMap()) }
+        markPreview()
         saveDraft()
         onCustomizerChange()
     }
@@ -631,7 +664,13 @@ class ScadController(private val store: Store) {
         val s = st ?: return
         val draft = dragging
         val k = key(s, draft)
-        if (k == previewKey && s.preview != null) { set { it.copy(previewStale = false) }; pushPreview(); return }
+        if (k == previewKey && s.preview != null) {
+            // Back at the code the preview shows: the error of the version in between goes.
+            val note = previewNote
+            set { if (note != null && it.statusError) it.copy(previewStale = false, log = note.first, status = note.second, statusError = false)
+                else it.copy(previewStale = false) }
+            pushPreview(); return
+        }
         previewJob = store.scope.launch {
             set { it.copy(previewing = true, previewStale = it.preview != null) }
             try {
@@ -652,6 +691,7 @@ class ScadController(private val store: Store) {
                     previewStl?.delete()
                     previewStl = stl
                     previewKey = k
+                    previewNote = if (draft) null else r.log to summary(r)
                     // A draft's log would only warn about the overridden $fn.
                     if (draft) set { it.copy(preview = mesh, previewStale = false, draftPreview = true) }
                     else set { it.copy(log = r.log, preview = mesh, previewStale = false, status = summary(r), statusError = false, draftPreview = false) }
@@ -746,9 +786,36 @@ class ScadController(private val store: Store) {
         else draftJob = store.scope.launch { delay(1500); write(st) }
     }
 
-    /** Writes an edit still waiting in [saveDraft]'s delay: the app may be ended while in the background. */
+    /** Writes an edit still waiting in [saveDraft]'s or [keepDrawing]'s delay: the app may be ended while in the background. */
     fun flushDraft() {
         if (draftJob?.isActive == true) saveDraft(now = true)
+        if (drawingJob?.isActive == true) writeDrawing()
+    }
+
+    /** Keeps the drawing open in the sketch editor on disk, after a pause; null (Done, Cancel, another design): it goes. */
+    fun keepDrawing(d: OpenDrawing?) {
+        drawingJob?.cancel()
+        drawing = d
+        if (d != null) { drawingJob = store.scope.launch { delay(700); writeDrawing() }; return }
+        store.container.appScope.launch(Dispatchers.IO) { synchronized(draftLock) { if (drawing == null) drawingFile.delete() } }
+    }
+
+    private fun writeDrawing() {
+        drawingJob?.cancel()
+        val d = drawing ?: return
+        val source = st?.source ?: return
+        store.container.appScope.launch(Dispatchers.IO) {
+            synchronized(draftLock) {
+                // Closed or drawn on since: that one is written (or the file deleted) by its own call.
+                if (drawing === d) runCatching { writeAtomic(drawingFile, d.encode(source)) }
+                    .onFailure { android.util.Log.w("Orca", "open drawing not kept", it) }
+            }
+        }
+    }
+
+    /** The drawing that was open in the design that is open now when the app was ended; null when none was. */
+    fun keptDrawing(): OpenDrawing? = st?.let { s ->
+        OpenDrawing.decode(drawingFile.takeIf { it.isFile }?.runCatching { readText() }?.getOrNull(), s.source)
     }
 
     /**
@@ -824,7 +891,9 @@ class ScadController(private val store: Store) {
                             keep.parentFile?.mkdirs()
                             if (gen == loadGen && stl.renameTo(keep)) {
                                 previewStl?.delete(); previewStl = keep; previewKey = key(s)
-                                set { it.copy(preview = mesh, previewStale = false) }
+                                previewNote = r.log to summary(r)
+                                // The code may have been edited while it rendered.
+                                set { it.copy(preview = mesh, previewStale = staleFor(it), draftPreview = false) }
                             }
                         }
                     }
@@ -1370,7 +1439,8 @@ class ScadController(private val store: Store) {
         val plate = s.plates.getOrNull(inst.plate) ?: return s
         val others = s.objects.filterIndexed { i, _ -> i != idx }.flatMap { o -> o.instances.filter { it.plate == inst.plate } }
             .map { PlateSpot.Box(it.min.x, it.min.y, it.size.x, it.size.y) }
-        val (bx, by) = PlateSpot.nearestCentre(inst.size.x, inst.size.y, plate.originX, plate.originY, s.plateWidth, s.plateDepth, others) ?: return s
+        val (lo, hi) = s.plateBox(plate, store.value.device.setup?.bed)
+        val (bx, by) = PlateSpot.nearestCentre(inst.size.x, inst.size.y, lo.x, lo.y, hi.x - lo.x, hi.y - lo.y, others) ?: return s
         if (bx == inst.min.x && by == inst.min.y) return s
         return engine.setTransform(idx, 0, offset = Vec3(inst.offset.x + bx - inst.min.x, inst.offset.y + by - inst.min.y, inst.offset.z))
     }

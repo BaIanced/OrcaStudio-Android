@@ -473,11 +473,15 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
                 dragStart = camera.rayOnPlane(event.x, event.y, dragZ)
                 return true
             }
+            // A pinch or two-finger pan is no tap, however still the first finger stays: lifting it must not change the selection.
+            MotionEvent.ACTION_POINTER_DOWN -> moved = true
             MotionEvent.ACTION_MOVE -> {
                 if (!moved && kotlin.math.hypot(event.x - downX, event.y - downY) > slop) moved = true
                 if (handleKind >= 0) {
                     val hb = handleBox()
                     if (event.pointerCount > 1 || hb == null) { handleKind = -1; pushOverlay(); return false }
+                    // Below the touch slop it is still a tap: the snap to a near floor or box top would move the shape on its own.
+                    if (!moved) return true
                     if (handleKind == 4) {
                         val fine = event.metaState and android.view.KeyEvent.META_SHIFT_ON != 0
                         val (v, snap) = liftMm(hb, event.x, event.y, fine)
@@ -568,8 +572,10 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
         }
         scaleDetector.onTouchEvent(event)
         gestures.onTouchEvent(event)
-        val fx = (0 until event.pointerCount).map { event.getX(it) }.average().toFloat()
-        val fy = (0 until event.pointerCount).map { event.getY(it) }.average().toFloat()
+        // A finger being lifted is still in the event: leave it out, or the next move jumps by the focus shift.
+        val down = (0 until event.pointerCount).filter { event.actionMasked != MotionEvent.ACTION_POINTER_UP || it != event.actionIndex }
+        val fx = down.map { event.getX(it) }.average().toFloat()
+        val fy = down.map { event.getY(it) }.average().toFloat()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; pointers = 1 }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {

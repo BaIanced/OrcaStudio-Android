@@ -17,19 +17,40 @@ internal class BambuReport {
     private var trayReports = 0
     private var fullReports = 0
 
+    /** A complete report is in the snapshot, not only reports of changes. */
+    private var complete = false
+
+    /** Kept apart from the snapshot: a report may carry only a part of "ipcam". */
+    private var camera: BambuCameraReport? = null
+
     /** Applies one report (the whole MQTT payload). */
     fun apply(payload: String) {
         val print = runCatching { JSONObject(payload) }.getOrNull()?.optJSONObject("print") ?: return
         synchronized(lock) {
             val command = print.optString("command")
             val seq = print.optString("sequence_id")
-            if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies[seq] = print
+            if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies["$seq $command"] = print
             else {
-                print.keys().forEach { k -> snapshot.put(k, print.get(k)) }
+                // As the desktop (DeviceManager.cpp parse_json): "msg" 0 marks a complete report, 1 one of changes only. Without "msg" its size tells.
+                val full = if (print.has("msg")) print.optInt("msg", 1) == 0 else print.length() >= FULL_REPORT_KEYS
+                if (full) {
+                    print.keys().forEach { k -> snapshot.put(k, print.get(k)) }
+                    complete = true
+                } else merge(print, snapshot)
+                print.optJSONObject("ipcam")?.let { camera = camera(it, camera) }
                 if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
-                if (print.length() >= FULL_REPORT_KEYS) fullReports++
+                if (full) fullReports++
             }
             lock.notifyAll()
+        }
+    }
+
+    /** Merges changes into [out] like the desktop's json_diff: objects key by key, anything else is replaced. */
+    private fun merge(changes: JSONObject, out: JSONObject) {
+        for (k in changes.keys()) {
+            val new = changes.get(k)
+            val old = out.opt(k)
+            if (new is JSONObject && old is JSONObject) merge(new, old) else out.put(k, new)
         }
     }
 
@@ -52,8 +73,14 @@ internal class BambuReport {
         }
     }
 
-    /** The printer's answer to the command sent with [seq], if it has arrived. */
-    fun reply(seq: String): JSONObject? = synchronized(lock) { replies.remove(seq) }
+    /** The printer's answer to [command] sent with [seq], if it has arrived. Another app may use the same number for another command. */
+    fun reply(seq: String, command: String): JSONObject? = synchronized(lock) { replies.remove("$seq $command") }
+
+    /** An answer to any [command], for one that obn numbered itself. */
+    fun anyReply(command: String): JSONObject? = synchronized(lock) {
+        val found = replies.keys.filter { it.endsWith(" $command") }
+        found.mapNotNull { replies.remove(it) }.lastOrNull()
+    }
 
     /** How many reports carried AMS / external spool data; a newer count means fresh tray data. */
     val trayCount get() = synchronized(lock) { trayReports }
@@ -95,8 +122,16 @@ internal class BambuReport {
             speedLevel = r.optInt("spd_lvl", -1).takeIf { it in 1..4 },
             partFan = partFan(r),
             light = lights(r),
+            camera = camera,
+            complete = complete,
         )
     }
+
+    /** The live view's fields as the desktop reads them (DeviceManager.cpp: ipcam.rtsp_url, ipcam.liveview.local); a missing one keeps its last value. */
+    private fun camera(ipcam: JSONObject, last: BambuCameraReport?) = BambuCameraReport(
+        if (ipcam.has("rtsp_url")) ipcam.optString("rtsp_url") else last?.rtspUrl,
+        ipcam.optJSONObject("liveview")?.takeIf { it.has("local") }?.optString("local") ?: last?.liveviewLocal,
+    )
 
     /** The part fan in percent, as DevFan.cpp reads it: `fan_gear` (0..255 in its low byte), else `cooling_fan_speed` (a gear 0..15 as a string). */
     private fun partFan(r: JSONObject): Int? {
@@ -175,10 +210,16 @@ internal class BambuReport {
     }
 
     companion object {
-        /** A report with this many fields is a full one (untested threshold: pushall answers carry far more than a delta). */
+        /** Without "msg", a report with this many fields is a full one (untested threshold: pushall answers carry far more than a delta). */
         private const val FULL_REPORT_KEYS = 20
 
         private val sequence = AtomicLong(20_000)
+
+        /** Asks the printer for a complete report. */
+        fun pushAll(): JSONObject = JSONObject().put("pushing", JSONObject().put("sequence_id", nextSequence()).put("command", "pushall"))
+
+        /** Whether the printer refused the command it answers with [reply] ("fail", "FAIL" or "failed"). */
+        fun refused(reply: JSONObject) = reply.optString("result").startsWith("fail", ignoreCase = true)
 
         /** A fresh sequence_id, so a command's reply can be told apart. */
         fun nextSequence(): String = sequence.incrementAndGet().toString()

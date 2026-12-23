@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Code
@@ -102,7 +103,7 @@ private fun roleColor(role: Int): Color {
 @Composable
 fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     val result = state.slicing.shownResult
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalFocusScroll().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (result == null) {
             Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
             // G4: the background slice of this plate shows up here by itself; Slice makes it a normal one.
@@ -180,7 +181,10 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
     state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }
     when (upload) {
-        is UploadState.Running -> LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.fillMaxWidth())
+        is UploadState.Running -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.weight(1f))
+            TextButton(onClick = { vm.device.cancelUpload() }) { Text(stringResource(R.string.cancel)) }
+        }
         is UploadState.Done -> {
             Text(upload.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             // Like the site's slicer logger, which asks after each slice: log what was just sent.

@@ -383,6 +383,13 @@ void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rec
             ModelInstance *inst = obj->instances[i];
             inst->set_offset(inst->get_offset() + shift);
         }
+    // A prime tower placed by hand moves along. Its place is in bed coordinates, so the plate's origin plays no part.
+    // tower_box() keeps it on the bed; the other plates' towers stay at the default place.
+    for (PlateInfo &plate : m_plates)
+        if (plate.has_wipe_tower_pos) {
+            plate.wipe_tower_x += (rect[0] + rect[2] - old_rect[0] - old_rect[2]) / 2;
+            plate.wipe_tower_y += (rect[1] + rect[3] - old_rect[1] - old_rect[3]) / 2;
+        }
     for (ModelObject *obj : m_model->objects)
         obj->invalidate_bounding_box();
     m_layout_rect = rect;
@@ -1051,7 +1058,6 @@ json OrcaEngine::set_transform(int object, int instance, const json &transform, 
         throw std::runtime_error("Invalid instance");
     if (volume >= int(obj.volumes.size()))
         throw std::runtime_error("Invalid volume");
-    push_undo();
     ModelInstance *inst = obj.instances[instance];
     ModelVolume *vol = volume >= 0 ? obj.volumes[volume] : nullptr;
     Geometry::Transformation t = vol ? vol->get_transformation() : inst->get_transformation();
@@ -1067,6 +1073,7 @@ json OrcaEngine::set_transform(int object, int instance, const json &transform, 
     }
     if (transform.contains("mirror"))
         t.set_mirror(vec_from(transform["mirror"]));
+    push_undo(); // after the checks: a bad value throws and must not leave an empty undo step
     if (vol) {
         vol->set_transformation(t);
         obj.invalidate_bounding_box();
@@ -1225,6 +1232,8 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
 json OrcaEngine::auto_orient(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    if (object >= 0)
+        object_at(object); // throws on a bad index, before the undo step
     push_undo();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1627,7 +1636,6 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     }
     if (!above || !below)
         throw std::runtime_error("The cut plane must pass through the object");
-    push_undo();
 
     // enum_bitmask's operator|= does not compile (unused upstream), so combine with operator|.
     // KeepPaint: without it the cut discards colour / support / seam painting (desktop app_config keep_painting, default on).
@@ -1641,6 +1649,9 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     const Vec3d offset = obj.instances[size_t(instance)]->get_offset();
     Cut cutter(&obj, instance, Geometry::translation_transform(plane_point - offset) * plane_rotation, attributes);
     const ModelObjectPtrs &parts = cutter.perform_with_plane();
+    if (parts.empty())
+        throw std::runtime_error("The cut left nothing");
+    push_undo(); // after the cut (it works on its own copy): a failed one must not leave an empty undo step
     const int plate = std::max(0, plate_of(obj, size_t(instance)));
 
     std::vector<std::pair<ModelObject *, size_t>> added;
@@ -1662,6 +1673,14 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     return commit();
 }
 
+// A new mesh with other faces: the painting (stored by face index) moves onto them, as GLGizmoSimplify::apply_simplify does.
+static void set_mesh_keep_painting(ModelVolume &vol, indexed_triangle_set &&its)
+{
+    const auto saved = vol.save_painting();
+    vol.set_mesh(std::move(its));
+    vol.restore_painting(saved);
+}
+
 json OrcaEngine::simplify(int object, double ratio)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1675,7 +1694,7 @@ json OrcaEngine::simplify(int object, double ratio)
         indexed_triangle_set its = vol->mesh().its;
         const uint32_t target = std::max<uint32_t>(4, uint32_t(its.indices.size() * ratio));
         its_quadric_edge_collapse(its, target);
-        vol->set_mesh(std::move(its));
+        set_mesh_keep_painting(*vol, std::move(its));
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
@@ -1695,7 +1714,10 @@ json OrcaEngine::repair(int object)
         fixed += its_merge_vertices(its);
         fixed += its_remove_degenerate_faces(its);
         fixed += its_compactify_vertices(its);
-        vol->set_mesh(std::move(its));
+        if (its.indices.size() != vol->mesh().its.indices.size())
+            set_mesh_keep_painting(*vol, std::move(its));
+        else // same faces in the same order: the painting stays as it is
+            vol->set_mesh(std::move(its));
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }

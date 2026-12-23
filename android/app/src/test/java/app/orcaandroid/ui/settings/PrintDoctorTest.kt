@@ -26,6 +26,15 @@ class PrintDoctorTest {
         assertNull(fix(DoctorOp.Add(5f, max = 10f)).newValue("10"))
     }
 
+    @Test fun bedTempGoesToThePlateThatPrints() {
+        val bed = DoctorFix(PresetType.FILAMENT, "hot_plate_temp_initial_layer", DoctorOp.Add(5f, 0f, 120f))
+        assertEquals("textured_plate_temp_initial_layer", bed.onPlate("Textured PEI Plate").key)
+        assertEquals("cool_plate_temp_initial_layer", bed.onPlate("Cool Plate").key)
+        assertEquals(bed, bed.onPlate(null))
+        assertNull(bed.onPlate("Cool Plate").newValue("0"))
+        assertEquals("65", bed.newValue("60"))
+    }
+
     @Test fun neverMovesAgainstTheFix() {
         assertNull(fix(DoctorOp.Scale(1.25f, 20f, 500f)).newValue("700"))
         assertNull(fix(DoctorOp.Add(-5f, 150f)).newValue("100"))

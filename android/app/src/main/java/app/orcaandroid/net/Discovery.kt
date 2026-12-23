@@ -9,8 +9,10 @@ import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
 /** A printer found on the local network. */
@@ -29,20 +31,28 @@ class Discovery(private val context: Context) {
             if (seen.add("${p.type}:${p.address}")) trySend(p)
         }
 
+        // Before Android 14 only one resolve may run at a time: a second printer found meanwhile fails (already active), so ask again.
+        fun resolve(found: NsdServiceInfo, type: HostType, retries: Int) {
+            @Suppress("DEPRECATION")
+            nsd.resolveService(found, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                    if (retries > 0) launch {
+                        delay(RESOLVE_RETRY_MS)
+                        resolve(found, type, retries - 1)
+                    }
+                }
+                override fun onServiceResolved(info: NsdServiceInfo) {
+                    @Suppress("DEPRECATION")
+                    val host = info.host?.hostAddress ?: return
+                    val port = if (info.port == 80) "" else ":${info.port}"
+                    emit(DiscoveredPrinter(info.serviceName, type, "$host$port"))
+                }
+            })
+        }
+
         val listeners = SERVICES.map { (service, type) ->
             object : NsdManager.DiscoveryListener {
-                override fun onServiceFound(info: NsdServiceInfo) {
-                    @Suppress("DEPRECATION")
-                    nsd.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            @Suppress("DEPRECATION")
-                            val host = info.host?.hostAddress ?: return
-                            val port = if (info.port == 80) "" else ":${info.port}"
-                            emit(DiscoveredPrinter(info.serviceName, type, "$host$port"))
-                        }
-                    })
-                }
+                override fun onServiceFound(info: NsdServiceInfo) = resolve(info, type, RESOLVE_RETRIES)
                 override fun onDiscoveryStarted(serviceType: String) {}
                 override fun onDiscoveryStopped(serviceType: String) {}
                 override fun onServiceLost(info: NsdServiceInfo) {}
@@ -90,6 +100,9 @@ class Discovery(private val context: Context) {
     }
 
     private companion object {
+        const val RESOLVE_RETRY_MS = 500L
+        const val RESOLVE_RETRIES = 20
+
         val SERVICES = listOf(
             "_moonraker._tcp." to HostType.MOONRAKER,
             "_octoprint._tcp." to HostType.OCTOPRINT,

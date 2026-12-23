@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The selection as far as [scene] still has it: a copy that is gone gives the object's last one, a part that is gone the object. */
+internal fun Selection.within(scene: Scene): Selection? {
+    val o = scene.objects.getOrNull(obj) ?: return null
+    return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
+}
+
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
 class SliceStillStopping : CancellationException("Slicing is still stopping")
 
@@ -120,7 +126,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
     }
 
-    fun str(@StringRes id: Int, vararg args: Any): String = app.getString(id, *args)
+    /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */
+    fun str(@StringRes id: Int, vararg args: Any): String = if (args.isEmpty()) app.getString(id) else app.getString(id, *args)
 
     fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String = app.resources.getQuantityString(id, count, *args)
 
@@ -221,11 +228,19 @@ class Store(val app: Application, val scope: CoroutineScope) {
         }
     }
 
+    /** The plate the shape builder added by itself, while undo and redo have to treat it with the placement. */
+    internal var addedPlate: AddedPlate? = null
+
     /** Adopts a scene from the engine; any slice result is stale afterwards. */
-    fun applyScene(scene: Scene, dirty: Boolean = true) = update { s ->
+    fun applyScene(scene: Scene, dirty: Boolean = true) {
+        if (addedPlate?.lives(scene) == false) addedPlate = null
+        adoptScene(scene, dirty)
+    }
+
+    private fun adoptScene(scene: Scene, dirty: Boolean) = update { s ->
         val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
-            workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.takeIf { it.obj < scene.objects.size } ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
+            workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
             slicing = s.slicing.copy(results = emptyMap()),
         )
     }

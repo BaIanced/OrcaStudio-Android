@@ -94,6 +94,10 @@ data class PrinterStatus(
     val speedLevel: Int? = null,
     val partFan: Int? = null,
     val light: Boolean? = null,
+    /** Bambu: how the camera's live view is served, when reported. */
+    val camera: BambuCameraReport? = null,
+    /** Bambu: a complete report has arrived, so what is missing here the printer does not have; else it may only not be known yet. */
+    val complete: Boolean = false,
 ) {
     enum class State { IDLE, PRINTING, PAUSED, FINISHED, STOPPED, ERROR, OFFLINE }
 
@@ -107,6 +111,12 @@ interface PrintHost {
 
     /** Uploads [file] as [remoteName]; with [startPrint] the host starts printing it right away. [ams]: Bambu tray per filament. */
     fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping? = null, onProgress: (Float) -> Unit)
+
+    /**
+     * Ends the [upload] that runs or is about to, which then throws [UploadCancelledException]. Once the printer has the job this
+     * comes too late, and [upload] ends as usual. Not for the main thread; use the host for nothing else afterwards.
+     */
+    fun cancelUpload() {}
 
     /** Current job state, or null if the protocol cannot report it. */
     fun status(): PrinterStatus?
@@ -122,6 +132,9 @@ interface PrintHost {
      * throws when the printer refuses it.
      */
     fun command(print: org.json.JSONObject): org.json.JSONObject? = throw UnsupportedOperationException("Not supported by this printer type")
+
+    /** As [command], but without a reply the printer's state must show [done]; else throws [NotConfirmedException]. Never sends twice. */
+    fun command(print: org.json.JSONObject, done: (PrinterStatus) -> Boolean): Unit = throw UnsupportedOperationException("Not supported by this printer type")
 
     /** Bambu: sends one {"system": ...} command (lights); throws when the printer refuses it. */
     fun systemCommand(system: org.json.JSONObject): Unit = throw UnsupportedOperationException("Not supported by this printer type")

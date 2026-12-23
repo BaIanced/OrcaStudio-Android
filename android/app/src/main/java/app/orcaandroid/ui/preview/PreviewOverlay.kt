@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -132,7 +133,7 @@ private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier) {
                 RangeSlider(
                     modifier = Modifier.semantics { contentDescription = rangeLabel },
                     value = lo.toFloat()..hi.toFloat(),
-                    onValueChange = { r -> vm.slicing.updatePreview { it.copy(layerLow = r.start.toInt(), layerHigh = r.endInclusive.toInt(), moveEnd = null) } },
+                    onValueChange = { r -> vm.slicing.updatePreview { it.copy(layerLow = r.start.roundToInt(), layerHigh = r.endInclusive.roundToInt(), moveEnd = null) } },
                     valueRange = 0f..last.toFloat(),
                 )
             }
@@ -141,7 +142,7 @@ private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier) {
                 Slider(
                     modifier = Modifier.semantics { contentDescription = movesLabel },
                     value = (p.moveEnd ?: movesInLayer).toFloat(),
-                    onValueChange = { v -> vm.slicing.updatePreview { it.copy(moveEnd = v.toInt().takeIf { m -> m < movesInLayer }) } },
+                    onValueChange = { v -> vm.slicing.updatePreview { it.copy(moveEnd = v.roundToInt().takeIf { m -> m < movesInLayer }) } },
                     valueRange = 1f..movesInLayer.toFloat(),
                 )
             }

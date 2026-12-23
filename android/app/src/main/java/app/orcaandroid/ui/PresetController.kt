@@ -9,6 +9,7 @@ import app.orcaandroid.core.OptionDef
 import app.orcaandroid.core.OptionStates
 import app.orcaandroid.core.OrcaException
 import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.SettingsGroup
 import app.orcaandroid.core.SettingsPage
 import app.orcaandroid.core.TraySource
@@ -377,15 +378,19 @@ class PresetController(private val store: Store, private val device: DeviceContr
         })
     }
 
+    /** Takes over the current printer's reread [setup] after presets came in from outside: they may have replaced or removed selected ones, so old slices go too. */
+    suspend fun adoptSetup(setup: PrinterSetup) {
+        store.update { it.copy(device = it.device.withSetup(setup), slicing = it.slicing.copy(results = emptyMap())) }
+        refreshPresetValues(PresetType.entries)
+    }
+
     private suspend fun loadCloudPresets(doneMessage: Int, fetch: () -> org.json.JSONObject) {
         val presets = withContext(Dispatchers.IO) { fetch() }
         val (count, printers) = engine.loadCloudPresets(presets)
         store.update { it.copy(device = it.device.copy(printers = printers)) }
         val current = store.value.device.printer
         if (current != null && printers.any { it.name == current }) {
-            val setup = engine.selectPrinter(current)
-            store.update { it.copy(device = it.device.copy(setup = setup)) }
-            refreshPresetValues(PresetType.entries)
+            adoptSetup(engine.selectPrinter(current))
         } else {
             store.value.device.visiblePrinters.firstOrNull()?.let { selectPrinterNow(it.name) }
         }
@@ -488,6 +493,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
                 val printers = engine.printerList()
                 store.update { it.copy(device = it.device.copy(printers = printers, overrides = it.device.overrides - type)) }
                 selectPrinterNow(newName, s.device.print, s.device.filaments)
+                // Switching printers drops the process edits; here only the printer's name changed, so they stay (synced below).
+                val print = s.device.overrides[PresetType.PRINT].orEmpty()
+                if (print.isNotEmpty()) store.update {
+                    if (it.device.print == s.device.print) it.copy(device = it.device.copy(overrides = it.device.overrides + (PresetType.PRINT to print))) else it
+                }
             }
             PresetType.PRINT -> {
                 s.device.printer?.let { settings.setLastPrint(it, newName) }
@@ -508,6 +518,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
     fun deleteSelectedPreset(type: PresetType) = store.launch(store.str(R.string.deleting_preset)) {
         val name = store.value.device.presetName(type) ?: return@launch
         val setup = engine.deletePreset(type, name)
+        // Another preset takes its place: a slice made with the deleted one is old.
+        store.update { it.copy(slicing = it.slicing.copy(results = emptyMap())) }
         when (type) {
             PresetType.PRINTER -> {
                 val printers = engine.printerList()
@@ -516,7 +528,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             }
             PresetType.PRINT -> store.update { it.copy(device = it.device.copy(setup = setup, print = setup.defaultPrint, overrides = it.device.overrides - type)) }
             PresetType.FILAMENT -> store.update {
-                it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.mapIndexed { i, f -> if (i == it.device.activeFilament) FilamentSlot(setup.defaultFilament, f.color, source = f.source) else f }))
+                it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.withoutPreset(name, setup.defaultFilament)))
             }
         }
         refreshPresetValues(listOf(type))
@@ -545,9 +557,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 
     fun importPresets(uris: List<Uri>) = store.launch(store.str(R.string.importing_presets)) {
-        val files = uris.map { resources.importFile(it, "presets").path }
+        val files = resources.importFiles(uris, "presets").map { it.path }
         val (printers, setup) = engine.importPresets(files)
-        store.update { it.copy(device = it.device.copy(printers = printers, setup = setup)) }
+        store.update { it.copy(device = it.device.copy(printers = printers)) }
+        adoptSetup(setup) // an imported preset replaces a user preset of the same name, also a selected one
         store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, files.size, files.size))
     }
 
@@ -641,6 +654,24 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 }
 
+/** The state with the same printer's new preset lists; a selected process or filament that is no longer in them becomes the default (a mixed slot stays mixed). */
+internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
+    val printGone = print != null && setup.prints.none { it.name == print }
+    return copy(
+        setup = setup,
+        print = if (printGone) setup.defaultPrint else print,
+        overrides = if (printGone) overrides - PresetType.PRINT else overrides,
+        filaments = filaments.map { f ->
+            if (setup.filaments.any { it.name == f.preset }) f
+            else FilamentSlot(setup.defaultFilament, f.color, f.overrides.filterKeys { it in Mix.KEYS }, f.source)
+        },
+    )
+}
+
+/** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]. */
+internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =
+    map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, source = f.source) else f }
+
 /**
  * The state with [edit] applied to the edits of [type] (filament: of slot [slot]). A change marks the project unsaved:
  * opening another project drops these edits, so it has to ask first.
@@ -672,6 +703,18 @@ internal fun UiState.withFilaments(list: List<FilamentSlot>): UiState {
     val changed = list.map { it.copy(source = null) } != device.filaments.map { it.copy(source = null) }
     return copy(device = device.copy(filaments = list, activeFilament = device.activeFilament.coerceIn(0, (list.size - 1).coerceAtLeast(0))),
         slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+}
+
+/**
+ * The state after [saved], the state as a project save started, was written as project [name]: clean, unless something the
+ * project holds changed during the save. The name stays if another project took its place meanwhile.
+ */
+internal fun UiState.afterSave(saved: UiState, name: String): UiState {
+    val same = workspace.scene === saved.workspace.scene && device.printer == saved.device.printer && device.print == saved.device.print &&
+        device.overridesByType() == saved.device.overridesByType() &&
+        device.filaments.map { it.copy(source = null) } == saved.device.filaments.map { it.copy(source = null) }
+    return copy(workspace = workspace.copy(projectName = if (workspace.projectName == saved.workspace.projectName) name else workspace.projectName,
+        projectDirty = workspace.projectDirty && !same))
 }
 
 private fun DeviceState.overridesByType() = overrides.filterValues { it.isNotEmpty() }

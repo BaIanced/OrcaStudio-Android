@@ -1,0 +1,85 @@
+package app.orcaandroid.core
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppBackupRestoreTest {
+    private val dir: File = Files.createTempDirectory("backup").toFile()
+    private val user = File(dir, "data/user")
+    private val obn = File(dir, "obn")
+    private val plugins = File(dir, "data/orca_plugins/config.json")
+    private val work = File(dir, "restore")
+
+    @After fun cleanUp() {
+        dir.deleteRecursively()
+    }
+
+    private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { z -> entries.forEach { (name, text) -> z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray()) } }
+    }.toByteArray()
+
+    private fun stage(vararg entries: Pair<String, String>) =
+        AppBackup.stage(zip(*entries), mapOf("user" to user, "obn" to obn), plugins, File(work, "new"))
+
+    private fun put(f: File, text: String) = f.apply { parentFile!!.mkdirs(); writeText(text) }
+
+    @Test fun aGoodBackupReplacesAndKeepsOtherFiles() {
+        val a = put(File(user, "p/a.json"), "old a")
+        val mine = put(File(user, "p/mine.json"), "mine")
+        val s = stage("prefs/app_settings.json" to """{"n":{"t":"i","v":3},"f":{"t":"f","v":0.5},"l":{"t":"set","v":["x"]}}""",
+            "user/p/a.json" to "new a", "user/q/b.json" to "new b", "obn/obn.conf" to "conf", "plugins/config.json" to "{}",
+            "orca_cloud/session.json" to """{"k":"v"}""", "user/../../evil" to "x")
+        assertEquals("old a", a.readText())  // nothing is touched while unpacking
+        assertEquals(mapOf("app_settings" to mapOf("n" to 3, "f" to 0.5f, "l" to setOf("x"))), s.prefs)
+        assertEquals("v", s.session!!.getString("k"))
+        AppBackup.replaceFiles(s.files, File(work, "old")) {}
+        assertEquals("new a", a.readText())
+        assertEquals("mine", mine.readText())
+        assertEquals("new b", File(user, "q/b.json").readText())
+        assertEquals("conf", File(obn, "obn.conf").readText())
+        assertEquals("{}", plugins.readText())
+        assertFalse(File(dir, "evil").exists())
+    }
+
+    @Test fun anUnreadableEntryChangesNothing() {
+        val a = put(File(user, "a.json"), "old a")
+        assertThrows(IOException::class.java) { stage("user/a.json" to "new a", "prefs/app_settings.json" to """{"n":{"t":"i","v":"no"}}""") }
+        assertThrows(IOException::class.java) { stage("user/a.json" to "new a", "orca_cloud/session.json" to "{") }
+        assertEquals("old a", a.readText())
+    }
+
+    @Test fun aFileThatCannotBePlacedBringsTheOldOnesBack() {
+        val a = put(File(user, "a.json"), "old a")
+        put(File(user, "taken/x.json"), "x")  // a folder where the backup has a file
+        val s = stage("user/a.json" to "new a", "user/new.json" to "new", "user/taken" to "file", "user/z.json" to "z")
+        assertThrows(IOException::class.java) { AppBackup.replaceFiles(s.files, File(work, "old")) {} }
+        assertEquals("old a", a.readText())
+        assertEquals("x", File(user, "taken/x.json").readText())
+        assertFalse(File(user, "new.json").exists())
+        assertFalse(File(user, "z.json").exists())
+    }
+
+    @Test fun failingSettingsBringTheOldFilesBack() {
+        val a = put(File(user, "a.json"), "old a")
+        val s = stage("user/a.json" to "new a", "obn/new.pem" to "pem")
+        val e = assertThrows(IOException::class.java) {
+            AppBackup.replaceFiles(s.files, File(work, "old")) {
+                assertTrue(a.readText() == "new a")
+                throw IOException("settings")
+            }
+        }
+        assertEquals("settings", e.message)
+        assertEquals("old a", a.readText())
+        assertFalse(File(obn, "new.pem").exists())
+    }
+}

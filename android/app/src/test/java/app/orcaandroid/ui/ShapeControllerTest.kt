@@ -23,6 +23,14 @@ class ShapeControllerTest {
         near(D3(50.0, 50.0, 2.5), ShapeController.lockedSizes(start, 1, 50.0))
     }
 
+    @Test fun aGroupAndItsOwnChildMoveOnce() {
+        fun box(id: Int) = Shape(id, Shape.Kind.BOX, "B", D3(10.0, 10.0, 10.0))
+        val inner = Shape(3, Shape.Kind.GROUP, "I", D3(), children = listOf(box(4)))
+        val d = ShapeDesign(listOf(Shape(1, Shape.Kind.GROUP, "G", D3(), children = listOf(box(2), inner)), box(5)), nextId = 6)
+        assertEquals(listOf(1, 5), ShapeController.outermost(d, listOf(2, 1, 4, 5)))
+        assertEquals(listOf(2, 4), ShapeController.outermost(d, listOf(2, 4)))
+    }
+
     @Test fun boundAndOwnFieldsClampAlike() {
         assertEquals(0.01, ShapeController.clampField("size.x", -5.0), 0.0)
         assertEquals(0.01, ShapeController.clampField("size.z", 0.0), 0.0)

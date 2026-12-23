@@ -160,6 +160,7 @@ object ColladaReader {
             primEls.addAll(mesh.children("polylist"))
             primEls.addAll(mesh.children("polygons"))
             for (prim in primEls) {
+                if (prim.child("p") == null && prim.getAttribute("count") == "0") continue
                 val (parsed, srcId, srcPositions) =
                     parsePrimitive(prim, sources, verticesById, parsedSources, fileBytes)
                 if (positionSourceId == null) {
@@ -171,8 +172,8 @@ object ColladaReader {
                 prims.add(parsed)
             }
         }
-        val pos = positions ?: fail("geometry has no vertices")
-        return Geometry(pos, prims)
+        // No faces: SketchUp keeps edges in geometries of their own (lines), which are left out.
+        return Geometry(positions ?: FloatArray(0), prims)
     }
 
     /** Returns the primitive, its position source id, and that source's positions. */
@@ -191,7 +192,7 @@ object ColladaReader {
         for (input in inputs) {
             val off = input.getAttribute("offset").toIntOrNull()
                 ?: fail("input without offset")
-            if (off < 0) fail("negative input offset")
+            if (off < 0 || off > MAX_INPUT_OFFSET) fail("input offset $off out of range")
             if (off + 1 > stride) stride = off + 1
             val semantic = input.getAttribute("semantic")
             if (semantic == "VERTEX" || semantic == "POSITION") {
@@ -223,7 +224,6 @@ object ColladaReader {
         }
 
         fun fan(poly: IntArray) {
-            if (poly.size < 3) fail("polygon with ${poly.size} corners")
             for (i in 1 until poly.size - 1) {
                 tris.add(poly[0]); tris.add(poly[i]); tris.add(poly[i + 1])
             }
@@ -243,9 +243,9 @@ object ColladaReader {
                 val vc = prim.child("vcount") ?: fail("polylist without vcount")
                 val counts = intsOf(vc.textContent, "vcount")
                 val corners = cornerIndices(intsOf(pEls[0].textContent, "<p>"))
-                if (counts.sum() != corners.size) {
-                    fail("vcount sums to ${counts.sum()} but ${corners.size} corners present")
-                }
+                if (counts.any { it < 0 }) fail("negative vcount")
+                val total = counts.sumOf { it.toLong() }
+                if (total != corners.size.toLong()) fail("vcount sums to $total but ${corners.size} corners present")
                 var at = 0
                 for (n in counts) {
                     fan(corners.copyOfRange(at, at + n))
@@ -364,6 +364,7 @@ object ColladaReader {
     }
 
     private const val MAX_ELEMENT_DEPTH = 256
+    private const val MAX_INPUT_OFFSET = 1_000 // real files have a handful of inputs
     private const val MAX_SCENE_STEPS = 500_000
 
     private val INLINE_ENTITY = Regex("<!ENTITY\\s+(%\\s+)?[^\\s>]+\\s+[\"']")
@@ -434,6 +435,7 @@ object ColladaReader {
 
         fun emit(geom: Geometry, world: FloatArray, bind: Map<String, String>, triangles: FloatArray, colours: IntArray, first: Int): Int {
             var tri = first
+            val mirrored = MeshConvert.mirrors(world)
             for (prim in geom.prims) {
                 val colour = prim.symbol
                     ?.let { bind[it] }
@@ -455,7 +457,7 @@ object ColladaReader {
                             "X_UP" -> Triple(-p[2], p[1], p[0])
                             else -> Triple(p[0], -p[2], p[1]) // Y_UP (the default)
                         }
-                        val o = tri * 9 + corner * 3
+                        val o = tri * 9 + (if (mirrored && corner > 0) 3 - corner else corner) * 3
                         triangles[o] = x * mmPerUnit
                         triangles[o + 1] = y * mmPerUnit
                         triangles[o + 2] = z * mmPerUnit
@@ -507,6 +509,8 @@ object ColladaReader {
                 for (i in 0 until kids.length) (kids.item(i) as? Element)?.let { collect(it) }
             }
             collect(sceneLib)
+            // SketchUp puts its components here and only instances them in the scene.
+            root.children("library_nodes").forEach { collect(it) }
             for (scene in sceneLib.children("visual_scene")) {
                 for (node in scene.children("node")) {
                     walkNode(node, identity(), nodesById, 0)

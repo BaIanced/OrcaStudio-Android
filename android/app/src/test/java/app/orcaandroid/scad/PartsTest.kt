@@ -54,6 +54,18 @@ class SavedPartsTest {
         assertEquals(D3(), saved.shapes.single().pos)
     }
 
+    @Test fun aSavedPartKeepsTheSlidersOfItsPathAndTop() {
+        fun line(dim: String) = Sketch(listOf(Loop(listOf(P2(0.0, 0.0), P2(30.0, 0.0)), open = true)),
+            listOf(Con(Con.Kind.LENGTH, Side(0, 0), value = 30.0, dim = dim)))
+        val kid = Shape(2, Shape.Kind.SKETCH, "S", D3(10.0, 10.0, 10.0), sketch = Sketch.START, top = line("t"), path = line("p"))
+        val g = Shape(1, Shape.Kind.GROUP, "G", D3(), children = listOf(kid))
+        val d = ShapeDesign(listOf(g), listOf(Dim("t", 30.0, 0.0, 100.0), Dim("p", 30.0, 0.0, 100.0)), 3)
+        val (part, dims) = SavedParts.place(SavedParts.encode(d, g), 20, "G 2") { it == "p" }!!
+        assertEquals(listOf("t", "p_2"), dims.map { it.name })
+        assertEquals("t", part.children.single().top!!.cons.single().dim)
+        assertEquals("p_2", part.children.single().path!!.cons.single().dim)
+    }
+
     @Test fun placeRenumbersAndRenamesTakenSliders() {
         val (d, g) = bound()
         val (p, dims) = SavedParts.place(SavedParts.encode(d, g), 20, "G 2") { it == "w" }!!

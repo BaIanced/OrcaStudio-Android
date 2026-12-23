@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +46,24 @@ data class DoctorSlider(val type: PresetType, val key: String, val min: Float, v
 
 data class DoctorSymptom(val id: String, @StringRes val title: Int, @StringRes val text: Int, val fixes: List<DoctorFix>, val calibration: String? = null, val slider: DoctorSlider? = null)
 
+/** The first layer bed temperature option of each plate type (src-orca PrintConfig.hpp get_bed_temp_1st_layer_key). */
+private val PLATE_TEMP_KEYS = mapOf(
+    "Supertack Plate" to "supertack_plate_temp_initial_layer",
+    "Cool Plate" to "cool_plate_temp_initial_layer",
+    "Textured Cool Plate" to "textured_cool_plate_temp_initial_layer",
+    "Engineering Plate" to "eng_plate_temp_initial_layer",
+    "High Temp Plate" to "hot_plate_temp_initial_layer",
+    "Textured PEI Plate" to "textured_plate_temp_initial_layer",
+)
+
+/** The fix aimed at the plate that prints: a bed temperature change goes to [bedType]'s option (null or unknown: as written). */
+fun DoctorFix.onPlate(bedType: String?): DoctorFix =
+    if (key != "hot_plate_temp_initial_layer") this else PLATE_TEMP_KEYS[bedType]?.let { copy(key = it) } ?: this
+
 /** What a fix would do to the current value: null when there is nothing to change (value already there, or a number could not be read). */
 fun DoctorFix.newValue(current: String?): String? {
+    // A plate temperature of 0 means the filament does not go on that plate: nothing to nudge.
+    if (key.endsWith("_plate_temp_initial_layer") && current?.trim()?.toFloatOrNull() == 0f) return null
     val new = when (val o = op) {
         is DoctorOp.Set -> o.value
         is DoctorOp.Scale -> shift(current, o.factor >= 1f) { (it * o.factor).coerceIn(o.min, o.max) }
@@ -141,7 +158,7 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.print_doctor)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalFocusScroll()) {
                     Text(stringResource(R.string.print_doctor_text), style = MaterialTheme.typography.bodySmall)
                     DOCTOR_SYMPTOMS.forEach { d -> TextButton({ symptom = d }, Modifier.fillMaxWidth()) { Text(stringResource(d.title), Modifier.fillMaxWidth()) } }
                 }
@@ -159,7 +176,7 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
             onDismissRequest = onDismiss,
             title = { Text(stringResource(s.title)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.doc_slider_value, fmt(snapped)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     Slider(snapped, { pos = it }, Modifier.fillMaxWidth(), valueRange = sl.min..sl.max, steps = Math.round((sl.max - sl.min) / sl.step) - 1)
@@ -175,12 +192,13 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
         return
     }
     // Only fixes that would change something on the current presets.
-    val changes = if (loaded) s.fixes.mapNotNull { f -> val cur = state.device.value(f.type, f.key); f.newValue(cur)?.let { Triple(f, cur, it) } } else emptyList()
+    val bedType = if (state.device.supportsBedTypes) state.bedTypeOf(state.workspace.activePlate) else null
+    val changes = if (loaded) s.fixes.map { it.onPlate(bedType) }.mapNotNull { f -> val cur = state.device.value(f.type, f.key); f.newValue(cur)?.let { Triple(f, cur, it) } } else emptyList()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(s.title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
                 if (loaded && changes.isEmpty()) Text(stringResource(R.string.doctor_nothing_to_change))
                 changes.forEach { (f, cur, new) ->

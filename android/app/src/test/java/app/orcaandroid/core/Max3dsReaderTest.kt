@@ -222,4 +222,28 @@ class Max3dsReaderTest {
         val e = assertThrows(MeshConvert.TooManyTrianglesException::class.java) { Max3dsReader.read(f, 1) }
         org.junit.Assert.assertEquals(2L, e.triangles)
     }
+
+    @Test(timeout = 120_000) fun damagedFilesEndCleanly() {
+        val dir = java.nio.file.Files.createTempDirectory("3ds-fuzz").toFile()
+        try {
+            // An unknown chunk of vertex data: one damaged id turns it into a second vertex list after the faces.
+            val spare = u16(0x4111) + verts(1f, 2f, 3f).drop(2).toByteArray()
+            ReaderFuzz.check(dir, "a.3ds", fileOf(
+                material("red", diffuseBytes(255, 0, 0)),
+                obj("quad", mesh(
+                    verts(0f, 0f, 0f, 10f, 0f, 0f, 10f, 10f, 0f, 0f, 10f, 0f),
+                    faces(intArrayOf(0, 1, 2), intArrayOf(0, 2, 3), groups = listOf("red" to intArrayOf(1))),
+                    spare
+                ))
+            ))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun damagedSecondVertexListIsRefused() {
+        assertThrows(IllegalArgumentException::class.java) {
+            read(fileOf(obj("o", mesh(verts(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f), faces(intArrayOf(0, 1, 2)), verts(1f, 2f, 3f)))))
+        }
+    }
 }

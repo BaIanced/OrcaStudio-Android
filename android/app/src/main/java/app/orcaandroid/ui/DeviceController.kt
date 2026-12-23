@@ -4,26 +4,30 @@ import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrintHistoryEntry
 import app.orcaandroid.net.AmsMapping
+import app.orcaandroid.net.BambuCommands
 import app.orcaandroid.net.BambuReport
 import app.orcaandroid.net.Discovery
 import app.orcaandroid.net.HmsCatalog
 import app.orcaandroid.net.HostType
+import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterControl
 import app.orcaandroid.net.PrinterModel
+import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.net.PrinterTray
+import app.orcaandroid.net.UploadCancelledException
+import app.orcaandroid.service.PrintMonitorRules
 import app.orcaandroid.service.PrintMonitorService
+import app.orcaandroid.ui.device.LiveHost
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -37,12 +41,26 @@ class DeviceController(private val store: Store) {
     fun setConnection(connection: PrinterConnection?) {
         val printer = store.value.device.printer ?: return
         settings.setConnection(printer, connection)
+        leaveConnection(connection)
         store.update { it.copy(device = it.device.copy(connection = connection)) }
     }
 
+    /** Before [next] replaces the connection: drops what belongs to the old one, its status and the questions about a print on it. */
+    private fun leaveConnection(next: PrinterConnection?) {
+        if (store.value.device.connection == next) return
+        store.container.printerStatus.value = null
+        val asked = store.value.device.amsPrompt != null
+        pendingPrint = null
+        sendAnyway = null
+        store.update { it.copy(device = it.device.copy(printerStatus = null, printerStatusError = null, amsPrompt = null, mismatchPrompt = null)) }
+        if (asked) store.toast(store.str(R.string.print_printer_changed))
+    }
+
     /** Loads the saved connection of the printer and the print host its preset names, if any. */
-    fun refreshConnection() = store.update { s ->
-        val values = s.device.presetValues[PresetType.PRINTER].orEmpty()
+    fun refreshConnection() {
+        val connection = store.value.device.printer?.let(settings::connection)
+        leaveConnection(connection)
+        val values = store.value.device.presetValues[PresetType.PRINTER].orEmpty()
         val host = values["print_host"].orEmpty().trim('"')
         val suggested = if (host.isBlank()) null else PrinterConnection(
             type = HostType.fromId(values["host_type"]),
@@ -50,7 +68,7 @@ class DeviceController(private val store: Store) {
             apiKey = values["printhost_apikey"].orEmpty().trim('"'),
             webUrl = values["print_host_webui"].orEmpty().trim('"'),
         )
-        s.copy(device = s.device.copy(connection = s.device.printer?.let(settings::connection), suggestedConnection = suggested))
+        store.update { it.copy(device = it.device.copy(connection = connection, suggestedConnection = suggested)) }
     }
 
     suspend fun testConnection(connection: PrinterConnection): String = withHost(connection) { it.test() }
@@ -78,58 +96,75 @@ class DeviceController(private val store: Store) {
      * with an AMS first asks which tray each used filament prints from ([UiState.amsPrompt]), as the
      * desktop's print dialog does; [confirmPrint] then starts it.
      */
-    fun upload(startPrint: Boolean, confirmed: Boolean = false) = store.launch {
+    fun upload(startPrint: Boolean, confirmed: Boolean = false): Job = store.launch {
         val s = store.value
         val result = s.slicing.shownResult ?: return@launch
-        val connection = s.device.connection ?: return@launch
+        val target = target() ?: return@launch
+        val connection = target.connection
         if (s.device.upload is UploadState.Running) return@launch
-        if (!confirmed && !result.external) {
-            PrinterModel.mismatch(s.device.printer, connection.serial)?.let { (sliced, connected) ->
-                store.update { it.copy(device = it.device.copy(mismatchPrompt = MismatchPrompt(sliced, connected, startPrint))) }
-                return@launch
-            }
-        }
+        if (!confirmed && !result.external &&
+            asksForModel(s.device.printer, connection, startPrint) { upload(startPrint, confirmed = true) }) return@launch
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, startPrint), amsPrompt = null)) }
         try {
-            val bambu = (connection.type == HostType.BAMBU || connection.type == HostType.BAMBU_SIGNED) && !result.external
+            val bambu = connection.type.isBambu && !result.external
             // Bambu printers print .gcode.3mf archives.
-            val (file, name) = if (bambu) {
-                files.exportGcode3mf(connection.type.name)!! to files.gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf"
-            } else {
-                files.exportedGcode(connection.type.name)!! to files.gcodeFileName()
-            }
-            dispatch(connection, file, name, startPrint, bambu)
+            val gcodeName = files.gcodeFileName()
+            val name = if (bambu) gcodeName.removeSuffix(".gcode") + ".gcode.3mf" else gcodeName
+            val log = if (result.external) null else historyEntry(s.device, result, gcodeName.removeSuffix(".gcode"), name, startPrint)
+            val file = if (bambu) files.exportGcode3mf(connection.type.name)!! else files.exportedGcode(connection.type.name)!!
+            dispatch(Outgoing(target, file, name, log, s.device.filaments.size), startPrint, bambu)
         } catch (e: Exception) {
             store.update { it.copy(device = it.device.copy(upload = null)) }
             throw e
         }
     }
 
-    /** Sends [file] (a Bambu print first asks for the trays, see [confirmPrint]). Returns after the send or the tray prompt. */
-    private suspend fun dispatch(connection: PrinterConnection, file: File, name: String, startPrint: Boolean, bambu: Boolean) {
-        if (startPrint && bambu) {
-            val used = withContext(Dispatchers.IO) { AmsMapping.usedFilaments(file) }
-            val trays = if (used.isEmpty()) emptyList() else try {
-                withHost(connection) { it.fullStatus()?.trays.orEmpty() }
-            } catch (e: IOException) { throw PrinterFailure(e) }
-            if (trays.isNotEmpty()) {
-                pendingPrint = file to name
-                val count = maxOf(store.value.device.filaments.size, used.maxOf { it.id } + 1)
-                store.update { it.copy(device = it.device.copy(upload = null, amsPrompt = AmsPrompt(used, trays, AmsMapping.auto(used, trays), count))) }
-                return
-            }
-        }
-        send(connection, file, name, startPrint, null)
+    /** A file on its way to [target]. [log]: its entry for the print history (null: not logged, as a reprint); [filamentCount]: the project's slots. */
+    private class Outgoing(val target: PrintTarget, val file: File, val name: String, val log: PrintHistoryEntry?, val filamentCount: Int)
+
+    /** The selected printer with its own connection ([DeviceState.connection] follows a moment after a switch). */
+    private fun target(): PrintTarget? {
+        val printer = store.value.device.printer ?: return null
+        return PrintTarget(printer, settings.connection(printer) ?: return null)
     }
 
-    /** Sends a file of the print history again and starts it. */
-    fun reprint(entry: PrintHistoryEntry) = store.launch {
-        val connection = store.value.device.connection ?: return@launch
+    /** Sends [out] (a Bambu print first asks for the trays, see [confirmPrint]). Returns after the send or the tray prompt. */
+    private suspend fun dispatch(out: Outgoing, startPrint: Boolean, bambu: Boolean) {
+        val connection = out.target.connection
+        val used = if (startPrint && bambu) withContext(Dispatchers.IO) { AmsMapping.usedFilaments(out.file) } else emptyList()
+        if (used.isNotEmpty()) {
+            val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) { throw PrinterFailure(e) }
+            if (sendCancelled) return sendEnded()
+            when (stepAfterReport(status, connection, store.value.device.connection)) {
+                TrayStep.SEND -> {}
+                TrayStep.NO_ANSWER -> throw PrinterFailure(SocketTimeoutException("The printer did not answer with its loaded filaments"))
+                TrayStep.PRINTER_CHANGED -> {
+                    store.update { it.copy(device = it.device.copy(upload = null)) }
+                    return store.toast(store.str(R.string.print_printer_changed))
+                }
+                TrayStep.ASK -> {
+                    val trays = status?.trays.orEmpty()
+                    pendingPrint = out
+                    val count = maxOf(out.filamentCount, used.maxOf { it.id } + 1)
+                    store.update { it.copy(device = it.device.copy(upload = null, amsPrompt = AmsPrompt(used, trays, AmsMapping.auto(used, trays), count))) }
+                    return
+                }
+            }
+        }
+        send(out, startPrint, null)
+    }
+
+    /** Sends a file of the print history again and starts it; asks first when it was sliced for another printer model, as [upload] does. */
+    fun reprint(entry: PrintHistoryEntry, confirmed: Boolean = false): Job = store.launch {
+        val target = target() ?: return@launch
         if (store.value.device.upload is UploadState.Running) return@launch
         val file = store.printHistory.file(entry) ?: return@launch store.toast(store.str(R.string.history_file_missing))
+        if (!confirmed && asksForModel(entry.printer, target.connection, true) { reprint(entry, confirmed = true) }) return@launch
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, true), amsPrompt = null)) }
         try {
-            dispatch(connection, file, entry.sentName, true, entry.sentName.endsWith(".3mf"))
+            dispatch(Outgoing(target, file, entry.sentName, null, entry.filaments.size), true, entry.sentName.endsWith(".3mf"))
         } catch (e: Exception) {
             store.update { it.copy(device = it.device.copy(upload = null)) }
             throw e
@@ -141,40 +176,52 @@ class DeviceController(private val store: Store) {
     fun removeHistory(entry: PrintHistoryEntry) = store.update { it.copy(device = it.device.copy(printHistory = store.printHistory.remove(entry))) }
 
     /** Logs what was just sent, with the sent file for a reprint (reprints themselves are not logged again). */
-    private suspend fun logSent(file: File, name: String, startPrint: Boolean) {
-        val s = store.value
-        val r = s.slicing.shownResult ?: return
-        if (r.external || file.parentFile?.name == "history") return
-        val entry = PrintHistoryEntry(
-            id = System.currentTimeMillis().toString(), time = System.currentTimeMillis(), name = files.gcodeFileName().removeSuffix(".gcode"),
-            printer = s.device.printer.orEmpty(), started = startPrint, seconds = r.printTimeSeconds, grams = r.filamentGrams, cost = r.cost,
-            filaments = s.device.filaments.map { it.preset }, fileName = "", sentName = name, thumbnail = null,
-        )
-        val all = withContext(Dispatchers.IO) { runCatching { store.printHistory.add(entry, file) }.getOrNull() } ?: return
+    private suspend fun logSent(out: Outgoing) {
+        val now = System.currentTimeMillis()
+        val entry = out.log?.copy(id = now.toString(), time = now) ?: return
+        val all = withContext(Dispatchers.IO) { runCatching { store.printHistory.add(entry, out.file) }.getOrNull() } ?: return
         store.update { it.copy(device = it.device.copy(printHistory = all)) }
     }
 
-    fun dismissMismatch() = store.update { it.copy(device = it.device.copy(mismatchPrompt = null)) }
+    /** What the model warning ([DeviceState.mismatchPrompt]) holds back: an upload or a reprint. */
+    private var sendAnyway: (() -> Unit)? = null
+
+    /** Shows the model warning and keeps [send] for its answer when the preset [slicedFor] and the printer of [connection] are known to differ. */
+    private fun asksForModel(slicedFor: String?, connection: PrinterConnection, startPrint: Boolean, send: () -> Unit): Boolean {
+        val (sliced, connected) = PrinterModel.mismatch(slicedFor, connection.serial) ?: return false
+        sendAnyway = send
+        store.update { it.copy(device = it.device.copy(mismatchPrompt = MismatchPrompt(sliced, connected, startPrint))) }
+        return true
+    }
+
+    fun dismissMismatch() {
+        sendAnyway = null
+        store.update { it.copy(device = it.device.copy(mismatchPrompt = null)) }
+    }
 
     /** Sends anyway after the user confirmed the model warning. */
     fun confirmMismatch() {
-        val prompt = store.value.device.mismatchPrompt ?: return
+        val send = sendAnyway ?: return
         dismissMismatch()
-        upload(prompt.startPrint, confirmed = true)
+        send()
     }
 
-    /** The exported archive waiting for the user's tray choice. */
-    private var pendingPrint: Pair<File, String>? = null
+    /** The exported archive waiting for the user's tray choice, with the printer whose trays the question lists. */
+    private var pendingPrint: Outgoing? = null
 
     /** Starts the print waiting in [UiState.amsPrompt] with [choice] (filament slot → tray). */
     fun confirmPrint(choice: Map<Int, PrinterTray>) = store.launch {
         val prompt = store.value.device.amsPrompt ?: return@launch
-        val connection = store.value.device.connection ?: return@launch
-        val (file, name) = pendingPrint ?: return@launch
+        val out = pendingPrint ?: return@launch
+        if (store.value.device.connection != out.target.connection) {
+            cancelPrint()
+            return@launch store.toast(store.str(R.string.print_printer_changed))
+        }
         pendingPrint = null
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(amsPrompt = null, upload = UploadState.Running(0f, true))) }
         try {
-            send(connection, file, name, true, AmsMapping(prompt.filamentCount, choice))
+            send(out, true, AmsMapping(prompt.filamentCount, choice))
         } catch (e: Exception) {
             store.update { it.copy(device = it.device.copy(upload = null)) }
             throw e
@@ -186,22 +233,47 @@ class DeviceController(private val store: Store) {
         store.update { it.copy(device = it.device.copy(amsPrompt = null)) }
     }
 
-    private suspend fun send(connection: PrinterConnection, file: File, name: String, startPrint: Boolean, ams: AmsMapping?) {
+    /** Set by [cancelUpload]: also ends a send whose file is still being written or whose trays are still being read. */
+    @Volatile private var sendCancelled = false
+
+    /** Ends the running upload; comes too late once the printer has the job, which then ends as usual. */
+    fun cancelUpload() = store.launch {
+        sendCancelled = true
+        liveHost.cancelUpload()
+    }
+
+    private suspend fun send(out: Outgoing, startPrint: Boolean, ams: AmsMapping?) {
+        var unconfirmed: String? = null
         try {
-            withHost(connection) { host ->
-                host.upload(file, name, startPrint, ams) { p -> store.update { it.copy(device = it.device.copy(upload = UploadState.Running(p, startPrint))) } }
+            if (sendCancelled) throw UploadCancelledException()
+            liveHost.upload(out.target.connection) { host ->
+                host.upload(out.file, out.name, startPrint, ams) { p -> store.update { it.copy(device = it.device.copy(upload = UploadState.Running(p, startPrint))) } }
             }
+        } catch (_: UploadCancelledException) {
+            return sendEnded()
+        } catch (e: NotConfirmedException) {
+            // The file is there and the print may be running: logged and watched like a confirmed one.
+            unconfirmed = e.message
         } catch (e: IOException) {
             throw PrinterFailure(e)
         }
-        logSent(file, name, startPrint)
+        logSent(out)
         if (!store.value.chrome.guideDone) { store.settings.guideDone = true; store.update { it.copy(chrome = it.chrome.copy(guideDone = true)) } }
-        store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
-        if (startPrint) monitorPrinter()
+        if (unconfirmed != null) store.update { it.copy(device = it.device.copy(upload = null), chrome = it.chrome.copy(error = unconfirmed)) }
+        else store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
+        if (startPrint) monitor(out.target.printer)
+    }
+
+    /** The user cancelled the send. */
+    private fun sendEnded() {
+        store.update { it.copy(device = it.device.copy(upload = null)) }
+        store.toast(store.str(R.string.send_cancelled))
     }
 
     /** Shows the print progress as a notification (foreground service). */
-    fun monitorPrinter() = store.value.device.printer?.let { runCatching { PrintMonitorService.start(store.app, it) } }
+    fun monitorPrinter() = store.value.device.printer?.let { runCatching { PrintMonitorService.start(store.app, it, awaitStart = false) } }
+
+    private fun monitor(printer: String) = runCatching { PrintMonitorService.start(store.app, printer) }
 
     fun controlJob(action: PrintHost.JobAction) = store.launch {
         val connection = store.value.device.connection ?: return@launch
@@ -214,10 +286,14 @@ class DeviceController(private val store: Store) {
         val connection = store.value.device.connection ?: return@launch
         val result = runCatching {
             withHost(connection) { host ->
-                control.print?.let { host.command(it) }
+                control.print?.let { print -> host.command(print) { BambuCommands.shows(print, it) } }
+                // The light's command gets no reply; the status shows it.
                 control.system?.let { host.systemCommand(it) }
             }
         }
+        if (store.value.device.connection != connection) return@launch
+        // Not a lost connection, and the next status poll would clear it there.
+        if (result.exceptionOrNull() is NotConfirmedException) return@launch showUnconfirmed()
         store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
     }
 
@@ -226,9 +302,17 @@ class DeviceController(private val store: Store) {
         val connection = store.value.device.connection ?: return@launch
         val status = store.value.device.printerStatus ?: return@launch
         val command = BambuReport.alertCommand(button, alert, status) ?: return@launch
-        withHost(connection) { it.command(command) }
+        try {
+            withHost(connection) { it.command(command, BambuCommands.answered(command, alert, status)) }
+        } catch (_: NotConfirmedException) {
+            if (store.value.device.connection != connection) return@launch
+            showUnconfirmed()
+        }
         refreshStatus()
     }
+
+    /** A command was sent once, but the printer neither answered it nor showed its effect: the user has to look. */
+    private fun showUnconfirmed() = store.update { it.copy(chrome = it.chrome.copy(error = store.str(R.string.printer_command_unconfirmed))) }
 
     /** Refreshes the printer status once (device tab). */
     fun refreshStatus() = store.launch { refreshNow() }
@@ -239,19 +323,10 @@ class DeviceController(private val store: Store) {
      * changes are not missed between polls.
      */
     suspend fun pollStatus() {
-        polling = true
-        try {
+        liveHost.hold {
             while (true) {
                 refreshNow()
                 delay(POLL_MS)
-            }
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                liveLock.withLock {
-                    polling = false
-                    live?.second?.close()
-                    live = null
-                }
             }
         }
     }
@@ -259,39 +334,32 @@ class DeviceController(private val store: Store) {
     private suspend fun refreshNow() {
         val connection = store.value.device.connection ?: return
         val result = withHost(connection) { host -> runCatching { host.status()?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
+        // A late answer of the printer shown before: its state and job buttons must not appear under this one.
+        if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return
         store.container.printerStatus.value = result.getOrNull()
         store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
     }
 
     /** The filaments loaded in the connected printer (AMS slots, external spool), from a full report. */
     suspend fun loadedFilaments(): List<PrinterTray> {
-        val connection = store.value.device.connection?.takeIf { it.type == HostType.BAMBU || it.type == HostType.BAMBU_SIGNED }
+        val connection = store.value.device.connection?.takeIf { it.type.isBambu }
             ?: throw IOException(store.str(R.string.sync_filaments_no_bambu))
         return withHost(connection) { it.fullStatus()?.trays.orEmpty() }
     }
 
-    @Volatile private var polling = false
-    private val liveLock = Mutex()
-    private var live: Pair<PrinterConnection, PrintHost>? = null
+    private val liveHost = LiveHost(PrintHost::create)
 
-    private suspend fun <T> withHost(connection: PrinterConnection, block: (PrintHost) -> T): T = withContext(Dispatchers.IO) {
-        if (!polling) {
-            val host = PrintHost.create(connection)
-            try { block(host) } finally { host.close() }
-        } else liveLock.withLock {
-            val held = live?.takeIf { it.first == connection }?.second ?: run {
-                live?.second?.close()
-                PrintHost.create(connection).also { live = connection to it }
-            }
-            block(held)
-        }
-    }
+    private suspend fun <T> withHost(connection: PrinterConnection, block: (PrintHost) -> T): T = liveHost.use(connection, block)
 
     private companion object {
         const val DISCOVERY_MS = 20_000L
         const val POLL_MS = 1_000L
     }
 }
+
+/** [trayStep], but a complete report without trays prints whatever else it leaves out: some models never report progress, nozzle or bed. */
+internal fun stepAfterReport(status: PrinterStatus?, readFrom: PrinterConnection, shown: PrinterConnection?): TrayStep =
+    if (status?.complete == true && status.trays.isEmpty()) TrayStep.SEND else trayStep(status, readFrom, shown)
 
 /**
  * A print / send that failed. [unreachable]: the printer could not be reached at all (off, on another network), so the UI

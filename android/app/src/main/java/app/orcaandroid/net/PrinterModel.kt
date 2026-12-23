@@ -21,6 +21,12 @@ object PrinterModel {
     /** True for CoreXY models, false for the bed-slinger A1 series, null when the model is unknown. */
     fun isCoreXy(serial: String): Boolean? = ofSerial(serial)?.let { !it.startsWith("A1") }
 
+    /**
+     * True for the models with an RTSP live view, false for the ones with a JPEG stream on port 6000, null when the model
+     * is unknown (desktop: the files in resources/printers, `ipcam.liveview.local` is "local" only for P1P, P1S, A1, A1 mini and A2L).
+     */
+    fun hasRtspCamera(serial: String): Boolean? = ofSerial(serial)?.let { !it.startsWith("A1") && !it.startsWith("P1") }
+
     fun ofPreset(name: String): String? {
         val lower = name.lowercase()
         if (!lower.contains("bambu")) return null

@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -190,7 +191,7 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
             }
             // The body scrolls under the header: a tall card (Reshape: hint, brushes, mirror, size, strength) is capped to
             // [maxHeight], so it never covers the lower part of a narrow portrait view.
-            if (!folded) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!folded) Column(Modifier.weight(1f, fill = false).verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tool) {
                     is Tool.Paint -> PaintOptions(state, vm, tool)
                     is Tool.Sculpt -> SculptOptions(vm, tool)

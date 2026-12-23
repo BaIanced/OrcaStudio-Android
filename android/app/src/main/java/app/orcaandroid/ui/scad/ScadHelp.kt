@@ -54,6 +54,9 @@ import app.orcaandroid.scad.ScadExamples
 import app.orcaandroid.scad.ScadHint
 import app.orcaandroid.scad.ScadSnippet
 import app.orcaandroid.scad.ScadSnippets
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 
 /** Chips above the code: one menu per snippet group, plus "Add a slider". */
 @Composable
@@ -117,23 +120,33 @@ fun AddSettingDialog(onDismiss: () -> Unit, onAdd: (label: String, mm: Boolean, 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.scad_add_setting)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.scad_setting_intro), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(label, { label = it }, label = { Text(stringResource(R.string.scad_setting_name)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(label, { label = it }, label = { Text(stringResource(R.string.scad_setting_name)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                }
                 val numbers = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value, { value = it }, label = { Text(stringResource(R.string.scad_setting_value)) },
-                        singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f))
-                    OutlinedTextField(step, { step = it }, label = { Text(stringResource(R.string.scad_setting_step)) },
-                        singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f))
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(value, { value = it }, label = { Text(stringResource(R.string.scad_setting_value)) },
+                            singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f).then(tv).rowKeys())
+                    }
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(step, { step = it }, label = { Text(stringResource(R.string.scad_setting_step)) },
+                            singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f).then(tv).rowKeys())
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(min, { min = it }, label = { Text(stringResource(R.string.scad_setting_min)) },
-                        singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f))
-                    OutlinedTextField(max, { max = it }, label = { Text(stringResource(R.string.scad_setting_max)) },
-                        singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f))
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(min, { min = it }, label = { Text(stringResource(R.string.scad_setting_min)) },
+                            singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f).then(tv).rowKeys())
+                    }
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(max, { max = it }, label = { Text(stringResource(R.string.scad_setting_max)) },
+                            singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f).then(tv).rowKeys())
+                    }
                 }
                 Row(Modifier.fillMaxWidth().clickable { mm = !mm }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(mm, { mm = it })

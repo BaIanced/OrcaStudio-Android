@@ -44,6 +44,8 @@ import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Phase
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.WIDE_LAYOUT
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.prepare.Tip
 
 /**
@@ -77,7 +79,9 @@ fun PrinterSetupScreen(state: UiState, vm: AppViewModel) {
                     style = if (wide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
             }
             if (wide || current == null) Text(stringResource(R.string.select_printers_text), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_printer)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_printer)) }, singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+            }
 
             val vendorList: @Composable (Modifier) -> Unit = { m ->
                 LazyColumn(m) {

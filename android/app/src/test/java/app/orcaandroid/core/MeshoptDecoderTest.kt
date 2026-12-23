@@ -223,4 +223,38 @@ class MeshoptDecoderTest {
         expectThrow { MeshoptDecoder.filterQuaternion(ByteArray(16), 2, 4) }
         expectThrow { MeshoptDecoder.filterExponential(ByteArray(6)) }
     }
+
+    @Test(timeout = 60_000)
+    fun damagedStreamsEndCleanly() {
+        for (size in intArrayOf(2, 4)) {
+            ReaderFuzz.damage(indexStream, 5000) { what, b ->
+                ReaderFuzz.guard("index buffer/$size, $what") { MeshoptDecoder.decodeIndexBuffer(b, 12, size) }
+            }
+            ReaderFuzz.damage(sequenceStream, 5000) { what, b ->
+                ReaderFuzz.guard("index sequence/$size, $what") { MeshoptDecoder.decodeIndexSequence(b, 6, size) }
+            }
+        }
+        ReaderFuzz.damage(vertexStream, 5000) { what, b ->
+            ReaderFuzz.guard("vertex buffer, $what") {
+                val out = MeshoptDecoder.decodeVertexBuffer(b, 20, 12)
+                MeshoptDecoder.filterExponential(out)
+                MeshoptDecoder.filterOctahedral(out, 30, 8)
+                MeshoptDecoder.filterQuaternion(out, 30, 8)
+            }
+        }
+        ReaderFuzz.damage(vertex300Stream, 5000) { what, b ->
+            ReaderFuzz.guard("two vertex blocks, $what") { MeshoptDecoder.decodeVertexBuffer(b, 300, 4) }
+        }
+        // The counts and strides come from the file too.
+        for (count in intArrayOf(0, 1, 3, 255, 256, 65535, 1_000_000, 0x7FFFFFFF, 0x7FFFFFFE, 0x7FFFFFFB, 0x40000000, -1, Int.MIN_VALUE)) {
+            for (stride in intArrayOf(0, 1, 2, 4, 8, 12, 252, 256, 260, -4, 0x7FFFFFFC)) {
+                val what = "count $count, stride $stride"
+                ReaderFuzz.guard("index buffer, $what") { MeshoptDecoder.decodeIndexBuffer(indexStream, count, stride) }
+                ReaderFuzz.guard("index sequence, $what") { MeshoptDecoder.decodeIndexSequence(sequenceStream, count, stride) }
+                ReaderFuzz.guard("vertex buffer, $what") { MeshoptDecoder.decodeVertexBuffer(vertex300Stream, count, stride) }
+                ReaderFuzz.guard("octahedral, $what") { MeshoptDecoder.filterOctahedral(ByteArray(64), count, stride) }
+                ReaderFuzz.guard("quaternion, $what") { MeshoptDecoder.filterQuaternion(ByteArray(64), count, stride) }
+            }
+        }
+    }
 }

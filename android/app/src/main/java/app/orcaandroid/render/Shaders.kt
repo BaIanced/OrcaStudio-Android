@@ -6,7 +6,7 @@ internal object Shaders {
     /**
      * Fraction of the key light that reaches [sc] (light-space uv + depth): 0 shadow .. 1 lit. Golden-angle taps in a disc of
      * uSoft (uv), turned per pixel so the few taps blur instead of banding; each tap is a hardware 2x2 compare. The bias
-     * (uBiasMm, over the 1040 mm depth range) shrinks on faces turned towards the light. Every tap's depth follows the
+     * (uBiasMm, over the map's depth range uDepthMm) shrinks on faces turned towards the light. Every tap's depth follows the
      * receiver's own slope (planeGrad, from the screen derivatives: call it outside any branch), so a wide disc on a tilted
      * face doesn't shadow itself (grain). highp: fp16 depth compares are all acne.
      */
@@ -14,6 +14,7 @@ internal object Shaders {
         uniform mediump sampler2DShadow uRealShadowMap;
         uniform highp float uSoft;
         uniform highp float uBiasMm;
+        uniform highp float uDepthMm;
         highp vec2 planeGrad(highp vec3 sc) {
             highp vec2 dx = dFdx(sc.xy), dy = dFdy(sc.xy);
             highp float det = dx.x * dy.y - dx.y * dy.x;
@@ -21,7 +22,7 @@ internal object Shaders {
             return clamp(vec2(dFdx(sc.z) * dy.y - dFdy(sc.z) * dx.y, dFdy(sc.z) * dx.x - dFdx(sc.z) * dy.x) / det, -4.0, 4.0);
         }
         highp float lightAt(highp vec3 sc, highp vec2 grad, highp float ndl, int taps, highp float soft) {
-            highp float z = sc.z - uBiasMm * max(1.0 - ndl, 0.15) / 1040.0;
+            highp float z = sc.z - uBiasMm * max(1.0 - ndl, 0.15) / uDepthMm;
             highp float rot = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             highp float s = 0.0;
             for (int i = 0; i < taps; ++i) {

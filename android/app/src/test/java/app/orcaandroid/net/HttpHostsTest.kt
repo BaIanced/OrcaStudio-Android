@@ -6,6 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -283,9 +284,248 @@ class HttpHostsTest {
             fail("expected IOException")
         } catch (e: IOException) {
             assertTrue(e.toString(), e is ConnectException)
+            assertTrue(Http.nobodyThere(e))
         } finally {
             done.countDown()
         }
+    }
+
+    @Test
+    fun onlyASilentAddressEndsTheSearchForMoonraker() {
+        assertTrue(Http.nobodyThere(NoRouteToHostException("Host unreachable")))
+        assertFalse(Http.nobodyThere(ConnectException("Connection refused")))
+        assertFalse(Http.nobodyThere(HttpStatusException(404, "HTTP 404", null)))
+    }
+
+    /** Uses its own loopback address, so that the fixed port 7125 is free. */
+    @Test
+    fun moonrakerFoundOnItsOwnPortAfterThePrinterWasOff() {
+        val host = PrintHost.create(PrinterConnection(HostType.MOONRAKER, "http://127.0.0.77"))
+        try {
+            host.status()
+            fail("expected IOException")
+        } catch (_: IOException) {
+        }
+        val s = HttpServer.create(InetSocketAddress("127.0.0.77", 7125), 0)
+        s.createContext("/server/info") { ex -> ex.reply(200, """{"result":{"klippy_state":"ready"}}"""); ex.close() }
+        s.createContext("/printer/objects/query") { ex -> ex.reply(200, """{"result":{"status":{"print_stats":{"state":"printing"}}}}"""); ex.close() }
+        s.start()
+        servers += s
+        assertEquals(PrinterStatus.State.PRINTING, host.status()!!.state)
+    }
+
+    /** Port 80 that drops packets looks like a printer that is off, but 7125 answers. */
+    @Test
+    fun moonrakerFoundOnItsOwnPortWhenPort80IsSilent() {
+        val asked = mutableListOf<String>()
+        fun host() = MoonrakerHost(PrinterConnection(HostType.MOONRAKER, "http://127.0.0.78")) { http, url ->
+            asked += url
+            if (!url.endsWith(":7125")) throw ConnectException("silent").apply { initCause(java.net.SocketTimeoutException()) }
+            http.getJson("$url/server/info")
+        }
+        try {
+            host().status()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("silent", e.message)
+        }
+        assertEquals("nothing listens on 7125 either", listOf("http://127.0.0.78"), asked)
+        val s = HttpServer.create(InetSocketAddress("127.0.0.78", 7125), 0)
+        s.createContext("/server/info") { ex -> ex.reply(200, """{"result":{"klippy_state":"ready"}}"""); ex.close() }
+        s.createContext("/printer/objects/query") { ex -> ex.reply(200, """{"result":{"status":{"print_stats":{"state":"printing"}}}}"""); ex.close() }
+        s.start()
+        servers += s
+        assertEquals(PrinterStatus.State.PRINTING, host().status()!!.state)
+    }
+
+    /** The printer stops reading, so only closing the connection ends the upload. */
+    @Test
+    fun aStalledUploadCanBeCancelled() {
+        val stalled = CountDownLatch(1)
+        val over = CountDownLatch(1)
+        val s = server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/server/files/upload" to { ex -> ex.requestBody.read(); stalled.countDown(); over.await(20, TimeUnit.SECONDS) },
+        )
+        val host = moonraker(s)
+        val big = File.createTempFile("orca", ".gcode").apply { deleteOnExit(); java.io.RandomAccessFile(this, "rw").use { it.setLength(64L * 1024 * 1024) } }
+        var error: Throwable? = null
+        val t = kotlin.concurrent.thread { error = runCatching { host.upload(big, "a.gcode", true) {} }.exceptionOrNull() }
+        assertTrue(stalled.await(10, TimeUnit.SECONDS))
+        Thread.sleep(300)
+        host.cancelUpload()
+        t.join(10_000)
+        assertFalse("the upload still hangs", t.isAlive)
+        assertTrue("$error", error is UploadCancelledException)
+        over.countDown()
+    }
+
+    /** The printer has the whole job: its answer counts, not the cancel. */
+    @Test
+    fun aCancelAfterTheWholeUploadComesTooLate() {
+        lateinit var host: PrintHost
+        val s = server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/server/files/upload" to { ex -> ex.requestBody.readBytes(); Thread.sleep(200); host.cancelUpload(); ex.reply(201, """{"print_started":true}""") },
+        )
+        host = moonraker(s)
+        host.upload(tempGcode(), "a.gcode", true) {}
+    }
+
+    // --- OctoPrint --------------------------------------------------------------------------------
+
+    private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
+
+    @Test
+    fun octoprintPrintNotStartedIsAnError() {
+        var started = false
+        val s = server("/api/files/local" to { ex ->
+            ex.requestBody.readBytes()
+            ex.reply(201, """{"done":true,"effectiveSelect":$started,"effectivePrint":$started}""")
+        })
+        try {
+            octoprint(s).upload(tempGcode(), "a.gcode", true) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("did not start"))
+        }
+        octoprint(s).upload(tempGcode(), "a.gcode", false) {}
+        started = true
+        octoprint(s).upload(tempGcode(), "a.gcode", true) {}
+    }
+
+    @Test
+    fun octoprintWithoutAJobHasNoFileName() {
+        val s = server("/api/job" to { ex ->
+            ex.reply(200, """{"job":{"file":{"name":null}},"progress":{"completion":null,"printTimeLeft":null},"state":"Operational"}""")
+        })
+        val st = octoprint(s).status()!!
+        assertEquals(PrinterStatus.State.IDLE, st.state)
+        assertNull(st.file)
+        assertNull(st.progress)
+    }
+
+    @Test
+    fun octoprintStartingAndCancellingAreActive() {
+        var text = ""
+        val s = server("/api/job" to { ex -> ex.reply(200, """{"state":"$text"}""") })
+        fun state(t: String): PrinterStatus.State { text = t; return octoprint(s).status()!!.state }
+        for (t in listOf("Printing", "Printing from SD", "Starting", "Resuming", "Finishing", "Cancelling")) assertEquals(t, PrinterStatus.State.PRINTING, state(t))
+        for (t in listOf("Pausing", "Paused")) assertEquals(t, PrinterStatus.State.PAUSED, state(t))
+        assertEquals(PrinterStatus.State.IDLE, state("Operational"))
+        assertEquals(PrinterStatus.State.OFFLINE, state("Offline after error"))
+    }
+
+    // --- ESP3D, MKS -------------------------------------------------------------------------------
+
+    @Test
+    fun mksUploadErrorIsAnError() {
+        var err = 1
+        val s = server("/upload" to { ex -> ex.requestBody.readBytes(); ex.reply(200, """{"err":$err}""") })
+        val mks = PrintHost.create(PrinterConnection(HostType.MKS, url(s)))
+        try {
+            mks.upload(tempGcode(), "a.gcode", false) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("rejected"))
+        }
+        err = 0
+        mks.upload(tempGcode(), "a.gcode", false) {}
+    }
+
+    @Test
+    fun esp3dWaitsBeforeStartingThePrint() {
+        var uploaded = 0L
+        var started = 0L
+        val sent = mutableListOf<String>()
+        val s = server(
+            "/upload" to { ex -> ex.requestBody.readBytes(); uploaded = System.nanoTime(); ex.reply(200, "ok") },
+            "/command" to { ex -> if (sent.isEmpty()) started = System.nanoTime(); sent += ex.requestURI.query; ex.reply(200, "ok") },
+        )
+        PrintHost.create(PrinterConnection(HostType.ESP3D, url(s))).upload(tempGcode(), "a.gco", true) {}
+        assertEquals(listOf("plain=M23 /a.gco", "plain=M24"), sent)
+        assertTrue("no wait after the upload", started - uploaded >= 1_400_000_000L)
+    }
+
+    // --- Duet -------------------------------------------------------------------------------------
+
+    /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
+    private fun duet(sent: MutableList<String>, state: Array<String>, stuck: Boolean = false, pausePolls: Int = 2, deaf: Boolean = false): HttpServer {
+        var polls = 0
+        var resuming = 0
+        return server(
+            "/rr_connect" to { ex -> ex.reply(200, """{"err":0}""") },
+            "/rr_status" to { ex ->
+                if (state[0] == "D" && !stuck && ++polls >= pausePolls) state[0] = "S"
+                if (state[0] == "R" && ++resuming >= 2) state[0] = "P"
+                ex.reply(200, """{"status":"${state[0]}"}""")
+            },
+            "/rr_gcode" to { ex ->
+                val code = ex.requestURI.query.substringAfter("gcode=")
+                sent += code
+                if (code == "M25" && state[0] != "R" && !deaf) state[0] = "D"
+                if (code == "M0" && state[0] == "S") state[0] = "I"
+                ex.reply(200, """{"buff":200}""")
+            },
+        )
+    }
+
+    @Test
+    fun duetCancelPausesARunningPrintFirst() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("P")
+        val s = duet(sent, state)
+        DuetHost(PrinterConnection(HostType.DUET, url(s))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
+        sent.clear()
+        state[0] = "S"
+        DuetHost(PrinterConnection(HostType.DUET, url(s))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M0"), sent)
+    }
+
+    @Test
+    fun duetCancelDuringAResumePausesOnceItPrints() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("R")
+        DuetHost(PrinterConnection(HostType.DUET, url(duet(sent, state)))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
+    }
+
+    @Test
+    fun duetSimulationIsActive() {
+        fun state(s: String) = DuetHost(PrinterConnection(HostType.DUET, url(duet(mutableListOf(), arrayOf(s))))).status()!!.state
+        for (s in listOf("P", "R", "M")) assertEquals(s, PrinterStatus.State.PRINTING, state(s))
+        assertEquals(PrinterStatus.State.PAUSED, state("S"))
+        assertEquals(PrinterStatus.State.IDLE, state("I"))
+    }
+
+    @Test
+    fun duetCancelThatCannotPauseIsAnError() {
+        // A pause that never ends, and a print that goes on.
+        for (deaf in listOf(false, true)) {
+            val sent = mutableListOf<String>()
+            val s = duet(sent, arrayOf("P"), stuck = true, deaf = deaf)
+            val start = System.nanoTime()
+            try {
+                DuetHost(PrinterConnection(HostType.DUET, url(s)), pauseTimeoutMs = 600, pausingTimeoutMs = if (deaf) 60_000 else 1_200).control(PrintHost.JobAction.CANCEL)
+                fail("expected IOException")
+            } catch (e: IOException) {
+                assertTrue(e.message!!, e.message!!.contains("not cancelled"))
+            }
+            assertEquals(listOf("M25"), sent)
+            assertTrue(System.nanoTime() - start < 10_000_000_000L)
+        }
+    }
+
+    @Test
+    fun duetCancelWaitsForASlowPause() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("P")
+        DuetHost(PrinterConnection(HostType.DUET, url(duet(sent, state, pausePolls = 4))), pauseTimeoutMs = 600).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
     }
 
     // --- PrusaLink --------------------------------------------------------------------------------
@@ -361,6 +601,56 @@ class HttpHostsTest {
     }
 
     private fun prusa(s: HttpServer, key: String = "") = PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), key))
+
+    @Test
+    fun prusaLinkStoppedPrintAndMissingEstimates() {
+        var reply = """{"printer":{"state":"STOPPED"}}"""
+        val s = server("/api/v1/status" to { ex -> ex.reply(200, reply) })
+        assertEquals(PrinterStatus.State.STOPPED, prusa(s).status()!!.state)
+        reply = """{"printer":{"state":"PRINTING"},"job":{"id":3}}"""
+        val st = prusa(s).status()!!
+        assertNull(st.progress)
+        assertNull(st.remainingSeconds)
+        reply = """{"printer":{"state":"PRINTING"},"job":{"id":3,"progress":50,"time_remaining":60}}"""
+        assertEquals(60L, prusa(s).status()!!.remainingSeconds)
+    }
+
+    @Test
+    fun prusaLinkAttentionDuringAPrintKeepsItActive() {
+        var reply = """{"printer":{"state":"ATTENTION"},"job":{"id":3,"progress":50}}"""
+        val s = server("/api/v1/status" to { ex -> ex.reply(200, reply) })
+        assertEquals(PrinterStatus.State.PAUSED, prusa(s).status()!!.state)
+        assertTrue(prusa(s).status()!!.isActive)
+        reply = """{"printer":{"state":"ATTENTION"}}"""
+        assertEquals(PrinterStatus.State.ERROR, prusa(s).status()!!.state)
+    }
+
+    /** The path an upload went to, for a printer that lists [storages] (null: it has no storage call). */
+    private fun prusaUploadPath(storages: String?): String {
+        var path = ""
+        val s = server(
+            "/api/v1/storage" to { ex -> if (storages == null) ex.reply(404) else ex.reply(200, """{"storage_list":[$storages]}""") },
+            "/api/v1/files" to { ex -> ex.requestBody.readBytes(); path = ex.requestURI.path; ex.reply(201) },
+        )
+        prusa(s).upload(tempGcode(), "a.gcode", false) {}
+        return path
+    }
+
+    @Test
+    fun prusaLinkUploadsToAUsableStorage() {
+        val local = """{"path":"/local","name":"local","read_only":false,"available":true,"free_space":1000}"""
+        assertEquals("/api/v1/files/usb/a.gcode", prusaUploadPath(null))
+        assertEquals("/api/v1/files/usb/a.gcode", prusaUploadPath("""$local,{"path":"/usb/","available":true}"""))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath(local))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath("""{"path":"/usb","available":false},$local"""))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath("""{"path":"/sdcard","ro":true},$local"""))
+        try {
+            prusaUploadPath("""{"path":"/usb","available":false}""")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("no storage"))
+        }
+    }
 
     private fun webcams(snapshot: String) = """{"result":{"webcams":[{"name":"off","snapshot_url":""},{"name":"example","snapshot_url":"$snapshot"}]}}"""
 

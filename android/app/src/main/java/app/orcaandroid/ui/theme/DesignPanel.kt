@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
@@ -85,6 +84,9 @@ import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 import app.orcaandroid.ui.edgeMenuOn
 import kotlin.math.roundToInt
 import app.orcaandroid.ui.prepare.Tip
@@ -187,7 +189,7 @@ fun ThemeDesignPanel(state: UiState, vm: AppViewModel, floating: Boolean, onFloa
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         header(Modifier)
                         tabs()
-                        themeBody(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                        themeBody(Modifier.weight(1f).verticalFocusScroll())
                     }
                 }
             }
@@ -235,7 +237,7 @@ fun ThemeDesignPanel(state: UiState, vm: AppViewModel, floating: Boolean, onFloa
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     header(Modifier.pointerInput(Unit) { detectDragGestures { change, amount -> change.consume(); drag += amount } })
                     if (!minimized) tabs()
-                    if (!minimized) themeBody(Modifier.heightIn(max = listHeight).verticalScroll(rememberScrollState()))
+                    if (!minimized) themeBody(Modifier.heightIn(max = listHeight).verticalFocusScroll())
                 }
             }
         }
@@ -365,15 +367,17 @@ private fun ColorEditor(key: String, color: Color, custom: Boolean, onChange: (C
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(color).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)))
             var text by remember(color) { mutableStateOf(hex(color)) }
-            OutlinedTextField(
-                text, { t ->
-                    text = t
-                    parseHex(t)?.let { onChange(it, true) }
-                },
-                Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.design_hex)) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            )
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(
+                    text, { t ->
+                        text = t
+                        parseHex(t)?.let { onChange(it, true) }
+                    },
+                    Modifier.weight(1f).then(tv).rowKeys(), singleLine = true, label = { Text(stringResource(R.string.design_hex)) },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                )
+            }
             Tip(stringResource(R.string.design_reset_color)) { IconButton(onReset, enabled = custom) { Icon(Icons.Default.Restore, stringResource(R.string.design_reset_color)) } }
         }
         val hues = remember { (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) } }

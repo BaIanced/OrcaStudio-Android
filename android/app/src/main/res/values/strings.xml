@@ -32,6 +32,7 @@
     <string name="redone">Redone</string>
     <string name="printer_no_answer">The printer did not answer.</string>
     <string name="printer_no_answer_hint">Check that it is on and on this Wi-Fi.</string>
+    <string name="printer_command_unconfirmed">The printer has not confirmed the command. Check on the printer whether it worked before you try again.</string>
     <string name="printer_send_failed">Sending to the printer failed.</string>
     <string name="error_details">Details</string>
     <string name="arranging">Arranging…</string>
@@ -468,6 +469,9 @@
     <string name="no_web_ui">This printer type has no web interface.</string>
     <string name="not_sliced">This plate has not been sliced yet.</string>
     <string name="notify_progress">Show in notifications</string>
+    <string name="monitor_no_connection">No connection</string>
+    <string name="monitor_action_failed">%1$s failed: %2$s</string>
+    <string name="monitor_action_unsupported">%1$s is not supported by this printer</string>
     <string name="object_info">%1$d× · plate %2$s · %3$d triangles</string>
     <string name="object_settings">Object settings (%d)</string>
     <string name="object_settings_title">Object settings</string>
@@ -610,6 +614,7 @@
     <string name="selecting_printer">Selecting printer…</string>
     <string name="send">Send</string>
     <string name="sent_to_printer">Sent to the printer</string>
+    <string name="send_cancelled">Sending cancelled</string>
     <string name="serial_number">Serial number</string>
     <string name="set_position">Set position</string>
     <string name="set_up_connection">Set up connection</string>
@@ -740,6 +745,7 @@
     <string name="printer_mismatch_title">Different printer model</string>
     <string name="printer_mismatch_text">This file was sliced for a %1$s, but the connected printer is a %2$s. G-code for the wrong model can fail or damage the printer.</string>
     <string name="print_anyway">Print anyway</string>
+    <string name="print_printer_changed">The printer was changed, so the print was not started.</string>
     <string name="send_anyway">Send anyway</string>
     <string name="device_status">Printer status</string>
     <string name="status_unknown">Waiting for status…</string>
@@ -807,6 +813,14 @@
     <string name="bambu_account_sign_out">Sign out</string>
     <string name="bambu_account_use_printer">Use printer from account</string>
     <string name="bambu_account_no_printers">No printers are bound to this Bambu account.</string>
+    <string name="bambu_account_no_loopback">The browser sign-in could not start on this device. Try again, or sign in with your e-mail and a password. If your account has none, set one on the Bambu website first.</string>
+    <string name="bambu_account_no_browser">No web browser was found for this sign-in. Install one, or sign in with your e-mail and a password.</string>
+    <string name="bambu_account_browser_timeout">The browser sign-in took too long and was stopped. Press the button again to retry.</string>
+    <string name="bambu_browser_done">Sign-in received</string>
+    <string name="bambu_browser_done_text">Return to OrcaStudio-Android to finish.</string>
+    <string name="bambu_browser_failed">Sign-in not completed</string>
+    <string name="bambu_browser_failed_text">Return to OrcaStudio-Android and try again.</string>
+    <string name="bambu_browser_return">Return to OrcaStudio-Android</string>
     <!-- Printer messages (Bambu print errors and HMS), buttons as in the desktop's error dialog -->
     <string name="printer_message">Printer message</string>
     <string name="printer_messages">Printer messages</string>
@@ -880,6 +894,7 @@
     <string name="backup_import_warning">Enter the passphrase of the backup. Your current settings, connections, user presets and login are replaced and the app restarts.</string>
     <string name="backup_working">Backup…</string>
     <string name="backup_saved">Backup saved</string>
+    <string name="backup_passphrase_lost">The backup was not saved: the app was closed while the file picker was open. Start the backup again.</string>
     <string name="passphrase">Passphrase</string>
     <string name="passphrase_repeat">Repeat passphrase</string>
     <string name="passphrase_min">At least %1$d characters</string>
@@ -1247,6 +1262,7 @@
     <string name="shape_blend_hint">Rounds the edges where the group\'s shapes meet, and hole rims (in Make). Works with boxes, rounded boxes, round cylinders and cones, and spheres.</string>
     <string name="shape_blend_unsupported">Blend joins can\'t take \"%1$s\" yet: only boxes, rounded boxes, round cylinders and cones, and spheres, not hollow; holes only directly in the blended group.</string>
     <string name="shape_scale">Scale % (whole group)</string>
+    <string name="shape_scale_limits">Scale not changed: it can be 1 to 10000 %.</string>
     <string name="shape_blending">Blending joins…</string>
     <string name="shape_shell_wall">Wall (mm, 0 = solid)</string>
     <string name="shape_open_top">Open top</string>
@@ -1419,6 +1435,7 @@
     <string name="camera_save_failed">Could not save the snapshot</string>
     <string name="camera_unreachable">Can\'t reach the printer\'s camera. Is this device on the same network, and is the printer on?</string>
     <string name="camera_rejected">The printer refused the connection. Check the access code.</string>
+    <string name="camera_liveview_off">The live view is off on the printer. Turn on LAN Only Liveview in the printer\'s network settings, then press Start.</string>
     <string name="camera_broken">The camera connection dropped. Press Start to try again.</string>
     <string name="control_title">Controls</string>
     <string name="control_tab_main">Control</string>
@@ -1554,5 +1571,6 @@
     <string name="update_allow_installs">Allow installs</string>
     <string name="update_installing">Installing...</string>
     <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_no_checksum">Release r%1$d has no SHA-256 checksum for its APK (SHA256SUMS.txt), so it can\'t be verified and was not installed. A later release is offered as usual.</string>
     <string name="update_dismiss">Skip</string>
 </resources>

@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UpdateLogicTest {
+    @Test fun dailyCheck() {
+        val day = 24L * 3600_000
+        assertFalse(UpdateLogic.checkDue(10 * day, 10 * day - 1000))
+        assertTrue(UpdateLogic.checkDue(10 * day, 9 * day - 1))
+        assertTrue(UpdateLogic.checkDue(10 * day, 11 * day))
+    }
+
+    @Test fun aReleaseWithoutSumsDoesNotHideALaterOne() {
+        fun release(run: Int, sums: Boolean) = """{"tag_name":"android-v1-r$run","body":"","assets":[{"name":"a.apk","browser_download_url":"u"}""" +
+            (if (sums) """,{"name":"SHA256SUMS.txt","browser_download_url":"s"}""" else "") + "]}"
+        val found = UpdateLogic.newestRelease("[${release(5, false)},${release(6, true)}]", true)!!
+        assertEquals(6, found.run)
+        assertEquals("s", found.sumsUrl)
+    }
+
     @Test fun tagParse() {
         assertEquals(594, UpdateLogic.runFromTag("android-v0.1.2-r594"))
         assertNull(UpdateLogic.runFromTag("v1"))

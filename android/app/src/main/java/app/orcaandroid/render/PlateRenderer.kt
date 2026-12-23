@@ -489,9 +489,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (buildSolo) return null
         if (bedOutline.size < 4) return null
         val p = camera.rayOnPlane(x, y) ?: return null
-        val xs = bedOutline.filterIndexed { i, _ -> i % 2 == 0 }
-        val ys = bedOutline.filterIndexed { i, _ -> i % 2 == 1 }
-        return plateOrigins.indexOfFirst { (ox, oy) -> p.x in xs.min() + ox..xs.max() + ox && p.y in ys.min() + oy..ys.max() + oy }
+        return plateOrigins.indexOfFirst { (ox, oy) -> BedShape.onBed(bedOutline, p.x - ox, p.y - oy) }
             .takeIf { it >= 0 }
     }
 
@@ -706,7 +704,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Everything the Preview frame depends on (data classes compare by value, arrays by identity unless listed). */
     private fun superKey(): List<Any?> = listOf(mvp.toList(), viewW, viewH, previewVersion, previewStyle, previewRange,
         previewOrigin.toList(), extraVersion, section?.toList(), filamentColors, colors, measurePoints.map { it.toList() }, measureLock?.toList(), cutPlane?.toList(), cutDisc?.toList(),
-        bedCount, plateOrigins, activePlate, badgeCount, atlas, gridRect?.toList(), cameraLight)
+        bedCount, plateOrigins, activePlate, badgeCount, atlas, gridRect?.toList(), cameraLight,
+        // The plate's look can arrive after the picture settled (a bed texture still loading, the HD plate switched on).
+        plateSurface, plateAlpha, plateUnderAlpha, plateLooks, bedTexBitmap, bedModelFile, bedLook.toList(),
+        bedOutline.contentHashCode(), bedExclude.contentHashCode())
 
     private fun drawScene() {
         val bg = colors.background
@@ -1280,6 +1281,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform1f(loc(meshProgram, "uSoft"), shadowSoftMm / effects.lightSpanMm)
             glUniform1f(loc(meshProgram, "uAoSoft"), AO_SOFT_MM / effects.lightSpanMm)
             glUniform1f(loc(meshProgram, "uBiasMm"), shadowBiasMm)
+            glUniform1f(loc(meshProgram, "uDepthMm"), effects.lightDepthMm)
             glActiveTexture(GL_TEXTURE2)
             glBindTexture(GL_TEXTURE_2D, effects.realShadowTex)
             glActiveTexture(GL_TEXTURE0)

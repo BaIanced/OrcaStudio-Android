@@ -68,7 +68,7 @@ object MeshConvert {
     }
 
     /**
-     * The converted 3MF next to [file], or null when it can't be read (compressed glTF, a broken file).
+     * The converted 3MF in a folder next to [file], or null when it can't be read (compressed glTF, a broken file).
      * Throws [TooManyTrianglesException] past the triangle cap, [ModelDataTooLargeException] past a reader's memory cap; an OutOfMemoryError is not swallowed either.
      */
     fun convert(file: File, slotColors: List<Int?>): File? {
@@ -90,7 +90,9 @@ object MeshConvert {
             null
         }?.takeIf { it.rgb.isNotEmpty() } ?: return null
         return try {
-            write3mf(File(file.parentFile, file.nameWithoutExtension + ".3mf"), file.nameWithoutExtension, tris, slotColors)
+            // A folder per format: a.glb, a.ply and the user's own a.3mf are often opened together.
+            val dir = File(file.parentFile, "converted-" + file.extension.lowercase()).apply { mkdirs() }
+            write3mf(File(dir, file.nameWithoutExtension + ".3mf"), file.nameWithoutExtension, tris, slotColors)
         } catch (e: Exception) {
             null
         }
@@ -108,6 +110,12 @@ object MeshConvert {
         require(out.path.startsWith(root.path + File.separator)) { "glTF uri outside the model folder" }
         return out
     }
+
+    /** Whether a 4x4 transform (row or column major) mirrors, which turns faces inside out unless two corners are swapped. */
+    internal fun mirrors(m: DoubleArray): Boolean =
+        m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]) < 0
+
+    internal fun mirrors(m: FloatArray): Boolean = mirrors(DoubleArray(m.size) { m[it].toDouble() })
 
     fun parseColor(c: String?): Int? = c?.trim()?.removePrefix("#")?.takeIf { it.length >= 6 }?.take(6)?.toIntOrNull(16)
 
@@ -128,7 +136,7 @@ object MeshConvert {
         return best
     }
 
-    private fun write3mf(out: File, name: String, t: Tris, slots: List<Int?>): File {
+    private fun write3mf(out: File, name: String, t: Tris, slots: List<Int?>): File? {
         val n = t.rgb.size
         val colored = slots.count { it != null } > 1 && t.rgb.any { it >= 0 }
         val slotFor = IntArray(n) { if (colored) slotOf(t.rgb[it], slots) else 1 }
@@ -144,17 +152,20 @@ object MeshConvert {
         val faces = LinkedHashMap<Int, StringBuilder>()
         val vcount = HashMap<Int, Int>()
         for (tri in order) {
+            if ((0 until 9).any { !t.xyz[tri * 9 + it].isFinite() }) continue
             val slot = slotFor[tri]
             val vb = verts.getOrPut(slot) { StringBuilder() }
             val ids = IntArray(3)
             for (k in 0 until 3) {
-                val x = t.xyz[tri * 9 + k * 3]; val y = t.xyz[tri * 9 + k * 3 + 1]; val z = t.xyz[tri * 9 + k * 3 + 2]
+                // + 0f turns -0 into 0, which would be another vertex and leave an open edge.
+                val x = t.xyz[tri * 9 + k * 3] + 0f; val y = t.xyz[tri * 9 + k * 3 + 1] + 0f; val z = t.xyz[tri * 9 + k * 3 + 2] + 0f
                 val key = Pair(slot, Triple(x.toBits(), y.toBits(), z.toBits()))
                 ids[k] = vertIndex.getOrPut(key) { vb.append("<vertex x=\"$x\" y=\"$y\" z=\"$z\"/>"); vcount.merge(slot, 1, Int::plus)!! - 1 }
             }
             if (ids[0] == ids[1] || ids[1] == ids[2] || ids[0] == ids[2]) continue
             faces.getOrPut(slot) { StringBuilder() }.append("<triangle v1=\"${ids[0]}\" v2=\"${ids[1]}\" v3=\"${ids[2]}\"/>")
         }
+        if (faces.isEmpty()) return null
         val safe = name.replace(Regex("[^A-Za-z0-9 _.-]"), "_")
         // One mesh object per filament slot (ids 1..n) and an assembly object whose components are the parts. Native
         // (bbs_3mf.cpp) only builds volumes and extruders this way, and only for 3MFs tagged as made by Orca (m_is_bbl_3mf).
@@ -198,7 +209,31 @@ object MeshConvert {
     // ---- OFF / PLY
 
     private fun readOff(file: File): Tris {
-        val tokens = file.readText().lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.joinToString(" ").split(Regex("\\s+"))
+        val space = Regex("\\s+")
+        val lines = file.readText().lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(space) }.toList()
+        var head = lines[0]
+        var at = 1
+        if (head[0].endsWith("OFF")) { head = head.drop(1); if (head.isEmpty()) head = lines[at++] }
+        // One vertex or face per line, as nearly every file has it: extra values on a line (normals, colors) are then no trouble.
+        if (head.size in 2..3) {
+            val nv = head[0].toInt(); val nf = head[1].toInt()
+            // A vertex or face wrapped over several lines leaves a line too short: the token reader below takes those files.
+            val perLine = nv >= 0 && nf >= 0 && nv.toLong() + nf <= lines.size - at &&
+                (at until at + nv).all { lines[it].size >= 3 } &&
+                (at + nv until at + nv + nf).all { i -> lines[i][0].toIntOrNull().let { it != null && it < lines[i].size } }
+            if (perLine) {
+                val v = FloatArray(nv * 3) { lines[at + it / 3][it % 3].toFloat() }
+                val out = TriBuilder()
+                for (i in 0 until nf) {
+                    val l = lines[at + nv + i]
+                    val k = l[0].toInt()
+                    require(k >= 0) { "OFF face" }
+                    fan(v, IntArray(k) { l[it + 1].toInt() }, out, offColor(l.drop(k + 1)))
+                }
+                return out.finish()
+            }
+        }
+        val tokens = lines.flatten()
         var p = 0
         if (tokens[p].endsWith("OFF")) p++
         val nv = tokens[p++].toInt(); val nf = tokens[p++].toInt(); p++
@@ -210,12 +245,17 @@ object MeshConvert {
             val k = tokens[p++].toInt()
             require(k >= 0 && k <= tokens.size - p) { "OFF face" }
             val idx = IntArray(k) { tokens[p++].toInt() }
-            var color = -1
-            // Optional face color: 3 ints (0-255) or 4 with alpha; the rest of the face line is not marked, so only
-            // take it when the face has exactly k + 3 / k + 4 tokens on its line (unknown here): skipped.
-            fan(v, idx, out, color)
+            fan(v, idx, out, -1)
         }
         return out.finish()
+    }
+
+    /** A face's optional color: 3 or 4 (alpha) values, whole ones 0..255 or decimals 0..1. A color map index is ignored. */
+    private fun offColor(rest: List<String>): Int {
+        if (rest.size !in 3..4) return -1
+        val scale = if (rest.any { '.' in it }) 255f else 1f
+        val c = rest.take(3).map { ((it.toFloatOrNull() ?: return -1) * scale).toInt().coerceIn(0, 255) }
+        return (c[0] shl 16) or (c[1] shl 8) or c[2]
     }
 
     private fun fan(v: FloatArray, idx: IntArray, out: TriBuilder, color: Int, vcol: IntArray? = null) {
@@ -288,11 +328,13 @@ object MeshConvert {
                 if (hasColor) vcol = IntArray(e.count) { -1 }
                 for (i in 0 until e.count) {
                     var r = 0; var g = 0; var b = 0
+                    // Decimal colors run 0..1, whole ones 0..255.
+                    fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
                     for (p in e.props) {
                         val x = read(p[1])
                         when (p.last()) {
                             "x" -> v[i * 3] = x.toFloat(); "y" -> v[i * 3 + 1] = x.toFloat(); "z" -> v[i * 3 + 2] = x.toFloat()
-                            "red" -> r = x.toInt(); "green" -> g = x.toInt(); "blue" -> b = x.toInt()
+                            "red" -> r = channel(p[1], x); "green" -> g = channel(p[1], x); "blue" -> b = channel(p[1], x)
                         }
                     }
                     vcol?.set(i, (r shl 16) or (g shl 8) or b)
@@ -368,9 +410,13 @@ object MeshConvert {
             val a = tris.xyz
             var i = 0
             while (i < a.size) { val y = a[i + 1]; val z = a[i + 2]; a[i + 1] = -z; a[i + 2] = y; i += 3 }
-            var min = Float.MAX_VALUE; var max = -Float.MAX_VALUE
-            for (k in a.indices) { min = minOf(min, a[k]); max = maxOf(max, a[k]) }
-            val scale = if (a.isNotEmpty() && max - min < 1f) 1000f else 1f
+            // Per axis: a small model far from the origin is still small. A broken (NaN, infinite) corner says nothing about the size.
+            val size = (0..2).maxOf { axis ->
+                var min = Float.MAX_VALUE; var max = -Float.MAX_VALUE
+                for (k in axis until a.size step 3) if (a[k].isFinite()) { min = minOf(min, a[k]); max = maxOf(max, a[k]) }
+                max - min
+            }
+            val scale = if (a.isNotEmpty() && size < 1f) 1000f else 1f
             if (scale != 1f) for (k in a.indices) a[k] *= scale
             return tris
         }
@@ -556,8 +602,9 @@ object MeshConvert {
                 } else null
                 val vcolor = if (attrs.has("COLOR_0")) accessor(attrs.getInt("COLOR_0")) else null
                 val pv = FloatArray(9)
+                val b1 = if (mirrors(m)) 2 else 1
                 for (t in 0 until tri.size / 3) {
-                    val vs = intArrayOf(tri.a[t * 3], tri.a[t * 3 + 1], tri.a[t * 3 + 2])
+                    val vs = intArrayOf(tri.a[t * 3], tri.a[t * 3 + b1], tri.a[t * 3 + 3 - b1])
                     if (vs.any { it >= nv }) continue
                     // Past the cap triangles are only counted (the file's real size goes into the message).
                     if (out.over) { out.skip(); continue }

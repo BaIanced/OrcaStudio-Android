@@ -48,8 +48,28 @@ inline Vec3 face_normal(const Mesh &m, int f)
     return unit(cross(sub(m.vertices[t[1]], m.vertices[t[0]]), sub(m.vertices[t[2]], m.vertices[t[0]])));
 }
 
+// Unit normal per face, zero for a sliver: one no higher than the float rounding of its corners, whose own direction is noise.
+inline std::vector<Vec3> face_normals(const Mesh &m)
+{
+    using namespace meshsculpt::detail;
+    double reach = 0.;
+    for (const Vec3 &v : m.vertices)
+        reach = std::max({reach, std::abs(v.x), std::abs(v.y), std::abs(v.z)});
+    const double noise = 4. * double(std::numeric_limits<float>::epsilon()) * reach;
+    std::vector<Vec3> out(m.faces.size());
+    for (size_t f = 0; f < m.faces.size(); ++f) {
+        const auto &t = m.faces[f];
+        const Vec3 &a = m.vertices[size_t(t[0])], &b = m.vertices[size_t(t[1])], &c = m.vertices[size_t(t[2])];
+        const Vec3 n = cross(sub(b, a), sub(c, a));
+        const double longest = std::max({len(sub(b, a)), len(sub(c, b)), len(sub(a, c))});
+        out[f] = len(n) <= noise * longest ? Vec3{0, 0, 0} : unit(n);
+    }
+    return out;
+}
+
 // Region id per face: faces joined across edges whose normals differ by less than [angle_deg] share an id. 180 or more
 // joins each connected piece; 0 or less makes every triangle its own region (Triangles mode).
+// The fill crosses a sliver with the normal it came with, so a sliver inside a flat side does not split it.
 inline std::vector<int> face_regions(const Mesh &m, const std::vector<int> &nb, double angle_deg)
 {
     using namespace meshsculpt::detail;
@@ -60,25 +80,26 @@ inline std::vector<int> face_regions(const Mesh &m, const std::vector<int> &nb, 
             id[f] = int(f);
         return id;
     }
-    std::vector<Vec3> normals(n);
-    for (size_t f = 0; f < n; ++f)
-        normals[f] = face_normal(m, int(f));
+    const std::vector<Vec3> normals = face_normals(m);
+    auto sliver = [&normals](size_t f) { return dot(normals[f], normals[f]) == 0.; };
     const double limit = std::cos(std::min(angle_deg, 180.) * M_PI / 180.) - 1e-9;
     int next = 0;
-    std::vector<int> todo;
-    for (size_t s = 0; s < n; ++s) {
-        if (id[s] >= 0)
+    std::vector<std::pair<int, Vec3>> todo; // a face and the normal the fill carries on from it
+    // Slivers start a region only when no proper face reached them (second round).
+    for (size_t i = 0; i < 2 * n; ++i) {
+        const size_t s = i % n;
+        if (id[s] >= 0 || (i < n && sliver(s)))
             continue;
         id[s] = next;
-        todo.assign(1, int(s));
+        todo.assign(1, {int(s), normals[s]});
         while (!todo.empty()) {
-            const int f = todo.back();
+            const auto [f, from] = todo.back();
             todo.pop_back();
             for (int k = 0; k < 3; ++k) {
                 const int g = nb[size_t(3 * f + k)];
-                if (g >= 0 && id[size_t(g)] < 0 && dot(normals[size_t(f)], normals[size_t(g)]) >= limit) {
+                if (g >= 0 && id[size_t(g)] < 0 && (sliver(size_t(g)) || dot(from, normals[size_t(g)]) >= limit)) {
                     id[size_t(g)] = next;
-                    todo.push_back(g);
+                    todo.push_back({g, sliver(size_t(g)) ? from : normals[size_t(g)]});
                 }
             }
         }

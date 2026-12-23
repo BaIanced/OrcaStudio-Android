@@ -310,4 +310,51 @@ class ColladaReaderTest {
     fun inlineEntityDeclarationIsRefused() {
         expectThrow(dae("""<?xml version="1.0"?><!DOCTYPE COLLADA [<!ENTITY a "aaaa">]><COLLADA/>"""))
     }
+
+    @Test
+    fun mirroredNodeKeepsItsFacesOutward() {
+        val (verts, _) = ColladaReader.read(
+            dae(doc(scene = """<node><scale>-1 1 1</scale><instance_geometry url="#geom"/></node>""")))
+        // Corners 0, 2, 1 of the mirrored triangle.
+        assertVerts(floatArrayOf(0f, 0f, 0f, 0f, 10f, 0f, -10f, 0f, 0f), verts)
+    }
+
+    @Test
+    fun instanceOfALibraryNodeIsImported() {
+        val libs = """<library_nodes><node id="comp"><instance_geometry url="#geom"/></node></library_nodes>"""
+        val (verts, _) = ColladaReader.read(
+            dae(doc(libs = libs, scene = """<node><translate>5 0 0</translate><instance_node url="#comp"/></node>""")))
+        assertVerts(floatArrayOf(5f, 0f, 0f, 15f, 0f, 0f, 5f, 10f, 0f), verts)
+    }
+
+    @Test
+    fun geometriesWithoutFacesAreSkipped() {
+        val lines = triGeometry("edges").replace("triangles", "lines")
+        val empty = triGeometry("empty").replace("""<triangles count="1">""", """<triangles count="0">""").replace("<p>0 1 2</p>", "")
+        val nodes = listOf("edges", "empty", "geom").joinToString("") { """<instance_geometry url="#$it"/>""" }
+        val (verts, _) = ColladaReader.read(dae(doc(scene = "<node>$nodes</node>", geoms = lines + empty + triGeometry("geom"))))
+        assertVerts(triVertsMm, verts)
+    }
+
+    @Test(timeout = 120_000) fun damagedFilesEndCleanly() {
+        val dir = java.nio.file.Files.createTempDirectory("dae-fuzz").toFile()
+        try {
+            val polylist = "<polylist count=\"2\"><input semantic=\"VERTEX\" source=\"#geom-verts\" offset=\"0\"/>" +
+                "<input semantic=\"NORMAL\" source=\"#n\" offset=\"1\"/><vcount>3 3</vcount><p>0 0 1 0 2 0 0 0 2 0 1 0</p></polylist>"
+            ReaderFuzz.checkText(dir, "a.dae", doc(geoms = triGeometry("geom", polylist), scene =
+                "<node><matrix>1 0 0 5 0 1 0 0 0 0 1 0 0 0 0 1</matrix><instance_geometry url=\"#geom\"/></node>"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun damagedPolygonSizesAndOffsetsAreRefused() {
+        fun poly(vcount: String, offset: String = "0") = dae(doc(scene = "<node><instance_geometry url=\"#geom\"/></node>",
+            geoms = triGeometry("geom", "<polylist count=\"2\"><input semantic=\"VERTEX\" source=\"#geom-verts\" offset=\"$offset\"/>" +
+                "<vcount>$vcount</vcount><p>0 1 2</p></polylist>")))
+        for (f in listOf(poly("5 -2"), poly("2147483647 2147483647 5"), poly("3", "2147483647"))) {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { ColladaReader.read(f) }
+        }
+        assertEquals(2, ColladaReader.read(poly("3")).second.size)
+    }
 }

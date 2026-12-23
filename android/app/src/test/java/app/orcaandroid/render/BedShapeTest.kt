@@ -45,4 +45,19 @@ class BedShapeTest {
             }
         }
     }
+
+    @Test fun onBedFollowsARoundBedNotItsBox() {
+        val c = FloatArray(200) { i -> val a = 2 * Math.PI * (i / 2) / 100; (100 * if (i % 2 == 0) Math.cos(a) else Math.sin(a)).toFloat() }
+        assertTrue(BedShape.onBed(c, 0f, 0f))
+        assertTrue(BedShape.onBed(c, 95f, 0f))
+        assertFalse(BedShape.onBed(c, 90f, 90f)) // inside the box, beside the bed
+    }
+
+    @Test fun onBedKeepsTheEdgesOfARectangle() {
+        val r = rect(0f, 0f, 256f, 256f)
+        assertTrue(BedShape.onBed(r, 0f, 0f))
+        assertTrue(BedShape.onBed(r, 256f, 256f))
+        assertFalse(BedShape.onBed(r, 256.5f, 10f))
+        assertFalse(BedShape.onBed(FloatArray(0), 0f, 0f))
+    }
 }

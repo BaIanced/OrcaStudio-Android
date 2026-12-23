@@ -17,13 +17,22 @@ import javax.net.ssl.SSLSocketFactory
  * TLS stack caches sessions by host and port, so the data socket is layered with the control
  * connection's host:port, which makes it offer the cached session. Some firmware rejects
  * protected data channels anyway; [upload] then retries with a clear data channel (PROT C).
+ * Any other failure (cancelled, connection lost, printer storage full) is reported as it is.
  */
-internal class FtpsClient(private val host: String, private val user: String, private val password: String) {
+internal class FtpsClient(private val host: String, private val user: String, private val password: String, private val port: Int = PORT,
+    private val cancel: UploadCancel = UploadCancel()) {
+    /** The data channel in use. */
+    @Volatile private var data: Socket? = null
+
+    private open class ReplyException(message: String) : IOException(message)
+
+    /** The server does not take a protected data channel. */
+    private class ProtectionRefused(message: String) : ReplyException(message)
 
     fun upload(file: File, remoteName: String, onProgress: (Float) -> Unit) {
         try {
             session { it.store(file, remoteName, protected = true, onProgress) }
-        } catch (e: IOException) {
+        } catch (e: ProtectionRefused) {
             session { it.store(file, remoteName, protected = false, onProgress) }
         }
     }
@@ -31,10 +40,15 @@ internal class FtpsClient(private val host: String, private val user: String, pr
     private fun session(block: (Session) -> Unit) {
         val factory = LanTls.socketFactory()
         val control = factory.createSocket() as SSLSocket
-        control.connect(InetSocketAddress(host, PORT), 8_000)
-        control.soTimeout = 30_000
-        control.startHandshake()
-        Session(factory, control).use(block)
+        // Also closes it when the handshake or the login fails.
+        cancel.run({ data?.close(); control.close() }) {
+            control.use {
+                control.connect(InetSocketAddress(host, port), 8_000)
+                control.soTimeout = 30_000
+                control.startHandshake()
+                Session(factory, control).use(block)
+            }
+        }
     }
 
     private inner class Session(private val factory: SSLSocketFactory, private val control: SSLSocket) : AutoCloseable {
@@ -50,21 +64,44 @@ internal class FtpsClient(private val host: String, private val user: String, pr
         }
 
         fun store(file: File, remoteName: String, protected: Boolean, onProgress: (Float) -> Unit) {
-            command(if (protected) "PROT P" else "PROT C", 200)
+            send(if (protected) "PROT P" else "PROT C")
+            val (code, line) = readReply()
+            if (code != 200) throw if (protected && (code == 431 || code in 500..599)) ProtectionRefused("FTP: $line") else replyError(code, line)
             val (dataHost, dataPort) = passive()
-            val plain = Socket()
-            plain.connect(InetSocketAddress(dataHost, dataPort), 8_000)
-            plain.soTimeout = 60_000
-            send("STOR $remoteName")
-            val data: Socket = if (protected) {
-                (factory.createSocket(plain, host, PORT, true) as SSLSocket).apply { useClientMode = true; startHandshake() }
-            } else {
-                plain
+            Socket().use { plain ->
+                data = plain
+                plain.connect(InetSocketAddress(dataHost, dataPort), 8_000)
+                plain.soTimeout = 60_000
+                send("STOR $remoteName")
+                try {
+                    val data: Socket = if (protected) {
+                        (factory.createSocket(plain, host, port, true) as SSLSocket).apply { useClientMode = true; startHandshake() }
+                    } else {
+                        plain
+                    }
+                    expectOneOf(125, 150)
+                    data.getOutputStream().use { out -> Http.copyWithProgress(file, out) { cancel.check(); onProgress(it) } }
+                } catch (e: UploadCancelledException) {
+                    throw e
+                } catch (e: ReplyException) {
+                    throw e
+                } catch (e: IOException) {
+                    plain.close()
+                    throw transferError() ?: e
+                }
             }
-            expectOneOf(125, 150)
-            data.getOutputStream().use { out -> Http.copyWithProgress(file, out, onProgress) }
-            data.close()
             expect(226)
+        }
+
+        /** Why the server dropped the data channel, if it says so (vsftpd: "522 SSL connection failed; session reuse required"). */
+        private fun transferError(): IOException? {
+            if (Thread.currentThread().isInterrupted || cancel.isCancelled) return null
+            return runCatching {
+                control.soTimeout = 5_000
+                var reply = readReply()
+                while (reply.first < 200) reply = readReply()
+                reply.takeIf { it.first >= 400 }?.let { (code, line) -> replyError(code, line) }
+            }.getOrNull()
         }
 
         /** PASV; the printer's reported address is replaced by the one we connected to. */
@@ -102,8 +139,15 @@ internal class FtpsClient(private val host: String, private val user: String, pr
 
         private fun expectOneOf(vararg codes: Int): String {
             val (code, line) = readReply()
-            if (code !in codes) throw IOException(if (code == 530) "Login refused – check the access code" else "FTP: $line")
+            if (code !in codes) throw replyError(code, line)
             return line
+        }
+
+        /** 521 and 522 are RFC 4217's refusals of the data channel's protection level. */
+        private fun replyError(code: Int, line: String): IOException = when (code) {
+            530 -> ReplyException("Login refused – check the access code")
+            521, 522 -> ProtectionRefused("FTP: $line")
+            else -> ReplyException("FTP: $line")
         }
 
         override fun close() {

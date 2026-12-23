@@ -14,15 +14,22 @@ import app.orcaandroid.core.MeshPatch
 import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.render.CutPlane
 import app.orcaandroid.render.SectionView
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.ui.prepare.PaintMode
 import app.orcaandroid.core.VolumeType
+import app.orcaandroid.core.plateBox
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,6 +55,17 @@ fun Store.checkFit(obj: Int = -1) = launch {
  * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
  */
 internal fun volumeRebuiltByDesign(type: VolumeType?) = type == VolumeType.PART || type == VolumeType.NEGATIVE
+
+/**
+ * Where the copied (object, copy) pairs are now: deleting or undoing shifts the object indices, so an object is found
+ * by what it is (unchanged at its place, unchanged elsewhere, then by name for an edited one). Gone ones are left out.
+ */
+internal fun pasteItems(copied: List<Pair<SceneObject, Int>>, objects: List<SceneObject>): List<Pair<Int, Int>> = copied.mapNotNull { (was, copy) ->
+    val same = objects.filter { it.name == was.name && it.triangles == was.triangles }.ifEmpty { objects.filter { it.name == was.name } }
+    val now = same.firstOrNull { it == was } ?: same.firstOrNull { it.copy(index = was.index) == was }
+        ?: same.firstOrNull { it.index == was.index } ?: same.firstOrNull()
+    now?.takeIf { copy in it.instances.indices }?.let { it.index to copy }
+}
 
 class SceneController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
@@ -92,14 +110,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     /** Copies kept by Ctrl+C for Ctrl+V. */
-    private var clipboard: List<Pair<Int, Int>> = emptyList()
+    private var clipboard: List<Pair<SceneObject, Int>> = emptyList()
 
-    fun copySelected() { clipboard = selectedItems }
+    fun copySelected() {
+        val objects = store.value.workspace.scene.objects
+        clipboard = selectedItems.mapNotNull { (o, i) -> objects.getOrNull(o)?.let { it to i } }
+    }
 
     /** Ctrl+V: a copy of each copied object, placed next to the others (like Duplicate). */
     fun paste() {
-        val scene = store.value.workspace.scene
-        val items = clipboard.filter { (o, i) -> scene.objects.getOrNull(o)?.instances?.getOrNull(i) != null }.ifEmpty { return }
+        val items = pasteItems(clipboard, store.value.workspace.scene.objects).ifEmpty { return }
         store.sceneOp { engine.duplicate(items, 1) }
     }
 
@@ -164,20 +184,29 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val items = selectedFootprints().ifEmpty { return }
         val scene = store.value.workspace.scene
         val plate = scene.plates.getOrNull(items.first().third.plate.takeIf { it >= 0 } ?: activePlate) ?: return
-        val (dx, dy) = AlignMath.center(items.map { Footprint.of(it.third) },
-            plate.originX + scene.plateWidth / 2, plate.originY + scene.plateDepth / 2)
+        val (lo, hi) = scene.plateBox(plate, store.value.device.setup?.bed)
+        val (dx, dy) = AlignMath.center(items.map { Footprint.of(it.third) }, (lo.x + hi.x) / 2, (lo.y + hi.y) / 2)
         if (dx != 0f || dy != 0f) store.sceneOp { engine.moveItems(items.map { it.first to it.second }, dx, dy) }
     }
 
-    /** Prepare "Align": each selected copy moves to the group's left / centre / right / front / middle / back edge. */
+    /**
+     * Prepare "Align": each selected copy moves to the group's left / centre / right / front / middle / back edge. The room
+     * calls fold the moves into one Undo; an open focus room holds the history itself, so there each move stays a step.
+     */
     fun alignSelected(kind: AlignKind) {
         val items = selectedFootprints()
         if (items.size < 2) return
-        val shifts = AlignMath.align(items.map { Footprint.of(it.third) }, kind)
+        val moves = items.zip(AlignMath.align(items.map { Footprint.of(it.third) }, kind)).filter { (_, d) -> d.first != 0f || d.second != 0f }
+        if (moves.isEmpty()) return
         store.sceneOp {
             var scene = store.value.workspace.scene
-            items.zip(shifts).forEach { (item, d) ->
-                if (d.first != 0f || d.second != 0f) scene = engine.moveItems(listOf(item.first to item.second), d.first, d.second)
+            val fold = store.value.workspace.focus == null && moves.size > 1
+            if (fold) engine.roomBegin()
+            try {
+                for ((item, d) in moves) scene = engine.moveItems(listOf(item.first to item.second), d.first, d.second)
+            } finally {
+                // Also after a failed move or a cancel: a history left open would swallow every later step.
+                if (fold) withContext(NonCancellable) { scene = engine.roomEnd(); store.applyScene(scene) }
             }
             scene
         }
@@ -422,7 +451,20 @@ class SceneController(private val store: Store, private val presets: PresetContr
         engine.setPlateBedType(plate, bedType)
     }
     fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp { engine.setLayerGcodes(plate, items) }
-    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos) }
+    /** Places [plate]'s prime tower at [pos] (printer coordinates of its lower left corner), or back to automatic with null. */
+    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos?.let { towerSpot(plate, it) }) }
+
+    /** [pos] kept on the printer's bed ([TowerPlace.asked]). */
+    internal fun towerSpot(plate: Int, pos: Pair<Float, Float>): Pair<Float, Float> {
+        val s = store.value
+        return TowerPlace.asked(pos, s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: return pos)
+    }
+
+    /** "Set position": the tower stays where it is shown and its place becomes fixed; without one, a place on the bed. */
+    fun fixWipeTower(plate: Int) {
+        val s = store.value
+        setWipeTower(plate, TowerPlace.start(s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: FloatArray(0)))
+    }
 
     /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
     val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
@@ -449,11 +491,21 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val before = store.value.workspace.scene.plates.size
         val could = store.value.workspace.scene.canUndo
         val old = store.value.workspace.scene
-        val scene = engine.undo()
+        var scene = engine.undo()
+        // The shape builder's own plate goes with the placement it was added for.
+        val added = store.addedPlate?.takeIf { it.placementUndone(old, scene) }
+        if (added != null) {
+            val without = engine.undo()
+            added.undone = added.isGone(without)
+            // Another step came between (the user's plates changed): that one stays.
+            scene = if (added.undone) without else engine.redo()
+        }
         store.applyScene(scene)
         if (could) store.toast(store.str(R.string.undone))
         // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
-        var restored = false
+        var restored = added?.undone == true
+        if (added != null && restored)
+            store.update { it.copy(workspace = it.workspace.copy(activePlate = added.activeBefore.coerceIn(0, scene.plates.lastIndex))) }
         lastDelete?.let { (after, active) ->
             if (before == after && scene.plates.size > after) {
                 store.update { it.copy(workspace = it.workspace.copy(activePlate = active.coerceIn(0, scene.plates.lastIndex))) }
@@ -468,7 +520,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun redo() = store.launch {
         val could = store.value.workspace.scene.canRedo
         val old = store.value.workspace.scene
-        val scene = engine.redo()
+        var scene = engine.redo()
+        // The shape builder's own plate comes back with the placement ([undo]).
+        store.addedPlate?.takeIf { it.plateRedone(scene) }?.let {
+            scene = engine.redo()
+            it.undone = false
+        }
         store.applyScene(scene)
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
@@ -1114,6 +1171,19 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** The finger lifted: the stroke's mesh goes into the part (and the scene, its outline and slicing). */
     fun sculptEnd() = queueSculpt(SculptSample(Vec3.ZERO, Vec3.ZERO, false, true))
+
+    /**
+     * The tool was left (a key, the pen button, another screen, a delete) with the finger still down: its lift no longer
+     * reaches [sculptEnd], so the stroke is ended here. Without a stroke this does nothing.
+     */
+    private fun sculptLeft() {
+        synchronized(pendingSculpt) { pendingSculpt.addLast(SculptSample(Vec3.ZERO, Vec3.ZERO, false, true)) }
+        drainSculpt()
+    }
+
+    init {
+        store.scope.launch { store.state.map { it.workspace.tool is Tool.Sculpt }.distinctUntilChanged().drop(1).filter { !it }.collect { sculptLeft() } }
+    }
 
     /** A mouse or pen hovers along this ray (null: it left the view): the brush ring follows the surface under it. */
     fun sculptHover(ray: Pair<Vec3, Vec3>?) {

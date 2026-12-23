@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -65,6 +67,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -78,6 +81,7 @@ import app.orcaandroid.R
 import app.orcaandroid.scad.Con
 import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.Loop
+import app.orcaandroid.scad.OpenDrawing
 import app.orcaandroid.scad.P2
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.scad.Side
@@ -91,7 +95,7 @@ import kotlin.math.round
 import kotlin.math.tan
 import app.orcaandroid.ui.prepare.Tip
 
-private enum class Tool(val label: Int, val hint: Int) {
+internal enum class Tool(val label: Int, val hint: Int) {
     SELECT(R.string.sketch_select, R.string.sketch_hint_select),
     LINE(R.string.sketch_lines, R.string.sketch_hint_lines),
     RECT(R.string.sketch_rect, R.string.sketch_hint_rect),
@@ -99,13 +103,14 @@ private enum class Tool(val label: Int, val hint: Int) {
 }
 
 /** What is picked: a whole outline, one corner ([index]) or one side ([index] to [index] + 1). */
-private data class Pick(val loop: Int, val what: What, val index: Int = 0) {
+internal data class Pick(val loop: Int, val what: What, val index: Int = 0) {
     enum class What { LOOP, POINT, SIDE }
 }
 
 /** View and edit state of the sketch editor (kept out of composition so the gesture loop sees it live). */
-private class SketchState(initial: Sketch, initialDims: List<Dim>) {
-    var sketch by mutableStateOf(initial.pruned())
+internal class SketchState(initial: Sketch, private val initialDims: List<Dim>) {
+    private val start = initial.pruned()
+    var sketch by mutableStateOf(start)
     /** The design's sliders: a side length can follow one; changes go back to the design on Done. */
     var dims by mutableStateOf(initialDims)
     val history = ArrayDeque<Pair<Sketch, List<Dim>>>()
@@ -124,6 +129,22 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
     var origin by mutableStateOf(Offset.Zero)
     var size by mutableStateOf(Size.Zero)
 
+    /** The drawing or a slider differs from what the editor was opened with. */
+    val changed get() = sketch != start || dims != initialDims
+
+    /**
+     * Back or Esc, one step at a time: a waiting pair, then lines being drawn (kept as an outline when they make one).
+     * False when nothing is left to step out of.
+     */
+    fun back(path: Boolean): Boolean {
+        if (pairing != null) { pairing = null; return true }
+        if (draft.isNotEmpty()) { finishDraft(path); return true }
+        return false
+    }
+
+    /** Delete / Backspace: the last corner of the lines being drawn, else what is picked. */
+    fun deleteKey() { if (draft.isNotEmpty()) undo() else deletePicked() }
+
     fun edit(next: Sketch, nextDims: List<Dim> = dims) {
         if (next == sketch && nextDims == dims) return
         history.addLast(sketch to dims)
@@ -131,6 +152,13 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
         undoCount = history.size
         sketch = next
         dims = nextDims
+    }
+
+    /** Goes on with a drawing kept from before the app was ended, as one undo step; lines being drawn need their tool. */
+    fun resume(d: OpenDrawing) {
+        edit(d.sketch.pruned(), d.dims)
+        draft = d.draft
+        if (draft.isNotEmpty()) tool = Tool.LINE
     }
 
     fun undo() {
@@ -154,11 +182,25 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
         if (c.a.loop !in s.loops.indices) return
         val n = s.loops[c.a.loop].pts.size
         val keep = if (c.b != null) setOf(c.a.loop to c.a.i, c.a.loop to (c.a.i + 1) % n) else emptySet()
-        val rest = s.cons.filterNot { it.kind == c.kind && it.a == c.a && it.b == c.b || it.kind == c.kind && it.a == c.b && it.b == c.a }
-        val first = solved(s.copy(cons = rest + c), keep)
+        // Level and plumb together leave a side no length: the new one replaces the other, and the side turns with it.
+        val other = when (c.kind) { Con.Kind.LEVEL -> Con.Kind.PLUMB; Con.Kind.PLUMB -> Con.Kind.LEVEL; else -> null }
+        val swap = other != null && s.cons.any { it.kind == other && it.a == c.a }
+        val rest = s.cons.filterNot { it.kind == c.kind && it.a == c.a && it.b == c.b || it.kind == c.kind && it.a == c.b && it.b == c.a ||
+            swap && it.kind == other && it.a == c.a }
+        val base = if (swap) turned(s, c.a) else s
+        val first = solved(base.copy(cons = rest + c), keep)
         // Kept still, side a may make a solvable set impossible (top fixed at 30, right equal to it): then let it move too.
         edit(if (first.unmet(::dimValue).isEmpty()) first else solved(first))
     }
+
+    /** [s] with side [side] turned a quarter about its middle. */
+    private fun turned(s: Sketch, side: Side) = s.copy(loops = s.loops.mapIndexed { i, l ->
+        if (i != side.loop) l else {
+            val j = (side.i + 1) % l.pts.size
+            val m = (l.pts[side.i] + l.pts[j]) * 0.5
+            l.copy(pts = l.pts.mapIndexed { k, v -> if (k == side.i || k == j) P2(m.x - (v.y - m.y), m.y + (v.x - m.x)) else v })
+        }
+    })
 
     /** Without [c]; the rest settle again (a conflict it caused goes away). */
     fun unconstrain(c: Con) = edit(solved(sketch.copy(cons = sketch.cons - c)))
@@ -341,24 +383,52 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
 }
 
 /**
+ * The drawing being edited, kept outside the composition: turning the device swaps the builder's panel for the other
+ * layout's (as hiding it does), which builds the editor again. Gone with Done or Cancel; taken up again only for the same
+ * drawing, sliders and shape name.
+ */
+private object OpenSketch {
+    private var key: Any? = null
+    private var state: SketchState? = null
+
+    fun state(key: Any, new: () -> SketchState): SketchState =
+        state?.takeIf { this.key == key } ?: new().also { this.key = key; state = it }
+
+    fun close() { key = null; state = null }
+}
+
+/**
  * Full-screen 2D sketch editor: draw outlines (lines, rectangles, circles), drag corners, bend sides
  * into arcs, mark outlines as holes. Snaps to corners, the grid, and level / plumb lines. [revolve]
  * shows the turning axis (x = 0): the profile on its right is turned about it. [path] draws a sweep path: lines
  * may stay open. [title] replaces the heading. [holes]: outlines can be marked as holes (not in a loft's top outline,
- * which cuts none).
+ * which cuts none). [resumed]: what was drawn when Android ended the app, as one undo step. [onChange] gets the drawing, the
+ * sliders and the lines being drawn with every change.
  */
 @Composable
 fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: String, path: Boolean = false, title: String? = null,
-                 holes: Boolean = true, onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
-    val st = remember { SketchState(initial, dims) }
+                 holes: Boolean = true, resumed: OpenDrawing? = null, onChange: (Sketch, List<Dim>, List<P2>) -> Unit = { _, _, _ -> },
+                 onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
+    val st = remember { OpenSketch.state(listOf(initial, dims, name, path, title, holes)) {
+        SketchState(initial, dims).also { s -> resumed?.let { s.resume(it) } }
+    } }
+    LaunchedEffect(st) { snapshotFlow { Triple(st.sketch, st.dims, st.draft) }.collect { (s, d, draft) -> onChange(s, d, draft) } }
     val focus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    // A tap on a button doesn't move the focus: a number still being typed is committed first. With a remote or keys the
+    // button has the focus (the field is committed) and keeps it.
+    val commit = { runCatching { focus.requestFocus() }; Unit }
+    val input = LocalInputModeManager.current
+    val settle = { if (input.inputMode == InputMode.Touch) commit() }
+    val cancel = { OpenSketch.close(); onCancel() }
+    val done = { commit(); st.finishDraft(path); OpenSketch.close(); onDone(st.sketch, st.dims) }
+    // Back must not lose the drawing: a changed one is kept as with Done (one undo step in the builder), Cancel drops it.
+    Dialog(onDismissRequest = { commit(); if (!st.back(path)) { if (st.changed) done() else cancel() } }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().focusRequester(focus).focusable().onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when {
                     e.isCtrlPressed && e.key == Key.Z -> { st.undo(); true }
-                    e.key == Key.Delete || e.key == Key.Backspace -> { st.deletePicked(); true }
+                    e.key == Key.Delete || e.key == Key.Backspace -> { st.deleteKey(); true }
                     e.key == Key.Enter -> { st.finishDraft(path); true }
                     e.key == Key.Escape && st.pairing != null -> { st.pairing = null; true }
                     e.key == Key.Escape && (st.draft.isNotEmpty() || st.pick != null) -> { st.draft = emptyList(); st.pick = null; true }
@@ -366,22 +436,22 @@ fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: Strin
                 }
             }) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onCancel) { Text(stringResource(android.R.string.cancel)) }
+                    TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
                     Text(title ?: stringResource(if (path) R.string.sketch_title_path else if (revolve) R.string.sketch_title_revolve else R.string.sketch_title),
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    Tip(stringResource(R.string.shape_undo)) { IconButton(onClick = st::undo, enabled = st.undoCount > 0 || st.draft.isNotEmpty()) {
+                    Tip(stringResource(R.string.shape_undo)) { IconButton(onClick = { settle(); st.undo() }, enabled = st.undoCount > 0 || st.draft.isNotEmpty()) {
                         Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.shape_undo))
                     } }
                     Tip(stringResource(R.string.sketch_fit)) { IconButton(onClick = st::fit) { Icon(Icons.Default.FitScreen, stringResource(R.string.sketch_fit)) } }
-                    TextButton(onClick = { st.finishDraft(path); onDone(st.sketch, st.dims) }) { Text(stringResource(R.string.sketch_done)) }
+                    TextButton(onClick = done) { Text(stringResource(R.string.sketch_done)) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Tool.entries.forEach { t ->
-                        FilterChip(st.tool == t, { st.finishDraft(path); st.tool = t }, label = { Text(stringResource(t.label)) })
+                        FilterChip(st.tool == t, { settle(); st.finishDraft(path); st.tool = t }, label = { Text(stringResource(t.label)) })
                     }
                 }
                 SketchCanvas(st, revolve, focus, Modifier.weight(1f).fillMaxWidth())
-                PickBar(st, name, path, holes)
+                PickBar(st, name, path, holes, settle)
             }
         }
     }
@@ -404,6 +474,8 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
             awaitPointerEventScope {
                 var down: Offset? = null
                 var moved = false
+                // Two fingers were down: until all are up the gesture only moves the view.
+                var pinched = false
                 var target: Pick? = null
                 var grabMm: P2? = null
                 var startSketch: Sketch? = null
@@ -420,6 +492,7 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
                             runCatching { focus.requestFocus() }
                             down = ch.position
                             moved = false
+                            pinched = false
                             target = if (st.tool == Tool.SELECT) st.hit(ch.position, slop) else null
                             grabMm = st.toMm(ch.position)
                             startSketch = st.sketch
@@ -430,11 +503,19 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
                             if (e.changes.count { it.pressed } >= 2) {
                                 // Two fingers: pan and pinch.
                                 moved = true
+                                if (!pinched) {
+                                    // What the first finger dragged before the second came down goes back.
+                                    pinched = true
+                                    startSketch?.let { st.sketch = it }
+                                }
                                 st.zoom(e.calculateZoom(), e.calculateCentroid())
                                 st.origin += e.calculatePan()
                                 st.dragFrom = null
+                                st.dragTo = null
                                 continue
                             }
+                            // The finger that stays down after a pinch would drag the shape, or draw one, from the pinch's start.
+                            if (pinched) { ch.consume(); continue }
                             if (!moved && (ch.position - d0).getDistance() < viewConfiguration.touchSlop) continue
                             moved = true
                             val p = st.toMm(ch.position)
@@ -608,7 +689,7 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
 
 /** Below the drawing: what the tool does, or the picked corner / side / outline's settings. */
 @Composable
-private fun PickBar(st: SketchState, name: String, path: Boolean, holes: Boolean) {
+private fun PickBar(st: SketchState, name: String, path: Boolean, holes: Boolean, settle: () -> Unit) {
     fun n(v: Double) = ShapeDesign.n(v)
     val p = st.pick
     val l = p?.let { st.sketch.loops.getOrNull(it.loop) }
@@ -642,32 +723,32 @@ private fun PickBar(st: SketchState, name: String, path: Boolean, holes: Boolean
                 Pick.What.POINT -> {
                     val q = l.pts[p.index]
                     fun set(v: P2) = st.edit(st.movePoint(st.sketch, p.loop, p.index, v))
-                    NumberField(q.x.toFloat(), { set(q.copy(x = it.toDouble())) }, Modifier.width(110.dp), label = "X")
-                    NumberField(q.y.toFloat(), { set(q.copy(y = it.toDouble())) }, Modifier.width(110.dp), label = "Y")
+                    NumberField(q.x.toFloat(), { set(q.copy(x = it.typed())) }, Modifier.width(110.dp), label = "X")
+                    NumberField(q.y.toFloat(), { set(q.copy(y = it.typed())) }, Modifier.width(110.dp), label = "Y")
                 }
                 Pick.What.SIDE -> {
                     val k = l.bulgeAt(p.index)
-                    NumberField(k.toFloat(), { v -> st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) v.toDouble().coerceIn(-3.0, 3.0) else lp.bulgeAt(j) }) }) },
+                    NumberField(k.toFloat(), { v -> st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) v.typed().coerceIn(-3.0, 3.0) else lp.bulgeAt(j) }) }) },
                         Modifier.width(190.dp), label = stringResource(R.string.sketch_bend))
-                    TextButton(onClick = { st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) 0.0 else lp.bulgeAt(j) }) }) }, enabled = k != 0.0) {
+                    TextButton(onClick = { settle(); st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) 0.0 else lp.bulgeAt(j) }) }) }, enabled = k != 0.0) {
                         Text(stringResource(R.string.sketch_straight))
                     }
-                    TextButton(onClick = st::split) { Text(stringResource(R.string.sketch_split)) }
+                    TextButton(onClick = { settle(); st.split() }) { Text(stringResource(R.string.sketch_split)) }
                 }
                 Pick.What.LOOP -> if (!path && holes) {
                     Text(stringResource(R.string.shape_hole))
                     Switch(l.hole, { h -> st.setLoop(p.loop, { it.copy(hole = h) }) })
                 }
             }
-            Tip(stringResource(R.string.shape_delete)) { IconButton(onClick = st::deletePicked) { Icon(Icons.Default.Delete, stringResource(R.string.shape_delete)) } }
+            Tip(stringResource(R.string.shape_delete)) { IconButton(onClick = { settle(); st.deletePicked() }) { Icon(Icons.Default.Delete, stringResource(R.string.shape_delete)) } }
         }
-        if (p.what == Pick.What.SIDE) SideConstraints(st, Side(p.loop, p.index), l, name)
+        if (p.what == Pick.What.SIDE) SideConstraints(st, Side(p.loop, p.index), l, name, settle)
     }
 }
 
 /** The picked side's constraints: its length (fixed, or following a slider), level / plumb, equal / parallel to another side. */
 @Composable
-private fun SideConstraints(st: SketchState, side: Side, l: Loop, name: String) {
+private fun SideConstraints(st: SketchState, side: Side, l: Loop, name: String, settle: () -> Unit) {
     val cons = st.sketch.cons
     val len = cons.firstOrNull { it.kind == Con.Kind.LENGTH && it.a == side }
     val bound = len?.dim?.takeIf { d -> st.dims.any { it.name == d } }
@@ -676,13 +757,13 @@ private fun SideConstraints(st: SketchState, side: Side, l: Loop, name: String) 
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val title = stringResource(if (l.bulgeAt(side.i) != 0.0) R.string.sketch_chord else R.string.sketch_side_length)
-        NumberField(cur.toFloat(), { st.setLength(side, it.toDouble()) }, Modifier.width(if (bound != null) 230.dp else 160.dp), label = when {
+        NumberField(cur.toFloat(), { st.setLength(side, it.typed()) }, Modifier.width(if (bound != null) 230.dp else 160.dp), label = when {
             bound != null -> "$title = $bound"
             len != null -> stringResource(R.string.sketch_fixed, title)
             else -> title
         })
         Box {
-            Tip(stringResource(R.string.shape_slider_menu)) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.shape_slider_menu)) } }
+            Tip(stringResource(R.string.shape_slider_menu)) { IconButton(onClick = { settle(); menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.shape_slider_menu)) } }
             DropdownMenu(menu, { menu = false }) {
                 if (len != null) DropdownMenuItem(text = { Text(stringResource(R.string.sketch_free_length)) }, leadingIcon = { Icon(Icons.Default.LockOpen, null) },
                     onClick = { menu = false; st.unconstrain(len) })
@@ -705,14 +786,14 @@ private fun SideConstraints(st: SketchState, side: Side, l: Loop, name: String) 
         }
         listOf(Con.Kind.LEVEL to R.string.sketch_level, Con.Kind.PLUMB to R.string.sketch_plumb).forEach { (k, label) ->
             val on = cons.firstOrNull { it.kind == k && it.a == side }
-            FilterChip(on != null, { if (on != null) st.unconstrain(on) else st.constrain(Con(k, side)) }, label = { Text(stringResource(label)) })
+            FilterChip(on != null, { settle(); if (on != null) st.unconstrain(on) else st.constrain(Con(k, side)) }, label = { Text(stringResource(label)) })
         }
         listOf(Con.Kind.EQUAL to R.string.sketch_equal_to, Con.Kind.PARALLEL to R.string.sketch_parallel_to).forEach { (k, label) ->
-            FilterChip(st.pairing == k, { st.pairing = if (st.pairing == k) null else k }, label = { Text(stringResource(label)) })
+            FilterChip(st.pairing == k, { settle(); st.pairing = if (st.pairing == k) null else k }, label = { Text(stringResource(label)) })
         }
         // Equal / parallel pairs on this side: tap to remove.
         tags.filter { (c, _) -> c.kind == Con.Kind.EQUAL || c.kind == Con.Kind.PARALLEL }.forEach { (c, tag) ->
-            InputChip(false, { st.unconstrain(c) }, label = { Text(tag) },
+            InputChip(false, { settle(); st.unconstrain(c) }, label = { Text(tag) },
                 trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.sketch_remove_constraint), Modifier.size(16.dp)) })
         }
     }

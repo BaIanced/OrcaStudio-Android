@@ -174,6 +174,12 @@ class ResourceStore(private val context: Context) {
         file
     }
 
+    /** Copies files picked or shared together; those with the same name get folders of their own, so none replaces another. */
+    suspend fun importFiles(uris: List<Uri>, subdir: String = ""): List<File> {
+        val folders = withContext(Dispatchers.IO) { foldersForNames(uris.map(::displayName)) }
+        return uris.zip(folders) { uri, folder -> importFile(uri, listOf(subdir, folder).filter { it.isNotEmpty() }.joinToString("/")) }
+    }
+
     fun displayName(uri: Uri): String {
         runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -261,4 +267,10 @@ class ResourceStore(private val context: Context) {
             return 0
         }
     }
+}
+
+/** A folder for each of [names]: none ("") for the first file of a name, "same-2" for the second, and so on. */
+internal fun foldersForNames(names: List<String>): List<String> {
+    val seen = HashMap<String, Int>()
+    return names.map { name -> seen.merge(name, 1, Int::plus)!!.let { if (it == 1) "" else "same-$it" } }
 }

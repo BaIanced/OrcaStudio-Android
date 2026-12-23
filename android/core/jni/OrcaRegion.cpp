@@ -47,9 +47,11 @@ json OrcaEngine::region_edit(int object, int instance, int volume, int facet, do
         const Vec3d w = frame * v.cast<double>();
         m.vertices.push_back({w.x(), w.y(), w.z()});
     }
+    // A mirrored frame turns the winding round, and region_shell() takes "outward" from it.
+    const bool mirrored = frame.linear().determinant() < 0.;
     m.faces.reserve(its.indices.size());
     for (const stl_triangle_vertex_indices &f : its.indices)
-        m.faces.push_back({f[0], f[1], f[2]});
+        m.faces.push_back({f[0], f[mirrored ? 2 : 1], f[mirrored ? 1 : 2]});
 
     if (op == "smooth") {
         const int iterations = std::clamp(int(std::lround(amount)), 1, 100);
@@ -80,6 +82,8 @@ json OrcaEngine::region_edit(int object, int instance, int volume, int facet, do
         out.indices.reserve(shell.faces.size());
         for (const auto &f : shell.faces)
             out.indices.emplace_back(f[0], f[1], f[2]);
+        if (back.linear().determinant() < 0.)
+            its_flip_triangles(out);
         push_undo();
         ModelVolume *mod = obj.add_volume(TriangleMesh(std::move(out)), ModelVolumeType::PARAMETER_MODIFIER);
         mod->name = "Region modifier";

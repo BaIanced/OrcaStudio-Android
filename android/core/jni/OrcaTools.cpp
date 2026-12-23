@@ -947,6 +947,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         // selectors index their triangles by facet.
         if (h.facet >= int(obj.volumes[h.volume]->mesh().its.indices.size()))
             throw std::runtime_error("Invalid paint target");
+        facets_of(*obj.volumes[h.volume], kind); // throws on an unknown kind, before the undo step
     }
     const auto t0 = std::chrono::steady_clock::now();
     int loads = 0;
@@ -1245,10 +1246,12 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         for (; i < hits.size() && hits[i].object == first.object && hits[i].instance == first.instance && hits[i].volume == first.volume; ++i) {
             const PaintHit &h = hits[i];
             const Vec3f center = to_vec(h.local).cast<float>();
+            if (h.facet < 0) // no facet under the hit: the selector would index its triangles with it
+                continue;
             if (!brush) {
                 // As GLGizmoPainterBase::gizmo_event: select the hit triangle / its same-state region, then paint it. A fill
                 // paints once per line: dragging on over the filled region would only repaint it.
-                if (h.facet < 0 || (shape == "fill" && h.join) || (vol_locks && (*vol_locks)[size_t(selector.state_at(h.facet, center))]))
+                if ((shape == "fill" && h.join) || (vol_locks && (*vol_locks)[size_t(selector.state_at(h.facet, center))]))
                     continue;
                 selector.bucket_fill_select_triangles(center, h.facet, clip, shape == "fill" && edge_angle > 0. ? float(edge_angle) : -1.f,
                                                       shape == "fill", true);
@@ -1257,12 +1260,12 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
                 continue;
             }
             // Off the stroke's surface: nothing to paint; the line goes on from the last hit on it.
-            if (limited && (h.facet < 0 || h.facet >= int(region.faces.size()) || !region.faces[h.facet]))
+            if (limited && (h.facet >= int(region.faces.size()) || !region.faces[h.facet]))
                 continue;
             // A fast stroke's hits are far apart: join them with a capsule (GLGizmoPainterBase::gizmo_event) so the line
             // has no gaps; a hit after a miss or on another part starts a new line.
             const PaintHit *prev = h.join && m_paint_prev && m_paint_prev->object == h.object && m_paint_prev->instance == h.instance &&
-                                   m_paint_prev->volume == h.volume ? &*m_paint_prev : nullptr;
+                                   m_paint_prev->volume == h.volume && m_paint_prev->facet >= 0 ? &*m_paint_prev : nullptr;
             std::unique_ptr<TriangleSelector::Cursor> cursor;
             // The factories' cursor types, kept to the stroke's surface / off locked colours.
             auto guarded = [&](auto *type, auto &&...args) -> std::unique_ptr<TriangleSelector::Cursor> {
@@ -1336,6 +1339,18 @@ json OrcaEngine::paint_clear(int object, const std::string &kind)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
+    // Nothing painted (or an unknown kind, which throws): no undo step.
+    bool any = false;
+    for (ModelVolume *vol : obj.volumes) {
+        if (kind.empty()) {
+            for (const char *k : {"fuzzy", "support", "seam", "color"})
+                any = any || !facets_of(*vol, k).empty();
+        } else {
+            any = !facets_of(*vol, kind).empty() || any;
+        }
+    }
+    if (!any)
+        return scene_json();
     push_undo();
     bool tower_changed = false;
     for (ModelVolume *vol : obj.volumes) {
@@ -1487,8 +1502,8 @@ json OrcaEngine::layer_adaptive(int object, double quality)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     obj.layer_height_profile.set(layer_height_profile_adaptive(params, obj, float(std::clamp(quality, 0., 1.))));
     return layer_result(obj);
 }
@@ -1497,8 +1512,8 @@ json OrcaEngine::layer_smooth(int object, int radius, bool keep_min)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
     if (profile.empty())
         PrintObject::update_layer_height_profile(obj, params, profile);
@@ -1510,8 +1525,8 @@ json OrcaEngine::layer_adjust(int object, double z, double delta, double band)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
     if (profile.empty())
         PrintObject::update_layer_height_profile(obj, params, profile);
@@ -1525,6 +1540,7 @@ json OrcaEngine::layer_reset(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
+    slicing_params(selection_config(), obj); // throws without a valid selection: before the undo step and the reset
     push_undo();
     obj.layer_height_profile.clear();
     return layer_result(obj);
@@ -1537,7 +1553,6 @@ json OrcaEngine::set_layer_gcodes(int plate, const json &items)
     std::lock_guard<std::mutex> lock(m_mutex);
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
-    push_undo();
     CustomGCode::Info info;
     info.mode = m_sel_filaments.size() > 1 ? CustomGCode::MultiAsSingle : CustomGCode::SingleExtruder;
     for (const json &it : items) {
@@ -1553,6 +1568,7 @@ json OrcaEngine::set_layer_gcodes(int plate, const json &items)
         info.gcodes.push_back(item);
     }
     std::sort(info.gcodes.begin(), info.gcodes.end());
+    push_undo(); // after the parse: a bad item throws and must not leave an empty undo step
     if (info.gcodes.empty())
         m_model->plates_custom_gcodes.erase(plate);
     else
@@ -1677,7 +1693,7 @@ json OrcaEngine::check_mesh(int object, int instance, double thickness)
         json part = {{"volume", v}, {"name", vol->name}, {"faces", its.indices.size()}};
         part["openEdges"] = its_num_open_edges(its);
         part["shells"] = its_number_of_patches(its);
-        part["volumeMm3"] = its_volume(its);
+        part["volumeMm3"] = side * its_volume(its); // a mirrored copy is not inside-out
         size_t degenerate = 0, thin = 0;
         std::vector<char> skip(its.indices.size(), 0);
         for (size_t f = 0; f < its.indices.size(); ++f) {

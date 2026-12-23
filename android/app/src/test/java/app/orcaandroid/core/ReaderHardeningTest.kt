@@ -272,4 +272,112 @@ class ReaderHardeningTest {
         val f = file("a.dae", dae(prolog = entity).replace("?>", " encoding=\"UTF-16\"?>").toByteArray(Charsets.UTF_16))
         assertThrows(IllegalArgumentException::class.java) { ColladaReader.read(f) }
     }
+
+    private fun entry(f: File, path: String) = java.util.zip.ZipFile(f).use { z -> z.getInputStream(z.getEntry(path)).reader().readText() }
+    private fun model(f: File) = entry(f, "3D/3dmodel.model")
+
+    @Test fun mirroredGltfNodeKeepsItsFacesOutward() {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
+        val out = File(withBin(bin.array(), """"buffers":[{"byteLength":36,"uri":"m.bin"}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0,"scale":[-1,1,1]}]""")!!)
+        // Corners 0, 2, 1 of the mirrored triangle (Y up -> Z up).
+        val xs = Regex("""<vertex x="([^"]+)"""").findAll(model(out)).map { it.groupValues[1].toFloat() }.toList()
+        assertEquals(listOf(0f, 0f, -10f), xs.map { it + 0f })
+    }
+
+    private fun counts(xml: String) = Regex("<vertex ").findAll(xml).count() to Regex("<triangle ").findAll(xml).count()
+
+    @Test fun offFaceColorsDontShiftTheNextFace() {
+        val off = "OFF\n4 2 0\n0 0 0\n10 0 0\n0 10 0\n0 0 10\n3 0 1 2 255 0 0\n3 0 1 3 0 0 255\n"
+        val out = MeshConvert.convert(file("a.off", off.toByteArray()), listOf(0xFF0000, 0x0000FF))!!
+        assertEquals(6 to 2, counts(model(out)))
+        assertTrue(entry(out, "Metadata/model_settings.config").contains("""<metadata key="extruder" value="2"/>"""))
+    }
+
+    @Test fun offVertexColorsAndHeaderOnOneLine() {
+        val out = convert("a.off", "COFF 3 1 0\n0 0 0 255 0 0 255\n10 0 0 255 0 0 255\n0 10 0 255 0 0 255\n3 0 1 2\n".toByteArray())!!
+        assertTrue(model(out).contains("""<vertex x="10.0" y="0.0" z="0.0"/>"""))
+        assertEquals(3 to 1, counts(model(out)))
+    }
+
+    @Test fun offOnASingleLineStillLoads() {
+        assertNotNull(convert("a.off", "OFF 3 1 0 0 0 0 1 0 0 0 1 0 3 0 1 2".toByteArray()))
+    }
+
+    @Test fun offFacesAndVerticesWrappedOverLinesStillLoad() {
+        val face = convert("a.off", "OFF\n4 1 0\n0 0 0\n10 0 0\n10 10 0\n0 10 0\n4 0 1\n2 3\n".toByteArray())!!
+        assertEquals(4 to 2, counts(model(face)))
+        val vertices = convert("b.off", "OFF\n3 1 0\n0\n0\n0\n10\n0\n0\n0\n10\n0\n3 0 1 2\n".toByteArray())!!
+        assertEquals(3 to 1, counts(model(vertices)))
+    }
+
+    @Test fun plyDecimalColorsAreScaled() {
+        val ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+            "property float red\nproperty float green\nproperty float blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n" +
+            "0 0 0 1 1 1\n10 0 0 1 1 1\n0 10 0 1 1 1\n3 0 1 2\n"
+        val out = MeshConvert.convert(file("a.ply", ply.toByteArray()), listOf(0x000000, 0xFFFFFF))!!
+        assertTrue(entry(out, "Metadata/model_settings.config").contains("""<metadata key="extruder" value="2"/>"""))
+    }
+
+    @Test fun gltfInMetresAwayFromTheOriginIsScaledToMillimetres() {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(2f, 0f, 0f, 2.25f, 0f, 0f, 2f, 0.25f, 0f).forEach { bin.putFloat(it) }
+        val out = File(withBin(bin.array(), """"buffers":[{"byteLength":36,"uri":"m.bin"}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}]""")!!)
+        assertTrue(model(out).contains("""x="2250.0""""))
+    }
+
+    @Test fun gltfInMetresWithABrokenVertexIsScaledToMillimetres() {
+        for (broken in listOf(Float.NaN, Float.POSITIVE_INFINITY)) {
+            val bin = ByteBuffer.allocate(72).order(ByteOrder.LITTLE_ENDIAN)
+            floatArrayOf(0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0.25f, 0f, broken, broken, broken, 0.25f, 0f, 0f, 0f, 0.25f, 0f).forEach { bin.putFloat(it) }
+            val out = File(withBin(bin.array(), accessorModel("""{"bufferView":0,"componentType":5126,"type":"VEC3","count":6}""") + ""","nodes":[{"mesh":0}]""")!!)
+            assertTrue(model(out).contains("""x="250.0""""))
+            assertEquals(3 to 1, counts(model(out)))
+        }
+    }
+
+    @Test fun negativeZeroIsTheSameVertex() {
+        val out = convert("a.off", "OFF\n5 2 0\n0 0 0\n10 0 0\n0 10 0\n-0.0 -0.0 0\n0 0 10\n3 0 1 2\n3 3 1 4\n".toByteArray())!!
+        assertEquals(4 to 2, counts(model(out)))
+    }
+
+    @Test fun nonFiniteAndCollapsedTrianglesAreNotWritten() {
+        assertNull(convert("a.off", "OFF\n3 2 0\nNaN 0 0\n10 0 0\n0 10 0\n3 0 1 2\n3 1 1 2\n".toByteArray()))
+    }
+
+    @Test fun sameNameInTwoFormatsKeepsBothAndTheUsersOwn3mf() {
+        val dir = tmp.newFolder()
+        val own = File(dir, "a.3mf").apply { writeText("mine") }
+        val off = File(dir, "a.off").apply { writeText("OFF\n3 1 0\n0 0 0\n10 0 0\n0 10 0\n3 0 1 2\n") }
+        val glb = File(dir, "a.glb").apply { writeBytes(glb()) }
+        val out = listOf(off, glb).map { MeshConvert.convert(it, listOf(0xFFFFFF))!! }
+        assertEquals(2, out.map { it.canonicalPath }.toSet().size)
+        assertEquals("a.3mf", out[0].name)
+        assertEquals("mine", own.readText())
+    }
+
+    // ---------- Damaged copies of good files ----------
+
+    @Test(timeout = 120_000) fun damagedGlbEndsCleanly() = ReaderFuzz.check(tmp.newFolder(), "a.glb", glb())
+
+    @Test(timeout = 120_000) fun damagedOffEndsCleanly() =
+        ReaderFuzz.checkText(tmp.newFolder(), "a.off", "OFF\n4 2 0\n0 0 0\n10 0 0\n10 10 0\n0 10 0\n3 0 1 2 255 0 0\n4 0 1 2 3 0.5 0.5 0.5\n")
+
+    @Test(timeout = 120_000) fun damagedPlyEndsCleanly() {
+        val header = "element vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\n" +
+            "property uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n"
+        ReaderFuzz.checkText(tmp.newFolder(), "a.ply",
+            "ply\nformat ascii 1.0\n$header" + "0 0 0 255 0 0\n10 0 0 255 0 0\n0 10 0 255 0 0\n3 0 1 2\n")
+        val body = ByteBuffer.allocate(3 * 15 + 13).order(ByteOrder.LITTLE_ENDIAN)
+        for ((x, y) in listOf(0f to 0f, 10f to 0f, 0f to 10f)) {
+            body.putFloat(x).putFloat(y).putFloat(0f)
+            repeat(3) { body.put(127) }
+        }
+        body.put(3).putInt(0).putInt(1).putInt(2)
+        ReaderFuzz.check(tmp.newFolder(), "b.ply", ("ply\nformat binary_little_endian 1.0\n$header").toByteArray() + body.array())
+    }
 }

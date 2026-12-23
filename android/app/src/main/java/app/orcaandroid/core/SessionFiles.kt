@@ -9,10 +9,12 @@ enum class SessionSaveStep { WRITE, CLEAR, KEEP }
 
 /**
  * A calibration test cannot be resumed from a project, so while one is on the plate the project saved before it stays.
- * An empty plate needs no session, but only deletes it once the restore has run ([restored]).
+ * An empty plate needs no session, but only deletes it once the restore has run ([restored]). While a project is being
+ * opened ([opening], which can wait for an answer) the engine holds the new project and the app state is still the old
+ * one's, so nothing is saved.
  */
-fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean): SessionSaveStep = when {
-    calibrating -> SessionSaveStep.KEEP
+fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean, opening: Boolean): SessionSaveStep = when {
+    calibrating || opening -> SessionSaveStep.KEEP
     !empty -> SessionSaveStep.WRITE
     restored -> SessionSaveStep.CLEAR
     else -> SessionSaveStep.KEEP
@@ -77,13 +79,22 @@ class SessionFiles(private val dir: File) {
     }
 
     /**
-     * Repairs a [commit] that was cut off between its two project moves: with no project and an old one, the old one
-     * becomes the project again (its info was not touched). Otherwise a leftover old project is deleted when a project
-     * exists. Returns true only when the old project was moved back.
+     * Repairs a [commit] that was cut off, so that the project and the info are from the same save again:
+     * - between its two project moves (no project, but an old one): the old project comes back, its info was not touched;
+     * - between the project and the info move (the temporary project is gone, the temporary info is still there): the
+     *   info follows its project.
+     * Otherwise the leftovers are deleted. Returns true only when the old project was moved back.
      */
     fun recoverInterrupted(): Boolean {
-        if (!project.exists() && oldProject.isFile) return move(oldProject, project)
-        if (project.exists()) oldProject.delete()
+        if (!project.exists() && oldProject.isFile) {
+            tmpInfo.delete()
+            return move(oldProject, project)
+        }
+        if (project.exists()) {
+            if (tmpInfo.isFile && !tmpProject.exists()) move(tmpInfo, info)
+            tmpInfo.delete()
+            oldProject.delete()
+        }
         return false
     }
 

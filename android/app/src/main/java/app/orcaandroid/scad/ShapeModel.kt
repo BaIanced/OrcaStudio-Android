@@ -109,6 +109,16 @@ data class Shape(
 
     fun x(key: String, def: Double) = extra[key] ?: def
 
+    /** Names of the sliders its fields and the sides of its drawings ([sketch], [top], [path]) follow. */
+    fun dimNames(): List<String> = bind.values + listOfNotNull(sketch, top, path).flatMap { sk -> sk.cons.mapNotNull { it.dim } }
+
+    /** With [f] applied to each of its drawings ([sketch], [top], [path]). */
+    fun mapDrawings(f: (Sketch) -> Sketch): Shape = copy(sketch = sketch?.let(f), top = top?.let(f), path = path?.let(f))
+
+    /** With the sliders its fields and drawings follow renamed by [names] (old -> new). */
+    fun renamedDims(names: Map<String, String>): Shape = copy(bind = bind.mapValues { names[it.value] ?: it.value })
+        .mapDrawings { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { names[it] ?: it }) }) }
+
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.key).put("name", name)
         .put("size", size.json()).put("pos", pos.json()).put("rot", rot.json())
@@ -213,9 +223,9 @@ data class Dim(val name: String, val value: Double, val min: Double, val max: Do
             return name
         }
 
-        /** Names a global slider variable must not take: the constant the prelude uses and OpenSCAD's keywords and literals. */
+        /** Names a global slider variable must not take: the constant the prelude uses and OpenSCAD's keywords and literals, and the loop variable of a repeat. */
         val RESERVED = setOf("PI", "module", "function", "if", "else", "for", "let", "each", "true", "false", "undef",
-            "include", "use", "echo", "assert", "intersection_for")
+            "include", "use", "echo", "assert", "intersection_for", "i")
 
         /** A new slider for a length of [v] mm (or a position / angle when [signed]; an edge or wall, in 0.1 mm steps, when [small]). */
         fun forLength(name: String, v: Double, signed: Boolean = false, angle: Boolean = false, small: Boolean = false) =
@@ -278,6 +288,14 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
     private fun Shape.updated(id: Int, f: (Shape) -> Shape): Shape =
         if (this.id == id) f(this) else if (children.isEmpty()) this else copy(children = children.map { it.updated(id, f) })
 
+    /** The design without shape [id]; a group left with nothing in it goes too, and so does a group that held only such groups. */
+    fun without(id: Int): ShapeDesign {
+        fun prune(list: List<Shape>): List<Shape> = list.filter { it.id != id }
+            .map { if (it.isGroup) it.copy(children = prune(it.children)) else it }
+            .filter { !it.isGroup || it.children.isNotEmpty() }
+        return copy(shapes = prune(shapes))
+    }
+
     fun dim(name: String) = dims.firstOrNull { it.name == name }
 
     /** [f] applied to every shape, groups' children included. */
@@ -302,33 +320,32 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             }
         }
         if (tops.isEmpty()) return null
-        val used = tops.flatMap { top -> top.all().flatMap { s -> s.bind.values + s.sketch?.cons?.mapNotNull { it.dim }.orEmpty() } }
+        val used = tops.flatMap { top -> top.all().flatMap { it.dimNames() } }
             .filter { dim(it) != null }.distinct()
         val names = dims.mapTo(HashSet()) { it.name }
         val renamed = used.associateWith { old -> Dim.ident(old) { it in names }.also { names += it } }
         var next = nextId
-        fun fix(s: Shape): Shape = s.copy(
-            id = next++,
-            bind = s.bind.mapValues { renamed[it.value] ?: it.value },
-            sketch = s.sketch?.let { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { renamed[it] ?: it }) }) },
-            children = s.children.map(::fix),
-        )
+        fun fix(s: Shape): Shape = s.renamedDims(renamed).copy(id = next++, children = s.children.map(::fix))
         val copies = tops.map(::fix)
         val newDims = renamed.map { (old, new) -> dim(old)!!.copy(name = new) }
         return copy(shapes = shapes + copies, dims = dims + newDims, nextId = next) to copies.map { it.id }
     }
 
     /**
-     * The design with the sliders [next]: sketches with a side length that follows a changed slider are
-     * solved again, their boxes kept to the same scale.
+     * The design with the sliders [next]: drawings (outline, loft top, sweep path) with a side length that follows a
+     * changed slider are solved again, the sketches' boxes kept to the same scale.
      */
     fun withDims(next: List<Dim>): ShapeDesign {
         val changed = next.filter { n -> dim(n.name)?.value != n.value }.map { it.name }.toSet()
         val d = copy(dims = next)
         if (changed.isEmpty()) return d
+        fun follows(sk: Sketch?) = sk != null && sk.cons.any { it.dim in changed }
         return d.mapShapes { s ->
-            val sk = s.sketch
-            if (sk == null || sk.cons.none { it.dim in changed }) s else fitSketch(s, sk.solve({ d.dim(it)?.value }), keepScale = true)
+            if (!follows(s.sketch) && !follows(s.top) && !follows(s.path)) return@mapShapes s
+            val solved = s.mapDrawings { if (follows(it)) it.solve({ n -> d.dim(n)?.value }) else it }
+            val sk = solved.sketch
+            // The box follows the outline and the path; the top outline is drawn in the outline's box.
+            if (sk == null || !follows(s.sketch) && !follows(s.path)) solved else fitSketch(solved.copy(sketch = s.sketch), sk, keepScale = true, rot = d.rot(s))
         }
     }
 
@@ -652,15 +669,44 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             val now = d.find(g.id) ?: continue
             val k = (d.height(now) - before.height(old)) / 2
             if (abs(k) < 1e-9) continue
-            // x -> p + h/2 + R F (x - h/2) stays put when p' = p + (R F - I) (0, 0, (h' - h) / 2).
-            val m = matrix(rot(now))
-            val fz = if (now.mirror.z != 0.0) -1.0 else 1.0
-            val pos = pos(now) + D3(m[0][2] * fz * k, m[1][2] * fz * k, m[2][2] * fz * k - k)
+            val pos = d.pos(now) + d.heldShift(now, k)
             if ((0..2).all { abs(pos[it] - pos(now)[it]) < 1e-9 }) continue
             out += g.id to pos
             d = d.update(g.id) { it.copy(pos = pos) }
         }
         return out
+    }
+
+    /** How far turned / flipped group [g] moves so its children stay put when its middle rises by [k]: p' = p + (R F - I) (0, 0, k). */
+    private fun heldShift(g: Shape, k: Double): D3 {
+        // x -> p + h/2 + R F (x - h/2) stays put for k = (h' - h) / 2.
+        val m = matrix(rot(g))
+        val fz = if (g.mirror.z != 0.0) -1.0 else 1.0
+        return D3(m[0][2] * fz * k, m[1][2] * fz * k, m[2][2] * fz * k - k)
+    }
+
+    /**
+     * After any number of shapes changed (from [before], a slider several of them follow): every group, innermost first, whose
+     * children got taller or lower moved so the other children stay where they were ([groupShifts] does the groups of one
+     * shape). A group's own scale is no such change, and an axis of its position that follows a slider stays on the slider.
+     * The groups in [except] are left alone.
+     */
+    fun childrenHeld(before: ShapeDesign, except: Set<Int> = emptySet()): ShapeDesign {
+        var d = this
+        fun hold(s: Shape) {
+            if (!s.isGroup) return
+            s.children.forEach(::hold)
+            val old = before.find(s.id)
+            val now = d.find(s.id)
+            if (s.id in except || old == null || now == null) return
+            val k = (d.height(now) / d.scaleOf(now) - before.height(old) / before.scaleOf(old)) * d.scaleOf(now) / 2
+            if (abs(k) < 1e-9) return
+            val shift = d.heldShift(now, k)
+            val pos = (0..2).fold(now.pos) { p, i -> if (now.bind["pos.${"xyz"[i]}"]?.let { d.dim(it) } != null) p else p.with(i, p[i] + shift[i]) }
+            d = d.update(s.id) { it.copy(pos = pos) }
+        }
+        shapes.forEach(::hold)
+        return d
     }
 
     // --- Push / pull ------------------------------------------------------------------------------------
@@ -1143,9 +1189,10 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
 
         /**
          * Sketch shape [s] with the drawing [sketch]: its box takes the drawing's size, 1:1 (or, with
-         * [keepScale], at the box's current scale), and the unchanged part of the drawing stays in place.
+         * [keepScale], at the box's current scale), and the unchanged part of the drawing stays in place. [rot]: the turn it
+         * has now ([ShapeDesign.rot]); its own is out of date when a slider drives it.
          */
-        fun fitSketch(s: Shape, sketch: Sketch, keepScale: Boolean = false): Shape {
+        fun fitSketch(s: Shape, sketch: Sketch, keepScale: Boolean = false, rot: D3 = s.rot): Shape {
             val (lo, hi) = sketch.bounds() ?: return s.copy(sketch = sketch)
             val old = s.sketch?.bounds()
             val revolve = s.x(Shape.REVOLVE, 0.0) != 0.0
@@ -1159,9 +1206,9 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             if (revolve) return s.copy(sketch = sketch, size = D3(now.x * k.x, now.y * k.y, now.z * k.z))
             var pos = s.pos
             if (old != null) {
-                // The box centre follows the drawing's centre.
+                // The box centre follows the drawing's centre, the way the shape is mirrored and turned.
                 val shift = D3((lo.x + hi.x - old.first.x - old.second.x) / 2 * k.x, (lo.y + hi.y - old.first.y - old.second.y) / 2 * k.y, 0.0)
-                pos += rotate(shift, D3(0.0, 0.0, s.rot.z))
+                pos += rotate(flip(shift, s.mirror), rot)
             }
             return s.copy(sketch = sketch, pos = pos, size = D3(now.x * k.x, now.y * k.y, s.size.z))
         }

@@ -4056,9 +4056,6 @@ Phone VD (woken with the user's OK, slept after; debug app uninstalled): session
 - Hover tooltips: all 81 icon buttons with a content description now wrapped in Tip() (Claude 2026-10-28, compiles, WSA debug launch OK; hover/long-press not adb-testable); 3 colour-dot buttons have no label. User feel untested.
 - Shape builder bugs (user 2026-10-28, session B): drag lag, rings through the object, end copy drag scaling spacing: fixed 1a94899, Claude-verified WSA debug 2026-10-28 (archive); open: user feel (on hold, no user testing now).
 
-## 2026-11-04 Rename backlog detail (moved verbatim from HANDOFF-BACKLOG.md to keep it under 10 KB)
-- **Rename + new repo (user 2026-11-04, NOT locked):** name TBD (orcamesh idea; avoid confusion with upstream "Orca" branding). Clash search 2026-11-04: taken Slicewright, PodSlicer, LayerLoom, Printloom, Plateful, TideMesh; clear Podforge, Fablet, MakePlate; OrcaMesh no clash but = mesh-edit mode name. User leans OrcaMesh; asked upstream (user OK'd, posted from user's account 2026-11-04): OrcaSlicer Discussions #17269 (General); waiting on reply before committing. New PUBLIC repo (free CI, no minutes/500 MB artifact limit); old repo stays public as history. Open: name; full history (keeps commit refs, still has one LAN IP in cf75a81) vs snapshot; app ID io.github.baianced.orcastudio_android change = fresh install + settings migration, do before public release. To do then: new repo + push, re-enter signing secrets (same keystore or no in-place upgrade; user supplies), `release` env, README/build.gradle.kts URL (default repo URL line 21), remotes, squash-merge PRs. AGPL: source offered to anyone given an APK.
-- Discussions #17269: 0 replies (Claude, gh api, 2026-11-04 second check).
 
 ## 2026-11-04 Assemble space / big plate: Claude's leanings (exploration, NOT locked; waiting on the user)
 Source facts: Build workspace already isolates one multi-part object in the main view with design pose (volumes in the
@@ -4340,7 +4337,6 @@ Model tags: [Opus] = hard native/math/concurrency or big design; untagged = Sonn
 - View cube: phone portrait layout untested; off by default (user r352: motion sick); revisit only on request.
 
 ## Waiting on the user
-- **Rename + new repo (user 2026-11-04, NOT locked, LOW):** user leans OrcaMesh; Discussions #17269 0 replies (Claude 2026-11-04). Open: name, history vs snapshot, app ID. Full detail + to-do list: archive "2026-11-04 Rename backlog detail".
 - HD plate ideas (user verified r394): 3D bed frame model, dual-nozzle decal layout (Claude 2026-10-24).
 - Plate switcher pick (lab stays; don't ask again). Launcher icon colour ("decide later").
 - [Opus] Sculpt mode Claude-verified WSA 2026-10-28 (archive); user feel + symmetry 51ad144 untested; leftovers parked won't-do 2026-10-30.
@@ -4678,6 +4674,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 ## 2026-12-14 Main merge history (moved from HANDOFF)
 - 2026-12-22: PR #101 merged as d1c0991b (blitz 12-15, app code r624; all 4 PR checks passed). "Scale to mm" button + Undo untested.
 - 2026-12-22: PR #102 merged as 34ad0fe1 (blitz 16, app code r629; merged while one of the two PR unit-test runs was still going).
+- 2026-12-23: PR #103 merged as b2fbd35d (r631): on a TV, number fields open the on-screen keyboard on OK only.
 - Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
 
 ## 2026-12-14 Blitz 5 D1 + FX1
@@ -5142,3 +5139,16 @@ By-object arrange leaves room for per-object skirts; a lone part keeps its filam
 
 ## 2026-12-22 blitz 16 (r626-r629)
 Tab reaches the message bar's action and a second Tab returns to the 3D view; D-pad up / down scrolls through the Prepare panel; files arriving during an AI client's confirmation wait for the answer; New project keeps the mixed sublayer switch; by-object arrange counts raft height; faster round-bed tower search. SHIELD checks PASS (NOTES-b16-dev.md). The number field "trap" of r627 / r628 was the TV's on-screen keyboard, not the app's focus code. Details: PLAN-BLITZ-16.md.
+
+## 2026-12-23 Backlog lines closed as already done (blitz 17 triage, evidence in NOTES-b17-triage.md)
+- Group Scale % field seen only in unit tests (bulk filament Shift/Ctrl+click device-checked blitz 6 D, 2026-12-14).
+- Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
+- Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
+- (FIXED blitz 2, source-checked) Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
+- (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
+- `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
+- Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
+- DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
+
+## 2026-12-23 blitz 17 and 18 (r632-r640)
+- About 200 fixes over imports, slicing, shape builder, projects, printers and the MCP server (plans PLAN-BLITZ-17.md and -18.md, notes NOTES-b17-*.md and NOTES-b18-*.md). Independent review: nothing blocked the merge, two low findings fixed. r640 (953fba60): 1032 unit tests, smoke 8/8 and the device checks of the last fixes PASS on WSA. Printer changes: simulated replies only.

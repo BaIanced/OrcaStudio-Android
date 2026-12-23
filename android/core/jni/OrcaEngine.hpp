@@ -598,6 +598,9 @@ private:
     Slic3r::Print                        *m_running_print{nullptr};
     // Set by cancel(), polled by long scene edits (smooth_blend), which clear it when they start.
     std::atomic<bool>                     m_interrupt{false};
+    // Counts cancel() calls. slice() and smooth_blend() read it before they wait for m_mutex, so a Cancel that comes
+    // while they wait stops them, and one from before the call does not.
+    std::atomic<unsigned>                 m_cancels{0};
     // Slice statistics per G-code file (time, weight, filaments) for the .gcode.3mf's
     // slice_info.config, which printers and Bambu Handy read. Filled by slice().
     std::map<std::string, std::shared_ptr<Slic3r::PlateData>> m_slice_info;

@@ -154,6 +154,10 @@ object Max3dsReader {
                     r.require(count * 12, end, "3ds: vertex list overruns its chunk")
                     val v = FloatArray(count * 3)
                     for (i in v.indices) v[i] = r.f32()
+                    // The faces were checked against the earlier list.
+                    if (mesh.faces.isNotEmpty() && v.size < mesh.vertices.size) {
+                        throw IllegalArgumentException("3ds: second, shorter vertex list in one mesh")
+                    }
                     mesh.vertices = v
                 }
                 CHUNK_FACES -> parseFaces(r.child(end), mesh)

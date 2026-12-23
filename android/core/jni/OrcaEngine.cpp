@@ -134,7 +134,12 @@ Model read_model_file(const std::string &path, DynamicPrintConfig *config, Confi
         options = options | LoadStrategy::AddDefaultInstances;
     if (boost::algorithm::iends_with(path, ".step") || boost::algorithm::iends_with(path, ".stp"))
         return Model::read_from_step(path, options, nullptr, nullptr, nullptr, 0.003, 0.5, false);
-    return Model::read_from_file(path, config, substitutions, options);
+    // Without a list of ours, read_from_file() puts a 3MF's plates in one of its own and never frees them.
+    struct Plates {
+        PlateDataPtrs list;
+        ~Plates() { release_PlateData_list(list); }
+    } plates;
+    return Model::read_from_file(path, config, substitutions, options, &plates.list);
 }
 
 OrcaEngine &OrcaEngine::instance()
@@ -254,8 +259,9 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
         m_bundle->update_compatible(PresetSelectCompatibleType::Always);
     }
     m_printer = printer;
-    // Keep objects on their plates when the bed size changes.
-    if (m_model && !m_model->objects.empty() && bed_rect() != m_layout_rect)
+    // Keep objects on their plates when the bed size changes. An empty scene too: a prime tower placed by hand outlives
+    // the objects and moves along.
+    if (m_model && bed_rect() != m_layout_rect)
         relayout(m_plates.size(), m_layout_rect);
     m_layout_rect = bed_rect();
 
@@ -602,12 +608,16 @@ std::unique_ptr<Model> OrcaEngine::plate_model(int plate) const
 
 json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress)
 {
+    const unsigned cancels = m_cancels; // before the wait for the lock
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
-    // A cancel() from before this slice (or from the smooth blend, which shares the flag) must not stop it.
+    // A cancel() from before this slice (or from the smooth blend, which shares the flag) must not stop it; one that came
+    // while it waited for the lock must. cancel() counts first and sets the flag second, so one of the two is seen here.
     m_interrupt = false;
+    if (m_cancels != cancels)
+        throw std::runtime_error("Slicing cancelled");
 
     std::unique_ptr<Model> model = plate_model(plate);
     if (model->objects.empty())
@@ -681,6 +691,11 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         m_running_print = p;
     };
     set_running(&print);
+    // A Cancel during the preparation above found no running print and only set the flag: stop here, not after the slice.
+    if (m_interrupt) {
+        set_running(nullptr);
+        throw std::runtime_error("Slicing cancelled");
+    }
     try {
         print.process();
         gcode_path = print.export_gcode(gcode_out, &result, thumbnails);
@@ -761,6 +776,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
 
 void OrcaEngine::cancel()
 {
+    ++m_cancels; // before the flag: see slice()
     m_interrupt = true;
     std::lock_guard<std::mutex> cancel_lock(m_cancel_mutex);
     if (m_running_print)

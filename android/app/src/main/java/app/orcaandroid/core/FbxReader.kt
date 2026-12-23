@@ -222,6 +222,8 @@ object FbxReader {
                 val size = prop.length.toLong() * when (prop.type) { 'f', 'i' -> 4; 'd', 'l' -> 8; else -> 1 }
                 inflated += size
                 if (inflated > MAX_INFLATED_BYTES) throw MeshConvert.ModelDataTooLargeException()
+                // zlib packs at most 1032 to 1: a damaged length is refused before its array is allocated.
+                if (size > prop.data.size * 1032L) fail("array length ${prop.length} does not fit its data")
                 inflate(prop.data, size.toInt())
             }
             val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
@@ -416,7 +418,9 @@ object FbxReader {
         val materialForPolygon: IntArray?, // material index per polygon, or null
     )
 
-    private fun parseGeometry(node: Node, unpack: Unpacker): MeshData {
+    /** Null for a geometry without faces: a blend shape, a curve or an empty mesh. */
+    private fun parseGeometry(node: Node, unpack: Unpacker): MeshData? {
+        val pviNode = node.child("PolygonVertexIndex") ?: return null
         val verticesNode = node.child("Vertices") ?: fail("geometry without Vertices")
         val rawVerts = unpack(verticesNode.props.firstOrNull())
         val positions: DoubleArray = when (rawVerts) {
@@ -427,7 +431,6 @@ object FbxReader {
         if (positions.size % 3 != 0) fail("Vertices length ${positions.size} not a multiple of 3")
         val vcount = positions.size / 3
 
-        val pviNode = node.child("PolygonVertexIndex") ?: fail("geometry without PolygonVertexIndex")
         val pvi: IntArray = when (val raw = unpack(pviNode.props.firstOrNull())) {
             is IntArray -> raw
             is LongArray -> IntArray(raw.size) {
@@ -438,7 +441,15 @@ object FbxReader {
             else -> fail("PolygonVertexIndex is not an int array")
         }
         // Refused before the per-polygon arrays are built.
-        val fanned = pvi.size - 2L * pvi.count { it < 0 }
+        var fanned = 0L
+        var corners = 0
+        for (entry in pvi) {
+            corners++
+            if (entry < 0) {
+                fanned += maxOf(0, corners - 2)
+                corners = 0
+            }
+        }
         if (fanned > MeshConvert.MAX_TRIANGLES) throw MeshConvert.TooManyTrianglesException(fanned)
         // Split into polygons: a negative entry ends a polygon (index = ~entry).
         val polygons = ArrayList<IntArray>()
@@ -448,7 +459,7 @@ object FbxReader {
                 val idx = entry.inv()
                 if (idx >= vcount) fail("vertex index $idx out of range (0..<$vcount)")
                 current.add(idx)
-                if (current.size < 3) fail("polygon with ${current.size} corners")
+                // Blender writes a loose edge as a 2-corner polygon: kept, as materials are per polygon, but not drawn.
                 polygons.add(current.toIntArray())
                 current = ArrayList()
             } else {
@@ -457,7 +468,7 @@ object FbxReader {
             }
         }
         if (current.isNotEmpty()) fail("polygon vertex index list ends mid-polygon")
-        if (polygons.isEmpty()) fail("geometry has no polygons")
+        if (polygons.isEmpty()) return null
 
         // LayerElementMaterial (direct child, or nested in a Layer element).
         val lem = node.child("LayerElementMaterial")
@@ -571,7 +582,7 @@ object FbxReader {
             if (obj.props.size < 3) continue
             val id = obj.props[0] as? Long ?: continue
             when (obj.name) {
-                "Geometry" -> geometries[id] = parseGeometry(obj, unpack)
+                "Geometry" -> parseGeometry(obj, unpack)?.let { geometries[id] = it }
                 "Model" -> {
                     models[id] = obj
                     modelProps[id] = properties70(obj)
@@ -583,7 +594,8 @@ object FbxReader {
 
         // Connections: geometry -> model, material -> model (in file order),
         // model -> parent model (or 0).
-        val geomModel = HashMap<Long, Long>()
+        // A mesh shared by several models (linked duplicates) is connected to each of them.
+        val geomModels = HashMap<Long, LinkedHashSet<Long>>()
         val modelMaterials = HashMap<Long, MutableList<Long>>()
         val modelParent = HashMap<Long, Long>()
         val connections = roots.firstOrNull { it.name == "Connections" }
@@ -595,7 +607,8 @@ object FbxReader {
                 val src = c.props[1] as? Long ?: continue
                 val dst = c.props[2] as? Long ?: continue
                 when {
-                    geometries.containsKey(src) && models.containsKey(dst) -> geomModel[src] = dst
+                    geometries.containsKey(src) && models.containsKey(dst) ->
+                        geomModels.getOrPut(src) { LinkedHashSet() }.add(dst)
                     materialColours.containsKey(src) && models.containsKey(dst) ->
                         modelMaterials.getOrPut(dst) { ArrayList() }.add(src)
                     models.containsKey(src) && (dst == 0L || models.containsKey(dst)) ->
@@ -619,18 +632,22 @@ object FbxReader {
 
         // Counted before the output is allocated; geometry not connected to a model is not in the scene.
         var count = 0L
-        for ((geomId, mesh) in geometries) if (geomId in geomModel) for (poly in mesh.polygons) count += poly.size - 2
+        val instances = geometries.flatMap { (geomId, mesh) -> geomModels[geomId].orEmpty().map { mesh to it } }
+        for ((mesh, models) in geometries.map { (id, mesh) -> mesh to geomModels[id].orEmpty().size }) {
+            count += models * mesh.polygons.sumOf { maxOf(0L, it.size - 2L) }
+        }
         if (count == 0L) fail("no geometry connected to a model")
         if (count > limit) throw MeshConvert.TooManyTrianglesException(count)
         val triangles = FloatArray(count.toInt() * 9)
         val colours = IntArray(count.toInt())
         var at = 0
         var tri = 0
-        for ((geomId, mesh) in geometries) {
-            val modelId = geomModel[geomId] ?: continue
+        for ((mesh, modelId) in instances) {
             val world = worldOf(modelId, HashSet())
             val geo = geometricMatrix(modelProps[modelId] ?: emptyMap())
             val total = mul(world, geo)
+            // A mirrored model turns its faces inside out: swap two corners back.
+            val mirrored = MeshConvert.mirrors(total)
             val materials = modelMaterials[modelId] ?: emptyList()
             for (p in mesh.polygons.indices) {
                 val poly = mesh.polygons[p]
@@ -641,7 +658,9 @@ object FbxReader {
                     -1
                 }
                 for (i in 1 until poly.size - 1) {
-                    for (corner in intArrayOf(poly[0], poly[i], poly[i + 1])) {
+                    val b = if (mirrored) poly[i + 1] else poly[i]
+                    val c = if (mirrored) poly[i] else poly[i + 1]
+                    for (corner in intArrayOf(poly[0], b, c)) {
                         val x = mesh.positions[corner * 3]
                         val y = mesh.positions[corner * 3 + 1]
                         val z = mesh.positions[corner * 3 + 2]

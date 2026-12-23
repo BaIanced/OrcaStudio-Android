@@ -39,6 +39,35 @@ int main()
     // Each cube edge is one mesh edge here.
     assert(creases(m, nb, reg).size() == 12);
 
+    // Slivers (a T-junction closed with a flat triangle) do not split a flat side, and do not join two sides. The bottom's
+    // middle edge 0-8 gets a vertex on one side only (inside the side), then the crease 0-1; exact and with float noise.
+    for (double off : {0., 1e-7}) {
+        Mesh sl = m;
+        // [f0] and [f1] share the edge a-b: f0 (a, b, c) becomes (a, x, c) + (x, b, c), and (a, b, x) closes the gap.
+        auto split = [&sl](int face, double off_x) {
+            const auto t = sl.faces[size_t(face)];
+            Vec3 x = meshsculpt::detail::mul(meshsculpt::detail::add(sl.vertices[size_t(t[0])], sl.vertices[size_t(t[1])]), 0.5);
+            x.z += off_x;
+            sl.vertices.push_back(x);
+            const int v = int(sl.vertices.size()) - 1;
+            sl.faces[size_t(face)] = {t[0], v, t[2]};
+            sl.faces.push_back({v, t[1], t[2]});
+            sl.faces.push_back({t[0], t[1], v});
+        };
+        // Every spoke of the bottom, so that a fill stopped by slivers cannot go round them.
+        for (int k = 0; k < 4; ++k) {
+            std::rotate(sl.faces[size_t(k)].begin(), sl.faces[size_t(k)].begin() + 1, sl.faces[size_t(k)].end());
+            split(k, off);
+        }
+        const auto side_faces = sl.faces.size();
+        split(4, off); // the top's edge 4-5, on the crease to the front
+        const auto snb = face_neighbors(sl);
+        assert(std::count(snb.begin(), snb.end(), -1) == 0 && sl.faces.size() == side_faces + 2);
+        const auto sreg = face_regions(sl, snb, 30.);
+        assert(*std::max_element(sreg.begin(), sreg.end()) == 5);
+        assert(pick(sl, snb, sreg, Kind::Face, 0, {0.5, 0.5, 0.}, 0.1).size() == 9); // 4 corners, middle, 4 spoke vertices
+    }
+
     // Face: tap the bottom (z = 0, quad 0 -> faces 0..3): its 4 corners + middle.
     std::vector<std::array<int, 2>> edges;
     auto f = pick(m, nb, reg, Kind::Face, 1, {0.5, 0.6, 0.}, 0.1, &edges);

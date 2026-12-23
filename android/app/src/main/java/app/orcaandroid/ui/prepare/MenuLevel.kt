@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -234,7 +235,7 @@ internal fun MenuLevel(state: UiState, view: PlateView?, nav: MenuNav, path: Lis
     val live = levelKey == nav.level
     val scroll = rememberScrollState()
     if (live) SideEffect { nav.scroll = scroll }
-    Column(modifier.verticalScroll(scroll).padding(vertical = 8.dp)) {
+    Column(modifier.verticalFocusScroll(scroll).padding(vertical = 8.dp)) {
         val parent = path.lastOrNull()?.let(::findMenuNode)
         if (parent != null) {
             MenuRowFrame(nav, levelKey, MENU_BACK, live && nav.highlight == MENU_BACK, enabled = true, onClick = { onActivate(MENU_BACK) }) {

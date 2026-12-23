@@ -73,7 +73,7 @@ class MeshConvertTest {
                 "bufferViews":[{"buffer":0,"byteLength":${bin.array().size}}],
                 "buffers":[{"uri":"m.bin","byteLength":${bin.array().size}}]"""))!!
             // Y up -> Z up: (x, y, z) -> (x, -z, y).
-            assertEquals(listOf("-1.0,-0.0,0.0", "1.0,-0.0,0.0", "0.0,-0.0,1.0"),
+            assertEquals(listOf("-1.0,0.0,0.0", "1.0,0.0,0.0", "0.0,0.0,1.0"),
                 Regex("<vertex x=\"([^\"]*)\" y=\"([^\"]*)\" z=\"([^\"]*)\"/>").findAll(xml).map { "${it.groupValues[1]},${it.groupValues[2]},${it.groupValues[3]}" }.toList())
         }
     }
@@ -124,12 +124,27 @@ class MeshConvertTest {
 
     @Test fun meshoptViewsAreDecoded() {
         val xml = modelXml(packed("NONE"))!!
-        assertTrue(xml.contains("<vertex x=\"10.0\" y=\"-0.0\" z=\"0.0\"/>"))
-        assertTrue(xml.contains("<vertex x=\"0.0\" y=\"-0.0\" z=\"10.0\"/>"))
+        assertTrue(xml.contains("<vertex x=\"10.0\" y=\"0.0\" z=\"0.0\"/>"))
+        assertTrue(xml.contains("<vertex x=\"0.0\" y=\"0.0\" z=\"10.0\"/>"))
         assertTrue(xml.contains("<triangle v1=\"0\" v2=\"1\" v3=\"2\"/>"))
     }
 
     @Test fun unknownMeshoptFilterIsRefused() {
         assertNull(modelXml(packed("COLOR")))
+    }
+
+    /** The glTF next to it stays the same; the compressed data and the numbers in the JSON get damaged. */
+    @Test(timeout = 120_000) fun damagedMeshoptFilesEndCleanly() {
+        val f = packed("NONE")
+        val good = f.readText()
+        ReaderFuzz.checkText(f.parentFile!!, f.name, good)
+        f.writeText(good)
+        val bin = java.io.File(f.parentFile, "m.bin")
+        val data = bin.readBytes()
+        val rnd = java.util.Random(17)
+        repeat(1500) { round ->
+            bin.writeBytes(data.copyOf().also { b -> repeat(1 + rnd.nextInt(3)) { b[rnd.nextInt(b.size)] = rnd.nextInt(256).toByte() } })
+            ReaderFuzz.guard("m.bin, round $round") { MeshConvert.convert(f, listOf(0xFFFFFF)) }
+        }
     }
 }

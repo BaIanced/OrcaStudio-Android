@@ -6,8 +6,11 @@ import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.meshEditMatrix
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
+import app.orcaandroid.core.footprintCentre
+import app.orcaandroid.core.plateBox
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
+import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.FitNotes
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
@@ -175,7 +178,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("object_transform", "Plate edit: places one copy of an object. pos = centre of its footprint [x, y] in mm from " +
             "the front-left corner of a plate (its own plate, or plate); rot = degrees about X, Y, Z (absolute, as plate_describe " +
             "lists); scale = % per axis (100 = original size). Given fields change, others stay; the copy then rests on the bed. " +
-            "With pos and rot / scale together it is two undo steps. $PLATE_EDIT",
+            PLATE_EDIT,
             obj(listOf("object"), *COPY, "pos" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "number"))
                 .put("minItems", 2).put("maxItems", 2).put("description", "Footprint centre [x, y] mm on the plate"),
                 "plate" to p("integer", "Plate number for pos (moves the copy there); default its current plate"),
@@ -232,10 +235,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "every object over all plates (plates are added when they don't fit). $PLATE_EDIT",
             obj(emptyList(), "plate" to p("integer", "Plate number"), "all" to p("boolean", "true = every plate"))) { arrange(it) },
         Tool("prime_tower", "Plate edit: moves the prime tower of a plate (default the active one; it only exists when the plate " +
-            "uses more than one filament) to x, y = the tower's lower-left corner in plate mm, or resets it to automatic with " +
+            "uses more than one filament) to x, y = the tower's lower-left corner in the printer's bed coordinates (mm; 0, 0 is the middle on a bed with its origin in the centre, such as a delta's), or resets it to automatic with " +
             "reset true. $PLATE_EDIT",
             obj(emptyList(), "plate" to p("integer", "Plate number; default the active plate"),
-                "x" to p("number", "mm from the plate's left edge"), "y" to p("number", "mm from the plate's front edge"),
+                "x" to p("number", "mm, bed coordinates"), "y" to p("number", "mm, bed coordinates"),
                 "reset" to p("boolean", "true = automatic position"))) { primeTower(it) },
         Tool("slice", "Run: slices a plate (default the active one) with the chosen printer, process and filaments and waits " +
             "for it (up to 10 min). The app then shows the Preview tab. Replies with the full result (same as slice_result, " +
@@ -279,8 +282,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("tuning_set", "Edit: sets feel knobs live and saves them: {\"key\": value, ...} with keys from tuning_get " +
             "(clamped to the range), or {\"reset\": true} for all defaults. Returns the knobs after.", obj()) { args ->
             val bad = mutableListOf<String>()
+            // Checked before the reset: a value that is no number would be saved as NaN.
+            val values = args.keys().asSequence().filter { it != "reset" }.toList().associateWith { k ->
+                args.optDouble(k).toFloat().takeIf { it.isFinite() } ?: throw ToolError("$k must be a number")
+            }
+            if (args.has("reset") && args.opt("reset") !is Boolean) throw ToolError("reset must be true or false")
             if (args.optBoolean("reset")) app.orcaandroid.core.Tuning.reset()
-            for (k in args.keys()) if (k != "reset" && !app.orcaandroid.core.Tuning.set(k, args.optDouble(k).toFloat())) bad += k
+            for ((k, v) in values) if (!app.orcaandroid.core.Tuning.set(k, v)) bad += k
             (if (bad.isEmpty()) "" else "Unknown: ${bad.joinToString()}\n") + app.orcaandroid.core.Tuning.describe()
         },
         Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera, interaction mode and tool, the " +
@@ -330,6 +338,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     suspend fun call(name: String, args: JSONObject): JSONObject {
         val tool = tools.firstOrNull { it.name == name } ?: return reply("Unknown tool: $name", error = true)
+        McpArgs.check(tool.schema, args)?.let { return reply(it, error = true) }
         return try {
             // A file loaded behind the question would be discarded or changed by the Allow the user gives next.
             val result = if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
@@ -495,9 +504,29 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val target = args.vec3("target")
         fun num(key: String) = if (args.has(key)) args.optDouble(key).takeIf { it.isFinite() }?.toFloat() ?: throw ToolError("$key must be a number") else null
         val yaw = num("yaw"); val pitch = num("pitch"); val distance = num("distance")
+        val section = num("section"); val regime = num("regime")
+        // Every name is checked before anything changes: the settings below are saved.
+        val supersample = args.optString("supersample").takeIf { it.isNotEmpty() }?.let { name ->
+            listOf("off", "still", "always").indexOf(name).also { if (it < 0) throw ToolError("supersample: off, still or always") }
+        }
+        val perspective = when (args.optString("projection")) {
+            "" -> null
+            "perspective" -> true
+            "orthographic" -> false
+            else -> throw ToolError("projection must be perspective or orthographic")
+        }
         val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) }
         var fitted = false
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
+        val copies = if (!args.has("object")) null else {
+            val scene = store.value.workspace.scene
+            val which = args.optInt("object", -1)
+            when (which) {
+                0 -> scene.objects.flatMap { it.instances }.filter { it.plate == store.value.workspace.activePlate }
+                in 1..scene.objects.size -> scene.objects[which - 1].instances
+                else -> throw ToolError("No object $which (there are ${scene.objects.size})")
+            }.ifEmpty { throw ToolError("Nothing to frame: plate ${store.value.workspace.activePlate + 1} is empty") }
+        }
         args.optString("view").takeIf { it.isNotEmpty() }?.let { name ->
             if (name == "fit") {
                 val plate = if (args.has("plate")) args.optInt("plate") - 1 else store.value.workspace.activePlate
@@ -511,39 +540,24 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 view.camera.preset(id)
             }
         }
-        if (args.has("object")) {
-            val scene = store.value.workspace.scene
-            val which = args.optInt("object", -1)
-            val copies = when (which) {
-                0 -> scene.objects.flatMap { it.instances }.filter { it.plate == store.value.workspace.activePlate }
-                in 1..scene.objects.size -> scene.objects[which - 1].instances
-                else -> throw ToolError("No object $which (there are ${scene.objects.size})")
-            }
-            if (copies.isEmpty()) throw ToolError("Nothing to frame: plate ${store.value.workspace.activePlate + 1} is empty")
+        if (copies != null) {
             val lo = Vec3(copies.minOf { it.min.x }, copies.minOf { it.min.y }, copies.minOf { it.min.z })
             val hi = Vec3(copies.maxOf { it.min.x + it.size.x }, copies.maxOf { it.min.y + it.size.y }, copies.maxOf { it.min.z + it.size.z })
             view.camera.fit(lo, hi, keepAngles = true)
         }
         if (fitted) kotlinx.coroutines.delay(150) else view.camera.aim(yaw, pitch, distance, to)
-        num("section")?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
+        section?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
         if (args.has("shadows")) {
             val on = args.optBoolean("shadows")
             store.settings.contactShadows = on
             store.update { it.copy(workspace = it.workspace.copy(contactShadows = on)) }
         }
-        args.optString("supersample").takeIf { it.isNotEmpty() }?.let { name ->
-            val mode = listOf("off", "still", "always").indexOf(name)
-            if (mode < 0) throw ToolError("supersample: off, still or always")
+        supersample?.let { mode ->
             store.settings.supersample = mode
             store.update { it.copy(workspace = it.workspace.copy(supersample = mode)) }
         }
-        num("regime")?.let { r -> view.renderer.accumRegime = r.coerceIn(0.3f, 1.5f) }
-        args.optString("projection").takeIf { it.isNotEmpty() }?.let { name ->
-            val on = when (name) {
-                "perspective" -> true
-                "orthographic" -> false
-                else -> throw ToolError("projection must be perspective or orthographic")
-            }
+        regime?.let { r -> view.renderer.accumRegime = r.coerceIn(0.3f, 1.5f) }
+        perspective?.let { on ->
             store.settings.perspective = on
             store.update { it.copy(workspace = it.workspace.copy(perspective = on)) }
             view.camera.perspective = on
@@ -610,9 +624,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             .redirectErrorStream(true).start()
         val all = proc.inputStream.bufferedReader().readLines()
         proc.waitFor()
-        val picked = all.filter { filter == null || it.contains(filter, ignoreCase = true) }.takeLast(lines)
+        // Filtered after masking: otherwise the filter would tell whether a guess at a hidden value is right.
+        val picked = all.map(LogMask::mask).filter { filter == null || it.contains(filter, ignoreCase = true) }.takeLast(lines)
         if (picked.isEmpty()) "No log lines" + (filter?.let { " containing \"$it\"" } ?: "") + "."
-        else picked.joinToString("\n") { LogMask.mask(it) }
+        else picked.joinToString("\n")
     }
 
     private suspend fun perf(): String = withContext(Dispatchers.Main.immediate) {
@@ -674,11 +689,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "object ${sel.obj + 1} copy ${sel.instance + 1}" + if (sel.volume >= 0) " part ${sel.volume + 1}" else ""
             })
             for (plate in scene.plates) {
-                val lo = Vec3(plate.originX, plate.originY, 0f)
+                val (lo, hi) = scene.plateBox(plate, s.device.setup?.bed)
                 append("Plate ${plate.index + 1}${if (plate.index == s.workspace.activePlate) " (active)" else ""}: ")
-                appendLine(box(lo, Vec3(plate.originX + scene.plateWidth, plate.originY + scene.plateDepth, 0f)))
+                appendLine(box(lo, hi))
                 plate.tower?.let { (x, y, tw, td, th) ->
-                    appendLine("  prime tower: ${box(Vec3(lo.x + x, lo.y + y, 0f), Vec3(lo.x + x + tw, lo.y + y + td, th))}")
+                    // In bed coordinates, so from the plate's origin and not from the box's corner.
+                    val tx = plate.originX + x; val ty = plate.originY + y
+                    appendLine("  prime tower: ${box(Vec3(tx, ty, 0f), Vec3(tx + tw, ty + td, th))}")
                 }
             }
             for (o in scene.objects) for (i in o.instances) {
@@ -881,7 +898,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     /** Centre of [i]'s footprint in its plate's frame (mm from the plate's front-left corner). */
     private fun footprint(scene: Scene, i: Instance, plate: Int = i.plate): Pair<Double, Double> {
         val p = scene.plates.getOrNull(plate) ?: scene.plates.firstOrNull()
-        return (i.min.x + i.size.x / 2 - (p?.originX ?: 0f)).toDouble() to (i.min.y + i.size.y / 2 - (p?.originY ?: 0f)).toDouble()
+        return scene.footprintCentre(i, p, store.value.device.setup?.bed)
     }
 
     /** The 0-based object and copy that [args] name (1-based "object" / "copy"). */
@@ -959,18 +976,19 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (plate != null && pos == null) throw ToolError("plate needs pos")
         if (pos == null && rot == null && scale == null) throw ToolError("Give pos, rot or scale")
         val ref = "object ${o + 1} copy ${inst.index + 1}"
-        val before = plateState() // one snapshot for both steps, or the turn is missing from the reply
-        if (rot != null || scale != null) plateOp("turned / scaled $ref") {
-            store.engine.setTransform(o, inst.index, rotation = rot?.f(), scale = scale?.let { (it.f() * 0.01f) })
+        val turns = rot != null || scale != null
+        val r = rot?.f()
+        val f = scale?.let { it.f() * 0.01f }
+        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref") {
+            if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
+            else withContext(NonCancellable) {
+                // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
+                val scene = if (turns) store.engine.setTransform(o, inst.index, rotation = r, scale = f).also { store.engine.undo() } else store.value.workspace.scene
+                val now = scene.objects[o].instances[inst.index]
+                val (x, y) = footprint(scene, now, plate ?: now.plate.coerceAtLeast(0))
+                store.engine.setTransform(o, inst.index, offset = now.offset + Vec3((pos.first - x).toFloat(), (pos.second - y).toFloat(), 0f), rotation = r, scale = f)
+            }
         }
-        if (pos != null) plateOp("moved $ref") {
-            // After a turn / scale the footprint has moved: measure it in the current scene.
-            val scene = store.value.workspace.scene
-            val now = scene.objects[o].instances[inst.index]
-            val (x, y) = footprint(scene, now, plate ?: now.plate.coerceAtLeast(0))
-            store.engine.setTransform(o, inst.index, offset = now.offset + Vec3((pos.first - x).toFloat(), (pos.second - y).toFloat(), 0f))
-        }
-        return plateDiff(if (pos != null && (rot != null || scale != null)) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", before)
     }
 
     private suspend fun layOnFace(args: JSONObject): String {
@@ -1023,13 +1041,15 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val brush = args.optString("brush")
         if (brush !in listOf("draw", "inflate", "smooth", "flatten", "pinch", "crease", "grab")) throw ToolError("unknown brush")
         val radius = args.optDouble("radius", 5.0)
-        if (radius.isNaN() || radius <= 0) throw ToolError("radius must be > 0")
+        if (!radius.isFinite() || radius <= 0) throw ToolError("radius must be > 0")
+        val strength = args.optDouble("strength", 0.5)
+        if (strength !in 0.0..1.0) throw ToolError("strength must be 0..1")
         val hit = store.engine.pick(origin.f(), dir.f()) ?: throw ToolError("the ray misses every object")
         val dabs = args.optInt("dabs", 1).coerceIn(1, 50)
         val mirror = args.optString("mirror").lowercase().fold(0) { m, c -> m or when (c) { 'x' -> 1; 'y' -> 2; 'z' -> 4; else -> throw ToolError("mirror takes x, y and z") } }
         // The pick stays valid: dropping the tag rewrites the mesh with the same triangles.
         return plateEdit("sculpted object ${hit.obj + 1}", R.string.deforming, tagObj = hit.obj) {
-            store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), args.optDouble("strength", 0.5).toFloat(),
+            store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), strength.toFloat(),
                 args.optBoolean("invert", false), newStroke = true, end = true, mirror = mirror).scene ?: throw ToolError("sculpt returned no scene")
         }
     }
@@ -1054,11 +1074,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (op.isEmpty() && move == null && scale == null && rotate == null) throw ToolError("Give a ray, an op or a transform")
         val ray = if (origin != null && dir != null) origin.f() to dir.f() else null
         if ((op == "select" || op == "cut") && ray == null) throw ToolError("$op needs origin and dir")
-        if (ray != null && op in listOf("select", "extrude", "inset", "cut", "fillet", "chamfer")) {
-            meshEditTarget = store.engine.pick(ray.first, ray.second) ?: throw ToolError("the ray misses every object")
-            meshEditVersion = store.value.workspace.scene.meshVersion
-        } else if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
-        val target = meshEditTarget ?: throw ToolError("Nothing selected (or the plate changed since): select with a ray first")
+        if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
+        val target = if (ray != null) store.engine.pick(ray.first, ray.second) ?: throw ToolError("the ray misses every object")
+            else meshEditTarget ?: throw ToolError("Nothing selected (or the plate changed since): select with a ray first")
         // Every argument is checked before the tag goes: a call that fails them changes nothing.
         val amount = when (op) {
             "extrude", "inset" -> args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && (if (op == "inset") it > 0 else it != 0.0) }
@@ -1075,6 +1093,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // design object has no selection left to work on.
         if (mutating && ray == null && carriesDesign(store.value.workspace.scene.objects.getOrNull(target.obj)))
             throw ToolError("Object ${target.obj + 1} is still a design: give origin and dir so the faces are selected as the edit starts")
+        // Not before the checks: a refused call must not re-target the next ray-less one.
+        if (ray != null) {
+            meshEditTarget = target
+            meshEditVersion = store.value.workspace.scene.meshVersion
+        }
         val dropped = mutating && dropTag(target.obj)
         if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
         try {
@@ -1187,8 +1210,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val x = args.optDouble("x").toFloat()
         val y = args.optDouble("y").toFloat()
         if (!reset && !(x.isFinite() && y.isFinite())) throw ToolError("x and y must be numbers")
-        val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to $x, $y"
-        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else x to y) }
+        val spot = sceneCtl.towerSpot(plate, x to y)
+        val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to ${spot.first}, ${spot.second}"
+        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else spot) }
         val t = store.value.workspace.scene.plates.getOrNull(plate)?.tower
         return reply.removeSuffix("Nothing changed on the plates.").trimEnd() + "\n" + if (t == null)
             "The plate prints no prime tower now (one filament); the position applies once it uses more." else
@@ -1235,7 +1259,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             }
         }
         val unsized = HashSet<Int>().also { noSize(o.optJSONArray("shapes"), it) }
-        for (id in unsized) next = next.update(id) { s -> s.sketch?.let { ShapeDesign.fitSketch(s, it.solve({ n -> next.dim(n)?.value })) } ?: s }
+        for (id in unsized) next = next.update(id) { s -> s.sketch?.let { ShapeDesign.fitSketch(s, it.solve({ n -> next.dim(n)?.value }), rot = next.rot(s)) } ?: s }
         val name = args.optString("name").trim().takeIf { it.isNotEmpty() }
         return edit("changed the design (${next.shapes.sumOf { it.all().count() }} shapes)") {
             shapes.replace(next)
@@ -1305,7 +1329,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                     val on = !e.isNull(k) && (e.optBoolean(k) || e.optDouble(k, 0.0) != 0.0)
                     val solved = sk.solve({ d.dim(it)?.value })
                     // A real switch changes what the box means (diameter vs width), so it fits 1:1; the same mode keeps the scale.
-                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved, keepScale = (it.x(Shape.REVOLVE, 0.0) != 0.0) == on) }
+                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved, keepScale = (it.x(Shape.REVOLVE, 0.0) != 0.0) == on, rot = d.rot(it)) }
                     return@forEach
                 }
                 if (k !in EXTRA_KEYS) throw ToolError("extra.$k is not one of ${(EXTRA_KEYS + Shape.REVOLVE).joinToString()}")
@@ -1364,7 +1388,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 val s = s0.let { if (args.has("top")) it.copy(top = top) else it }.let { if (args.has("path")) it.copy(path = path) else it }
                 // Keep a resized box's scale unless the mode (revolve) or the sweep path changed: those change what the box means.
                 val keep = (revolve == null || (s0.x(Shape.REVOLVE, 0.0) != 0.0) == revolve) && s.path == s0.path
-                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved, keepScale = keep)
+                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved, keepScale = keep, rot = d.rot(s))
             })
         }
     }
@@ -1378,8 +1402,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val old = d.dim(name)
             if (old == null) {
                 if (!IDENT.matches(name)) throw ToolError("name must be an identifier (letters, digits, _)")
+                if (name in Dim.RESERVED) throw ToolError("'$name' is reserved in OpenSCAD; use another name, such as ${Dim.ident(name) { d.dim(it) != null }}")
                 val v = value ?: throw ToolError("A new dim needs a value")
-                shapes.replace(d.copy(dims = d.dims + app.orcaandroid.scad.Dim(name, v, minOf(min ?: minOf(0.0, v), v), maxOf(max ?: maxOf(100.0, v * 2), v), step ?: 1.0)))
+                shapes.replace(d.copy(dims = d.dims + Dim(name, v, minOf(min ?: minOf(0.0, v), v), maxOf(max ?: maxOf(100.0, v * 2), v), step ?: 1.0)))
             } else {
                 val v = value ?: old.value
                 shapes.setDim(old.copy(value = v, min = minOf(min ?: old.min, v), max = maxOf(max ?: old.max, v), step = step ?: old.step))
@@ -1400,12 +1425,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     }
 
     /** Asks the user on screen; true when they allowed it within 60 s. */
-    private suspend fun confirm(text: String): Boolean {
+    private suspend fun confirm(text: String): Boolean = withContext(Dispatchers.Main.immediate) {
+        // On the main thread also for the preset tools: two requests at once must not take each other's answer.
         if (pending != null) throw ToolError("Another request is already waiting for the user")
         val answer = CompletableDeferred<Boolean>()
         pending = answer
         store.update { it.copy(chrome = it.chrome.copy(aiConfirm = text)) }
-        return try {
+        try {
             withTimeoutOrNull(CONFIRM_TIMEOUT) { answer.await() } ?: false
         } finally {
             pending = null
@@ -1436,6 +1462,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val dim = dims.optJSONObject(i) ?: run { errs += "dims[$i] is not an object"; null } ?: continue
             val name = dim.optString("name")
             if (!IDENT.matches(name)) errs += "dims[$i].name '$name' must be a plain identifier (letters, digits, _)"
+            // A name the open design already has stays: older designs may use one that was reserved later.
+            else if (name in Dim.RESERVED && current?.dim(name) == null) errs += "dims[$i].name '$name' is reserved in OpenSCAD"
             else if (!dimNames.add(name)) errs += "dims[$i].name '$name' is used twice"
             if (dim.optDouble("value").isNaN()) errs += "dims[$i].value must be a number"
         }
@@ -1450,6 +1478,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 val kind = s.optString("kind")
                 if (Shape.Kind.entries.none { it.key == kind }) errs += "$p.kind '$kind' is unknown"
                 if (s.optString("name").any { it.isISOControl() }) errs += "$p.name has control characters"
+                for (f in listOf("size", "pos", "rot", "mirror")) if (!s.isNull(f) && s.optJSONArray(f) == null) errs += "$p.$f must be 3 numbers"
+                for (f in listOf("bind", "extra", "repeat", "sketch")) if (!s.isNull(f) && s.optJSONObject(f) == null) errs += "$p.$f must be an object"
+                if (!s.isNull("children") && s.optJSONArray("children") == null) errs += "$p.children must be an array"
                 for (f in listOf("size", "pos", "rot", "mirror")) s.optJSONArray(f)?.let { v ->
                     if (v.length() != 3 || (0..2).any { k -> !v.optDouble(k).isFinite() }) errs += "$p.$f must be 3 numbers"
                 }
@@ -1481,7 +1512,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         }
     }
 
-    private fun JSONObject.ids(): List<Int> = optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }
+    /** Each id once: the edits fold over the list, so a repeated id would be moved (or counted) twice. */
+    private fun JSONObject.ids(): List<Int> = optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.distinct() }
         ?.takeIf { it.isNotEmpty() } ?: throw ToolError("ids must be a non-empty array of shape ids")
 
     private fun JSONObject.vec3(key: String): D3? = optJSONArray(key)?.let { a ->

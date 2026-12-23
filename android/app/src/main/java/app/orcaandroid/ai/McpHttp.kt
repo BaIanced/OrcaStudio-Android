@@ -52,6 +52,12 @@ internal fun refusal(head: McpHead, token: () -> String, knownSession: (String) 
     return null
 }
 
+/** The body the head announces, in bytes; null when it doesn't say or is malformed. */
+private fun McpHead.length(): Long? = headers["content-length"]?.toLongOrNull()
+
+/** The announced body is over [max]: worth its own answer, as the caller can send less. */
+internal fun tooLong(head: McpHead, max: Int): Boolean = (head.length() ?: 0) > max
+
 /** The Content-Length body; null when chunked, too long or cut short. */
 internal fun readBody(input: InputStream, head: McpHead, max: Int): ByteArray? {
     if (head.headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) return null
@@ -69,7 +75,7 @@ internal fun readBody(input: InputStream, head: McpHead, max: Int): ByteArray? {
 
 /** Throws away what a refused caller sent (up to [max]), so closing the socket doesn't reset the reply. */
 internal fun drainBody(input: InputStream, head: McpHead, max: Int = 64 shl 10) {
-    var left = (head.headers["content-length"]?.toIntOrNull() ?: 0).coerceIn(0, max)
+    var left = (head.length() ?: 0).coerceIn(0L, max.toLong()).toInt()
     val buf = ByteArray(4096)
     while (left > 0) {
         val n = input.read(buf, 0, minOf(left, buf.size))
@@ -111,6 +117,20 @@ internal class DeadlineInputStream(
         check()
         return input.read(b, off, len)
     }
+}
+
+/** The last [max] sessions that were used; a client whose id was dropped gets 404 and initializes again. */
+internal class SessionIds(private val max: Int) {
+    private val ids = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>) = size > max
+    }
+
+    @Synchronized fun add(id: String) { ids[id] = Unit }
+
+    /** Also counts as a use of [id] (containsKey would not). */
+    @Synchronized operator fun contains(id: String): Boolean = ids[id] != null
+
+    @Synchronized fun clear() = ids.clear()
 }
 
 /** Runs at most [active] connections at once; up to [waiting] more wait their turn, the rest are closed. */

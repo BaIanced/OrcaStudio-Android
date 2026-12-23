@@ -41,6 +41,17 @@ class OrcaSignInTest {
     }
 
     @Test
+    fun policyLinksGoToTheBrowser() {
+        for (url in listOf("https://cloud.orcaslicer.com/terms-and-privacy", "https://cloud.orcaslicer.com/terms-and-privacy/?a=/b#c",
+            "https://www.orcaslicer.com/privacy", "http://example.com", "https://cloud.orcaslicer.com.evil.example/orcaslicer-login"))
+            assertEquals(url, SignInLink.BROWSER, signInLink(url))
+        for (url in listOf(page, "https://cloud.orcaslicer.com/", "https://cloud.orcaslicer.com/orcaslicer-login?next=/terms-and-privacy"))
+            assertEquals(url, SignInLink.STAY, signInLink(url))
+        for (url in listOf("intent://x#Intent;end", "file:///data/x", "javascript:alert(1)", "about:blank", "mailto:a@example.com", ""))
+            assertEquals(url, SignInLink.BLOCKED, signInLink(url))
+    }
+
+    @Test
     fun theKeyScriptRunsOnTheSignInOriginOnly() {
         val js = orcaKeyJs("k-1")
         assertTrue(js.contains("k-1"))

@@ -426,7 +426,9 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         } else if (dragging) dragOffsetAt(x, y, fine, flip)?.let { o ->
             val d = floatArrayOf(o.x, o.y, 0f)
             val g = axisGuide()
-            queueEvent { renderer.dragOffset = d; renderer.axisGuide = g }
+            val tower = towerPlate
+            // A zero offset (a move event without movement, a locked axis) clears dragTower: set it again after it.
+            queueEvent { renderer.dragOffset = d; if (tower >= 0) renderer.dragTower = tower; renderer.axisGuide = g }
         }
     }
 
@@ -612,7 +614,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 if (loupeOn && event.pointerCount == 2) listener?.onMeasureFreeze(false)
                 val remaining = if (event.actionIndex == 0) 1 else 0
                 lastX = event.getX(remaining); lastY = event.getY(remaining)
-                lastFocusX = focusX(event); lastFocusY = focusY(event)
+                // The lifted finger still counts in this event, not in the next move: with it a 3 to 2 finger change jumps the camera.
+                lastFocusX = focusX(event, event.actionIndex); lastFocusY = focusY(event, event.actionIndex)
             }
             MotionEvent.ACTION_MOVE -> {
                 maxTravel = max(maxTravel, abs(event.x - downX) + abs(event.y - downY))
@@ -1239,8 +1242,9 @@ class PlateView(context: Context) : GLSurfaceView(context) {
 
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
-    private fun focusX(e: MotionEvent) = (0 until e.pointerCount).map { e.getX(it) }.average().toFloat()
-    private fun focusY(e: MotionEvent) = (0 until e.pointerCount).map { e.getY(it) }.average().toFloat()
+    /** The middle of the fingers, without pointer index [skip]. */
+    private fun focusX(e: MotionEvent, skip: Int = -1) = (0 until e.pointerCount).filter { it != skip }.map { e.getX(it) }.average().toFloat()
+    private fun focusY(e: MotionEvent, skip: Int = -1) = (0 until e.pointerCount).filter { it != skip }.map { e.getY(it) }.average().toFloat()
     /** Zooms by the fingers' gap ratio at ([x], [y]). */
     private fun pinchZoom(previous: Float, current: Float, x: Float, y: Float) {
         // The pad keeps fingers close together from zooming in leaps (a 1 mm wobble is a big gap ratio there);

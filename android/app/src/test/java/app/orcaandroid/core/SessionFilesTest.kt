@@ -105,6 +105,39 @@ class SessionFilesTest {
         assertFalse(File(dir, "session.old.3mf").exists())
     }
 
+    @Test fun recoverInterruptedAfterTheProjectMoveBringsTheNewInfo() {
+        assertTrue(savePair("p1", "i1"))
+        // Cut off with the new project in place and its info still temporary.
+        assertTrue(files.project.renameTo(File(dir, "session.old.3mf")))
+        files.project.writeText("p2")
+        files.tmpInfo.writeText("i2")
+        assertFalse(files.recoverInterrupted())
+        assertEquals("p2", files.project.readText())
+        assertEquals("i2", files.info.readText())
+        assertEquals(setOf("session.3mf", "session.json"), dir.list()!!.toSet())
+    }
+
+    @Test fun recoverInterruptedBeforeTheProjectMovesKeepsTheOldInfo() {
+        assertTrue(savePair("p1", "i1"))
+        files.tmpProject.writeText("p2")
+        files.tmpInfo.writeText("i2")
+        assertFalse(files.recoverInterrupted())
+        assertEquals("p1", files.project.readText())
+        assertEquals("i1", files.info.readText())
+        assertFalse(files.tmpInfo.exists())
+    }
+
+    @Test fun recoverInterruptedBetweenTheProjectMovesKeepsTheOldPair() {
+        assertTrue(savePair("p1", "i1"))
+        assertTrue(files.project.renameTo(File(dir, "session.old.3mf")))
+        files.tmpProject.writeText("p2")
+        files.tmpInfo.writeText("i2")
+        assertTrue(files.recoverInterrupted())
+        assertEquals("p1", files.project.readText())
+        assertEquals("i1", files.info.readText())
+        assertFalse(files.tmpInfo.exists())
+    }
+
     @Test fun recoverInterruptedWithNothingDoesNothing() {
         assertFalse(files.recoverInterrupted())
         assertEquals(0, dir.list()!!.size)
@@ -131,12 +164,17 @@ class SessionFilesTest {
 
     @Test fun aCalibrationKeepsTheSavedSession() {
         for (empty in listOf(true, false)) for (restored in listOf(true, false))
-            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = true, restored = restored))
+            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = true, restored = restored, opening = false))
+    }
+
+    @Test fun aProjectBeingOpenedKeepsTheSavedSession() {
+        for (empty in listOf(true, false)) for (restored in listOf(true, false))
+            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = false, restored = restored, opening = true))
     }
 
     @Test fun anEmptyPlateClearsTheSessionOnlyAfterTheRestore() {
-        assertEquals(SessionSaveStep.CLEAR, sessionSaveStep(empty = true, calibrating = false, restored = true))
-        assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty = true, calibrating = false, restored = false))
-        assertEquals(SessionSaveStep.WRITE, sessionSaveStep(empty = false, calibrating = false, restored = true))
+        assertEquals(SessionSaveStep.CLEAR, sessionSaveStep(empty = true, calibrating = false, restored = true, opening = false))
+        assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty = true, calibrating = false, restored = false, opening = false))
+        assertEquals(SessionSaveStep.WRITE, sessionSaveStep(empty = false, calibrating = false, restored = true, opening = false))
     }
 }
