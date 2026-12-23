@@ -6,6 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -283,9 +284,17 @@ class HttpHostsTest {
             fail("expected IOException")
         } catch (e: IOException) {
             assertTrue(e.toString(), e is ConnectException)
+            assertTrue(Http.nobodyThere(e))
         } finally {
             done.countDown()
         }
+    }
+
+    @Test
+    fun onlyASilentAddressEndsTheSearchForMoonraker() {
+        assertTrue(Http.nobodyThere(NoRouteToHostException("Host unreachable")))
+        assertFalse(Http.nobodyThere(ConnectException("Connection refused")))
+        assertFalse(Http.nobodyThere(HttpStatusException(404, "HTTP 404", null)))
     }
 
     /** Uses its own loopback address, so that the fixed port 7125 is free. */
@@ -418,20 +427,20 @@ class HttpHostsTest {
     }
 
     @Test
-    fun duetSimulationIsActive() {
-        fun state(s: String) = DuetHost(PrinterConnection(HostType.DUET, url(duet(mutableListOf(), arrayOf(s))))).status()!!.state
-        for (s in listOf("P", "R", "M")) assertEquals(s, PrinterStatus.State.PRINTING, state(s))
-        assertEquals(PrinterStatus.State.PAUSED, state("S"))
-        assertEquals(PrinterStatus.State.IDLE, state("I"))
-    }
-
-    @Test
     fun duetCancelDuringAResumePausesOnceItPrints() {
         val sent = mutableListOf<String>()
         val state = arrayOf("R")
         DuetHost(PrinterConnection(HostType.DUET, url(duet(sent, state)))).control(PrintHost.JobAction.CANCEL)
         assertEquals(listOf("M25", "M0"), sent)
         assertEquals("I", state[0])
+    }
+
+    @Test
+    fun duetSimulationIsActive() {
+        fun state(s: String) = DuetHost(PrinterConnection(HostType.DUET, url(duet(mutableListOf(), arrayOf(s))))).status()!!.state
+        for (s in listOf("P", "R", "M")) assertEquals(s, PrinterStatus.State.PRINTING, state(s))
+        assertEquals(PrinterStatus.State.PAUSED, state("S"))
+        assertEquals(PrinterStatus.State.IDLE, state("I"))
     }
 
     @Test

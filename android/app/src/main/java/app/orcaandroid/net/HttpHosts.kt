@@ -71,7 +71,7 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
             }
         } catch (e: SocketTimeoutException) {
             // A ConnectException, so callers report an unreachable printer and not a broken reply.
-            throw ConnectException("The printer did not answer in time (timeout)")
+            throw ConnectException("The printer did not answer in time (timeout)").apply { initCause(e) }
         }
     }
 
@@ -235,6 +235,10 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
+        /** Nothing at the address answers at all (unlike a refused connection), so another port is not worth a try. */
+        fun nobodyThere(e: IOException) =
+            e.cause is SocketTimeoutException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException
+
         /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any. */
         fun serverMessage(body: String): String? = runCatching {
             val j = JSONObject(body)
@@ -278,6 +282,8 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
                 http.getJson("$url/server/info")
             } catch (e: IOException) {
                 if (url == configured && (e is java.net.SocketException || e is java.net.UnknownHostException)) unreachable = e
+                // Port 7125 would only take as long again.
+                if (url == configured && Http.nobodyThere(e)) throw e
                 // A 401 still proves that Moonraker is there (only the credentials are missing).
                 if ((e as? HttpStatusException)?.code != 401) continue
             }
