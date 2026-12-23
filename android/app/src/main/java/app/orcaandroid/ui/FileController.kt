@@ -519,7 +519,8 @@ class FileController(
      * the project, only what the last session save noted about it is missing.
      */
     private suspend fun adoptOpenProject() {
-        val info = withContext(Dispatchers.IO) { session.recoverInterrupted(); runCatching { JSONObject(session.info.readText()) }.getOrNull() }
+        // No recoverInterrupted here: the closed window's last save may still be writing the files it removes.
+        val info = withContext(Dispatchers.IO) { runCatching { JSONObject(session.info.readText()) }.getOrNull() }
         openedShares.restore(info)
         sessionLoadedOrAbsent = true
         store.update { it.copy(workspace = it.workspace.withSessionInfo(info?.optInt("activePlate") ?: 0, info?.optString("projectName"), info?.optBoolean("projectDirty") ?: true)) }
