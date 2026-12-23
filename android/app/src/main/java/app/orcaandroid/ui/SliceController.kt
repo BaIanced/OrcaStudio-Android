@@ -98,7 +98,10 @@ class SliceController(private val store: Store, private val presets: PresetContr
         try {
             beforeSlice?.invoke(background)
             presets.syncSelection()
+            // Cancel tapped while preparing: the native slice clears a cancel from before its start, so it must not start.
+            if (userCancelled && store.value.slicing.isSlicing) return
             val result = engine.slice(plate, background) { percent, text ->
+                if (userCancelled && store.value.slicing.isSlicing) engine.cancel()
                 val (p, t) = step(plate, percent, text)
                 // Keeps the flag a promote() may have cleared meanwhile.
                 store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
