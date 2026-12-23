@@ -12,8 +12,8 @@ Not in scope: anything under "Needs a user decision" in HANDOFF-BACKLOG.md, stor
 
 ## Wave 2 (14:45, base 0b98e383)
 Two bugs turned up in one afternoon of device testing in places no hunt had covered: what the app does while something long runs. Hence:
-- [ ] FLOW opus/high (hunt): long operations against everything else the user can do meanwhile (slice, Slice all, background slice, import, export, arrange, G-code view; cancel, plate switch / delete / add, undo, settings and printer change, tab change, a second tap, the app in the background). Files: K/ui/{SliceController,FileController,SceneController,PresetController,AppViewModel,AppState,Store}.kt, K/ui/preview/*, K/service/*, tests. Done when: each finding is traced to file:line, the real ones are fixed with a test where the JVM reaches it, compile + tests green.
-- [ ] DEVUI opus/high (hunt): the Device screen and shared UI parts, never hunted: K/ui/device/*, K/ui/DeviceController.kt, K/ui/PrintSteps.kt, K/ui/components/*, tests. Print job dialogs, stale state after a printer switch or a lost connection, buttons live while a command runs, wrong units or slots, gestures and scrubber limits. Done when: as FLOW.
+- [x] FLOW opus/high (hunt): long operations against everything else the user can do meanwhile (slice, Slice all, background slice, import, export, arrange, G-code view; cancel, plate switch / delete / add, undo, settings and printer change, tab change, a second tap, the app in the background). Files: K/ui/{SliceController,FileController,SceneController,PresetController,AppViewModel,AppState,Store}.kt, K/ui/preview/*, K/service/*, tests. Done when: each finding is traced to file:line, the real ones are fixed with a test where the JVM reaches it, compile + tests green.
+- [x] DEVUI opus/high (hunt): the Device screen and shared UI parts, never hunted: K/ui/device/*, K/ui/DeviceController.kt, K/ui/PrintSteps.kt, K/ui/components/*, tests. Print job dialogs, stale state after a printer switch or a lost connection, buttons live while a command runs, wrong units or slots, gestures and scrubber limits. Done when: as FLOW.
 
 ## Run log
 Start usage 5h 1 %, weekly 78 %; the window resets about 18:00.
@@ -26,3 +26,5 @@ Start usage 5h 1 %, weekly 78 %; the window resets about 18:00.
 14:15 found while testing: a slice restarted by a settings change was invisible in Preview; it now shows progress and Cancel there (r645).
 14:40 WSA r645: smoke 8/8; Preview shows progress and Cancel during a slice. Found there: a cancelled slice started again in the background at once. Fixed in 0b98e383 (r646, device check open).
 14:45 launched FLOW and DEVUI (worktree and branch b19-<id>).
+14:55 WSA r646: smoke 8/8 before the checks; Cancel in Preview and Prepare stays cancelled, a setting change slices again, preview draws.
+15:00 FLOW done (10 fixes) and DEVUI done (8 fixes), reviewed and on the work branch; combined compile and unit tests pass. Device checks open: Slice all + Cancel, Slice all during a slice, plate delete with Preview open, window closed and reopened. Need a real send or print: G-code save during a send, reopened window during a print, all DEVUI checks.
