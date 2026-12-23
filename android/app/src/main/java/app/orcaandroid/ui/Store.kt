@@ -227,8 +227,16 @@ class Store(val app: Application, val scope: CoroutineScope) {
         }
     }
 
+    /** The plate the shape builder added by itself, while undo and redo have to treat it with the placement. */
+    internal var addedPlate: AddedPlate? = null
+
     /** Adopts a scene from the engine; any slice result is stale afterwards. */
-    fun applyScene(scene: Scene, dirty: Boolean = true) = update { s ->
+    fun applyScene(scene: Scene, dirty: Boolean = true) {
+        if (addedPlate?.lives(scene) == false) addedPlate = null
+        adoptScene(scene, dirty)
+    }
+
+    private fun adoptScene(scene: Scene, dirty: Boolean) = update { s ->
         val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
             workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),

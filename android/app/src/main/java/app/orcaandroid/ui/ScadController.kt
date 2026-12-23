@@ -283,9 +283,7 @@ class ScadController(private val store: Store) {
     }
 
     /** The plate [useEmptyPlate] added; it goes again when the editor closes while it is still empty. */
-    private var addedPlate: Int? = null
-
-    private fun Scene.plateEmpty(plate: Int) = objects.none { o -> o.instances.any { it.plate == plate } }
+    private var addedPlate: AddedPlate? = null
 
     /**
      * A new design starts on an empty plate (user, 2026-10-13), so placing it can't land on or move the
@@ -298,8 +296,10 @@ class ScadController(private val store: Store) {
         if (free != null) { store.update { it.copy(workspace = it.workspace.copy(activePlate = free)) }; return }
         // At the plate limit (or without a printer) the design stays on the active plate.
         val scene = runCatching { engine.addPlate() }.getOrNull() ?: return
+        val added = AddedPlate(scene.plates.lastIndex, store.value.workspace.activePlate, scene)
         store.applyScene(scene)
-        addedPlate = scene.plates.lastIndex
+        addedPlate = added
+        store.addedPlate = added
         store.update { it.copy(workspace = it.workspace.copy(activePlate = scene.plates.lastIndex)) }
     }
 
@@ -529,9 +529,12 @@ class ScadController(private val store: Store) {
         store.update { it.copy(design = it.design.copy(scad = null, scadOnPlate = false)) }
         client.release()
         // The plate added for the design goes again if nothing was placed on it.
-        val plate = addedPlate ?: return null
+        val added = addedPlate ?: return null
         addedPlate = null
         return store.launch {
+            // Undone already, or the plate in its place is the user's.
+            if (store.addedPlate !== added || added.undone) return@launch
+            val plate = added.index
             val s = store.value.workspace.scene
             if (s.plates.size < 2 || plate !in s.plates.indices || !s.plateEmpty(plate)) return@launch
             val scene = engine.deletePlates(listOf(plate))

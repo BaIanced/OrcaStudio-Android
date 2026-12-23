@@ -491,11 +491,21 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val before = store.value.workspace.scene.plates.size
         val could = store.value.workspace.scene.canUndo
         val old = store.value.workspace.scene
-        val scene = engine.undo()
+        var scene = engine.undo()
+        // The shape builder's own plate goes with the placement it was added for.
+        val added = store.addedPlate?.takeIf { it.placementUndone(old, scene) }
+        if (added != null) {
+            val without = engine.undo()
+            added.undone = added.isGone(without)
+            // Another step came between (the user's plates changed): that one stays.
+            scene = if (added.undone) without else engine.redo()
+        }
         store.applyScene(scene)
         if (could) store.toast(store.str(R.string.undone))
         // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
-        var restored = false
+        var restored = added?.undone == true
+        if (added != null && restored)
+            store.update { it.copy(workspace = it.workspace.copy(activePlate = added.activeBefore.coerceIn(0, scene.plates.lastIndex))) }
         lastDelete?.let { (after, active) ->
             if (before == after && scene.plates.size > after) {
                 store.update { it.copy(workspace = it.workspace.copy(activePlate = active.coerceIn(0, scene.plates.lastIndex))) }
@@ -510,7 +520,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun redo() = store.launch {
         val could = store.value.workspace.scene.canRedo
         val old = store.value.workspace.scene
-        val scene = engine.redo()
+        var scene = engine.redo()
+        // The shape builder's own plate comes back with the placement ([undo]).
+        store.addedPlate?.takeIf { it.plateRedone(scene) }?.let {
+            scene = engine.redo()
+            it.undone = false
+        }
         store.applyScene(scene)
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
