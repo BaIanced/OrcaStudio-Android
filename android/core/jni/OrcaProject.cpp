@@ -189,11 +189,14 @@ json OrcaEngine::save_project(const std::string &path)
     if (const std::string def = default_bed_type(); !def.empty())
         config.set_deserialize_strict("curr_bed_type", def);
     // A dragged prime tower's place, one value per plate like the desktop's; the other plates keep the default.
+    // Saved where it is shown and sliced (tower_box moves it onto the bed and off the objects), not as asked: the
+    // desktop would open the asked place outside the bed. A plate that prints no tower yet has only the asked one.
     std::vector<double> tower_x, tower_y;
     for (size_t p = 0; p < m_plates.size(); ++p) {
         const std::array<double, 2> pos = tower_pos_of(config, p);
-        tower_x.push_back(m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_x : pos[0]);
-        tower_y.push_back(m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_y : pos[1]);
+        const std::optional<TowerBox> box = m_plates[p].has_wipe_tower_pos ? tower_box(config, int(p)) : std::nullopt;
+        tower_x.push_back(box ? box->x : m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_x : pos[0]);
+        tower_y.push_back(box ? box->y : m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_y : pos[1]);
     }
     config.option<ConfigOptionFloats>("wipe_tower_x", true)->values = tower_x;
     config.option<ConfigOptionFloats>("wipe_tower_y", true)->values = tower_y;
