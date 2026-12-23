@@ -1254,7 +1254,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             }
         }
         val unsized = HashSet<Int>().also { noSize(o.optJSONArray("shapes"), it) }
-        for (id in unsized) next = next.update(id) { s -> s.sketch?.let { ShapeDesign.fitSketch(s, it.solve({ n -> next.dim(n)?.value })) } ?: s }
+        for (id in unsized) next = next.update(id) { s -> s.sketch?.let { ShapeDesign.fitSketch(s, it.solve({ n -> next.dim(n)?.value }), rot = next.rot(s)) } ?: s }
         val name = args.optString("name").trim().takeIf { it.isNotEmpty() }
         return edit("changed the design (${next.shapes.sumOf { it.all().count() }} shapes)") {
             shapes.replace(next)
@@ -1324,7 +1324,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                     val on = !e.isNull(k) && (e.optBoolean(k) || e.optDouble(k, 0.0) != 0.0)
                     val solved = sk.solve({ d.dim(it)?.value })
                     // A real switch changes what the box means (diameter vs width), so it fits 1:1; the same mode keeps the scale.
-                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved, keepScale = (it.x(Shape.REVOLVE, 0.0) != 0.0) == on) }
+                    d = d.update(id) { ShapeDesign.fitSketch(it.copy(extra = it.extra + (Shape.REVOLVE to if (on) 1.0 else 0.0)), solved, keepScale = (it.x(Shape.REVOLVE, 0.0) != 0.0) == on, rot = d.rot(it)) }
                     return@forEach
                 }
                 if (k !in EXTRA_KEYS) throw ToolError("extra.$k is not one of ${(EXTRA_KEYS + Shape.REVOLVE).joinToString()}")
@@ -1383,7 +1383,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 val s = s0.let { if (args.has("top")) it.copy(top = top) else it }.let { if (args.has("path")) it.copy(path = path) else it }
                 // Keep a resized box's scale unless the mode (revolve) or the sweep path changed: those change what the box means.
                 val keep = (revolve == null || (s0.x(Shape.REVOLVE, 0.0) != 0.0) == revolve) && s.path == s0.path
-                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved, keepScale = keep)
+                ShapeDesign.fitSketch(if (revolve == null) s else s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), solved, keepScale = keep, rot = d.rot(s))
             })
         }
     }
