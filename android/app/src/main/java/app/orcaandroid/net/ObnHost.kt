@@ -26,6 +26,7 @@ import org.json.JSONObject
 internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
     private var joined = false
+    @Volatile private var closed = false
 
     /** The process-wide LAN session and the printer state its reports build up. */
     private object Session {
@@ -34,27 +35,33 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         /** The snapshot has been refreshed by a pushall since the last (re)connect; the printer sends only changes otherwise. */
         var synced = false
         var lastError: String? = null
+        /** Counts the (re)connects, so a caller that waited can tell whether the session is still the one it asked. */
+        var epoch = 0
         var users = 0
         var report = BambuReport()
         /** Connected through the cloud channel rather than the LAN. */
         var cloud = false
     }
 
-    private fun ensureConnected() {
+    /** Connects if needed; returns this printer's report (another host may move [Session] to its own printer at any time). */
+    private fun ensureConnected(): BambuReport {
         if (c.serial.isBlank()) throw IOException("Enter the printer's serial number")
         val ctx = ObnCredentials.appContext()
         ObnCredentials.startAgent(ctx)
         synchronized(Session) {
+            // A poll still running after a printer switch must not take the session back from the new printer.
+            if (closed) throw IOException("The connection was closed")
             if (!joined) { Session.users++; joined = true }
             drain()
-            if (Session.connected && Session.serial == c.serial) return
+            if (Session.connected && Session.serial == c.serial) return Session.report
             if (Session.serial != c.serial) Session.report = BambuReport()
             val cloud = ObnCredentials.cloudSettings(ctx).cloud
             val lanError = if (host.isBlank() || c.apiKey.isBlank()) IOException("Enter the printer's IP address and access code")
             else runCatching { connectLan(ctx, if (cloud) LAN_TRY_MS else CONNECT_TIMEOUT_MS) }.exceptionOrNull()
-            if (lanError == null) return
-            if (!cloud) throw lanError
+            if (lanError == null) return Session.report
+            if (!cloud || closed) throw lanError
             connectCloud(lanError)
+            return Session.report
         }
     }
 
@@ -63,6 +70,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         // Close a dropped session first: an immediate disconnect clears obn's per-session
         // certificate latch (see ObnCredentials.writeDefaultConf), so the new one installs again.
         if (Session.serial != null && !Session.cloud) ObnNative.disconnect()
+        Session.epoch++
         Session.serial = c.serial
         Session.cloud = false
         Session.connected = false
@@ -79,6 +87,10 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         while (!Session.connected && System.currentTimeMillis() < deadline) {
             drain()
             Session.lastError?.let { throw IOException(it) }
+            if (closed) {
+                ObnNative.disconnect()
+                throw IOException("The connection was closed")
+            }
             if (!Session.connected) Thread.sleep(200)
         }
         if (!Session.connected) throw IOException("The printer did not answer on $host (MQTT :8883)")
@@ -90,6 +102,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             throw IOException("${lanError.message}\nSign in to your Bambu account to reach the printer through the cloud.")
         val rc = ObnNative.cloudConnect(c.serial, CLOUD_TIMEOUT_MS)
         if (rc != 0) throw IOException("${lanError.message}\nThe Bambu cloud connection failed too (obn $rc).")
+        Session.epoch++
         Session.serial = c.serial
         Session.cloud = true
         Session.connected = true
@@ -99,8 +112,9 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
 
     /** Applies queued obn events: connection changes and printer reports. */
     private fun drain() {
-        val events = runCatching { JSONArray(ObnNative.poll()) }.getOrNull() ?: return
+        // Polled under the lock, so two hosts cannot apply their events in the wrong order.
         synchronized(Session) {
+            val events = runCatching { JSONArray(ObnNative.poll()) }.getOrNull() ?: return
             for (i in 0 until events.length()) {
                 val e = events.optJSONObject(i) ?: continue
                 if (e.optString("dev").let { it.isNotEmpty() && it != Session.serial }) continue
@@ -116,16 +130,18 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         }
     }
 
-    private fun request(payload: JSONObject) {
-        ensureConnected()
+    /** Sends [payload]; returns the report the answer arrives in. Locked, so the session stays on this printer until it is sent. */
+    private fun request(payload: JSONObject): BambuReport = synchronized(Session) {
+        var report = ensureConnected()
         var rc = ObnNative.send(c.serial, payload.toString())
         if (rc != 0) {
             // The session may have dropped since the last report; connect again once.
-            synchronized(Session) { Session.connected = false }
-            ensureConnected()
+            Session.connected = false
+            report = ensureConnected()
             rc = ObnNative.send(c.serial, payload.toString())
         }
         if (rc != 0) throw IOException("Sending to the printer failed (obn $rc)")
+        report
     }
 
     private fun pushAll() = request(JSONObject().put("pushing", JSONObject().put("sequence_id", BambuReport.nextSequence()).put("command", "pushall")))
@@ -175,23 +191,28 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun status(): PrinterStatus {
-        ensureConnected()
-        val report = Session.report
-        if (!Session.synced) {
-            val before = report.fullCount
-            pushAll()
+        var report = BambuReport()
+        var before = 0
+        var epoch = 0
+        val refresh = synchronized(Session) {
+            report = ensureConnected()
+            if (Session.synced) return@synchronized false
+            before = report.fullCount
+            report = pushAll()
+            epoch = Session.epoch
+            true
+        }
+        if (refresh) {
             report.await(4_000, ::drain) { report.fullCount > before }
-            Session.synced = true
+            synchronized(Session) { if (Session.epoch == epoch) Session.synced = true }
         }
         drain()
         return report.status()
     }
 
     override fun fullStatus(): PrinterStatus {
-        ensureConnected()
-        val report = Session.report
-        val before = report.trayCount
-        pushAll()
+        val before = ensureConnected().trayCount
+        val report = pushAll()
         report.await(5_000, ::drain) { report.trayCount > before }
         return report.status()
     }
@@ -199,9 +220,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     override fun command(print: JSONObject): JSONObject? {
         val seq = BambuReport.nextSequence()
         // Another app's command (the desktop counts from 20000 too) may have left an answer under this number.
-        Session.report.reply(seq)
-        request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
-        val report = Session.report
+        ensureConnected().reply(seq)
+        val report = request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
         var reply: JSONObject? = null
         report.await(REPLY_TIMEOUT_MS, ::drain) { report.reply(seq)?.also { reply = it } != null }
         reply?.takeIf { BambuReport.refused(it) }?.let { r ->
@@ -227,6 +247,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun close() {
+        // Before the lock: a connect still waiting for this printer gives up and frees it.
+        closed = true
         synchronized(Session) {
             if (!joined) return
             joined = false
