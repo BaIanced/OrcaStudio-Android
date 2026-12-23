@@ -73,7 +73,7 @@ class MeshConvertTest {
                 "bufferViews":[{"buffer":0,"byteLength":${bin.array().size}}],
                 "buffers":[{"uri":"m.bin","byteLength":${bin.array().size}}]"""))!!
             // Y up -> Z up: (x, y, z) -> (x, -z, y).
-            assertEquals(listOf("-1.0,-0.0,0.0", "1.0,-0.0,0.0", "0.0,-0.0,1.0"),
+            assertEquals(listOf("-1.0,0.0,0.0", "1.0,0.0,0.0", "0.0,0.0,1.0"),
                 Regex("<vertex x=\"([^\"]*)\" y=\"([^\"]*)\" z=\"([^\"]*)\"/>").findAll(xml).map { "${it.groupValues[1]},${it.groupValues[2]},${it.groupValues[3]}" }.toList())
         }
     }
@@ -124,8 +124,8 @@ class MeshConvertTest {
 
     @Test fun meshoptViewsAreDecoded() {
         val xml = modelXml(packed("NONE"))!!
-        assertTrue(xml.contains("<vertex x=\"10.0\" y=\"-0.0\" z=\"0.0\"/>"))
-        assertTrue(xml.contains("<vertex x=\"0.0\" y=\"-0.0\" z=\"10.0\"/>"))
+        assertTrue(xml.contains("<vertex x=\"10.0\" y=\"0.0\" z=\"0.0\"/>"))
+        assertTrue(xml.contains("<vertex x=\"0.0\" y=\"0.0\" z=\"10.0\"/>"))
         assertTrue(xml.contains("<triangle v1=\"0\" v2=\"1\" v3=\"2\"/>"))
     }
 

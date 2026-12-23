@@ -279,10 +279,9 @@ class ReaderHardeningTest {
     @Test fun mirroredGltfNodeKeepsItsFacesOutward() {
         val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
         floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
-        val uri = "data:application/octet-stream;base64," + java.util.Base64.getEncoder().encodeToString(bin.array())
-        val out = convert("a.gltf", gltf(""""buffers":[{"byteLength":36,"uri":"$uri"}],"bufferViews":[{"buffer":0}],""" +
+        val out = File(withBin(bin.array(), """"buffers":[{"byteLength":36,"uri":"m.bin"}],"bufferViews":[{"buffer":0}],""" +
             """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
-            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0,"scale":[-1,1,1]}]"""))!!
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0,"scale":[-1,1,1]}]""")!!)
         // Corners 0, 2, 1 of the mirrored triangle (Y up -> Z up).
         val xs = Regex("""<vertex x="([^"]+)"""").findAll(model(out)).map { it.groupValues[1].toFloat() }.toList()
         assertEquals(listOf(0f, 0f, -10f), xs.map { it + 0f })
@@ -318,10 +317,9 @@ class ReaderHardeningTest {
     @Test fun gltfInMetresAwayFromTheOriginIsScaledToMillimetres() {
         val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
         floatArrayOf(2f, 0f, 0f, 2.25f, 0f, 0f, 2f, 0.25f, 0f).forEach { bin.putFloat(it) }
-        val uri = "data:application/octet-stream;base64," + java.util.Base64.getEncoder().encodeToString(bin.array())
-        val out = convert("a.gltf", gltf(""""buffers":[{"byteLength":36,"uri":"$uri"}],"bufferViews":[{"buffer":0}],""" +
+        val out = File(withBin(bin.array(), """"buffers":[{"byteLength":36,"uri":"m.bin"}],"bufferViews":[{"buffer":0}],""" +
             """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
-            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}]"""))!!
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}]""")!!)
         assertTrue(model(out).contains("""x="2250.0""""))
     }
 
