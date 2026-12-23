@@ -66,6 +66,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
     /** Turns the running background slice into one the user waits for: progress panel, notification, Preview at the end. */
     private fun promote(): Boolean {
         engine.keepSlice()
+        // Before the slice counts as waited for: its next progress step would take an older slice's Cancel as its own.
+        if (!batch) userCancelled = false
         var promoted = false
         var current: SliceStatus.Running? = null
         store.update { s ->
@@ -73,7 +75,6 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (r == null || !r.background) s else { promoted = true; current = r; s.copy(slicing = s.slicing.copy(slice = r.copy(background = false), sliceError = null)) }
         }
         if (promoted) {
-            if (!batch) userCancelled = false
             // Before the service starts: it stops itself when the first value it sees is null.
             progress.value = step(current?.plate ?: 0, current?.percent ?: 0, current?.text ?: store.str(R.string.preparing))
             runCatching { SliceService.start(store.app) }
