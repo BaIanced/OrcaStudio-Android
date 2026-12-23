@@ -1627,7 +1627,6 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     }
     if (!above || !below)
         throw std::runtime_error("The cut plane must pass through the object");
-    push_undo();
 
     // enum_bitmask's operator|= does not compile (unused upstream), so combine with operator|.
     // KeepPaint: without it the cut discards colour / support / seam painting (desktop app_config keep_painting, default on).
@@ -1641,6 +1640,9 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     const Vec3d offset = obj.instances[size_t(instance)]->get_offset();
     Cut cutter(&obj, instance, Geometry::translation_transform(plane_point - offset) * plane_rotation, attributes);
     const ModelObjectPtrs &parts = cutter.perform_with_plane();
+    if (parts.empty())
+        throw std::runtime_error("The cut left nothing");
+    push_undo(); // after the cut (it works on its own copy): a failed one must not leave an empty undo step
     const int plate = std::max(0, plate_of(obj, size_t(instance)));
 
     std::vector<std::pair<ModelObject *, size_t>> added;
