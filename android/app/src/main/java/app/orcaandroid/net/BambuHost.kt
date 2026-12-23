@@ -13,23 +13,34 @@ import org.json.JSONObject
  * Uploads must be ".gcode.3mf" files (see Engine.exportGcode3mf); the print command references
  * the plate G-code inside the archive.
  */
-internal class BambuHost(private val c: PrinterConnection) : PrintHost {
+internal class BambuHost(private val c: PrinterConnection, private val mqttPort: Int = 8883) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
-    private var mqtt: MqttClient? = null
+    @Volatile private var mqtt: MqttClient? = null
+    @Volatile private var closed = false
+    private val connectLock = Any()
     private val report = BambuReport()
-    /** A pushall has refreshed the snapshot; the printer otherwise sends only what changed. */
-    private var synced = false
+    /** A pushall has refreshed the snapshot since the last (re)connect; the printer otherwise sends only what changed. */
+    @Volatile private var synced = false
 
-    private fun ensureConnected(): MqttClient {
+    private fun ensureConnected(): MqttClient = synchronized(connectLock) {
         mqtt?.takeIf { it.isConnected }?.let { return it }
+        if (closed) throw IOException("Not connected")
         if (c.serial.isBlank()) throw IOException("Enter the printer's serial number")
-        val client = MqttClient(host, 8883, "orca-android-${System.currentTimeMillis()}", "bblp", c.apiKey) { _, payload ->
+        val client = MqttClient(host, mqttPort, "orca-android-${System.currentTimeMillis()}", "bblp", c.apiKey) { _, payload ->
             report.apply(String(payload))
         }
         client.connect()
-        client.subscribe("device/${c.serial}/report")
+        try {
+            client.subscribe("device/${c.serial}/report")
+        } catch (e: IOException) {
+            client.close()
+            throw e
+        }
+        synced = false
         mqtt = client
-        return client
+        // close() does not wait for a connect in progress.
+        if (closed) client.close()
+        client
     }
 
     private fun request(payload: JSONObject) = ensureConnected().publish("device/${c.serial}/request", payload.toString())
@@ -65,6 +76,7 @@ internal class BambuHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun status(): PrinterStatus {
+        ensureConnected()
         if (!synced) {
             val before = report.fullCount
             pushAll()
@@ -108,6 +120,7 @@ internal class BambuHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun close() {
+        closed = true
         mqtt?.close()
         mqtt = null
     }
