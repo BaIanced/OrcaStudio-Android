@@ -204,7 +204,27 @@ object MeshConvert {
     // ---- OFF / PLY
 
     private fun readOff(file: File): Tris {
-        val tokens = file.readText().lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.joinToString(" ").split(Regex("\\s+"))
+        val space = Regex("\\s+")
+        val lines = file.readText().lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.map { it.split(space) }.toList()
+        var head = lines[0]
+        var at = 1
+        if (head[0].endsWith("OFF")) { head = head.drop(1); if (head.isEmpty()) head = lines[at++] }
+        // One vertex or face per line, as nearly every file has it: extra values on a line (normals, colors) are then no trouble.
+        if (head.size in 2..3) {
+            val nv = head[0].toInt(); val nf = head[1].toInt()
+            if (nv >= 0 && nf >= 0 && nv.toLong() + nf <= lines.size - at) {
+                val v = FloatArray(nv * 3) { lines[at + it / 3][it % 3].toFloat() }
+                val out = TriBuilder()
+                for (i in 0 until nf) {
+                    val l = lines[at + nv + i]
+                    val k = l[0].toInt()
+                    require(k >= 0 && k < l.size) { "OFF face" }
+                    fan(v, IntArray(k) { l[it + 1].toInt() }, out, offColor(l.drop(k + 1)))
+                }
+                return out.finish()
+            }
+        }
+        val tokens = lines.flatten()
         var p = 0
         if (tokens[p].endsWith("OFF")) p++
         val nv = tokens[p++].toInt(); val nf = tokens[p++].toInt(); p++
@@ -216,12 +236,17 @@ object MeshConvert {
             val k = tokens[p++].toInt()
             require(k >= 0 && k <= tokens.size - p) { "OFF face" }
             val idx = IntArray(k) { tokens[p++].toInt() }
-            var color = -1
-            // Optional face color: 3 ints (0-255) or 4 with alpha; the rest of the face line is not marked, so only
-            // take it when the face has exactly k + 3 / k + 4 tokens on its line (unknown here): skipped.
-            fan(v, idx, out, color)
+            fan(v, idx, out, -1)
         }
         return out.finish()
+    }
+
+    /** A face's optional color: 3 or 4 (alpha) values, whole ones 0..255 or decimals 0..1. A color map index is ignored. */
+    private fun offColor(rest: List<String>): Int {
+        if (rest.size !in 3..4) return -1
+        val scale = if (rest.any { '.' in it }) 255f else 1f
+        val c = rest.take(3).map { ((it.toFloatOrNull() ?: return -1) * scale).toInt().coerceIn(0, 255) }
+        return (c[0] shl 16) or (c[1] shl 8) or c[2]
     }
 
     private fun fan(v: FloatArray, idx: IntArray, out: TriBuilder, color: Int, vcol: IntArray? = null) {

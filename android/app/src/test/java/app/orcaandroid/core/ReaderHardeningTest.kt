@@ -287,4 +287,23 @@ class ReaderHardeningTest {
         val xs = Regex("""<vertex x="([^"]+)"""").findAll(model(out)).map { it.groupValues[1].toFloat() }.toList()
         assertEquals(listOf(0f, 0f, -10f), xs.map { it + 0f })
     }
+
+    private fun counts(xml: String) = Regex("<vertex ").findAll(xml).count() to Regex("<triangle ").findAll(xml).count()
+
+    @Test fun offFaceColorsDontShiftTheNextFace() {
+        val off = "OFF\n4 2 0\n0 0 0\n10 0 0\n0 10 0\n0 0 10\n3 0 1 2 255 0 0\n3 0 1 3 0 0 255\n"
+        val out = MeshConvert.convert(file("a.off", off.toByteArray()), listOf(0xFF0000, 0x0000FF))!!
+        assertEquals(6 to 2, counts(model(out)))
+        assertTrue(entry(out, "Metadata/model_settings.config").contains("""<metadata key="extruder" value="2"/>"""))
+    }
+
+    @Test fun offVertexColorsAndHeaderOnOneLine() {
+        val out = convert("a.off", "COFF 3 1 0\n0 0 0 255 0 0 255\n10 0 0 255 0 0 255\n0 10 0 255 0 0 255\n3 0 1 2\n".toByteArray())!!
+        assertTrue(model(out).contains("""<vertex x="10.0" y="0.0" z="0.0"/>"""))
+        assertEquals(3 to 1, counts(model(out)))
+    }
+
+    @Test fun offOnASingleLineStillLoads() {
+        assertNotNull(convert("a.off", "OFF 3 1 0 0 0 0 1 0 0 0 1 0 3 0 1 2".toByteArray()))
+    }
 }
