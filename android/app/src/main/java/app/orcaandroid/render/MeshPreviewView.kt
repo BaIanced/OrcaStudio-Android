@@ -480,6 +480,8 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
                 if (handleKind >= 0) {
                     val hb = handleBox()
                     if (event.pointerCount > 1 || hb == null) { handleKind = -1; pushOverlay(); return false }
+                    // Below the touch slop it is still a tap: the snap to a near floor or box top would move the shape on its own.
+                    if (!moved) return true
                     if (handleKind == 4) {
                         val fine = event.metaState and android.view.KeyEvent.META_SHIFT_ON != 0
                         val (v, snap) = liftMm(hb, event.x, event.y, fine)
