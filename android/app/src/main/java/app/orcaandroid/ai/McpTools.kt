@@ -8,6 +8,7 @@ import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
+import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.FitNotes
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
@@ -1392,8 +1393,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val old = d.dim(name)
             if (old == null) {
                 if (!IDENT.matches(name)) throw ToolError("name must be an identifier (letters, digits, _)")
+                if (name in Dim.RESERVED) throw ToolError("'$name' is reserved in OpenSCAD; use another name, such as ${Dim.ident(name) { d.dim(it) != null }}")
                 val v = value ?: throw ToolError("A new dim needs a value")
-                shapes.replace(d.copy(dims = d.dims + app.orcaandroid.scad.Dim(name, v, minOf(min ?: minOf(0.0, v), v), maxOf(max ?: maxOf(100.0, v * 2), v), step ?: 1.0)))
+                shapes.replace(d.copy(dims = d.dims + Dim(name, v, minOf(min ?: minOf(0.0, v), v), maxOf(max ?: maxOf(100.0, v * 2), v), step ?: 1.0)))
             } else {
                 val v = value ?: old.value
                 shapes.setDim(old.copy(value = v, min = minOf(min ?: old.min, v), max = maxOf(max ?: old.max, v), step = step ?: old.step))
@@ -1451,6 +1453,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val dim = dims.optJSONObject(i) ?: run { errs += "dims[$i] is not an object"; null } ?: continue
             val name = dim.optString("name")
             if (!IDENT.matches(name)) errs += "dims[$i].name '$name' must be a plain identifier (letters, digits, _)"
+            else if (name in Dim.RESERVED) errs += "dims[$i].name '$name' is reserved in OpenSCAD"
             else if (!dimNames.add(name)) errs += "dims[$i].name '$name' is used twice"
             if (dim.optDouble("value").isNaN()) errs += "dims[$i].value must be a number"
         }
