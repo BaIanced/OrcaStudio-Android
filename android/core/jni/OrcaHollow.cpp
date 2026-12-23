@@ -60,6 +60,9 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
         indexed_triangle_set out = std::move(mesh.its);
         its_merge_vertices(out);
         its_transform(out, full.inverse());
+        // Leaving a mirrored copy's frame turns the winding round; the slicer wants the part's own mesh wound outward.
+        if (full.linear().determinant() < 0.)
+            its_flip_triangles(out);
         done.emplace_back(vol, std::move(out));
     }
     if (done.empty())
