@@ -398,7 +398,7 @@ private object OpenSketch {
 @Composable
 fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: String, path: Boolean = false, title: String? = null,
                  holes: Boolean = true, onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
-    val st = remember { OpenSketch.state(listOf(initial, dims, name, path, title)) { SketchState(initial, dims) } }
+    val st = remember { OpenSketch.state(listOf(initial, dims, name, path, title, holes)) { SketchState(initial, dims) } }
     val focus = remember { FocusRequester() }
     // A tap on a button doesn't move the focus: a number still being typed is committed first. With a remote or keys the
     // button has the focus (the field is committed) and keeps it.

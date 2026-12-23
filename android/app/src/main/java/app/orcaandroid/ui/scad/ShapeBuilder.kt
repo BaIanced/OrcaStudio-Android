@@ -101,6 +101,7 @@ import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.scad.Sketch
+import app.orcaandroid.scad.SketchPart
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
@@ -132,14 +133,17 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
     val d = s.shapes ?: return
     val sh = vm.shapes
     val focus = remember { FocusRequester() }
-    var topOf by remember { mutableStateOf<Int?>(null) }
-    var pathOf by remember { mutableStateOf<Int?>(null) }
     val stl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(sh::importMesh) }
     // The open drawing lives in the controller (the Sketch chip and the focus room's Sketch tool open it there), so a
     // rebuilt panel shows it again.
-    sh.sketching(s.loadId)?.let { id ->
+    sh.sketching(s.loadId)?.let { (id, part) ->
         val shape = d.find(id)
         if (shape == null) LaunchedEffect(id) { sh.openSketch(null) }
+        // Only the base's holes are cut through a loft: the top outline has no Hole switch.
+        else if (part == SketchPart.TOP) SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name, holes = false,
+            onDone = { s, dims -> sh.setTop(id, s, dims); sh.openSketch(null) }, onCancel = { sh.openSketch(null) })
+        else if (part == SketchPart.PATH) SketchEditor(shape.path ?: Sketch(), false, d.dims, shape.name, path = true,
+            onDone = { s, dims -> sh.setPath(id, s, dims); sh.openSketch(null) }, onCancel = { sh.openSketch(null) })
         else {
             // Leaving without Done or Cancel (the panel rebuilt or hidden) must not keep the build held.
             DisposableEffect(id) { sh.sketchShown(id, true); onDispose { sh.sketchShown(id, false) } }
@@ -147,19 +151,6 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
                 title = if (shape.path != null && shape.x(Shape.REVOLVE, 0.0) == 0.0) stringResource(R.string.sketch_title_profile) else null,
                 onDone = { s, dims -> sh.setSketch(id, s, dims); sh.openSketch(null) }, onCancel = { sh.cancelNewSketch(id); sh.openSketch(null) })
         }
-    }
-    topOf?.let { id ->
-        val shape = d.find(id)
-        if (shape == null) topOf = null
-        // Only the base's holes are cut through a loft: the top outline has no Hole switch.
-        else SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name, holes = false,
-            onDone = { s, dims -> sh.setTop(id, s, dims); topOf = null }, onCancel = { topOf = null })
-    }
-    pathOf?.let { id ->
-        val shape = d.find(id)
-        if (shape == null) pathOf = null
-        else SketchEditor(shape.path ?: Sketch(), false, d.dims, shape.name, path = true,
-            onDone = { s, dims -> sh.setPath(id, s, dims); pathOf = null }, onCancel = { pathOf = null })
     }
     Column(
         Modifier.fillMaxSize().focusRequester(focus).focusable().onKeyEvent { e ->
@@ -246,9 +237,7 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
         val one = s.selected.singleOrNull()?.let { d.find(it) }
         if (one != null) {
             HorizontalDivider(Modifier.padding(top = 8.dp))
-            Properties(one, d, vm, filaments) { what ->
-                when (what) { SketchPart.TOP -> topOf = one.id; SketchPart.PATH -> pathOf = one.id; else -> sh.openSketch(one.id) }
-            }
+            Properties(one, d, vm, filaments) { part -> sh.openSketch(one.id, part) }
         } else if (s.selected.size > 1) {
             Text(stringResource(R.string.shape_multi, s.selected.size), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
@@ -574,9 +563,6 @@ private fun ShellEditor(shape: Shape, d: ShapeDesign, vm: AppViewModel) {
         Switch(open, null)
     }
 }
-
-/** Which drawing of a sketch shape to edit: its outline (or profile), the loft's top outline or the sweep path. */
-private enum class SketchPart { SKETCH, TOP, PATH }
 
 /** A sketch shape: open the drawing, extrude or revolve it. */
 @Composable

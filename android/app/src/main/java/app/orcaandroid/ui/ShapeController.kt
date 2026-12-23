@@ -18,6 +18,7 @@ import app.orcaandroid.scad.SavedParts
 import app.orcaandroid.scad.Shape
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.scad.Sketch
+import app.orcaandroid.scad.SketchPart
 import app.orcaandroid.scad.Stl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -408,16 +409,16 @@ class ShapeController(private val store: Store, private val scad: ScadController
     }
 
     /**
-     * The design load ([ScadEditorState.loadId]) and sketch shape whose drawing is open in the builder panel. Kept here, not
-     * in the panel, so a panel that is rebuilt (window resized, tab switched) opens it again.
+     * The design load ([ScadEditorState.loadId]) and the sketch shape and drawing of it open in the builder panel. Kept
+     * here, not in the panel, so a panel that is rebuilt (device turned, window resized, tab switched) opens it again.
      */
-    private var sketchOpen by androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null)
+    private var sketchOpen by androidx.compose.runtime.mutableStateOf<Pair<Int, Pair<Int, SketchPart>>?>(null)
 
-    /** The sketch shape whose drawing is open, when it belongs to design load [loadId]; null when none is. */
-    fun sketching(loadId: Int): Int? = sketchOpen?.takeIf { it.first == loadId }?.second
+    /** The sketch shape whose drawing is open and which of its drawings, when it belongs to design load [loadId]; null when none is. */
+    fun sketching(loadId: Int): Pair<Int, SketchPart>? = sketchOpen?.takeIf { it.first == loadId }?.second
 
-    /** Opens the drawing of sketch shape [id] in the builder panel (null closes it). */
-    fun openSketch(id: Int?) { sketchOpen = id?.let { (st?.loadId ?: 0) to it } }
+    /** Opens drawing [part] of sketch shape [id] in the builder panel (null closes it). */
+    fun openSketch(id: Int?, part: SketchPart = SketchPart.SKETCH) { sketchOpen = id?.let { (st?.loadId ?: 0) to (it to part) } }
 
     /** The sketch shape whose drawing editor is on screen now ([sketchShown]). */
     private var editorShown: Int? = null
