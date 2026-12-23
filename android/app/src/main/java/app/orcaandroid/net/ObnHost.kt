@@ -27,6 +27,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
     private var joined = false
     @Volatile private var closed = false
+    private val commands = BambuCommands(REPLY_TIMEOUT_MS, CONFIRM_TIMEOUT_MS, ::drain) { request(it) }
 
     /** The process-wide LAN session and the printer state its reports build up. */
     private object Session {
@@ -144,7 +145,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         report
     }
 
-    private fun pushAll() = request(JSONObject().put("pushing", JSONObject().put("sequence_id", BambuReport.nextSequence()).put("command", "pushall")))
+    private fun pushAll() = request(BambuReport.pushAll())
 
     private fun requireCredentials() {
         val missing = ObnCredentials.missing(ObnCredentials.appContext())
@@ -175,9 +176,13 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         if (!cloudPrint && !ObnNative.installCert(c.serial, CERT_TIMEOUT_MS)) {
             throw IOException("The printer did not complete the certificate exchange; check the slicer credentials")
         }
+        val name = remoteName.removeSuffix(".gcode.3mf")
+        val report = ensureConnected()
+        report.anyReply(BambuCommands.PRINT)
+        val started = BambuCommands.printStarted(name, report.status())
         var failure: String? = null
         val rc = ObnNative.print(
-            c.serial, host, c.apiKey, file.path, remoteName.removeSuffix(".gcode.3mf"),
+            c.serial, host, c.apiKey, file.path, name,
             // The tray per filament (AmsMapping); without one, use_ams stays off.
             1, ams?.useAms ?: false, ams?.v0().orEmpty(), ams?.v1().orEmpty(), cloudPrint,
         ) { stage, code, message ->
@@ -188,6 +193,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         }
         if (rc != 0) throw IOException("Print failed (obn $rc${failure?.let { ": $it" } ?: ""})")
         onProgress(1f)
+        // obn only knows that the command was sent. A cloud print shows up in the report much later.
+        if (!cloudPrint) commands.confirm(BambuCommands.PRINT, report, { it.anyReply(BambuCommands.PRINT) }, started)
     }
 
     override fun status(): PrinterStatus {
@@ -220,34 +227,16 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         return report.status()
     }
 
-    override fun command(print: JSONObject): JSONObject? {
-        val seq = BambuReport.nextSequence()
-        val name = print.optString("command")
-        // Another app's command (the desktop counts from 20000 too) may have left an answer under this number,
-        // also one still queued in obn: ensureConnected() reads the queue first.
-        ensureConnected().reply(seq, name)
-        val report = request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
-        var reply: JSONObject? = null
-        report.await(REPLY_TIMEOUT_MS, ::drain) { report.reply(seq, name)?.also { reply = it } != null }
-        reply?.takeIf { BambuReport.refused(it) }?.let { r ->
-            val reason = r.optString("reason").ifBlank { r.optString("err_code") }
-            throw IOException("The printer refused \"$name\"" + if (reason.isNotBlank()) ": $reason" else "")
-        }
-        return reply
-    }
+    // ensureConnected() reads obn's queue first, so an old answer still in it is found too.
+    override fun command(print: JSONObject): JSONObject? = commands.send(print, ensureConnected())
 
     override fun systemCommand(system: JSONObject) {
         request(JSONObject().put("system", JSONObject(system.toString()).put("sequence_id", BambuReport.nextSequence())))
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
-        val command = when (action) {
-            PrintHost.JobAction.PAUSE -> "pause"
-            PrintHost.JobAction.RESUME -> "resume"
-            PrintHost.JobAction.CANCEL -> "stop"
-        }
         // obn signs every {"print": ...} payload it sends.
-        command(JSONObject().put("command", command).put("param", ""))
+        commands.sendConfirmed(BambuCommands.jobCommand(action), ensureConnected()) { BambuCommands.shows(action, it) }
         return true
     }
 
@@ -269,6 +258,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         const val CONNECT_TIMEOUT_MS = 15_000L
         const val CERT_TIMEOUT_MS = 15_000
         const val REPLY_TIMEOUT_MS = 5_000L
+        const val CONFIRM_TIMEOUT_MS = 15_000L
         /** With the cloud as fallback, a printer the LAN does not reach is given up on sooner. */
         const val LAN_TRY_MS = 6_000L
         const val CLOUD_TIMEOUT_MS = 15_000

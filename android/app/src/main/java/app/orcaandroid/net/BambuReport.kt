@@ -76,6 +76,12 @@ internal class BambuReport {
     /** The printer's answer to [command] sent with [seq], if it has arrived. Another app may use the same number for another command. */
     fun reply(seq: String, command: String): JSONObject? = synchronized(lock) { replies.remove("$seq $command") }
 
+    /** An answer to any [command], for one that obn numbered itself. */
+    fun anyReply(command: String): JSONObject? = synchronized(lock) {
+        val found = replies.keys.filter { it.endsWith(" $command") }
+        found.mapNotNull { replies.remove(it) }.lastOrNull()
+    }
+
     /** How many reports carried AMS / external spool data; a newer count means fresh tray data. */
     val trayCount get() = synchronized(lock) { trayReports }
 
@@ -208,6 +214,9 @@ internal class BambuReport {
         private const val FULL_REPORT_KEYS = 20
 
         private val sequence = AtomicLong(20_000)
+
+        /** Asks the printer for a complete report. */
+        fun pushAll(): JSONObject = JSONObject().put("pushing", JSONObject().put("sequence_id", nextSequence()).put("command", "pushall"))
 
         /** Whether the printer refused the command it answers with [reply] ("fail", "FAIL" or "failed"). */
         fun refused(reply: JSONObject) = reply.optString("result").startsWith("fail", ignoreCase = true)

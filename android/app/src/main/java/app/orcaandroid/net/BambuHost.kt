@@ -27,7 +27,12 @@ internal fun md5Hex(file: File): String {
  * Uploads must be ".gcode.3mf" files (see Engine.exportGcode3mf); the print command references
  * the plate G-code inside the archive.
  */
-internal class BambuHost(private val c: PrinterConnection, private val mqttPort: Int = 8883) : PrintHost {
+internal class BambuHost(
+    private val c: PrinterConnection,
+    private val mqttPort: Int = 8883,
+    replyMs: Long = 5_000,
+    confirmMs: Long = 15_000,
+) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
     @Volatile private var mqtt: MqttClient? = null
     @Volatile private var closed = false
@@ -35,6 +40,7 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
     private val report = BambuReport()
     /** A pushall has refreshed the snapshot since the last (re)connect; the printer otherwise sends only what changed. */
     @Volatile private var synced = false
+    private val commands = BambuCommands(replyMs, confirmMs) { request(it); report }
 
     private fun ensureConnected(): MqttClient = synchronized(connectLock) {
         mqtt?.takeIf { it.isConnected }?.let { return it }
@@ -59,7 +65,7 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     private fun request(payload: JSONObject) = ensureConnected().publish("device/${c.serial}/request", payload.toString())
 
-    private fun pushAll() = request(JSONObject().put("pushing", JSONObject().put("sequence_id", "0").put("command", "pushall")))
+    private fun pushAll() = request(BambuReport.pushAll())
 
     override fun test(): String {
         ensureConnected()
@@ -72,14 +78,14 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
         if (startPrint) startPrint(file, remoteName, ams)
     }
 
-    /** Prints the uploaded [file]; throws when the printer refuses. */
+    /** Prints the uploaded [file]; throws when the printer refuses, or [NotConfirmedException]. */
     internal fun startPrint(file: File, remoteName: String, ams: AmsMapping?) {
-        // Through command(), so a refused print ("result": "FAIL") is an error and not "print started".
-        command(JSONObject()
-            .put("command", "project_file")
+        val name = remoteName.removeSuffix(".gcode.3mf")
+        commands.sendConfirmed(JSONObject()
+            .put("command", BambuCommands.PRINT)
             .put("param", "Metadata/plate_1.gcode")
             .put("url", "file:///sdcard/$remoteName")
-            .put("subtask_name", remoteName.removeSuffix(".gcode.3mf"))
+            .put("subtask_name", name)
             .put("md5", md5Hex(file))
             .put("bed_leveling", true)
             .put("flow_cali", false)
@@ -89,7 +95,7 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
             .put("use_ams", ams?.useAms ?: false)
             .put("ams_mapping", JSONArray(ams?.v0() ?: "[]"))
             .put("ams_mapping2", JSONArray(ams?.v1() ?: "[]"))
-            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0"))
+            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0"), report, BambuCommands.printStarted(name, report.status()))
     }
 
     override fun status(): PrinterStatus {
@@ -112,32 +118,14 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
         return report.status()
     }
 
-    override fun command(print: JSONObject): JSONObject? {
-        val seq = BambuReport.nextSequence()
-        val name = print.optString("command")
-        // Another app's command (the desktop counts from 20000 too) may have left an answer under this number.
-        report.reply(seq, name)
-        request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
-        var reply: JSONObject? = null
-        report.await(5_000) { report.reply(seq, name)?.also { reply = it } != null }
-        reply?.takeIf { BambuReport.refused(it) }?.let { r ->
-            val reason = r.optString("reason").ifBlank { r.optString("err_code") }
-            throw IOException("The printer refused \"$name\"" + if (reason.isNotBlank()) ": $reason" else "")
-        }
-        return reply
-    }
+    override fun command(print: JSONObject): JSONObject? = commands.send(print, report)
 
     override fun systemCommand(system: JSONObject) {
         request(JSONObject().put("system", JSONObject(system.toString()).put("sequence_id", BambuReport.nextSequence())))
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
-        val command = when (action) {
-            PrintHost.JobAction.PAUSE -> "pause"
-            PrintHost.JobAction.RESUME -> "resume"
-            PrintHost.JobAction.CANCEL -> "stop"
-        }
-        command(JSONObject().put("command", command).put("param", ""))
+        commands.sendConfirmed(BambuCommands.jobCommand(action), report) { BambuCommands.shows(action, it) }
         return true
     }
 

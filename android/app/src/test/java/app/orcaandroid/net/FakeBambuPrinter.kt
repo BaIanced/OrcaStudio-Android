@@ -66,13 +66,14 @@ internal class FakeBambuPrinter(private val onRequest: FakeBambuPrinter.(JSONObj
     }
 
     /** The answer to "pushall": a report with enough keys to count as a full one. */
-    fun fullReport(state: String) =
-        report(JSONObject().put("print", JSONObject().put("command", "push_status").put("gcode_state", state).apply { repeat(25) { put("k$it", it) } }).toString())
+    fun fullReport(state: String, file: String = "") =
+        report(JSONObject().put("print", JSONObject().put("command", "push_status").put("gcode_state", state).put("subtask_name", file).apply { repeat(25) { put("k$it", it) } }).toString())
 
     /** Drops every connection, as a printer restart or a Wi-Fi change does. */
     fun drop() { clients.forEach { runCatching { it.close() } }; clients.clear() }
 
-    fun host() = BambuHost(PrinterConnection(HostType.BAMBU, "127.0.0.1", "x", serial = "TEST"), port)
+    fun host(replyMs: Long = 5_000, confirmMs: Long = 15_000) =
+        BambuHost(PrinterConnection(HostType.BAMBU, "127.0.0.1", "x", serial = "TEST"), port, replyMs, confirmMs)
 
     override fun close() { runCatching { server.close() }; drop() }
 

@@ -77,6 +77,61 @@ class BambuHostTest {
         file.delete()
     }
 
+    private fun printFile() = File.createTempFile("orca", ".gcode.3mf").apply { writeText("abc"); deleteOnExit() }
+
+    @Test
+    fun aCommandWithoutAnyEffectIsNotConfirmed() {
+        FakeBambuPrinter { if (it.has("pushing")) fullReport("RUNNING", "other") }.use { printer ->
+            val host = printer.host(replyMs = 200, confirmMs = 600)
+            host.status()
+            assertThrows(NotConfirmedException::class.java) { host.control(PrintHost.JobAction.PAUSE) }
+            assertThrows(NotConfirmedException::class.java) { host.control(PrintHost.JobAction.CANCEL) }
+            assertThrows("another print runs", NotConfirmedException::class.java) { host.startPrint(printFile(), "a.gcode.3mf", null) }
+            assertEquals("manual controls may stay unanswered", null, host.command(JSONObject().put("command", "gcode_line")))
+            host.close()
+        }
+    }
+
+    /** A slow printer: no answer, but its state follows later. */
+    @Test
+    fun theStateConfirmsACommandWithoutAReply() {
+        var state = "IDLE"
+        FakeBambuPrinter {
+            if (it.has("pushing")) {
+                fullReport(state, "a")
+                report("""{"print":{"command":"push_status","msg":1,"gcode_state":"PREPARE"}}""")
+            }
+        }.use { printer ->
+            val host = printer.host(replyMs = 200, confirmMs = 5_000)
+            host.startPrint(printFile(), "a.gcode.3mf", null)
+            host.close()
+        }
+        state = "RUNNING"
+        FakeBambuPrinter {
+            if (it.has("pushing")) fullReport(state, "a")
+            it.optJSONObject("print")?.let { p -> state = if (p.getString("command") == "pause") "PAUSE" else "FAILED" }
+        }.use { printer ->
+            val host = printer.host(replyMs = 200, confirmMs = 5_000)
+            assertTrue(host.control(PrintHost.JobAction.PAUSE))
+            assertTrue(host.control(PrintHost.JobAction.CANCEL))
+            host.close()
+        }
+    }
+
+    @Test
+    fun aLateRefusalIsStillAnError() {
+        var seq = ""
+        FakeBambuPrinter {
+            it.optJSONObject("print")?.let { p -> seq = p.getString("sequence_id") }
+            if (it.has("pushing")) report("""{"print":{"command":"stop","sequence_id":"$seq","result":"FAIL","reason":"busy"}}""")
+        }.use { printer ->
+            val host = printer.host(replyMs = 200, confirmMs = 5_000)
+            val e = assertThrows(IOException::class.java) { host.control(PrintHost.JobAction.CANCEL) }
+            assertTrue(e.message, e.message!!.contains("busy"))
+            host.close()
+        }
+    }
+
     @Test
     fun md5CoversTheWholeFile() {
         val file = File.createTempFile("orca", ".bin").apply { writeBytes(ByteArray(200_001) { (it * 31).toByte() }) }
