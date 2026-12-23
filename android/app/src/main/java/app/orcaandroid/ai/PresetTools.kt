@@ -209,12 +209,15 @@ internal class PresetTools(
         val slot = if (type == PresetType.FILAMENT) args.slot() else store.value.device.activeFilament
         val (name, _) = selected(type, slot)
         val values = args.optJSONObject("values")?.takeIf { it.length() > 0 } ?: throw McpTools.ToolError("values must be an object with settings")
-        if (type == PresetType.FILAMENT && values.has("slot_colour")) {
+        val colour = if (type == PresetType.FILAMENT && values.has("slot_colour")) {
             val hex = values.optString("slot_colour")
             if (!Regex("#[0-9A-Fa-f]{6}").matches(hex)) throw McpTools.ToolError("slot_colour must be #RRGGBB")
-            withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, hex.uppercase()) }
             values.remove("slot_colour")
-            if (values.length() == 0) return "Filament slot ${slot + 1} colour is now ${hex.uppercase()}."
+            hex.uppercase()
+        } else null
+        if (colour != null && values.length() == 0) {
+            withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
+            return "Filament slot ${slot + 1} colour is now $colour."
         }
         val defs = presets.optionDefs(type).associateBy { it.key }
         val preset = presets.presetValuesOf(type, name)
@@ -223,6 +226,8 @@ internal class PresetTools(
             if (def == null || key !in preset) throw McpTools.ToolError("$key is not a ${label(type)} setting (see setting_find)")
             if (values.isNull(key)) null else normalize(def, values.get(key))
         }
+        // Only now that every value is known to be good: a refused call changes nothing.
+        if (colour != null) withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
         withContext(Dispatchers.Main.immediate) {
             presets.editOverridesNow(type, slot) { cur ->
                 changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }
