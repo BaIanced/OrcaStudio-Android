@@ -409,7 +409,10 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
     override fun test() = "OctoPrint ${http.getJson("$base/api/version").optString("server")}"
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress)
+        val body = http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress)
+        // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer.
+        val started = runCatching { JSONObject(body).opt("effectivePrint") }.getOrNull()
+        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected)")
     }
 
     override fun status(): PrinterStatus {
@@ -427,7 +430,7 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
         return PrinterStatus(
             state,
             p?.optDouble("completion")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() },
-            job.optJSONObject("job")?.optJSONObject("file")?.optString("name"),
+            job.optJSONObject("job")?.optJSONObject("file")?.takeIf { !it.isNull("name") }?.optString("name"),
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
             temps?.optJSONObject("tool0")?.optDouble("actual")?.toFloat(),
             temps?.optJSONObject("bed")?.optDouble("actual")?.toFloat(),

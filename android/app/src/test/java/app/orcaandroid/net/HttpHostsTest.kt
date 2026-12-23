@@ -288,6 +288,39 @@ class HttpHostsTest {
         }
     }
 
+    // --- OctoPrint --------------------------------------------------------------------------------
+
+    private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
+
+    @Test
+    fun octoprintPrintNotStartedIsAnError() {
+        var started = false
+        val s = server("/api/files/local" to { ex ->
+            ex.requestBody.readBytes()
+            ex.reply(201, """{"done":true,"effectiveSelect":$started,"effectivePrint":$started}""")
+        })
+        try {
+            octoprint(s).upload(tempGcode(), "a.gcode", true) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("did not start"))
+        }
+        octoprint(s).upload(tempGcode(), "a.gcode", false) {}
+        started = true
+        octoprint(s).upload(tempGcode(), "a.gcode", true) {}
+    }
+
+    @Test
+    fun octoprintWithoutAJobHasNoFileName() {
+        val s = server("/api/job" to { ex ->
+            ex.reply(200, """{"job":{"file":{"name":null}},"progress":{"completion":null,"printTimeLeft":null},"state":"Operational"}""")
+        })
+        val st = octoprint(s).status()!!
+        assertEquals(PrinterStatus.State.IDLE, st.state)
+        assertNull(st.file)
+        assertNull(st.progress)
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
