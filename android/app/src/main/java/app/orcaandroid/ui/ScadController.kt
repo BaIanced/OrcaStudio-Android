@@ -531,7 +531,14 @@ class ScadController(private val store: Store) {
         // An empty design has nothing to preview: drop the last mesh.
         set { it.copy(shapes = design, selected = selected, source = source, values = emptyMap(),
             preview = if (design.shapes.isEmpty()) null else it.preview) }
-        if (s.source == source) return
+        if (s.source == source) {
+            // The code doesn't say everything (a part's filament, a sketch's constraints): the draft and the plate still need it.
+            if (s.shapes != design) {
+                saveDraft()
+                if (store.value.buildObject != null && s.shapes?.pieces() != design.pieces()) pushBuild()
+            }
+            return
+        }
         refreshParams(300)
         saveDraft()
         // A dimension change is a Customizer-like change: the object on the plate follows.
