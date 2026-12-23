@@ -77,6 +77,7 @@ class FileController(
         val unpacked = withContext(Dispatchers.IO) { imported.map { ModelDownloads.modelFiles(it) } }
         // glTF / GLB / PLY / OFF are converted to a 3MF, with colors snapped to the filament slots.
         val slotColors = store.value.device.filaments.map { app.orcaandroid.core.MeshConvert.parseColor(it.color) }
+        var outOfMemory = false
         var failedConvert = 0
         var tooLarge: Long? = null
         var dataTooLarge = false
@@ -92,16 +93,22 @@ class FileController(
                 } catch (e: app.orcaandroid.core.MeshConvert.TooManyTrianglesException) {
                     tooLarge = e.triangles
                     null
+                } catch (e: OutOfMemoryError) {
+                    // Only this file is given up; the others opened with it still load.
+                    android.util.Log.w("OrcaStore", "model conversion ran out of memory", e)
+                    outOfMemory = true
+                    null
                 }
             }
         }
         val tooLargeCount = tooLarge
         if (tooLargeCount != null) store.toast(store.str(R.string.mesh_too_large, String.format(java.util.Locale.US, "%.1f", tooLargeCount / 1e6)))
         else if (dataTooLarge) store.toast(store.str(R.string.mesh_data_too_large))
+        else if (outOfMemory) store.toast(store.str(R.string.out_of_memory))
         else if (failedConvert > 0) store.toast(store.str(R.string.mesh_convert_failed))
         if (all.isEmpty()) {
             // A conversion message above already says why nothing opened.
-            if (tooLarge == null && !dataTooLarge && failedConvert == 0) store.toast(store.str(R.string.models_no_files))
+            if (tooLarge == null && !dataTooLarge && !outOfMemory && failedConvert == 0) store.toast(store.str(R.string.models_no_files))
             return
         }
         // OpenSCAD sources open in the editor; with several (a design and its libraries), the one no other includes.
