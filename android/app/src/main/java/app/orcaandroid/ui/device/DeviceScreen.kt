@@ -531,8 +531,9 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     val found = addressOf(p.serial, discovered)
                     if (found != null) { url = found; urlTyped = false }
                     else if (!keepsAddress(serial.trim(), p.serial, urlTyped)) { url = ""; urlTyped = false }
+                    // Without a code from the account, another printer's code must not go to this one.
+                    if (p.accessCode.isNotEmpty() || serial.isNotBlank() && serial.trim() != p.serial) apiKey = p.accessCode
                     serial = p.serial
-                    if (p.accessCode.isNotEmpty()) apiKey = p.accessCode
                     awaited = p.serial.takeIf { found == null }
                     if (found == null) vm.device.startDiscovery()
                 }
