@@ -1,0 +1,12 @@
+# Blitz 20 (build mode, /loop, 2026-12-23 16:35)
+
+Base: main 72646b44 (PR #105, r649) + this plan. Worktrees .claude/worktrees/b20-<id>, branch b20-<id>. K = android/app/src/main/java/app/orcaandroid.
+Rules for every agent: `PLAN-BLITZ-15.md` "Rules for every agent", with these changes: nobody touches a device; time box 40 min. One commit per fix, a unit test where the JVM can reach it. First check in the source that a listed problem is real; if it is not, or is already fixed, say so with file:line and leave it. Gradle only through `bash /d/build/b13/gradle.sh b20-<id> <absolute C:/ worktree> :app:compileReleaseKotlin` (or `:app:testDebugUnitTest`). Never `git commit -a`, never push.
+
+## Wave 1
+- [ ] KEEP opus/high: an edit on one plate drops the finished slices of all plates (`SliceState.forScene`, K/ui/Store.kt:28), so after Slice all one small change costs every plate again. Keep the result of a plate whose print cannot have changed. Everything that can change a plate's G-code must still drop it: its objects, their settings, painting, position, plate-specific settings, the prime tower, plate order or number, filaments, presets, project-wide values. When in doubt, drop. Then the small leftovers: Undo of a plate delete keeps an error raised after it; Save in the Connection dialog is disabled while the IP is empty, also for cloud use; closing the window while a large G-code file is read leaves the reopened window waiting. Files: K/ui/{Store,AppState,SliceController,SceneController,AppViewModel}.kt, K/ui/device/ConnectionDialog*, tests; android/core/jni read-only. Done when: kept and dropped cases are unit-tested, compile + tests green.
+- [ ] MOVES opus/high: `GCodeProcessorResult::moves` takes 96 B per move and sets the peak of big slices (blitz 19 run log, 13:40). Make it smaller, or avoid holding all of it, by a small patch in android/patches/src-orca (next number 0011) plus android/core/jni if needed. The G-code output, print times, filament use and the preview must stay the same. Every reader of a changed field must be checked. If the saving is under 20 % of the peak or the patch gets invasive, write why and stop. Files: android/patches/src-orca/*, android/core/jni/Preview.*, OrcaEngine.*. Done when: the patch applies cleanly to the pinned src-orca commit, the saving is worked out with field sizes, the readers are listed in NOTES-b20-moves.md. Only CI compiles it.
+
+## Run log
+Start usage 5h 40 %, weekly 83 %; the window resets about 18:00.
+16:35 blitz 19 merged as 72646b44 (PR #105). Launched KEEP and MOVES.
