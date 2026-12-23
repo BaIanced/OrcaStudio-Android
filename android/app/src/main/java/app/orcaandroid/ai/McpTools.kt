@@ -971,18 +971,19 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (plate != null && pos == null) throw ToolError("plate needs pos")
         if (pos == null && rot == null && scale == null) throw ToolError("Give pos, rot or scale")
         val ref = "object ${o + 1} copy ${inst.index + 1}"
-        val before = plateState() // one snapshot for both steps, or the turn is missing from the reply
-        if (rot != null || scale != null) plateOp("turned / scaled $ref") {
-            store.engine.setTransform(o, inst.index, rotation = rot?.f(), scale = scale?.let { (it.f() * 0.01f) })
+        val turns = rot != null || scale != null
+        val r = rot?.f()
+        val f = scale?.let { it.f() * 0.01f }
+        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref") {
+            if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
+            else withContext(NonCancellable) {
+                // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
+                val scene = if (turns) store.engine.setTransform(o, inst.index, rotation = r, scale = f).also { store.engine.undo() } else store.value.workspace.scene
+                val now = scene.objects[o].instances[inst.index]
+                val (x, y) = footprint(scene, now, plate ?: now.plate.coerceAtLeast(0))
+                store.engine.setTransform(o, inst.index, offset = now.offset + Vec3((pos.first - x).toFloat(), (pos.second - y).toFloat(), 0f), rotation = r, scale = f)
+            }
         }
-        if (pos != null) plateOp("moved $ref") {
-            // After a turn / scale the footprint has moved: measure it in the current scene.
-            val scene = store.value.workspace.scene
-            val now = scene.objects[o].instances[inst.index]
-            val (x, y) = footprint(scene, now, plate ?: now.plate.coerceAtLeast(0))
-            store.engine.setTransform(o, inst.index, offset = now.offset + Vec3((pos.first - x).toFloat(), (pos.second - y).toFloat(), 0f))
-        }
-        return plateDiff(if (pos != null && (rot != null || scale != null)) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", before)
     }
 
     private suspend fun layOnFace(args: JSONObject): String {
