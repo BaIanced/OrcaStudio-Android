@@ -45,6 +45,7 @@ using namespace Slic3r;
 
 json OrcaEngine::smooth_blend(int object, int instance, double radius)
 {
+    const unsigned cancels = m_cancels; // before the wait for the lock, as slice()
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
     if (instance < 0 || instance >= int(obj.instances.size()))
@@ -93,6 +94,8 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
     const float thin = 3.f;
 
     m_interrupt = false;
+    if (m_cancels != cancels)
+        throw std::runtime_error("Cancelled");
     struct Interrupter {
         const std::atomic<bool> &flag;
         void start(const char * = nullptr) {}

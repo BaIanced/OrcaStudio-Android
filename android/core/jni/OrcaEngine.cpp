@@ -602,12 +602,16 @@ std::unique_ptr<Model> OrcaEngine::plate_model(int plate) const
 
 json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress)
 {
+    const unsigned cancels = m_cancels; // before the wait for the lock
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
-    // A cancel() from before this slice (or from the smooth blend, which shares the flag) must not stop it.
+    // A cancel() from before this slice (or from the smooth blend, which shares the flag) must not stop it; one that came
+    // while it waited for the lock must. cancel() counts first and sets the flag second, so one of the two is seen here.
     m_interrupt = false;
+    if (m_cancels != cancels)
+        throw std::runtime_error("Slicing cancelled");
 
     std::unique_ptr<Model> model = plate_model(plate);
     if (model->objects.empty())
@@ -766,6 +770,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
 
 void OrcaEngine::cancel()
 {
+    ++m_cancels; // before the flag: see slice()
     m_interrupt = true;
     std::lock_guard<std::mutex> cancel_lock(m_cancel_mutex);
     if (m_running_print)
