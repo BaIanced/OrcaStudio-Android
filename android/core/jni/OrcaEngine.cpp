@@ -717,6 +717,10 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     progress(100, "Done");
     m_slice_configs[plate] = std::make_shared<const DynamicPrintConfig>(config);
 
+    // The G-code is written: free the layers and toolpaths (GBs on a dense plate) before the preview files are made.
+    // clear() keeps what is still read below, print_statistics() and is_support_used().
+    print.clear();
+
     json out = write_preview(result, preview_dir, &m_interrupt);
 
     json warnings = json::array();
