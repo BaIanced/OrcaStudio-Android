@@ -134,7 +134,8 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
             }
             // X closes the card; a slice error is then gone for good (nothing left to re-open), the other notices stay as the "!" badge.
             Tip(stringResource(R.string.close)) { IconButton(onClick = {
-                closed = closed + open.map { it.key }
+                // Those two are gone below: the same error of the next slice must open the card again.
+                closed = closed + open.map { it.key }.filterNot { it.startsWith("slice:") || it.startsWith("fit:") }
                 if (open.any { it.key.startsWith("slice:") }) vm.dismissSliceError()
                 if (open.any { it.key.startsWith("fit:") }) vm.dismissFit()
             }) { Icon(Icons.Default.Close, stringResource(R.string.close)) } }
