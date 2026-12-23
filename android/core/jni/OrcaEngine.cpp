@@ -6,6 +6,8 @@
 #include <stdexcept>
 
 #include <android/log.h>
+#include <malloc.h>
+#include <oneapi/tbb/scalable_allocator.h>
 
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem.hpp>
@@ -606,6 +608,23 @@ std::unique_ptr<Model> OrcaEngine::plate_model(int plate) const
     return model;
 }
 
+namespace {
+
+// Gives freed heap back to the system. Both allocators keep some of it for reuse: tbbmalloc has the polygon and toolpath
+// points (PointsAllocator in Point.hpp), the system malloc the rest.
+void release_free_heap()
+{
+    scalable_allocation_command(TBBMALLOC_CLEAN_ALL_BUFFERS, nullptr);
+    mallopt(M_PURGE, 0);
+}
+
+struct ReleaseFreeHeapOnExit
+{
+    ~ReleaseFreeHeapOnExit() { release_free_heap(); }
+};
+
+} // namespace
+
 json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress)
 {
     const unsigned cancels = m_cancels; // before the wait for the lock
@@ -618,6 +637,9 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     m_interrupt = false;
     if (m_cancels != cancels)
         throw std::runtime_error("Slicing cancelled");
+
+    // Declared before the model, print and result, so it runs after they are gone: the next plate starts without their heap.
+    ReleaseFreeHeapOnExit release_on_exit;
 
     std::unique_ptr<Model> model = plate_model(plate);
     if (model->objects.empty())
@@ -698,6 +720,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     }
     try {
         print.process();
+        release_free_heap(); // the G-code export is the memory peak: start it without the slicing leftovers
         gcode_path = print.export_gcode(gcode_out, &result, thumbnails);
     } catch (const CanceledException &) {
         set_running(nullptr);
@@ -720,6 +743,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // The G-code is written: free the layers and toolpaths (GBs on a dense plate) before the preview files are made.
     // clear() keeps what is still read below, print_statistics() and is_support_used().
     print.clear();
+    release_free_heap();
 
     json out = write_preview(result, preview_dir, &m_interrupt);
 
