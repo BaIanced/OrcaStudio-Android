@@ -321,6 +321,37 @@ class HttpHostsTest {
         assertNull(st.progress)
     }
 
+    // --- ESP3D, MKS -------------------------------------------------------------------------------
+
+    @Test
+    fun mksUploadErrorIsAnError() {
+        var err = 1
+        val s = server("/upload" to { ex -> ex.requestBody.readBytes(); ex.reply(200, """{"err":$err}""") })
+        val mks = PrintHost.create(PrinterConnection(HostType.MKS, url(s)))
+        try {
+            mks.upload(tempGcode(), "a.gcode", false) {}
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("rejected"))
+        }
+        err = 0
+        mks.upload(tempGcode(), "a.gcode", false) {}
+    }
+
+    @Test
+    fun esp3dWaitsBeforeStartingThePrint() {
+        var uploaded = 0L
+        var started = 0L
+        val sent = mutableListOf<String>()
+        val s = server(
+            "/upload" to { ex -> ex.requestBody.readBytes(); uploaded = System.nanoTime(); ex.reply(200, "ok") },
+            "/command" to { ex -> if (sent.isEmpty()) started = System.nanoTime(); sent += ex.requestURI.query; ex.reply(200, "ok") },
+        )
+        PrintHost.create(PrinterConnection(HostType.ESP3D, url(s))).upload(tempGcode(), "a.gco", true) {}
+        assertEquals(listOf("plain=M23 /a.gco", "plain=M24"), sent)
+        assertTrue("no wait after the upload", started - uploaded >= 1_400_000_000L)
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }

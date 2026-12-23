@@ -606,6 +606,9 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
     }
 }
 
+/** ESP3D and MKS boards ignore G-code right after an upload; the desktop waits this long too (ESP3D.cpp, MKS.cpp). */
+private const val START_DELAY_MS = 1_500L
+
 // --- ESP3D ---------------------------------------------------------------------------------------------------
 
 internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
@@ -623,6 +626,7 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
         http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "/${remoteName}S" to file.length().toString()),
             fileField = "myfile[]", onProgress = onProgress)
         if (startPrint) {
+            Thread.sleep(START_DELAY_MS)
             command("M23 /$remoteName")
             command("M24")
         }
@@ -651,8 +655,12 @@ internal class MksHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        http.raw("http://${c.baseUrl().substringAfter("://").substringBefore('/')}/upload?X-Filename=${Http.enc(remoteName)}", "POST", file, "application/octet-stream", onProgress = onProgress)
+        val body = http.raw("http://${c.baseUrl().substringAfter("://").substringBefore('/')}/upload?X-Filename=${Http.enc(remoteName)}", "POST", file, "application/octet-stream", onProgress = onProgress)
+        // A failed upload is also answered with HTTP 200 (MKS.cpp).
+        val err = runCatching { JSONObject(body).optInt("err", 0) }.getOrDefault(0)
+        if (err != 0) throw IOException("Upload rejected by the printer (error $err)")
         if (startPrint) {
+            Thread.sleep(START_DELAY_MS)
             send("M23 $remoteName")
             send("M24")
         }
