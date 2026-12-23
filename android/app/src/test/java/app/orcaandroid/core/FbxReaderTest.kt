@@ -411,4 +411,15 @@ class FbxReaderTest {
         assertEquals(2, colours.size)
         assertEquals(100f, kotlin.math.abs(verts[9] - verts[0]), 0.001f)
     }
+
+    @Test
+    fun looseEdgesAreSkippedAndMaterialsStayAligned() {
+        val g = geom(100, doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0),
+            intArrayOf(0, -2, 0, 1, -3), lem("ByPolygon", intArrayOf(0, 1)))
+        val (verts, colours) = read(scene(7400,
+            listOf(g, model(200), material(300, 1.0, 0.0, 0.0), material(301, 0.0, 0.0, 1.0)),
+            listOf(conn(100, 200), conn(200, 0), conn(300, 200), conn(301, 200))))
+        assertEquals(9, verts.size)
+        assertEquals(listOf(0x0000FF), colours.toList())
+    }
 }

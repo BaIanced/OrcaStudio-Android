@@ -439,7 +439,15 @@ object FbxReader {
             else -> fail("PolygonVertexIndex is not an int array")
         }
         // Refused before the per-polygon arrays are built.
-        val fanned = pvi.size - 2L * pvi.count { it < 0 }
+        var fanned = 0L
+        var corners = 0
+        for (entry in pvi) {
+            corners++
+            if (entry < 0) {
+                fanned += maxOf(0, corners - 2)
+                corners = 0
+            }
+        }
         if (fanned > MeshConvert.MAX_TRIANGLES) throw MeshConvert.TooManyTrianglesException(fanned)
         // Split into polygons: a negative entry ends a polygon (index = ~entry).
         val polygons = ArrayList<IntArray>()
@@ -449,7 +457,7 @@ object FbxReader {
                 val idx = entry.inv()
                 if (idx >= vcount) fail("vertex index $idx out of range (0..<$vcount)")
                 current.add(idx)
-                if (current.size < 3) fail("polygon with ${current.size} corners")
+                // Blender writes a loose edge as a 2-corner polygon: kept, as materials are per polygon, but not drawn.
                 polygons.add(current.toIntArray())
                 current = ArrayList()
             } else {
@@ -624,7 +632,7 @@ object FbxReader {
         var count = 0L
         val instances = geometries.flatMap { (geomId, mesh) -> geomModels[geomId].orEmpty().map { mesh to it } }
         for ((mesh, models) in geometries.map { (id, mesh) -> mesh to geomModels[id].orEmpty().size }) {
-            count += models * mesh.polygons.sumOf { it.size - 2L }
+            count += models * mesh.polygons.sumOf { maxOf(0L, it.size - 2L) }
         }
         if (count == 0L) fail("no geometry connected to a model")
         if (count > limit) throw MeshConvert.TooManyTrianglesException(count)
