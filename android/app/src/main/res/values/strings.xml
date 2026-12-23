@@ -1427,6 +1427,7 @@
     <string name="camera_save_failed">Could not save the snapshot</string>
     <string name="camera_unreachable">Can\'t reach the printer\'s camera. Is this device on the same network, and is the printer on?</string>
     <string name="camera_rejected">The printer refused the connection. Check the access code.</string>
+    <string name="camera_liveview_off">The live view is off on the printer. Turn on LAN Only Liveview in the printer\'s network settings, then press Start.</string>
     <string name="camera_broken">The camera connection dropped. Press Start to try again.</string>
     <string name="control_title">Controls</string>
     <string name="control_tab_main">Control</string>

@@ -7,6 +7,7 @@ import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.CancellationException
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 
 /**
- * Live view of an A1/P1-style Bambu printer on the LAN, written from observing the printer's own
+ * Live view of an A1/P1-style Bambu printer on the LAN (the other models: [RtspCamera]), written from observing the printer's own
  * stream: TLS on port 6000 (the printer's certificate is self-signed, so it is not verified; the access
  * code is the shared secret), one 80-byte login packet, then frames of a 16-byte header (payload size
  * as a little-endian int first) followed by a JPEG.
@@ -29,21 +30,25 @@ object BambuCamera {
 
     /** Why a stream ended, for the message under the picture. */
     class CameraException(val kind: Kind, cause: Throwable? = null) : Exception(kind.name, cause) {
-        enum class Kind { UNREACHABLE, REJECTED, BROKEN }
+        enum class Kind { UNREACHABLE, REJECTED, LIVEVIEW_OFF, BROKEN }
     }
 
-    /** Frames until the collector stops; throws [CameraException] when the connection can't be made or drops. */
-    fun frames(host: String, accessCode: String): Flow<Bitmap> = flow {
+    /** TLS without a certificate check, as the printers' certificates are self-signed. */
+    internal val sockets: SSLSocketFactory by lazy {
         val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
             override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
             override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
         })
-        val ctx = SSLContext.getInstance("TLS").apply { init(null, trustAll, null) }
+        SSLContext.getInstance("TLS").apply { init(null, trustAll, null) }.socketFactory
+    }
+
+    /** Frames until the collector stops; throws [CameraException] when the connection can't be made or drops. */
+    fun frames(host: String, accessCode: String): Flow<Bitmap> = flow {
         val socket = try {
             val raw = java.net.Socket()
             raw.connect(InetSocketAddress(host, PORT), 6000)
-            (ctx.socketFactory.createSocket(raw, host, PORT, true) as javax.net.ssl.SSLSocket).also {
+            (sockets.createSocket(raw, host, PORT, true) as javax.net.ssl.SSLSocket).also {
                 it.soTimeout = 15000
                 it.startHandshake()
             }
