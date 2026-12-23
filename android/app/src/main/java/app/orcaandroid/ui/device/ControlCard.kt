@@ -219,7 +219,7 @@ private fun TempDialog(label: String, current: Float?, onDismiss: () -> Unit, on
                 )
             }
         },
-        confirmButton = { TextButton({ onSet(text.toIntOrNull() ?: 0) }) { Text(stringResource(android.R.string.ok)) } },
+        confirmButton = { TextButton({ text.toIntOrNull()?.let(onSet) }, enabled = text.isNotEmpty()) { Text(stringResource(android.R.string.ok)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
