@@ -254,8 +254,9 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
         m_bundle->update_compatible(PresetSelectCompatibleType::Always);
     }
     m_printer = printer;
-    // Keep objects on their plates when the bed size changes.
-    if (m_model && !m_model->objects.empty() && bed_rect() != m_layout_rect)
+    // Keep objects on their plates when the bed size changes. An empty scene too: a prime tower placed by hand outlives
+    // the objects and moves along.
+    if (m_model && bed_rect() != m_layout_rect)
         relayout(m_plates.size(), m_layout_rect);
     m_layout_rect = bed_rect();
 
