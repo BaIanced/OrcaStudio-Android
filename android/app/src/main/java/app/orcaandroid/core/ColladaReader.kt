@@ -192,7 +192,7 @@ object ColladaReader {
         for (input in inputs) {
             val off = input.getAttribute("offset").toIntOrNull()
                 ?: fail("input without offset")
-            if (off < 0) fail("negative input offset")
+            if (off < 0 || off > MAX_INPUT_OFFSET) fail("input offset $off out of range")
             if (off + 1 > stride) stride = off + 1
             val semantic = input.getAttribute("semantic")
             if (semantic == "VERTEX" || semantic == "POSITION") {
@@ -243,9 +243,9 @@ object ColladaReader {
                 val vc = prim.child("vcount") ?: fail("polylist without vcount")
                 val counts = intsOf(vc.textContent, "vcount")
                 val corners = cornerIndices(intsOf(pEls[0].textContent, "<p>"))
-                if (counts.sum() != corners.size) {
-                    fail("vcount sums to ${counts.sum()} but ${corners.size} corners present")
-                }
+                if (counts.any { it < 0 }) fail("negative vcount")
+                val total = counts.sumOf { it.toLong() }
+                if (total != corners.size.toLong()) fail("vcount sums to $total but ${corners.size} corners present")
                 var at = 0
                 for (n in counts) {
                     fan(corners.copyOfRange(at, at + n))
@@ -364,6 +364,7 @@ object ColladaReader {
     }
 
     private const val MAX_ELEMENT_DEPTH = 256
+    private const val MAX_INPUT_OFFSET = 1_000 // real files have a handful of inputs
     private const val MAX_SCENE_STEPS = 500_000
 
     private val INLINE_ENTITY = Regex("<!ENTITY\\s+(%\\s+)?[^\\s>]+\\s+[\"']")
