@@ -902,7 +902,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     LaunchedEffect(v, result?.previewDir, result?.gcodeFile) {
         val data = result?.let { withContext(Dispatchers.IO) { PreviewData.load(it.previewDir) } }
         preview = data
-        if (result != null && data == null) vm.toast(v.context.getString(R.string.preview_not_loaded))
+        if (result != null && data == null) vm.toast(v.context.getString(app.orcaandroid.R.string.preview_not_loaded))
         v.onGl { setPreview(data) }
     }
     // The other sliced plates stay on screen next to the selected one (whole; the layer sliders drive the selected plate).
