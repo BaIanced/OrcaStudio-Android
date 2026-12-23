@@ -27,3 +27,12 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 06:16 DEV done on WSA r636 (NOTES-b18-dev.md): 10 of 11 checks PASS, one minor FAIL (empty plate left after undo, backlog). Arrow keys nudging the selection while Details is open is the desktop's behaviour, kept. WSA is free.
 - 06:29 r638 green, installed on WSA, phone and SHIELD. Smoke + new-fix checks on WSA next; phone screen is on, so no checks there.
 - 06:32 r638 smoke on WSA 8/8 PASS (110 s), no crash. After the reset (07:44): REV opus/high on 6137a03d..HEAD (read-only, NOTES-b18-rev.md) and in parallel a DEV sonnet/medium on WSA r638 with the backlog list "Blitz 17/18 leftovers", first bullet; then fixes, PR, merge if clean.
+
+## Wave 2 (07:46, after the reset: 5h 0 %, weekly 73 %; next one-shot 12:44)
+- [x] REV opus/high, read-only, ab6bbf3fc9dc7d160: 6137a03d..ab041a5d. Output NOTES-b18-rev.md.
+- [ ] DEV sonnet/medium, a24fdb98b7323ceca, owns WSA: checks of the new fixes on r638. Output NOTES-b18-dev2.md.
+- [x] LEFT opus/medium, af0b383d7489cf7a6, worktree/branch b18-LEFT: empty plate after undo, Align in a focus room as one undo step, missing replies in sendControl / answerAlert, writeSecret errors, policy links.
+- Then: fix findings, compile + all tests, push, CI, install, PR, merge if clean.
+- 07:58 REV first pass: nothing blocks a merge, two low findings (shared file opened twice after a process kill; the "already printing" guard is empty on a fresh Bambu LAN host). Same agent now reads the four net files in full and fixes both findings in worktree/branch b18-REVFIX.
+- 08:08 LEFT done, diff read in full, 4 commits picked: failed sign-in save, unconfirmed printer controls, empty plate after undo, policy links. Align in a focus room is not reachable (a room holds one copy): backlog line can go. To check on a device: undo/redo of "Place on plate", policy link and e-mail sign-in page.
+- 08:15 REV done: both findings fixed on b18-REVFIX, diff read in full, picked (one conflict in BambuCommands.kt, both sides kept). Own fix: files of the same name in one import no longer overwrite each other. Next: compile + all tests on the combined tip.
