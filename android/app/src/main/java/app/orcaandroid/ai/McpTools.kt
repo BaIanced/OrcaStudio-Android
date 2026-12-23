@@ -176,7 +176,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("object_transform", "Plate edit: places one copy of an object. pos = centre of its footprint [x, y] in mm from " +
             "the front-left corner of a plate (its own plate, or plate); rot = degrees about X, Y, Z (absolute, as plate_describe " +
             "lists); scale = % per axis (100 = original size). Given fields change, others stay; the copy then rests on the bed. " +
-            "With pos and rot / scale together it is two undo steps. $PLATE_EDIT",
+            PLATE_EDIT,
             obj(listOf("object"), *COPY, "pos" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "number"))
                 .put("minItems", 2).put("maxItems", 2).put("description", "Footprint centre [x, y] mm on the plate"),
                 "plate" to p("integer", "Plate number for pos (moves the copy there); default its current plate"),
