@@ -124,6 +124,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (selected.isEmpty() || installed.none { id -> vendors.any { v -> v.id == id && !v.required } }) {
             store.update { it.copy(chrome = it.chrome.copy(phase = Phase.SETUP)) }
         } else {
+            // The window was closed and opened again in the same process: its unsaved edits are in no file.
+            store.update { it.copy(device = it.device.continuing(closedWindow)) }
             presets.reloadPresets(emptySet())
             runCatching { files.restoreSession() }.onFailure { android.util.Log.w("Orca", "session not restored", it) }
             store.update { it.copy(chrome = it.chrome.copy(phase = Phase.READY)) }
@@ -789,6 +791,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        keepSelection()
         mcp.stop()
         // The notification's Cancel must not reach this cleared controller.
         if (store.container.cancelSlice == slicing::cancelSlice) store.container.cancelSlice = null
@@ -796,8 +799,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Keeps the current state for the next start; runs outside the view model so it survives the activity. */
-    fun saveSession() = store.container.appScope.launch {
-        runCatching { files.saveSession() }.onFailure { android.util.Log.w("Orca", "session not saved", it) }
+    fun saveSession(): kotlinx.coroutines.Job {
+        keepSelection()
+        return store.container.appScope.launch {
+            runCatching { files.saveSession() }.onFailure { android.util.Log.w("Orca", "session not saved", it) }
+        }
+    }
+
+    private fun keepSelection() {
+        if (state.value.chrome.phase == Phase.READY) closedWindow = state.value.device
+    }
+
+    private companion object {
+        /** The presets and unsaved edits of the window before this one, while the process lives (a print notification keeps it). */
+        @Volatile var closedWindow: DeviceState? = null
     }
 
     /** What the session file holds; a change of any of it makes the session stale. */

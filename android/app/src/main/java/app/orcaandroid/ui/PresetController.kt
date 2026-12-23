@@ -666,6 +666,11 @@ internal fun DeviceState.withEditsOf(before: DeviceState): DeviceState = copy(
     activeFilament = before.activeFilament.coerceIn(0, (filaments.size - 1).coerceAtLeast(0)),
 )
 
+/** A new window's state with the printer, presets and unsaved edits of the [closed] one, for [PresetController.reloadPresets] to keep. */
+internal fun DeviceState.continuing(closed: DeviceState?): DeviceState =
+    if (closed?.printer == null) this
+    else copy(printer = closed.printer, print = closed.print, filaments = closed.filaments, activeFilament = closed.activeFilament, overrides = closed.overrides)
+
 /** The state with the same printer's new preset lists; a selected process or filament that is no longer in them becomes the default (a mixed slot stays mixed). */
 internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
     val printGone = print != null && setup.prints.none { it.name == print }
