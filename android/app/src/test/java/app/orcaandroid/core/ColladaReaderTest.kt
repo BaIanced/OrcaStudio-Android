@@ -310,4 +310,12 @@ class ColladaReaderTest {
     fun inlineEntityDeclarationIsRefused() {
         expectThrow(dae("""<?xml version="1.0"?><!DOCTYPE COLLADA [<!ENTITY a "aaaa">]><COLLADA/>"""))
     }
+
+    @Test
+    fun mirroredNodeKeepsItsFacesOutward() {
+        val (verts, _) = ColladaReader.read(
+            dae(doc(scene = """<node><scale>-1 1 1</scale><instance_geometry url="#geom"/></node>""")))
+        // Corners 0, 2, 1 of the mirrored triangle.
+        assertVerts(floatArrayOf(0f, 0f, 0f, 0f, 10f, 0f, -10f, 0f, 0f), verts)
+    }
 }

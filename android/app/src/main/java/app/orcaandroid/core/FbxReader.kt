@@ -644,6 +644,8 @@ object FbxReader {
             val world = worldOf(modelId, HashSet())
             val geo = geometricMatrix(modelProps[modelId] ?: emptyMap())
             val total = mul(world, geo)
+            // A mirrored model turns its faces inside out: swap two corners back.
+            val mirrored = MeshConvert.mirrors(total)
             val materials = modelMaterials[modelId] ?: emptyList()
             for (p in mesh.polygons.indices) {
                 val poly = mesh.polygons[p]
@@ -654,7 +656,9 @@ object FbxReader {
                     -1
                 }
                 for (i in 1 until poly.size - 1) {
-                    for (corner in intArrayOf(poly[0], poly[i], poly[i + 1])) {
+                    val b = if (mirrored) poly[i + 1] else poly[i]
+                    val c = if (mirrored) poly[i] else poly[i + 1]
+                    for (corner in intArrayOf(poly[0], b, c)) {
                         val x = mesh.positions[corner * 3]
                         val y = mesh.positions[corner * 3 + 1]
                         val z = mesh.positions[corner * 3 + 2]

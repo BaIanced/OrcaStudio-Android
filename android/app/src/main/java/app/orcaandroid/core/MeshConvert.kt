@@ -109,6 +109,12 @@ object MeshConvert {
         return out
     }
 
+    /** Whether a 4x4 transform (row or column major) mirrors, which turns faces inside out unless two corners are swapped. */
+    internal fun mirrors(m: DoubleArray): Boolean =
+        m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]) < 0
+
+    internal fun mirrors(m: FloatArray): Boolean = mirrors(DoubleArray(m.size) { m[it].toDouble() })
+
     fun parseColor(c: String?): Int? = c?.trim()?.removePrefix("#")?.takeIf { it.length >= 6 }?.take(6)?.toIntOrNull(16)
 
     // ---- 3MF writer
@@ -556,8 +562,9 @@ object MeshConvert {
                 } else null
                 val vcolor = if (attrs.has("COLOR_0")) accessor(attrs.getInt("COLOR_0")) else null
                 val pv = FloatArray(9)
+                val b1 = if (mirrors(m)) 2 else 1
                 for (t in 0 until tri.size / 3) {
-                    val vs = intArrayOf(tri.a[t * 3], tri.a[t * 3 + 1], tri.a[t * 3 + 2])
+                    val vs = intArrayOf(tri.a[t * 3], tri.a[t * 3 + b1], tri.a[t * 3 + 3 - b1])
                     if (vs.any { it >= nv }) continue
                     // Past the cap triangles are only counted (the file's real size goes into the message).
                     if (out.over) { out.skip(); continue }

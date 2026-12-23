@@ -434,6 +434,7 @@ object ColladaReader {
 
         fun emit(geom: Geometry, world: FloatArray, bind: Map<String, String>, triangles: FloatArray, colours: IntArray, first: Int): Int {
             var tri = first
+            val mirrored = MeshConvert.mirrors(world)
             for (prim in geom.prims) {
                 val colour = prim.symbol
                     ?.let { bind[it] }
@@ -455,7 +456,7 @@ object ColladaReader {
                             "X_UP" -> Triple(-p[2], p[1], p[0])
                             else -> Triple(p[0], -p[2], p[1]) // Y_UP (the default)
                         }
-                        val o = tri * 9 + corner * 3
+                        val o = tri * 9 + (if (mirrored && corner > 0) 3 - corner else corner) * 3
                         triangles[o] = x * mmPerUnit
                         triangles[o + 1] = y * mmPerUnit
                         triangles[o + 2] = z * mmPerUnit

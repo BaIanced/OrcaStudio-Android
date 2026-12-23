@@ -272,4 +272,19 @@ class ReaderHardeningTest {
         val f = file("a.dae", dae(prolog = entity).replace("?>", " encoding=\"UTF-16\"?>").toByteArray(Charsets.UTF_16))
         assertThrows(IllegalArgumentException::class.java) { ColladaReader.read(f) }
     }
+
+    private fun entry(f: File, path: String) = java.util.zip.ZipFile(f).use { z -> z.getInputStream(z.getEntry(path)).reader().readText() }
+    private fun model(f: File) = entry(f, "3D/3dmodel.model")
+
+    @Test fun mirroredGltfNodeKeepsItsFacesOutward() {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
+        val uri = "data:application/octet-stream;base64," + java.util.Base64.getEncoder().encodeToString(bin.array())
+        val out = convert("a.gltf", gltf(""""buffers":[{"byteLength":36,"uri":"$uri"}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0,"scale":[-1,1,1]}]"""))!!
+        // Corners 0, 2, 1 of the mirrored triangle (Y up -> Z up).
+        val xs = Regex("""<vertex x="([^"]+)"""").findAll(model(out)).map { it.groupValues[1].toFloat() }.toList()
+        assertEquals(listOf(0f, 0f, -10f), xs.map { it + 0f })
+    }
 }

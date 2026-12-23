@@ -422,4 +422,13 @@ class FbxReaderTest {
         assertEquals(9, verts.size)
         assertEquals(listOf(0x0000FF), colours.toList())
     }
+
+    @Test
+    fun mirroredModelKeepsItsFacesOutward() {
+        val g = geom(100, doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0), intArrayOf(0, 1, -3))
+        val m = model(200, "Lcl Scaling" to listOf(pD(-1.0), pD(1.0), pD(1.0)))
+        // Corners 0, 2, 1 of the mirrored triangle.
+        assertVerts(floatArrayOf(0f, 0f, 0f, 0f, 0f, 10f, -10f, 0f, 0f),
+            read(scene(7400, listOf(g, m), listOf(conn(100, 200), conn(200, 0)))).first)
+    }
 }
