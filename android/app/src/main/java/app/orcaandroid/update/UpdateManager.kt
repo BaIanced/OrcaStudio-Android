@@ -53,7 +53,10 @@ class UpdateManager private constructor(private val app: Context) {
     val currentRun: Int = UpdateLogic.runFromVersionName(BuildConfig.VERSION_NAME)
 
     /** The install in progress, so the result can be matched to it and a cancel can go back to "ready". */
-    private class Pending(val sessionId: Int, val ready: UpdateState.ReadyToInstall)
+    private class Pending(val sessionId: Int, val ready: UpdateState.ReadyToInstall) {
+        /** Android asked for the user's confirmation. */
+        @Volatile var prompted = false
+    }
     @Volatile private var pending: Pending? = null
 
     fun check(includePrereleases: Boolean = true) {
@@ -154,6 +157,8 @@ class UpdateManager private constructor(private val app: Context) {
     fun install() {
         val ready = _state.value as? UpdateState.ReadyToInstall ?: return
         _state.value = UpdateState.Installing(ready.info)
+        // An unanswered earlier try is abandoned below; its result must not end this one.
+        pending = null
         scope.launch {
             val installer = app.packageManager.packageInstaller
             try {
@@ -182,6 +187,15 @@ class UpdateManager private constructor(private val app: Context) {
         }
     }
 
+    /**
+     * The app is in front again. Leaving the system prompt with Home (or Android not showing it because the app was in the
+     * background) sends no result: offer Install again. [pending] stays, so a late result still counts.
+     */
+    fun onAppResumed() {
+        val p = pending ?: return
+        if (p.prompted && _state.value is UpdateState.Installing) _state.value = p.ready
+    }
+
     /** Result of the install session, from [UpdateReceiver]. */
     internal fun onInstallResult(intent: Intent) {
         // After an update the result can reach the new version's process, which has no pending install: the file is done with there too.
@@ -190,6 +204,7 @@ class UpdateManager private constructor(private val app: Context) {
         if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != p.sessionId) return
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> try {
+                p.prompted = true
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                     ?: throw OrcaException("no install prompt")
                 app.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -202,7 +217,7 @@ class UpdateManager private constructor(private val app: Context) {
                 _state.value = UpdateState.Idle
             }
             // The user said no in the system prompt: the verified file is still good.
-            PackageInstaller.STATUS_FAILURE_ABORTED -> { pending = null; _state.value = p.ready }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> { pending = null; if (_state.value is UpdateState.Installing) _state.value = p.ready }
             else -> {
                 pending = null
                 _state.value = UpdateState.Failed(
