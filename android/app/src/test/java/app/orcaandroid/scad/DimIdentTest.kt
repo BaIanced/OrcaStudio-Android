@@ -25,6 +25,8 @@ class DimIdentTest {
         assertEquals("pi", Dim.ident("pi") { false })
         assertEquals("for_2", Dim.ident("for") { false })
         assertEquals("true_2", Dim.ident(" true ") { false })
+        // A repeat is written as "for (i = ...)": a slider i would be the loop's counter in there.
+        assertEquals("i_2", Dim.ident("i") { false })
     }
 
     @Test fun badCharactersBecomeUnderscoresAndDigitsGetAPrefix() {

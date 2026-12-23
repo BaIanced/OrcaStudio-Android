@@ -213,9 +213,9 @@ data class Dim(val name: String, val value: Double, val min: Double, val max: Do
             return name
         }
 
-        /** Names a global slider variable must not take: the constant the prelude uses and OpenSCAD's keywords and literals. */
+        /** Names a global slider variable must not take: the constant the prelude uses and OpenSCAD's keywords and literals, and the loop variable of a repeat. */
         val RESERVED = setOf("PI", "module", "function", "if", "else", "for", "let", "each", "true", "false", "undef",
-            "include", "use", "echo", "assert", "intersection_for")
+            "include", "use", "echo", "assert", "intersection_for", "i")
 
         /** A new slider for a length of [v] mm (or a position / angle when [signed]; an edge or wall, in 0.1 mm steps, when [small]). */
         fun forLength(name: String, v: Double, signed: Boolean = false, angle: Boolean = false, small: Boolean = false) =
