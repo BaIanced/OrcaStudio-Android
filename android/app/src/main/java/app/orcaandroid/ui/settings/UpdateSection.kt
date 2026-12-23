@@ -29,6 +29,7 @@ import app.orcaandroid.OrcaApp
 import app.orcaandroid.R
 import app.orcaandroid.core.AppSettings
 import app.orcaandroid.ui.prepare.SwitchRow
+import app.orcaandroid.update.UpdateLogic
 import app.orcaandroid.update.UpdateManager
 import app.orcaandroid.update.UpdateState
 
@@ -90,7 +91,7 @@ fun UpdateLaunchCard(showMore: () -> Unit) {
     val st by mgr.state.collectAsState()
     LaunchedEffect(Unit) {
         // The manager stamps updateLastCheckMs when a check succeeds, so a failed one is tried again on the next launch.
-        if (settings.updateAutoCheck && System.currentTimeMillis() - settings.updateLastCheckMs > 24L * 3600_000)
+        if (settings.updateAutoCheck && UpdateLogic.checkDue(System.currentTimeMillis(), settings.updateLastCheckMs))
             mgr.check(settings.updatePrereleases)
     }
     val a = st as? UpdateState.Available ?: return

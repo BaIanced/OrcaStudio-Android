@@ -1568,5 +1568,6 @@
     <string name="update_allow_installs">Allow installs</string>
     <string name="update_installing">Installing...</string>
     <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_no_checksum">Release r%1$d has no SHA-256 checksum for its APK (SHA256SUMS.txt), so it can\'t be verified and was not installed. A later release is offered as usual.</string>
     <string name="update_dismiss">Skip</string>
 </resources>

@@ -24,6 +24,11 @@ object UpdateLogic {
     /** Offer only if currentRun > 0 (local builds never update) and candidate run is higher. */
     fun isNewer(candidateRun: Int, currentRun: Int): Boolean = currentRun > 0 && candidateRun > currentRun
 
+    private const val CHECK_EVERY_MS = 24L * 3600_000
+
+    /** Whether the daily check is due; a last check in the future (the clock was ahead then) counts as due. */
+    fun checkDue(nowMs: Long, lastMs: Long): Boolean = nowMs - lastMs > CHECK_EVERY_MS || lastMs > nowMs
+
     /** Parses SHA256SUMS.txt lines "<hex>  ./<name>" into name -> lowercase hex. */
     fun parseSums(text: String): Map<String, String> {
         val out = HashMap<String, String>()

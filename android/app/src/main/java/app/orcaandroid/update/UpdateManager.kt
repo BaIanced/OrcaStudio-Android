@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.core.content.IntentCompat
 import app.orcaandroid.BuildConfig
 import app.orcaandroid.OrcaApp
+import app.orcaandroid.R
 import app.orcaandroid.core.OrcaException
 import java.io.File
 import java.net.HttpURLConnection
@@ -95,7 +96,7 @@ class UpdateManager private constructor(private val app: Context) {
     private fun downloadVerified(info: UpdateInfo): File {
         // The sums come first: without them there is no point in fetching 100 MB.
         val expected = UpdateLogic.expectedSum(info.sumsUrl?.let { fetch(it) }, info.apkName)
-            ?: throw OrcaException("no checksum for ${info.apkName}")
+            ?: throw OrcaException(app.getString(R.string.update_no_checksum, info.run))
         val apk = File(dir, "update.apk")
         // Android may kill the app when "Allow installs" is switched on: a complete earlier download is reused.
         if (!apk.isFile || sha256(apk) != expected) {
