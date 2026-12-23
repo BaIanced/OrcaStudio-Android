@@ -224,19 +224,21 @@ fun NumberField(
     var focused by remember { mutableStateOf(false) }
     // Only real edits count: the field shows a rounded value, which must not be written back.
     val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) onCommit(it) } }
-    OutlinedTextField(
-        value = text,
-        // live: every valid edit is committed at once, for dialogs whose confirm button reads the
-        // value (a tap on it does not reliably move the focus first).
-        onValueChange = { text = it; if (live) commit() },
-        label = label?.let { { Text(it, maxLines = 1, color = labelColor) } },
-        suffix = suffix?.let { { Text(it) } },
-        singleLine = true,
-        isError = parseNumber(text) == null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit() }),
-        modifier = modifier.rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
-    )
+    KeyboardOnOk { keyboardOnOk, done ->
+        OutlinedTextField(
+            value = text,
+            // live: every valid edit is committed at once, for dialogs whose confirm button reads the
+            // value (a tap on it does not reliably move the focus first).
+            onValueChange = { text = it; if (live) commit() },
+            label = label?.let { { Text(it, maxLines = 1, color = labelColor) } },
+            suffix = suffix?.let { { Text(it) } },
+            singleLine = true,
+            isError = parseNumber(text) == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit(); done() }),
+            modifier = modifier.then(keyboardOnOk).rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
+        )
+    }
 }
 
 /** Three numeric fields in a row (x / y / z). */
