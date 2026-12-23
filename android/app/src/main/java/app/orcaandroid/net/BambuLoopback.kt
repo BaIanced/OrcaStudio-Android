@@ -133,8 +133,9 @@ internal fun bambuTicket(head: String, port: Int, isBambu: (url: String) -> Bool
     val headers = lines.drop(1).filter { ':' in it }.map { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
     fun header(name: String) = headers.filter { it.first == name }.map { it.second }
     if (header("host").singleOrNull()?.lowercase() !in listOf("localhost:$port", "127.0.0.1:$port")) return null
-    // Sent by current browsers: keeps out images, scripts and fetches of any other open page.
+    // Sent by current browsers: keeps out images, scripts, fetches and (hidden) frames of any other open page.
     if (header("sec-fetch-mode").any { it != "navigate" }) return null
+    if (header("sec-fetch-dest").any { it != "document" }) return null
     val target = request[1]
     if (target.substringBefore('?') != "/") return null
     val query = target.substringAfter('?', "").split('&').map { it.substringBefore('=') to it.substringAfter('=', "") }

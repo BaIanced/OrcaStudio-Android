@@ -42,7 +42,7 @@ class BambuLoopbackTest {
     @Test
     fun theTicketOfBambusCallback() {
         assertEquals("a+b/c", ticket(head("/?ticket=a%2Bb%2Fc&$result")))
-        assertEquals("t1", ticket(head("/?ticket=t1&$result", host = "127.0.0.1:4711", more = "Sec-Fetch-Mode: navigate\r\n")))
+        assertEquals("t1", ticket(head("/?ticket=t1&$result", host = "127.0.0.1:4711", more = "Sec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\n")))
     }
 
     @Test
@@ -59,6 +59,7 @@ class BambuLoopbackTest {
         assertNull(ticket(head("/?ticket=t1&$result", host = "evil.example:4711")))
         assertNull(ticket(head("/?ticket=t1&$result", host = "localhost:1")))
         assertNull(ticket(head("/?ticket=t1&$result", more = "Sec-Fetch-Mode: no-cors\r\n")))
+        assertNull(ticket(head("/?ticket=t1&$result", more = "Sec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: iframe\r\n")))
         assertNull(ticket("nonsense"))
     }
 
