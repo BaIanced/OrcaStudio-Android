@@ -132,4 +132,19 @@ class MeshConvertTest {
     @Test fun unknownMeshoptFilterIsRefused() {
         assertNull(modelXml(packed("COLOR")))
     }
+
+    /** The glTF next to it stays the same; the compressed data and the numbers in the JSON get damaged. */
+    @Test(timeout = 120_000) fun damagedMeshoptFilesEndCleanly() {
+        val f = packed("NONE")
+        val good = f.readText()
+        ReaderFuzz.checkText(f.parentFile!!, f.name, good)
+        f.writeText(good)
+        val bin = java.io.File(f.parentFile, "m.bin")
+        val data = bin.readBytes()
+        val rnd = java.util.Random(17)
+        repeat(1500) { round ->
+            bin.writeBytes(data.copyOf().also { b -> repeat(1 + rnd.nextInt(3)) { b[rnd.nextInt(b.size)] = rnd.nextInt(256).toByte() } })
+            ReaderFuzz.guard("m.bin, round $round") { MeshConvert.convert(f, listOf(0xFFFFFF)) }
+        }
+    }
 }

@@ -359,4 +359,25 @@ class ReaderHardeningTest {
         assertEquals("a.3mf", out[0].name)
         assertEquals("mine", own.readText())
     }
+
+    // ---------- Damaged copies of good files ----------
+
+    @Test(timeout = 120_000) fun damagedGlbEndsCleanly() = ReaderFuzz.check(tmp.newFolder(), "a.glb", glb())
+
+    @Test(timeout = 120_000) fun damagedOffEndsCleanly() =
+        ReaderFuzz.checkText(tmp.newFolder(), "a.off", "OFF\n4 2 0\n0 0 0\n10 0 0\n10 10 0\n0 10 0\n3 0 1 2 255 0 0\n4 0 1 2 3 0.5 0.5 0.5\n")
+
+    @Test(timeout = 120_000) fun damagedPlyEndsCleanly() {
+        val header = "element vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\n" +
+            "property uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n"
+        ReaderFuzz.checkText(tmp.newFolder(), "a.ply",
+            "ply\nformat ascii 1.0\n$header" + "0 0 0 255 0 0\n10 0 0 255 0 0\n0 10 0 255 0 0\n3 0 1 2\n")
+        val body = ByteBuffer.allocate(3 * 15 + 13).order(ByteOrder.LITTLE_ENDIAN)
+        for ((x, y) in listOf(0f to 0f, 10f to 0f, 0f to 10f)) {
+            body.putFloat(x).putFloat(y).putFloat(0f)
+            repeat(3) { body.put(127) }
+        }
+        body.put(3).putInt(0).putInt(1).putInt(2)
+        ReaderFuzz.check(tmp.newFolder(), "b.ply", ("ply\nformat binary_little_endian 1.0\n$header").toByteArray() + body.array())
+    }
 }

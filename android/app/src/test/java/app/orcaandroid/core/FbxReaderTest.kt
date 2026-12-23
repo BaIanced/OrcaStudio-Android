@@ -431,4 +431,35 @@ class FbxReaderTest {
         assertVerts(floatArrayOf(0f, 0f, 0f, 0f, 0f, 10f, -10f, 0f, 0f),
             read(scene(7400, listOf(g, m), listOf(conn(100, 200), conn(200, 0)))).first)
     }
+
+    @Test(timeout = 120_000) fun damagedFilesEndCleanly() {
+        val dir = java.nio.file.Files.createTempDirectory("fbx-fuzz").toFile()
+        try {
+            for (version in intArrayOf(7400, 7500)) {
+                val packed = geom(100, doubleArrayOf(1.0, 2.0, 3.0, 4.0, 2.0, 3.0, 1.0, 6.0, 3.0), intArrayOf(0, 1, -3),
+                    lem = lem("ByPolygon", intArrayOf(0)), compressVerts = true)
+                val bytes = scene(version, listOf(packed, model(200), material(300, 1.0, 0.0, 0.0)),
+                    listOf(conn(100, 200), conn(200, 0), conn(300, 200)),
+                    listOf("UnitScaleFactor" to listOf(pD(1.0)), "UpAxis" to listOf(pI(1))))
+                ReaderFuzz.check(dir, "a.fbx", bytes)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** 9 numbers that claim to be 20 million: refused before 160 MB are allocated for them. */
+    @Test fun damagedArrayLengthAllocatesNothing() {
+        val g = geom(100, DoubleArray(9), intArrayOf(0, 1, -3), compressVerts = true, declaredVerts = 20_000_001)
+        val f = java.io.File.createTempFile("fbx-test", ".fbx").apply { deleteOnExit() }
+        f.writeBytes(scene(7400, listOf(g, model(200)), listOf(conn(100, 200), conn(200, 0))))
+        ReaderFuzz.guard("declared length") { FbxReader.read(f) }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { FbxReader.read(f) }
+    }
+
+    /** Zeros pack about 1000 to 1, the most zlib can do: such an array still opens. */
+    @Test fun damagedLengthCheckKeepsWellPackedArrays() {
+        val g = geom(100, DoubleArray(300_000), intArrayOf(0, 1, -3), compressVerts = true)
+        assertEquals(1, read(scene(7400, listOf(g, model(200)), listOf(conn(100, 200), conn(200, 0)))).second.size)
+    }
 }
