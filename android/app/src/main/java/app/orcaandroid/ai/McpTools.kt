@@ -1465,6 +1465,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 val kind = s.optString("kind")
                 if (Shape.Kind.entries.none { it.key == kind }) errs += "$p.kind '$kind' is unknown"
                 if (s.optString("name").any { it.isISOControl() }) errs += "$p.name has control characters"
+                for (f in listOf("size", "pos", "rot", "mirror")) if (!s.isNull(f) && s.optJSONArray(f) == null) errs += "$p.$f must be 3 numbers"
+                for (f in listOf("bind", "extra", "repeat", "sketch")) if (!s.isNull(f) && s.optJSONObject(f) == null) errs += "$p.$f must be an object"
+                if (!s.isNull("children") && s.optJSONArray("children") == null) errs += "$p.children must be an array"
                 for (f in listOf("size", "pos", "rot", "mirror")) s.optJSONArray(f)?.let { v ->
                     if (v.length() != 3 || (0..2).any { k -> !v.optDouble(k).isFinite() }) errs += "$p.$f must be 3 numbers"
                 }
