@@ -14,6 +14,7 @@ import app.orcaandroid.core.MeshPatch
 import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.render.CutPlane
 import app.orcaandroid.render.SectionView
@@ -48,6 +49,17 @@ fun Store.checkFit(obj: Int = -1) = launch {
  * support blockers / enforcers), so adding or deleting one of those must drop the design tag first.
  */
 internal fun volumeRebuiltByDesign(type: VolumeType?) = type == VolumeType.PART || type == VolumeType.NEGATIVE
+
+/**
+ * Where the copied (object, copy) pairs are now: deleting or undoing shifts the object indices, so an object is found
+ * by what it is (unchanged at its place, unchanged elsewhere, then by name for an edited one). Gone ones are left out.
+ */
+internal fun pasteItems(copied: List<Pair<SceneObject, Int>>, objects: List<SceneObject>): List<Pair<Int, Int>> = copied.mapNotNull { (was, copy) ->
+    val same = objects.filter { it.name == was.name && it.triangles == was.triangles }.ifEmpty { objects.filter { it.name == was.name } }
+    val now = same.firstOrNull { it == was } ?: same.firstOrNull { it.copy(index = was.index) == was }
+        ?: same.firstOrNull { it.index == was.index } ?: same.firstOrNull()
+    now?.takeIf { copy in it.instances.indices }?.let { it.index to copy }
+}
 
 class SceneController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
@@ -92,14 +104,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     /** Copies kept by Ctrl+C for Ctrl+V. */
-    private var clipboard: List<Pair<Int, Int>> = emptyList()
+    private var clipboard: List<Pair<SceneObject, Int>> = emptyList()
 
-    fun copySelected() { clipboard = selectedItems }
+    fun copySelected() {
+        val objects = store.value.workspace.scene.objects
+        clipboard = selectedItems.mapNotNull { (o, i) -> objects.getOrNull(o)?.let { it to i } }
+    }
 
     /** Ctrl+V: a copy of each copied object, placed next to the others (like Duplicate). */
     fun paste() {
-        val scene = store.value.workspace.scene
-        val items = clipboard.filter { (o, i) -> scene.objects.getOrNull(o)?.instances?.getOrNull(i) != null }.ifEmpty { return }
+        val items = pasteItems(clipboard, store.value.workspace.scene.objects).ifEmpty { return }
         store.sceneOp { engine.duplicate(items, 1) }
     }
 
