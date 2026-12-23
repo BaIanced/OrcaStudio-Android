@@ -1537,7 +1537,6 @@ json OrcaEngine::set_layer_gcodes(int plate, const json &items)
     std::lock_guard<std::mutex> lock(m_mutex);
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
-    push_undo();
     CustomGCode::Info info;
     info.mode = m_sel_filaments.size() > 1 ? CustomGCode::MultiAsSingle : CustomGCode::SingleExtruder;
     for (const json &it : items) {
@@ -1553,6 +1552,7 @@ json OrcaEngine::set_layer_gcodes(int plate, const json &items)
         info.gcodes.push_back(item);
     }
     std::sort(info.gcodes.begin(), info.gcodes.end());
+    push_undo(); // after the parse: a bad item throws and must not leave an empty undo step
     if (info.gcodes.empty())
         m_model->plates_custom_gcodes.erase(plate);
     else
