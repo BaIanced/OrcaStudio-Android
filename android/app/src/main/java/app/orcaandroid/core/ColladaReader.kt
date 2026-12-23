@@ -160,6 +160,7 @@ object ColladaReader {
             primEls.addAll(mesh.children("polylist"))
             primEls.addAll(mesh.children("polygons"))
             for (prim in primEls) {
+                if (prim.child("p") == null && prim.getAttribute("count") == "0") continue
                 val (parsed, srcId, srcPositions) =
                     parsePrimitive(prim, sources, verticesById, parsedSources, fileBytes)
                 if (positionSourceId == null) {
@@ -171,8 +172,8 @@ object ColladaReader {
                 prims.add(parsed)
             }
         }
-        val pos = positions ?: fail("geometry has no vertices")
-        return Geometry(pos, prims)
+        // No faces: SketchUp keeps edges in geometries of their own (lines), which are left out.
+        return Geometry(positions ?: FloatArray(0), prims)
     }
 
     /** Returns the primitive, its position source id, and that source's positions. */
@@ -223,7 +224,6 @@ object ColladaReader {
         }
 
         fun fan(poly: IntArray) {
-            if (poly.size < 3) fail("polygon with ${poly.size} corners")
             for (i in 1 until poly.size - 1) {
                 tris.add(poly[0]); tris.add(poly[i]); tris.add(poly[i + 1])
             }

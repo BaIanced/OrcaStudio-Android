@@ -326,4 +326,13 @@ class ColladaReaderTest {
             dae(doc(libs = libs, scene = """<node><translate>5 0 0</translate><instance_node url="#comp"/></node>""")))
         assertVerts(floatArrayOf(5f, 0f, 0f, 15f, 0f, 0f, 5f, 10f, 0f), verts)
     }
+
+    @Test
+    fun geometriesWithoutFacesAreSkipped() {
+        val lines = triGeometry("edges").replace("triangles", "lines")
+        val empty = triGeometry("empty").replace("""<triangles count="1">""", """<triangles count="0">""").replace("<p>0 1 2</p>", "")
+        val nodes = listOf("edges", "empty", "geom").joinToString("") { """<instance_geometry url="#$it"/>""" }
+        val (verts, _) = ColladaReader.read(dae(doc(scene = "<node>$nodes</node>", geoms = lines + empty + triGeometry("geom"))))
+        assertVerts(triVertsMm, verts)
+    }
 }
