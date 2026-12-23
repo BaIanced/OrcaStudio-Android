@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.orcaandroid.ui.prepare.Tip
+import app.orcaandroid.ui.preview.AmsMappingDialog
 
 /** Device tab: printer status and job control, plus the printer's own web UI (Mainsail, Fluidd, ...). */
 @Composable

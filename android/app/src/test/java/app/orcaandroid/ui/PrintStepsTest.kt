@@ -13,7 +13,7 @@ import org.junit.Test
 class PrintStepsTest {
     private val a = PrinterConnection(HostType.BAMBU, "printer-a")
     private val b = PrinterConnection(HostType.BAMBU, "printer-b")
-    private val tray = PrinterTray("0", "0", "A1", "GFA00", "PLA", "#FFFFFF")
+    private val tray = PrinterTray("0", "0", "A1", "GFA00", "PLA", "#FFFFFF", emptyList(), "0")
     private val full = PrinterStatus(PrinterStatus.State.IDLE, progress = 0f, nozzleTemp = 25f, bedTemp = 25f)
 
     @Test
