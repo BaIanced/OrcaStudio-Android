@@ -74,10 +74,8 @@ enum class Part {
 
 /** Parts the user saved from a group ("Save as part"): the group plus the sliders its fields are bound to, as shape-design JSON. */
 object SavedParts {
-    /** Slider names [g] and its children use (bound fields, sketch constraints). */
-    fun dimsUsed(g: Shape): Set<String> = g.all().flatMap { s ->
-        s.bind.values.asSequence() + (s.sketch?.cons?.mapNotNull { it.dim }.orEmpty())
-    }.toSet()
+    /** Slider names [g] and its children use (bound fields, constraints of their drawings). */
+    fun dimsUsed(g: Shape): Set<String> = g.all().flatMap { it.dimNames().asSequence() }.toSet()
 
     /** [group] of [d] at the origin as a standalone design with just the sliders it uses. */
     fun encode(d: ShapeDesign, group: Shape): String {
@@ -96,12 +94,7 @@ object SavedParts {
         val names = HashSet<String>()
         val renamed = saved.dims.associate { dm -> dm.name to Dim.ident(dm.name) { taken(it) || it in names }.also { names += it } }
         var next = firstId
-        fun fix(s: Shape): Shape = s.copy(
-            id = next++,
-            bind = s.bind.mapValues { renamed[it.value] ?: it.value },
-            sketch = s.sketch?.let { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { renamed[it] ?: it }) }) },
-            children = s.children.map(::fix),
-        )
+        fun fix(s: Shape): Shape = s.renamedDims(renamed).copy(id = next++, children = s.children.map(::fix))
         return fix(g.copy(name = name)) to saved.dims.map { it.copy(name = renamed.getValue(it.name)) }
     }
 }

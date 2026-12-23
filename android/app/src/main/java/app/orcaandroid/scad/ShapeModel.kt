@@ -109,6 +109,16 @@ data class Shape(
 
     fun x(key: String, def: Double) = extra[key] ?: def
 
+    /** Names of the sliders its fields and the sides of its drawings ([sketch], [top], [path]) follow. */
+    fun dimNames(): List<String> = bind.values + listOfNotNull(sketch, top, path).flatMap { sk -> sk.cons.mapNotNull { it.dim } }
+
+    /** With [f] applied to each of its drawings ([sketch], [top], [path]). */
+    fun mapDrawings(f: (Sketch) -> Sketch): Shape = copy(sketch = sketch?.let(f), top = top?.let(f), path = path?.let(f))
+
+    /** With the sliders its fields and drawings follow renamed by [names] (old -> new). */
+    fun renamedDims(names: Map<String, String>): Shape = copy(bind = bind.mapValues { names[it.value] ?: it.value })
+        .mapDrawings { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { names[it] ?: it }) }) }
+
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.key).put("name", name)
         .put("size", size.json()).put("pos", pos.json()).put("rot", rot.json())
@@ -302,33 +312,32 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             }
         }
         if (tops.isEmpty()) return null
-        val used = tops.flatMap { top -> top.all().flatMap { s -> s.bind.values + s.sketch?.cons?.mapNotNull { it.dim }.orEmpty() } }
+        val used = tops.flatMap { top -> top.all().flatMap { it.dimNames() } }
             .filter { dim(it) != null }.distinct()
         val names = dims.mapTo(HashSet()) { it.name }
         val renamed = used.associateWith { old -> Dim.ident(old) { it in names }.also { names += it } }
         var next = nextId
-        fun fix(s: Shape): Shape = s.copy(
-            id = next++,
-            bind = s.bind.mapValues { renamed[it.value] ?: it.value },
-            sketch = s.sketch?.let { sk -> sk.copy(cons = sk.cons.map { c -> c.copy(dim = c.dim?.let { renamed[it] ?: it }) }) },
-            children = s.children.map(::fix),
-        )
+        fun fix(s: Shape): Shape = s.renamedDims(renamed).copy(id = next++, children = s.children.map(::fix))
         val copies = tops.map(::fix)
         val newDims = renamed.map { (old, new) -> dim(old)!!.copy(name = new) }
         return copy(shapes = shapes + copies, dims = dims + newDims, nextId = next) to copies.map { it.id }
     }
 
     /**
-     * The design with the sliders [next]: sketches with a side length that follows a changed slider are
-     * solved again, their boxes kept to the same scale.
+     * The design with the sliders [next]: drawings (outline, loft top, sweep path) with a side length that follows a
+     * changed slider are solved again, the sketches' boxes kept to the same scale.
      */
     fun withDims(next: List<Dim>): ShapeDesign {
         val changed = next.filter { n -> dim(n.name)?.value != n.value }.map { it.name }.toSet()
         val d = copy(dims = next)
         if (changed.isEmpty()) return d
+        fun follows(sk: Sketch?) = sk != null && sk.cons.any { it.dim in changed }
         return d.mapShapes { s ->
-            val sk = s.sketch
-            if (sk == null || sk.cons.none { it.dim in changed }) s else fitSketch(s, sk.solve({ d.dim(it)?.value }), keepScale = true)
+            if (!follows(s.sketch) && !follows(s.top) && !follows(s.path)) return@mapShapes s
+            val solved = s.mapDrawings { if (follows(it)) it.solve({ n -> d.dim(n)?.value }) else it }
+            val sk = solved.sketch
+            // The box follows the outline and the path; the top outline is drawn in the outline's box.
+            if (sk == null || !follows(s.sketch) && !follows(s.path)) solved else fitSketch(solved.copy(sketch = s.sketch), sk, keepScale = true)
         }
     }
 

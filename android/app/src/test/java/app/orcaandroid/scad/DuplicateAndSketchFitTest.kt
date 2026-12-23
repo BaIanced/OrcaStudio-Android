@@ -67,6 +67,41 @@ class DuplicateAndSketchFitTest {
         assertEquals(own, n.dims.map { it.name }.toSet() - setOf("len", "h", "k"))
     }
 
+    /** A 4 x 4 profile swept along a straight path whose length follows the slider "len". */
+    private fun swept(): ShapeDesign {
+        val profile = Sketch().plus(Loop.rect(P2(-2.0, 0.0), P2(2.0, 4.0)), rect = true)
+        val path = Sketch(listOf(Loop(listOf(P2(0.0, 0.0), P2(30.0, 0.0)), open = true)),
+            listOf(Con(Con.Kind.LENGTH, Side(0, 0), value = 30.0, dim = "len")))
+        val s = ShapeDesign.fitSketch(Shape(1, Shape.Kind.SKETCH, "S", D3(1.0, 1.0, 1.0), sketch = profile, path = path), profile)
+        return ShapeDesign(listOf(s), listOf(Dim("len", 30.0, 0.0, 100.0)), 2)
+    }
+
+    @Test fun aSliderInASweepPathMovesThePathAndTheBox() {
+        val d = swept()
+        assertEquals(30.0, d.find(1)!!.size.x, 1e-6)
+        val s = d.withDims(listOf(d.dims[0].copy(value = 50.0))).find(1)!!
+        assertEquals(50.0, s.path!!.loops[0].pts.let { it[0].dist(it[1]) }, 1e-6)
+        assertEquals(50.0, s.size.x, 1e-5)
+    }
+
+    @Test fun aSliderInATopOutlineMovesTheTopOnly() {
+        val top = Sketch.START.copy(cons = Sketch.START.cons + Con(Con.Kind.LENGTH, Side(0, 0), value = 20.0, dim = "len"))
+        val s = Shape(1, Shape.Kind.SKETCH, "S", D3(20.0, 20.0, 10.0), D3(1.0, 2.0, 3.0), sketch = Sketch.START, top = top)
+        val d = ShapeDesign(listOf(s), listOf(Dim("len", 20.0, 0.0, 100.0)), 2)
+        val r = d.withDims(listOf(d.dims[0].copy(value = 12.0))).find(1)!!
+        assertEquals(12.0, r.top!!.loops[0].pts.let { it[0].dist(it[1]) }, 1e-6)
+        assertEquals(s, r.copy(top = top))
+    }
+
+    @Test fun duplicateCopiesThePathsSlider() {
+        val (n, _) = swept().duplicated(listOf(1), D3(0.0, 10.0, 0.0))!!
+        assertEquals("len", n.find(1)!!.path!!.cons.single().dim)
+        assertEquals("len_2", n.find(2)!!.path!!.cons.single().dim)
+        val m = n.withDims(n.dims.map { if (it.name == "len_2") it.copy(value = 50.0) else it })
+        assertEquals(30.0, m.find(1)!!.size.x, 1e-5)
+        assertEquals(50.0, m.find(2)!!.size.x, 1e-5)
+    }
+
     @Test fun duplicateOfBoundPositionLeavesTheSliderAtItsMovedValue() {
         val d = ShapeDesign(listOf(box(1, mapOf("pos.x" to "x", "size.x" to "w"), D3(5.0, 0.0, 0.0))),
             listOf(Dim("x", 5.0, 0.0, 100.0), Dim("w", 20.0, 0.0, 100.0)), 2)

@@ -971,9 +971,10 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val value = d.dim(name)?.value ?: 0.0
         // Sketch lengths that followed it keep its value.
         var next = d.copy(dims = d.dims.filter { it.name != name }).mapShapes { s ->
-            val sk = s.sketch
-            if (sk == null || sk.cons.none { it.dim == name }) s
-            else s.copy(sketch = sk.copy(cons = sk.cons.map { if (it.dim == name) it.copy(value = value, dim = null) else it }))
+            s.mapDrawings { sk ->
+                if (sk.cons.none { it.dim == name }) sk
+                else sk.copy(cons = sk.cons.map { if (it.dim == name) it.copy(value = value, dim = null) else it })
+            }
         }
         d.shapes.flatMap { it.all().toList() }.filter { s -> s.bind.containsValue(name) }.forEach { s ->
             next = next.update(s.id) { sh ->
