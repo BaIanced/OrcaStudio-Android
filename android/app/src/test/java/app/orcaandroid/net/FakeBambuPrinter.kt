@@ -76,7 +76,8 @@ internal class FakeBambuPrinter(private val onRequest: FakeBambuPrinter.(JSONObj
 
     override fun close() { runCatching { server.close() }; drop() }
 
-    private companion object {
+    companion object {
+        /** Also used by [FtpsClientTest]. */
         val context: SSLContext by lazy {
             val dir = Files.createTempDirectory("orca-tls").toFile()
             val store = File(dir, "test.p12")
