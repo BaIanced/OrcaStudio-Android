@@ -584,7 +584,8 @@ object FbxReader {
 
         // Connections: geometry -> model, material -> model (in file order),
         // model -> parent model (or 0).
-        val geomModel = HashMap<Long, Long>()
+        // A mesh shared by several models (linked duplicates) is connected to each of them.
+        val geomModels = HashMap<Long, LinkedHashSet<Long>>()
         val modelMaterials = HashMap<Long, MutableList<Long>>()
         val modelParent = HashMap<Long, Long>()
         val connections = roots.firstOrNull { it.name == "Connections" }
@@ -596,7 +597,8 @@ object FbxReader {
                 val src = c.props[1] as? Long ?: continue
                 val dst = c.props[2] as? Long ?: continue
                 when {
-                    geometries.containsKey(src) && models.containsKey(dst) -> geomModel[src] = dst
+                    geometries.containsKey(src) && models.containsKey(dst) ->
+                        geomModels.getOrPut(src) { LinkedHashSet() }.add(dst)
                     materialColours.containsKey(src) && models.containsKey(dst) ->
                         modelMaterials.getOrPut(dst) { ArrayList() }.add(src)
                     models.containsKey(src) && (dst == 0L || models.containsKey(dst)) ->
@@ -620,15 +622,17 @@ object FbxReader {
 
         // Counted before the output is allocated; geometry not connected to a model is not in the scene.
         var count = 0L
-        for ((geomId, mesh) in geometries) if (geomId in geomModel) for (poly in mesh.polygons) count += poly.size - 2
+        val instances = geometries.flatMap { (geomId, mesh) -> geomModels[geomId].orEmpty().map { mesh to it } }
+        for ((mesh, models) in geometries.map { (id, mesh) -> mesh to geomModels[id].orEmpty().size }) {
+            count += models * mesh.polygons.sumOf { it.size - 2L }
+        }
         if (count == 0L) fail("no geometry connected to a model")
         if (count > limit) throw MeshConvert.TooManyTrianglesException(count)
         val triangles = FloatArray(count.toInt() * 9)
         val colours = IntArray(count.toInt())
         var at = 0
         var tri = 0
-        for ((geomId, mesh) in geometries) {
-            val modelId = geomModel[geomId] ?: continue
+        for ((mesh, modelId) in instances) {
             val world = worldOf(modelId, HashSet())
             val geo = geometricMatrix(modelProps[modelId] ?: emptyMap())
             val total = mul(world, geo)

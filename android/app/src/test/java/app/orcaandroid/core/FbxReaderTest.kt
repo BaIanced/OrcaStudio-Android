@@ -401,4 +401,14 @@ class FbxReaderTest {
             N("Vertices", listOf(pArrD(doubleArrayOf(0.0, 0.0, 1.0))), emptyList())))
         expectThrow(scene(7400, listOf(shape, model(200)), listOf(conn(300, 200))))
     }
+
+    @Test
+    fun aMeshSharedByTwoModelsIsImportedTwice() {
+        val (objects, conns) = tri()
+        val moved = model(201, "Lcl Translation" to listOf(pD(10.0), pD(0.0), pD(0.0)))
+        val bytes = scene(7400, objects + moved, conns + conn(100, 201) + conn(201, 0))
+        val (verts, colours) = read(bytes)
+        assertEquals(2, colours.size)
+        assertEquals(100f, kotlin.math.abs(verts[9] - verts[0]), 0.001f)
+    }
 }
