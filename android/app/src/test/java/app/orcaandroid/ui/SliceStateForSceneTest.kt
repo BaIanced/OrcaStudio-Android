@@ -4,6 +4,7 @@ import app.orcaandroid.core.Instance
 import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerRange
 import app.orcaandroid.core.Plate
+import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.SliceResult
@@ -85,6 +86,21 @@ class SliceStateForSceneTest {
     @Test fun theSameSceneAgainKeepsAll() {
         assertEquals(setOf(0, 1, 2), kept(before))
         assertEquals(emptySet<Int>(), kept(before, commits = 0))
+    }
+
+    private val setup = PrinterSetup(emptyList(), emptyList(), FloatArray(0), 200f, "", "", emptyList(), "Cool Plate")
+    private fun state(scene: Scene) = UiState().let { it.copy(workspace = it.workspace.copy(scene = scene), slicing = sliced, device = it.device.copy(setup = setup)) }
+
+    @Test fun anotherDefaultPlateTypeDropsThePlatesThatFollowIt() {
+        val old = state(before.withPlate(1) { it.copy(bedType = "Textured PEI Plate") })
+        val new = old.copy(device = old.device.copy(setup = setup.copy(defaultBedType = "Smooth PEI Plate")))
+        assertEquals(setOf(1), new.withoutOutdatedResults(old).slicing.results.keys)
+    }
+
+    @Test fun mixedTemperaturesDropAll() {
+        val old = state(before)
+        assertEquals(emptySet<Int>(), old.copy(device = old.device.copy(allowMixedTemps = true)).withoutOutdatedResults(old).slicing.results.keys)
+        assertEquals(setOf(0, 1, 2), old.copy(device = old.device.copy(preferMyFilaments = !old.device.preferMyFilaments)).withoutOutdatedResults(old).slicing.results.keys)
     }
 
     @Test fun anotherPlateCountDropsAll() {

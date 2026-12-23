@@ -52,6 +52,17 @@ internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0):
     sliceError = sliceError.takeIf { after.plates.size >= before.plates.size },
 )
 
+/**
+ * This state after a change of [old], without the results made with another default plate type (of plates that follow the
+ * default) or another answer to mixed nozzle temperatures: both go into the G-code, and neither is part of the scene.
+ */
+internal fun UiState.withoutOutdatedResults(old: UiState): UiState {
+    if (slicing.results.isEmpty() || device === old.device) return this
+    if (device.allowMixedTemps != old.device.allowMixedTemps) return copy(slicing = slicing.copy(results = emptyMap()))
+    if (device.setup?.defaultBedType == old.device.setup?.defaultBedType) return this
+    return copy(slicing = slicing.copy(results = slicing.results.filterKeys { !workspace.scene.plates.getOrNull(it)?.bedType.isNullOrEmpty() }))
+}
+
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
 class SliceStillStopping : CancellationException("Slicing is still stopping")
 
@@ -155,6 +166,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun update(transform: (UiState) -> UiState) = state.update { s ->
         transform(s).let { if (it.workspace.resizeFor != null && !it.workspace.resizing) it.copy(workspace = it.workspace.copy(resizeFor = null)) else it }
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
+            .withoutOutdatedResults(s)
     }
 
     /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */
