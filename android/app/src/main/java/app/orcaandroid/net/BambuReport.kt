@@ -17,6 +17,9 @@ internal class BambuReport {
     private var trayReports = 0
     private var fullReports = 0
 
+    /** Kept apart from the snapshot: a report may carry only a part of "ipcam". */
+    private var camera: BambuCameraReport? = null
+
     /** Applies one report (the whole MQTT payload). */
     fun apply(payload: String) {
         val print = runCatching { JSONObject(payload) }.getOrNull()?.optJSONObject("print") ?: return
@@ -28,6 +31,7 @@ internal class BambuReport {
                 // "msg" 1 marks a report of changes only.
                 val full = print.length() >= FULL_REPORT_KEYS && print.optInt("msg") != 1
                 if (full) print.keys().forEach { k -> snapshot.put(k, print.get(k)) } else merge(print, snapshot)
+                print.optJSONObject("ipcam")?.let { camera = camera(it, camera) }
                 if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
                 if (print.length() >= FULL_REPORT_KEYS) fullReports++
             }
@@ -106,8 +110,15 @@ internal class BambuReport {
             speedLevel = r.optInt("spd_lvl", -1).takeIf { it in 1..4 },
             partFan = partFan(r),
             light = lights(r),
+            camera = camera,
         )
     }
+
+    /** The live view's fields as the desktop reads them (DeviceManager.cpp: ipcam.rtsp_url, ipcam.liveview.local); a missing one keeps its last value. */
+    private fun camera(ipcam: JSONObject, last: BambuCameraReport?) = BambuCameraReport(
+        if (ipcam.has("rtsp_url")) ipcam.optString("rtsp_url") else last?.rtspUrl,
+        ipcam.optJSONObject("liveview")?.takeIf { it.has("local") }?.optString("local") ?: last?.liveviewLocal,
+    )
 
     /** The part fan in percent, as DevFan.cpp reads it: `fan_gear` (0..255 in its low byte), else `cooling_fan_speed` (a gear 0..15 as a string). */
     private fun partFan(r: JSONObject): Int? {
