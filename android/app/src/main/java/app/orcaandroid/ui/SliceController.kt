@@ -48,6 +48,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         autoJob?.join()
         // Cancel tapped while Slice all waited here.
         if (batch && userCancelled) return@launch
+        // A second tap that waited here too: the first one's slice is running.
+        if (store.value.slicing.isSlicing) return@launch
         runSlice(plate, background = false)
     }
 
