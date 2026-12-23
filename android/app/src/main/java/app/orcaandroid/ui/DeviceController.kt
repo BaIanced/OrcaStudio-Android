@@ -241,7 +241,7 @@ class DeviceController(private val store: Store) {
     }
 
     /** Shows the print progress as a notification (foreground service). */
-    fun monitorPrinter() = store.value.device.printer?.let(::monitor)
+    fun monitorPrinter() = store.value.device.printer?.let { runCatching { PrintMonitorService.start(store.app, it, awaitStart = false) } }
 
     private fun monitor(printer: String) = runCatching { PrintMonitorService.start(store.app, printer) }
 
