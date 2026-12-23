@@ -161,6 +161,7 @@ private fun Summary(state: UiState, vm: AppViewModel, r: SliceResult) {
 private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
     val saveGcode = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x.gcode")) { it?.let(vm.files::saveGcode) }
     val save3mf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf")) { it?.let(vm.files::saveGcode3mf) }
     var menu by remember { mutableStateOf(false) }
@@ -198,17 +199,27 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { saveGcode.launch(vm.files.gcodeFileName()) }) { Icon(Icons.Default.Save, null); Text(" G-code") }
-        Tip(stringResource(R.string.share)) { IconButton(onClick = {
+        Tip(stringResource(R.string.share)) { IconButton(enabled = !sharing, onClick = {
             val name = vm.files.gcodeFileName()
+            // One at a time: each share empties the folder first.
+            sharing = true
             shareScope.launch {
                 // Receivers show the file's own name, so share a copy named like "Save G-code" would.
-                val exported = runCatching { vm.files.exportedGcode("File", name) }
-                    .onFailure { vm.showError(it.message ?: it.toString()) }.getOrNull() ?: return@launch
-                val file = withContext(Dispatchers.IO) {
-                    File(context.cacheDir, "out/share").let { dir ->
-                        dir.deleteRecursively(); dir.mkdirs()
-                        exported.copyTo(File(dir, name), overwrite = true)
+                val file = try {
+                    val exported = vm.files.exportedGcode("File", name) ?: return@launch
+                    withContext(Dispatchers.IO) {
+                        File(context.cacheDir, "out/share").let { dir ->
+                            dir.deleteRecursively(); dir.mkdirs()
+                            exported.copyTo(File(dir, name), overwrite = true)
+                        }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    vm.showError(e.message ?: e.toString())
+                    return@launch
+                } finally {
+                    sharing = false
                 }
                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
