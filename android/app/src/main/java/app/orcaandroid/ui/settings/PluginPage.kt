@@ -33,6 +33,8 @@ import app.orcaandroid.R
 import app.orcaandroid.plugins.Plugins
 import app.orcaandroid.ui.components.appIsDark
 import app.orcaandroid.ui.components.themedWebView
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -48,16 +50,23 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
     val scope = rememberCoroutineScope()
     var html by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var web by remember { mutableStateOf<WebView?>(null) }
+
+    // What the plugin posts before the page has loaded, also from within get_ui().
+    val inbox = remember { Channel<String>(Channel.UNLIMITED) }
+    var loaded by remember { mutableStateOf<WebView?>(null) }
 
     LaunchedEffect(pluginKey, capability) {
+        // Listens before the page is opened: the flow keeps nothing for a late listener.
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            Plugins.pageMessages.collect { m ->
+                if (m.pluginKey == pluginKey && m.capability == capability) inbox.trySend(m.json)
+            }
+        }
         runCatching { Plugins.openPage(pluginKey, capability) }.fold({ html = it }, { error = it.message ?: it.toString() })
     }
-    LaunchedEffect(web) {
-        val view = web ?: return@LaunchedEffect
-        Plugins.pageMessages.collect { m ->
-            if (m.pluginKey == pluginKey && m.capability == capability) view.evaluateJavascript(dispatchScript(m.json), null)
-        }
+    LaunchedEffect(loaded) {
+        val view = loaded ?: return@LaunchedEffect
+        for (message in inbox) view.evaluateJavascript(dispatchScript(message), null)
     }
     DisposableEffect(Unit) {
         onDispose { Plugins.closePage(pluginKey, capability) }
@@ -106,10 +115,10 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
                                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                                         settings.javaScriptEnabled = true
                                         settings.domStorageEnabled = true
+                                        channel.onLoaded = { loaded = it }
                                         webViewClient = channel
                                         // Like the desktop's SetPage content: an opaque origin, links load in place.
                                         loadDataWithBaseURL(null, pluginDocument(withBridge(page), pluginScript(key, PAGE_WX_JS)), "text/html", "utf-8", null)
-                                        web = this
                                     }
                                 },
                                 modifier = Modifier.fillMaxSize(),

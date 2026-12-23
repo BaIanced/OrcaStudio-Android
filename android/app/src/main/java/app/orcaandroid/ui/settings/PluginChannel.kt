@@ -60,6 +60,9 @@ internal fun pluginDocument(html: String, script: String): String {
 
 /** The app's end: the WebViewClient that hands the loaded document its port. [onMessage] runs on the main thread. */
 internal class PluginChannel(private val key: String, private val onMessage: (kind: Char, body: String) -> Unit) : AdBlock.Client() {
+    /** The document and the scripts it starts with have run. */
+    var onLoaded: (WebView) -> Unit = {}
+
     override fun onPageCommitVisible(view: WebView, url: String?) {
         super.onPageCommitVisible(view, url)
         connect(view)
@@ -68,6 +71,7 @@ internal class PluginChannel(private val key: String, private val onMessage: (ki
     override fun onPageFinished(view: WebView, url: String?) {
         super.onPageFinished(view, url)
         connect(view)
+        onLoaded(view)
     }
 
     private fun connect(web: WebView) {
