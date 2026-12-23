@@ -17,3 +17,15 @@
 Device state: session, shape draft and the printer / filament choice were restored (app_settings.xml edited for the latter); temp files removed; app and hidden display stopped. No other crash in logcat. Harness: one `am start` of Android Settings on the hidden display opened Windows Settings on the PC (closed afterwards); do not use it to background the app on WSA.
 
 Recommended next step: escape the percent sign in `shape_scale_limits`, rebuild, retype 10150; then run check 10.
+
+## r640
+
+1. Group Scale 10150 + Enter: PASS. Note "Scale not changed: it can be 1 to 10000 %.", field back to the old value, no crash; 150 was then accepted.
+2. Place on plate, then undo: PASS. Import, shape builder with one box (on its own plate 2), Done: second Undo removed object and plate (back to 1 plate), Redo brought both back. (The first Undo showed no change in the object list.)
+3. Two files named alike from two folders in one import: PASS (Downloads search in the picker, both selected): 20 x 20 x 10 and 35 x 12 x 6 mm both arrived.
+4. Large share (1.9 million triangles), app left while loading, session saved, `am kill`, reopened: PASS, exactly one copy. The app counts as stopped only when another activity is started into its own task (`am start --task <id>`); then `am kill` works on WSA.
+5. Cancel on a running upload: PASS. Throttled fake Moonraker on the PC's loopback, reached through `adb reverse`, added to a printer preset that had no connection. Print (upload and start) then Cancel: "Sending cancelled", app socket closed, server got 2.5 of 22.9 MB (the rest of the buffered data drained), no print start. A second upload (Send) completed: "Sent to the printer". The throwaway connection was removed with Remove.
+
+Device state restored (session, shape draft, shared_prefs), pushed files removed, app and hidden display stopped, no crash in logcat.
+
+Recommended next step: none needed for these five; "Don't keep activities" and the top outline editor remain unchecked.

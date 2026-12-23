@@ -38,3 +38,4 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 08:15 REV done: both findings fixed on b18-REVFIX, diff read in full, picked (one conflict in BambuCommands.kt, both sides kept). Own fix: files of the same name in one import no longer overwrite each other. Next: compile + all tests on the combined tip.
 - 08:17 1032 unit tests pass on 46acfa46, pushed, CI r639 (cancelled at 08:22 for the fix below).
 - 08:20 DEV done on r638 (NOTES-b18-dev2.md): 8 checks PASS, 1 FAIL: a group Scale outside its limits crashed the app (a plain "%" in a text without arguments). Fixed in `Store.str`. Not run: Cancel on a running upload with a fake printer, "Don't keep activities".
+- 08:42 r640 (953fba60) green, installed on all three devices, smoke on WSA 8/8 (101 s; smoke.sh now answers the "Discard unsaved changes?" question). The DEV agent rechecks the last five fixes on r640. If they pass: PR and merge.

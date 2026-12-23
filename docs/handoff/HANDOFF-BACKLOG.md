@@ -80,4 +80,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - A 180 mm cube at 0.1 mm with 40 % gyroid ends by low memory at ~15 GB.
 - smoke.sh does not answer the Discard dialog. ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
-- Fixed, unverified on a device: undo / redo of "Place on plate" with its plate (3c8d889e; steps in NOTES-b18-dev.md, 11), sign-in policy links (1cc85c06), a share that finished before the process ended opens once (30ee7939), two files of the same name in one import (f94e6bb9). D-pad on the multi-select Details page not run.
+- Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06). D-pad on the multi-select Details page not run.
