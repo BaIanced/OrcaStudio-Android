@@ -134,7 +134,10 @@ class DeviceController(private val store: Store) {
         val connection = out.target.connection
         val used = if (startPrint && bambu) withContext(Dispatchers.IO) { AmsMapping.usedFilaments(out.file) } else emptyList()
         if (used.isNotEmpty()) {
-            val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) { throw PrinterFailure(e) }
+            val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) {
+                if (sendCancelled) return sendEnded()
+                throw PrinterFailure(e)
+            }
             if (sendCancelled) return sendEnded()
             when (stepAfterReport(status, connection, store.value.device.connection)) {
                 TrayStep.SEND -> {}
