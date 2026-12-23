@@ -4056,9 +4056,6 @@ Phone VD (woken with the user's OK, slept after; debug app uninstalled): session
 - Hover tooltips: all 81 icon buttons with a content description now wrapped in Tip() (Claude 2026-10-28, compiles, WSA debug launch OK; hover/long-press not adb-testable); 3 colour-dot buttons have no label. User feel untested.
 - Shape builder bugs (user 2026-10-28, session B): drag lag, rings through the object, end copy drag scaling spacing: fixed 1a94899, Claude-verified WSA debug 2026-10-28 (archive); open: user feel (on hold, no user testing now).
 
-## 2026-11-04 Rename backlog detail (moved verbatim from HANDOFF-BACKLOG.md to keep it under 10 KB)
-- **Rename + new repo (user 2026-11-04, NOT locked):** name TBD (orcamesh idea; avoid confusion with upstream "Orca" branding). Clash search 2026-11-04: taken Slicewright, PodSlicer, LayerLoom, Printloom, Plateful, TideMesh; clear Podforge, Fablet, MakePlate; OrcaMesh no clash but = mesh-edit mode name. User leans OrcaMesh; asked upstream (user OK'd, posted from user's account 2026-11-04): OrcaSlicer Discussions #17269 (General); waiting on reply before committing. New PUBLIC repo (free CI, no minutes/500 MB artifact limit); old repo stays public as history. Open: name; full history (keeps commit refs, still has one LAN IP in cf75a81) vs snapshot; app ID io.github.baianced.orcastudio_android change = fresh install + settings migration, do before public release. To do then: new repo + push, re-enter signing secrets (same keystore or no in-place upgrade; user supplies), `release` env, README/build.gradle.kts URL (default repo URL line 21), remotes, squash-merge PRs. AGPL: source offered to anyone given an APK.
-- Discussions #17269: 0 replies (Claude, gh api, 2026-11-04 second check).
 
 ## 2026-11-04 Assemble space / big plate: Claude's leanings (exploration, NOT locked; waiting on the user)
 Source facts: Build workspace already isolates one multi-part object in the main view with design pose (volumes in the
@@ -4340,7 +4337,6 @@ Model tags: [Opus] = hard native/math/concurrency or big design; untagged = Sonn
 - View cube: phone portrait layout untested; off by default (user r352: motion sick); revisit only on request.
 
 ## Waiting on the user
-- **Rename + new repo (user 2026-11-04, NOT locked, LOW):** user leans OrcaMesh; Discussions #17269 0 replies (Claude 2026-11-04). Open: name, history vs snapshot, app ID. Full detail + to-do list: archive "2026-11-04 Rename backlog detail".
 - HD plate ideas (user verified r394): 3D bed frame model, dual-nozzle decal layout (Claude 2026-10-24).
 - Plate switcher pick (lab stays; don't ask again). Launcher icon colour ("decide later").
 - [Opus] Sculpt mode Claude-verified WSA 2026-10-28 (archive); user feel + symmetry 51ad144 untested; leftovers parked won't-do 2026-10-30.
@@ -5143,3 +5139,13 @@ By-object arrange leaves room for per-object skirts; a lone part keeps its filam
 
 ## 2026-12-22 blitz 16 (r626-r629)
 Tab reaches the message bar's action and a second Tab returns to the 3D view; D-pad up / down scrolls through the Prepare panel; files arriving during an AI client's confirmation wait for the answer; New project keeps the mixed sublayer switch; by-object arrange counts raft height; faster round-bed tower search. SHIELD checks PASS (NOTES-b16-dev.md). The number field "trap" of r627 / r628 was the TV's on-screen keyboard, not the app's focus code. Details: PLAN-BLITZ-16.md.
+
+## 2026-12-23 Backlog lines closed as already done (blitz 17 triage, evidence in NOTES-b17-triage.md)
+- Group Scale % field seen only in unit tests (bulk filament Shift/Ctrl+click device-checked blitz 6 D, 2026-12-14).
+- Muse readers (meshopt, 3DS, DAE, FBX) and quantized glTF: wire in only what Muse delivered.
+- Release smoke: `~/orca-android-tools/smoke-rel.sh` = smoke.sh for the release package (root prefs edit, import via the app's own file provider `content://<pkg>.files/out/`); fold it into smoke.sh as a PKG option.
+- (FIXED blitz 2, source-checked) Push/pull: after an arrow drag the label stays at "+10.5 mm" instead of 0.0 (render/PlateView.kt ~740 `faceD = faceArrow?.d ?: 0f`); seen D2 WSA VD.
+- (L1: already enabled=false on every button; closed) Undo/Redo dimmed look is visual only: set enabled=false for accessibility.
+- `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
+- Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
+- DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.

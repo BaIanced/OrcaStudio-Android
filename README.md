@@ -48,7 +48,7 @@ about new builds.
 
 ## Status
 
-A personal project, shared as is: pre-release builds, no support promise, no warranty. Check your G-code before long prints.
+A hobby project, made in spare time and shared as is: updates come when there is time, with no promised support and no warranty. The builds are pre-releases, so check your G-code before long prints.
 
 - Tested by the developer on a phone, a Chromebook and other Android devices, mostly with scripted checks. Newer features have
   not been tested by anyone else yet.
