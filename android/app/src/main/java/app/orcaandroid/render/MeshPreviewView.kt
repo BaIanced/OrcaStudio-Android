@@ -473,6 +473,8 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
                 dragStart = camera.rayOnPlane(event.x, event.y, dragZ)
                 return true
             }
+            // A pinch or two-finger pan is no tap, however still the first finger stays: lifting it must not change the selection.
+            MotionEvent.ACTION_POINTER_DOWN -> moved = true
             MotionEvent.ACTION_MOVE -> {
                 if (!moved && kotlin.math.hypot(event.x - downX, event.y - downY) > slop) moved = true
                 if (handleKind >= 0) {
