@@ -493,7 +493,26 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val headers = mutableMapOf("Overwrite" to "?1")
         if (startPrint) headers["Print-After-Upload"] = "?1"
-        http.raw("$base/api/v1/files/usb/${Http.enc(remoteName)}", "PUT", file, "text/x.gcode", headers, onProgress)
+        http.raw("$base/api/v1/files/${storage()}/${Http.enc(remoteName)}", "PUT", file, "text/x.gcode", headers, onProgress)
+    }
+
+    /** Where uploads go: the USB drive when it is usable, else the first other storage (PrusaLink on a Raspberry Pi has "local"). */
+    private fun storage(): String {
+        val list = try {
+            JSONObject(http.get("$base/api/v1/storage")).getJSONArray("storage_list")
+        } catch (e: HttpStatusException) {
+            // Not every version has this call.
+            return "usb"
+        } catch (e: org.json.JSONException) {
+            return "usb"
+        }
+        // Missing fields count as usable, as on the desktop (OctoPrint.cpp PrusaLink::get_storage).
+        val usable = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+            .filter { it.optBoolean("available", true) && !it.optBoolean("read_only", it.optBoolean("ro", false)) && it.optLong("free_space", 1) > 0 }
+            .mapNotNull { it.optString("path").trim('/').ifEmpty { null } }
+        val path = usable.firstOrNull { it == "usb" } ?: usable.firstOrNull()
+            ?: throw IOException("The printer has no storage to upload to (is a USB drive inserted?)")
+        return path.split('/').joinToString("/") { Http.enc(it) }
     }
 
     override fun status(): PrinterStatus {
@@ -505,7 +524,9 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             "PAUSED" -> PrinterStatus.State.PAUSED
             "FINISHED" -> PrinterStatus.State.FINISHED
             "STOPPED" -> PrinterStatus.State.STOPPED
-            "ERROR", "ATTENTION" -> PrinterStatus.State.ERROR
+            // The printer waits for the user (filament runout, a question); the print itself is still running.
+            "ATTENTION" -> if (job != null) PrinterStatus.State.PAUSED else PrinterStatus.State.ERROR
+            "ERROR" -> PrinterStatus.State.ERROR
             else -> PrinterStatus.State.IDLE
         }
         return PrinterStatus(

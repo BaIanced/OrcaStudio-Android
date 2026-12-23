@@ -504,6 +504,43 @@ class HttpHostsTest {
         assertEquals(60L, prusa(s).status()!!.remainingSeconds)
     }
 
+    @Test
+    fun prusaLinkAttentionDuringAPrintKeepsItActive() {
+        var reply = """{"printer":{"state":"ATTENTION"},"job":{"id":3,"progress":50}}"""
+        val s = server("/api/v1/status" to { ex -> ex.reply(200, reply) })
+        assertEquals(PrinterStatus.State.PAUSED, prusa(s).status()!!.state)
+        assertTrue(prusa(s).status()!!.isActive)
+        reply = """{"printer":{"state":"ATTENTION"}}"""
+        assertEquals(PrinterStatus.State.ERROR, prusa(s).status()!!.state)
+    }
+
+    /** The path an upload went to, for a printer that lists [storages] (null: it has no storage call). */
+    private fun prusaUploadPath(storages: String?): String {
+        var path = ""
+        val s = server(
+            "/api/v1/storage" to { ex -> if (storages == null) ex.reply(404) else ex.reply(200, """{"storage_list":[$storages]}""") },
+            "/api/v1/files" to { ex -> ex.requestBody.readBytes(); path = ex.requestURI.path; ex.reply(201) },
+        )
+        prusa(s).upload(tempGcode(), "a.gcode", false) {}
+        return path
+    }
+
+    @Test
+    fun prusaLinkUploadsToAUsableStorage() {
+        val local = """{"path":"/local","name":"local","read_only":false,"available":true,"free_space":1000}"""
+        assertEquals("/api/v1/files/usb/a.gcode", prusaUploadPath(null))
+        assertEquals("/api/v1/files/usb/a.gcode", prusaUploadPath("""$local,{"path":"/usb/","available":true}"""))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath(local))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath("""{"path":"/usb","available":false},$local"""))
+        assertEquals("/api/v1/files/local/a.gcode", prusaUploadPath("""{"path":"/sdcard","ro":true},$local"""))
+        try {
+            prusaUploadPath("""{"path":"/usb","available":false}""")
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("no storage"))
+        }
+    }
+
     private fun webcams(snapshot: String) = """{"result":{"webcams":[{"name":"off","snapshot_url":""},{"name":"example","snapshot_url":"$snapshot"}]}}"""
 
     @Test
