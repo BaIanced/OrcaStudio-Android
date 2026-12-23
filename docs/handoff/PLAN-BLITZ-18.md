@@ -25,3 +25,5 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 06:05 NET done (7 commits) and picked; upload cancel wired into the Preview panel. CI for 909b2e90 (native fixes) green.
 - 06:10 519e1824: compile + 1016 unit tests green, pushed, CI started. REV (opus/high, 6137a03d..HEAD) waits for the reset at 07:40.
 - 06:16 DEV done on WSA r636 (NOTES-b18-dev.md): 10 of 11 checks PASS, one minor FAIL (empty plate left after undo, backlog). Arrow keys nudging the selection while Details is open is the desktop's behaviour, kept. WSA is free.
+- 06:29 r638 green, installed on WSA, phone and SHIELD. Smoke + new-fix checks on WSA next; phone screen is on, so no checks there.
+- 06:32 r638 smoke on WSA 8/8 PASS (110 s), no crash. After the reset (07:44): REV opus/high on 6137a03d..HEAD (read-only, NOTES-b18-rev.md) and in parallel a DEV sonnet/medium on WSA r638 with the backlog list "Blitz 17/18 leftovers", first bullet; then fixes, PR, merge if clean.
