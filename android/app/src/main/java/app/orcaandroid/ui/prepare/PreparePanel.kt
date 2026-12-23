@@ -571,8 +571,7 @@ private fun ObjectDetails(state: UiState, vm: AppViewModel, objIndex: Int) {
         Vec3Fields(stringResource(R.string.scale), inst.scale.x * 100, inst.scale.y * 100, inst.scale.z * 100, "%",
             { x, y, z -> vm.scene.setTransform(scale = Vec3(x / 100, y / 100, z / 100)) }, 1)
         Vec3Fields(stringResource(R.string.size), inst.size.x, inst.size.y, inst.size.z, "mm", { x, y, z ->
-            vm.scene.setTransform(scale = Vec3(inst.scale.x * x / inst.size.x.coerceAtLeast(1e-3f), inst.scale.y * y / inst.size.y.coerceAtLeast(1e-3f),
-                inst.scale.z * z / inst.size.z.coerceAtLeast(1e-3f)))
+            vm.scene.setTransform(scale = scaleForSize(inst.scale, inst.size, Vec3(x, y, z), app.orcaandroid.ui.components.ownAxes(inst.rotation)))
         })
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.mirror), style = MaterialTheme.typography.labelMedium)
@@ -617,6 +616,16 @@ private fun ObjectDetails(state: UiState, vm: AppViewModel, objIndex: Int) {
             LayerRanges(vm, objIndex, o.layerRanges, inst.size.z, addRange)
         }
     }
+}
+
+/**
+ * The copy's scale that makes its box [size] (world axes) come out as [wanted]. The scale is on the copy's own axes, which a
+ * turn swaps: [own] ([app.orcaandroid.ui.components.ownAxes]) names them; null (a free angle) keeps the axes as they are.
+ */
+internal fun scaleForSize(scale: Vec3, size: Vec3, wanted: Vec3, own: IntArray?): Vec3 {
+    val world = floatArrayOf(wanted.x / size.x.coerceAtLeast(1e-3f), wanted.y / size.y.coerceAtLeast(1e-3f), wanted.z / size.z.coerceAtLeast(1e-3f))
+    val f = FloatArray(3).also { o -> for (i in 0..2) o[own?.get(i) ?: i] = world[i] }
+    return Vec3(scale.x * f[0], scale.y * f[1], scale.z * f[2])
 }
 
 /** Position, rotation and size of the selected part, in its object's coordinates. */
