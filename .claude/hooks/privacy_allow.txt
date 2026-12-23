@@ -1,3 +1,6 @@
 # Literals that look private but are not (one per line).
 # Placeholder in the printer address field (android/app/src/main/res/values*/strings.xml).
 192.168.1.20
+# Made-up serials (model prefix + zeros) in android/app/src/test/java/app/orcaandroid/net/RtspTest.kt.
+00M000000000000
+01P000000000000
