@@ -55,6 +55,8 @@ class FileController(
     var scad: ScadController? = null
     private val outDir get() = File(store.app.cacheDir, "out").apply { mkdirs() }
 
+    private val exports by lazy { ExportFiles(File(outDir, "export")) }
+
     /** Whether the files of the share [id] are on the plate already (see [OpenedShares]). Known once the app is ready. */
     fun isShareOpen(id: String) = id in openedShares
 
@@ -602,9 +604,9 @@ class FileController(
     }
 
     fun saveGcode(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val file = exportedGcode("File") ?: return@launch
-        if (!copyTo(file, target)) return@launch
-        toastSaved()
+        val file = writeGcode("File", gcodeFileName()) ?: return@launch
+        val saved = try { copyTo(file, target) } finally { exports.delete(file) }
+        if (saved) toastSaved()
     }
 
     /**
@@ -612,15 +614,25 @@ class FileController(
      * slicing-pipeline plugins applied, as the desktop's PostProcessor does on each export and
      * upload. [host] is "File" for files, else the printer type. Null without a result.
      */
-    suspend fun exportedGcode(host: String, outputName: String = gcodeFileName()): File? {
+    suspend fun exportedGcode(host: String, outputName: String = gcodeFileName()): File? =
+        // Share copies the file once more and does not say when it is done.
+        writeGcode(host, outputName)?.also(exports::handOut)
+
+    /** [exportedGcode]; for "File" the caller ends its use of the file with [ExportFiles.delete]. */
+    private suspend fun writeGcode(host: String, outputName: String): File? {
         val s = store.value
         pluginMessages = emptyList()
         val r = s.slicing.shownResult ?: return null
         if (r.external) return File(r.gcodeFile)
         // A send reads its file until the printer has it all, so Save and Share meanwhile write another one.
-        val copy = File(outDir, if (host == "File") "export.gcode" else "upload.gcode")
-        withContext(Dispatchers.IO) { File(r.gcodeFile).copyTo(copy, overwrite = true) }
-        pluginMessages = Plugins.postProcess(s.slicing.previewPlate, copy, host, outputName)
+        val copy = if (host == "File") exports.create(".gcode") else File(outDir, "upload.gcode")
+        try {
+            withContext(Dispatchers.IO) { File(r.gcodeFile).copyTo(copy, overwrite = true) }
+            pluginMessages = Plugins.postProcess(s.slicing.previewPlate, copy, host, outputName)
+        } catch (e: Exception) {
+            exports.delete(copy)
+            throw e
+        }
         pluginMessages.forEach { store.toast(it) }
         return copy
     }
@@ -643,8 +655,8 @@ class FileController(
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
     fun saveGcode3mf(target: Uri) = store.launch(store.str(R.string.saving)) {
         val archive = exportGcode3mf() ?: return@launch
-        if (!copyTo(archive, target)) return@launch
-        toastSaved()
+        val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
+        if (saved) toastSaved()
     }
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
@@ -652,8 +664,17 @@ class FileController(
         // Before the copy, which takes a moment: another plate may be shown after it.
         val plate = store.value.slicing.previewPlate
         val sliced = store.value.slicing.shownResult?.gcodeFile
-        val gcode = exportedGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
-        return File(outDir, if (host == "File") "export.gcode.3mf" else "upload.gcode.3mf").also { engine.exportGcode3mf(plate, gcode.path, it.path, sliced ?: gcode.path) }
+        val gcode = writeGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
+        val archive = if (host == "File") exports.create(".gcode.3mf") else File(outDir, "upload.gcode.3mf")
+        try {
+            engine.exportGcode3mf(plate, gcode.path, archive.path, sliced ?: gcode.path)
+        } catch (e: Exception) {
+            exports.delete(archive)
+            throw e
+        } finally {
+            exports.delete(gcode)
+        }
+        return archive
     }
 
     fun openRecent(recent: RecentFile) = store.launch {
@@ -687,6 +708,39 @@ class FileController(
         if (written == file.length()) return true
         store.toast(store.str(R.string.not_saved))
         return false
+    }
+}
+
+/**
+ * The working copies of G-code for Save and Share in [dir], one per export so that none changes another's. They can be hundreds
+ * of MB: each goes when its export is done, and what an ended process left behind goes with the first export.
+ */
+internal class ExportFiles(private val dir: File) {
+    private val own = mutableSetOf<File>()
+    private val handedOut = ArrayDeque<File>()
+    private var swept = false
+
+    @Synchronized fun create(suffix: String): File {
+        if (!swept) {
+            dir.deleteRecursively()
+            // The names used before each export had its own file.
+            listOf("export.gcode", "export.gcode.3mf").forEach { File(dir.parentFile, it).delete() }
+            swept = true
+        }
+        dir.mkdirs()
+        return File.createTempFile("export", suffix, dir).also { own += it }
+    }
+
+    /** Ends the use of [file]; one that [create] did not make (an opened G-code file) stays. */
+    @Synchronized fun delete(file: File) {
+        if (own.remove(file)) file.delete()
+    }
+
+    /** For a reader that does not say when it is done: the last two of its files stay. */
+    @Synchronized fun handOut(file: File) {
+        if (file !in own) return
+        handedOut += file
+        while (handedOut.size > 2) delete(handedOut.removeFirst())
     }
 }
 
