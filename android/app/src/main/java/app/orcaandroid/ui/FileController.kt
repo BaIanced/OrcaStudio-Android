@@ -329,7 +329,9 @@ class FileController(
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
         store.applyScene(loaded, dirty = false)
         uri?.let { rememberRecent(it, file.name, true) }
-        store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), projectName = file.name.removeSuffix(".3mf"), projectDirty = false), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
+        store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), projectName = file.name.removeSuffix(".3mf"), projectDirty = false),
+            // An opened G-code file and the last slice error belong to what was open before.
+            slicing = it.slicing.copy(external = null, sliceError = null, fitIssue = null), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
         // Said, because reopening the project already on screen changes nothing visible.
         if (uri != null && !printerKept) store.toast(store.str(R.string.project_opened, file.name))
     }
