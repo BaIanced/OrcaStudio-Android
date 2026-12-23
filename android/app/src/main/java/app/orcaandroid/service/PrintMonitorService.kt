@@ -65,18 +65,17 @@ class PrintMonitorService : Service() {
         host?.close()
         val h = PrintHost.create(connection).also { host = it }
         job = scope.launch {
-            var idlePolls = 0
-            var failures = 0
+            val rules = PrintMonitorRules()
             var lastPrompt: String? = null
             while (true) {
                 val status = withContext(Dispatchers.IO) {
                     runCatching { h.status()?.let { HmsCatalog.describe(this@PrintMonitorService, connection.serial, it) } }.getOrNull()
                 }
-                if (status == null) {
-                    if (++failures >= 6) break
-                } else {
-                    failures = 0
-                    application.container.printerStatus.value = status
+                if (status != null) {
+                    // The Device tab may show another printer by now: its state and its job buttons must not come from this one.
+                    val settings = application.container.settings
+                    if (PrintMonitorRules.showsInDeviceTab(connection, settings.lastPrinter?.let(settings::connection)))
+                        application.container.printerStatus.value = status
                     val manager = getSystemService(android.app.NotificationManager::class.java)
                     manager.notify(NOTIFICATION_ID, notification(printer, status))
                     PrintWidget.publish(this@PrintMonitorService, printer, status)
@@ -85,22 +84,20 @@ class PrintMonitorService : Service() {
                     if (prompt != null && prompt.code != lastPrompt) manager.notify(ALERT_ID, alertNotification(printer, prompt))
                     if (prompt == null) manager.cancel(ALERT_ID)
                     lastPrompt = prompt?.code
-                    // A just-started job may still report idle for a moment.
-                    if (!status.isActive && ++idlePolls >= 3) break
-                    if (status.isActive) idlePolls = 0
                 }
+                if (!rules.next(status)) break
                 delay(POLL_MS)
             }
-            finish(printer)
+            finish(printer, rules.result)
         }
         return START_STICKY
     }
 
-    private fun finish(printer: String) {
-        val last = application.container.printerStatus.value
+    /** [last]: how this monitor's job ended, not the shared status, which the Device tab writes for the printer it shows. */
+    private fun finish(printer: String, last: PrinterStatus?) {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         // Keep a finished / stopped / failed result on the widget; anything else (monitor lost the printer) clears it.
-        PrintWidget.publish(this, printer, last?.takeIf { !it.isActive && it.state != PrinterStatus.State.IDLE && it.state != PrinterStatus.State.OFFLINE })
+        PrintWidget.publish(this, printer, last)
         val done = when (last?.state) {
             PrinterStatus.State.FINISHED -> R.string.print_finished
             PrinterStatus.State.STOPPED -> R.string.print_stopped
