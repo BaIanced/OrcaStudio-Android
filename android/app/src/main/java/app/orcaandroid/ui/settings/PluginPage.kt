@@ -130,8 +130,8 @@ private fun withBridge(html: String): String {
 }
 
 /** WebPanel::post_to_page: hands a plugin message to window.__orcaDispatch once the bridge exists. */
-private fun dispatchScript(message: String): String {
-    val json = if (runCatching { org.json.JSONTokener(message).nextValue() }.isSuccess) message else JSONObject.quote(message)
+internal fun dispatchScript(message: String): String {
+    val json = if (isJson(message)) message else JSONObject.quote(message)
     return "(function dispatch(payload, attempts) {" +
         "if (typeof window.__orcaDispatch === 'function') { window.__orcaDispatch(payload); return; }" +
         "if (attempts < 100) window.setTimeout(function() { dispatch(payload, attempts + 1); }, 25);" +
