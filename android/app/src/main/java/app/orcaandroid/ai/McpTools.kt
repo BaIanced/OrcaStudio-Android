@@ -516,6 +516,15 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) }
         var fitted = false
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
+        val copies = if (!args.has("object")) null else {
+            val scene = store.value.workspace.scene
+            val which = args.optInt("object", -1)
+            when (which) {
+                0 -> scene.objects.flatMap { it.instances }.filter { it.plate == store.value.workspace.activePlate }
+                in 1..scene.objects.size -> scene.objects[which - 1].instances
+                else -> throw ToolError("No object $which (there are ${scene.objects.size})")
+            }.ifEmpty { throw ToolError("Nothing to frame: plate ${store.value.workspace.activePlate + 1} is empty") }
+        }
         args.optString("view").takeIf { it.isNotEmpty() }?.let { name ->
             if (name == "fit") {
                 val plate = if (args.has("plate")) args.optInt("plate") - 1 else store.value.workspace.activePlate
@@ -529,15 +538,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 view.camera.preset(id)
             }
         }
-        if (args.has("object")) {
-            val scene = store.value.workspace.scene
-            val which = args.optInt("object", -1)
-            val copies = when (which) {
-                0 -> scene.objects.flatMap { it.instances }.filter { it.plate == store.value.workspace.activePlate }
-                in 1..scene.objects.size -> scene.objects[which - 1].instances
-                else -> throw ToolError("No object $which (there are ${scene.objects.size})")
-            }
-            if (copies.isEmpty()) throw ToolError("Nothing to frame: plate ${store.value.workspace.activePlate + 1} is empty")
+        if (copies != null) {
             val lo = Vec3(copies.minOf { it.min.x }, copies.minOf { it.min.y }, copies.minOf { it.min.z })
             val hi = Vec3(copies.maxOf { it.min.x + it.size.x }, copies.maxOf { it.min.y + it.size.y }, copies.maxOf { it.min.z + it.size.z })
             view.camera.fit(lo, hi, keepAngles = true)
