@@ -395,6 +395,19 @@ class HttpHostsTest {
 
     private fun prusa(s: HttpServer, key: String = "") = PrintHost.create(PrinterConnection(HostType.PRUSALINK, url(s), key))
 
+    @Test
+    fun prusaLinkStoppedPrintAndMissingEstimates() {
+        var reply = """{"printer":{"state":"STOPPED"}}"""
+        val s = server("/api/v1/status" to { ex -> ex.reply(200, reply) })
+        assertEquals(PrinterStatus.State.STOPPED, prusa(s).status()!!.state)
+        reply = """{"printer":{"state":"PRINTING"},"job":{"id":3}}"""
+        val st = prusa(s).status()!!
+        assertNull(st.progress)
+        assertNull(st.remainingSeconds)
+        reply = """{"printer":{"state":"PRINTING"},"job":{"id":3,"progress":50,"time_remaining":60}}"""
+        assertEquals(60L, prusa(s).status()!!.remainingSeconds)
+    }
+
     private fun webcams(snapshot: String) = """{"result":{"webcams":[{"name":"off","snapshot_url":""},{"name":"example","snapshot_url":"$snapshot"}]}}"""
 
     @Test

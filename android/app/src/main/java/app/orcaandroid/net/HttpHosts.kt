@@ -490,11 +490,14 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             "PRINTING" -> PrinterStatus.State.PRINTING
             "PAUSED" -> PrinterStatus.State.PAUSED
             "FINISHED" -> PrinterStatus.State.FINISHED
+            "STOPPED" -> PrinterStatus.State.STOPPED
             "ERROR", "ATTENTION" -> PrinterStatus.State.ERROR
             else -> PrinterStatus.State.IDLE
         }
         return PrinterStatus(
-            state, job?.optDouble("progress")?.let { (it / 100).toFloat() }, null, job?.optLong("time_remaining"),
+            state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, null,
+            // Missing while the printer has no estimate yet.
+            job?.optLong("time_remaining", -1)?.takeIf { it >= 0 },
             printer?.optDouble("temp_nozzle")?.toFloat(), printer?.optDouble("temp_bed")?.toFloat(),
         )
     }
