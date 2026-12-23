@@ -70,7 +70,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test. Round-bed tower checked on a substitute round bed only.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Device checks for the first build after 519e1824 (r638): restore a session after another printer was chosen last; tower moved by hand, delete all, other-bed printer, add object keeps the offset; damaged .3mf error; 3MF import as model; Undo after Align (outside and in a focus room); leave Reshape by key with the finger down; share a 3MF with "Don't keep activities"; flushing dialog after adding a filament; Height range From above To; rotate the device with the top outline / path open; new sketch, Home, kill the process, reopen the builder; fast typing in a Customizer text; Scale 10150 gives a toast; Cancel on a running upload (fake printer).
+- Not run on a device: share a 3MF with "Don't keep activities" on; rotate the device with the top outline / path open; Align in a focus room is not reachable (one copy).
 - Not run from blitz 17: Home during the update install prompt, relaunch from Recents, font-size change during startup, crash record filter; touch checks for the render fixes; print notification; plugin page.
 - Net fixes never tried on real printers (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - The Device tab and the print monitor follow one printer at a time.
@@ -78,6 +78,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Backup restore merges presets but replaces the preferences completely.
 - MCP: batch requests of 2025-03-26 clients are not supported.
 - A 180 mm cube at 0.1 mm with 40 % gyroid ends by low memory at ~15 GB.
-- smoke.sh does not answer the Discard dialog. ObnBridge cancel flag: not reachable today.
+- ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06). D-pad on the multi-select Details page not run.

@@ -40,3 +40,7 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 08:20 DEV done on r638 (NOTES-b18-dev2.md): 8 checks PASS, 1 FAIL: a group Scale outside its limits crashed the app (a plain "%" in a text without arguments). Fixed in `Store.str`. Not run: Cancel on a running upload with a fake printer, "Don't keep activities".
 - 08:42 r640 (953fba60) green, installed on all three devices, smoke on WSA 8/8 (101 s; smoke.sh now answers the "Discard unsaved changes?" question). The DEV agent rechecks the last five fixes on r640. If they pass: PR and merge.
 - 08:58 DEV recheck on r640: all five PASS (group Scale limit, undo / redo of "Place on plate", same file name twice, large share after a process end, upload Cancel against a fake Moonraker). 1032 unit tests pass on 953fba60. PR #104.
+- 09:20 PR #104 merged as 0617982f, all checks passed.
+
+## Wave 3
+- [ ] DEV3 sonnet/medium, a0c15ac1ceb45f522, 09:06, owns WSA (r640): the never-run checks of blitz 17 and 18. Output NOTES-b18-dev3.md.
