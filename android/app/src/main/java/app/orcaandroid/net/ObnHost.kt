@@ -211,9 +211,12 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun fullStatus(): PrinterStatus {
-        val before = ensureConnected().trayCount
+        val old = ensureConnected()
+        val before = old.trayCount
+        val full = old.fullCount
         val report = pushAll()
-        report.await(5_000, ::drain) { report.trayCount > before }
+        // A model without tray data sends none, also not in its complete report.
+        report.await(5_000, ::drain) { report.trayCount > before || report.fullCount > full }
         return report.status()
     }
 

@@ -105,8 +105,10 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     override fun fullStatus(): PrinterStatus {
         val before = report.trayCount
+        val full = report.fullCount
         pushAll()
-        report.await(5_000) { report.trayCount > before }
+        // A model without tray data sends none, also not in its complete report.
+        report.await(5_000) { report.trayCount > before || report.fullCount > full }
         return report.status()
     }
 

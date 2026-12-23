@@ -34,6 +34,19 @@ class BambuHostTest {
         }
     }
 
+    /** A model without tray data: its complete report ends the wait before a print. */
+    @Test
+    fun aCompleteReportWithoutTraysIsNotWaitedOn() {
+        FakeBambuPrinter { if (it.has("pushing")) fullReport("IDLE") }.use { printer ->
+            val host = printer.host()
+            host.status()
+            val start = System.nanoTime()
+            assertTrue(host.fullStatus().complete)
+            assertTrue("waited for trays that never come", System.nanoTime() - start < 3_000_000_000L)
+            host.close()
+        }
+    }
+
     @Test
     fun aClosedHostDoesNotReconnect() {
         FakeBambuPrinter { if (it.has("pushing")) fullReport("RUNNING") }.use { printer ->
