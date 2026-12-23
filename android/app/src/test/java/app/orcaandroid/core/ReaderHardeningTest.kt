@@ -306,4 +306,12 @@ class ReaderHardeningTest {
     @Test fun offOnASingleLineStillLoads() {
         assertNotNull(convert("a.off", "OFF 3 1 0 0 0 0 1 0 0 0 1 0 3 0 1 2".toByteArray()))
     }
+
+    @Test fun plyDecimalColorsAreScaled() {
+        val ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+            "property float red\nproperty float green\nproperty float blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n" +
+            "0 0 0 1 1 1\n10 0 0 1 1 1\n0 10 0 1 1 1\n3 0 1 2\n"
+        val out = MeshConvert.convert(file("a.ply", ply.toByteArray()), listOf(0x000000, 0xFFFFFF))!!
+        assertTrue(entry(out, "Metadata/model_settings.config").contains("""<metadata key="extruder" value="2"/>"""))
+    }
 }

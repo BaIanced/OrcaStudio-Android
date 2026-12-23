@@ -319,11 +319,13 @@ object MeshConvert {
                 if (hasColor) vcol = IntArray(e.count) { -1 }
                 for (i in 0 until e.count) {
                     var r = 0; var g = 0; var b = 0
+                    // Decimal colors run 0..1, whole ones 0..255.
+                    fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
                     for (p in e.props) {
                         val x = read(p[1])
                         when (p.last()) {
                             "x" -> v[i * 3] = x.toFloat(); "y" -> v[i * 3 + 1] = x.toFloat(); "z" -> v[i * 3 + 2] = x.toFloat()
-                            "red" -> r = x.toInt(); "green" -> g = x.toInt(); "blue" -> b = x.toInt()
+                            "red" -> r = channel(p[1], x); "green" -> g = channel(p[1], x); "blue" -> b = channel(p[1], x)
                         }
                     }
                     vcol?.set(i, (r shl 16) or (g shl 8) or b)
