@@ -207,10 +207,12 @@ json OrcaEngine::save_project(const std::string &path)
             colors.push_back(parse_color(c));
 
     PlateDataPtrs plates;
+    const OnExit  free_plates{[&plates] { release_PlateData_list(plates); }}; // also when a thumbnail or the writer throws
     std::vector<ThumbnailData> thumbs(m_plates.size());
     std::vector<ThumbnailData *> thumb_ptrs;
     for (size_t p = 0; p < m_plates.size(); ++p) {
         auto *pd = new PlateData();
+        plates.push_back(pd);
         pd->plate_index = int(p);
         for (size_t oi = 0; oi < m_model->objects.size(); ++oi)
             for (size_t ii = 0; ii < m_model->objects[oi]->instances.size(); ++ii)
@@ -220,7 +222,6 @@ json OrcaEngine::save_project(const std::string &path)
         // fell back to its own default: plate 4 came out as High Temp, user r409).
         if (const std::string bt = m_plates[p].bed_type.empty() ? default_bed_type() : m_plates[p].bed_type; !bt.empty())
             pd->config.set_deserialize_strict("curr_bed_type", bt);
-        plates.push_back(pd);
         thumbs[p] = render_thumbnail(*plate_model(int(p)), 512, 512, colors);
         thumb_ptrs.push_back(&thumbs[p]);
     }
@@ -233,7 +234,6 @@ json OrcaEngine::save_project(const std::string &path)
     params.thumbnail_data = thumb_ptrs;
     params.strategy       = SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;
     const bool ok = store_bbs_3mf(params);
-    release_PlateData_list(plates);
     if (!ok)
         throw std::runtime_error("Saving the project failed");
     return {{"path", path}};
@@ -248,16 +248,18 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::EnableSilent);
     PlateDataPtrs             plate_data;
     std::vector<Preset *>     project_presets;
+    // read_from_file() throws on a damaged file or one without objects and leaves what it had read in the two lists.
+    const OnExit free_lists{[&plate_data, &project_presets] {
+        release_PlateData_list(plate_data);
+        for (Preset *p : project_presets)
+            delete p;
+    }};
     bool                      is_bbl = false;
     Semver                    version;
     Model loaded = Model::read_from_file(path, &config, &substitutions, LoadStrategy::LoadModel | LoadStrategy::LoadConfig,
                                          &plate_data, &project_presets, &is_bbl, &version);
-    for (Preset *p : project_presets)
-        delete p;
-    if (loaded.objects.empty()) {
-        release_PlateData_list(plate_data);
+    if (loaded.objects.empty())
         throw std::runtime_error("The project does not contain any object");
-    }
 
     // The session restored at the app's start: the empty plate before it is no step to go back to. With earlier steps (the
     // user worked before trying a failed restore again) the history stays.
@@ -271,7 +273,6 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     for (size_t p = 0; p < plate_data.size() && p < m_plates.size(); ++p)
         if (plate_data[p]->config.has("curr_bed_type"))
             m_plates[p].bed_type = plate_data[p]->config.opt_serialize("curr_bed_type");
-    release_PlateData_list(plate_data);
 
     // Positions are laid out for the project's printer bed; move them onto ours.
     const std::array<double, 4> file_rect = rect_of(config, bed_rect());
@@ -339,7 +340,9 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     ThumbnailData thumb = render_thumbnail(*model, 512, 512, colors);
 
     PlateDataPtrs plates;
+    const OnExit  free_plates{[&plates] { release_PlateData_list(plates); }};
     auto *pd = new PlateData();
+    plates.push_back(pd);
     pd->plate_index    = 0;
     pd->gcode_file     = gcode;
     pd->is_sliced_valid = true;
@@ -374,7 +377,6 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
             f.filament_id = bambu_filament_id(f.filament_id);
         f.color = colours && !colours->values.empty() ? colours->get_at(f.id) : "#FFFFFF";
     }
-    plates.push_back(pd);
 
     StoreParams params;
     params.path            = path;
@@ -386,7 +388,6 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     params.strategy = SaveStrategy::Silence | SaveStrategy::WithGcode | SaveStrategy::SkipModel | SaveStrategy::WithSliceInfo |
                       SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;
     const bool ok = store_bbs_3mf(params);
-    release_PlateData_list(plates);
     if (!ok)
         throw std::runtime_error("Writing the .gcode.3mf failed");
     return {{"path", path}};
