@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = 236fbfb8 (PR #98, merged 2026-12-21, 0.2.0, app code = r618; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 12-15, see Next task. A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = d1c0991b (PR #101, merged 2026-12-22, 0.2.0, app code = r624, blitz 12-15; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 16 (r629, done, merge offered 2026-12-22). A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -68,6 +68,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
 - **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md).
-- **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD except the "Scale to mm" button + Undo (needs a tap; the offer itself PASS). SHIELD hidden display ignores taps, keys work. Phone still on r622 (unreachable).
+- **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD ("Scale to mm" + Undo PASS by keys on r626-r628). SHIELD hidden display ignores taps, keys work. Phone has r629 (installed 2026-12-22, not launched).
 
-Next step: ask the user for the merge of blitz 12-15 to main (needs a yes). When the phone is reachable and its screen is off: install r624, tap "Scale to mm", one Undo -> SONNET (medium)
+- **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
+
+Next step: merge blitz 16 if the user says yes. Then the backlog -> SONNET (medium)

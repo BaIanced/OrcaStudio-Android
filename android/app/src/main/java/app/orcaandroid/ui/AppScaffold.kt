@@ -1,5 +1,19 @@
 package app.orcaandroid.ui
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material3.SnackbarData
+import androidx.compose.foundation.focusGroup
 import app.orcaandroid.ui.settings.engineErrorText
 import app.orcaandroid.ui.theme.LocalAppColors
 import app.orcaandroid.ui.theme.NAV_BAR
@@ -132,14 +146,17 @@ private val DESTINATIONS = listOf(
 val WIDE_LAYOUT = 840.dp
 
 @Composable
-fun AppScaffold(state: UiState, vm: AppViewModel) {
+internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar) {
     // Design panel: docked as a right sidebar by default, detachable to a floating panel (user, 2026-10-30).
     val narrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     var designFloating by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(narrowScreen) }
     // Interface and text size (More > Appearance), on top of the system's display and font size.
     val base = androidx.compose.ui.platform.LocalDensity.current
+    val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
         androidx.compose.ui.unit.Density(base.density * state.chrome.interfaceSize, base.fontScale * state.chrome.textScale)) {
+      // Above everything that can hold focus, the 3D view included: Tab is otherwise its screen switch.
+      Box(Modifier.fillMaxSize().onPreviewKeyEvent { bar.onKey(it, view) }) {
         when {
             state.chrome.phase == Phase.LOADING -> Busy(state.chrome.busy ?: stringResource(R.string.starting))
             state.chrome.phase == Phase.SETUP || state.chrome.showPrinterSetup -> Themed(Region.EDITOR, Modifier.fillMaxSize(), fill = true) { PrinterSetupScreen(state, vm) }
@@ -148,8 +165,53 @@ fun AppScaffold(state: UiState, vm: AppViewModel) {
         }
         // The design panel under the dialogs: the message bar sits at the panel's height (it hid it, phone r189).
         if (state.chrome.designMode) ThemeDesignPanel(state, vm, designFloating) { designFloating = it }
-        Themed(Region.DIALOGS) { GlobalDialogs(state, vm) }
+        Themed(Region.DIALOGS) { GlobalDialogs(state, vm, bar) }
+      }
     }
+}
+
+/** Whether a Tab key press goes to the message bar's action: once per message, so Tab can leave it again. */
+internal fun tabReachesMessage(plainTabDown: Boolean, hasAction: Boolean, offered: Boolean, editingText: Boolean): Boolean =
+    plainTabDown && hasAction && !offered && !editingText
+
+/** Where focus goes once the bar is gone: the 3D view if Tab took it from there, or if nothing had focus. */
+internal fun <T> tabReturnTarget(focusedPlate: T?, nothingFocused: Boolean, plate: T?): T? = focusedPlate ?: plate.takeIf { nothingFocused }
+
+/**
+ * The message bar's state: its action is reached with Tab, and it stays while that has focus. The activity owns it,
+ * as Tab reaches the activity, not Compose, while nothing has focus.
+ */
+internal class MessageBar {
+    val host = SnackbarHostState()
+    val action = FocusRequester()
+    var focused by mutableStateOf(false)
+    /** The message Tab already went to. */
+    private var offered: SnackbarData? = null
+    /** The 3D view, if Tab took focus from it: its shortcuts (Undo) work again once the bar is gone. */
+    var returnTo: android.view.View? = null
+
+    fun onKey(e: androidx.compose.ui.input.key.KeyEvent, view: android.view.View): Boolean {
+        val plainTab = e.type == KeyEventType.KeyDown && e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed
+        return plainTab && focusAction(view, nothingFocused = false)
+    }
+
+    /** A plain Tab press: true when the message's action took focus, else the key keeps its other meaning. */
+    fun focusAction(view: android.view.View, nothingFocused: Boolean): Boolean {
+        val data = host.currentSnackbarData ?: return false
+        val from = view.rootView.findFocus()
+        if (!tabReachesMessage(true, data.visuals.actionLabel != null, offered === data, from?.onCheckIsTextEditor() == true)) return false
+        val back = tabReturnTarget(from as? app.orcaandroid.render.PlateView, nothingFocused,
+            app.orcaandroid.render.PlateView.active?.get()?.takeIf { it.isAttachedToWindow })
+        // Fails before the bar is laid out (and in touch mode): then Tab is not swallowed, and the next one tries again.
+        if (!action.requestFocus(androidx.compose.ui.focus.FocusDirection.Enter)) return false
+        offered = data
+        returnTo = back
+        return true
+    }
+
+    /** Tab on the action with nothing after it: back to the 3D view, instead of switching the screen under the bar. */
+    fun leaveAction(): Boolean = focused &&
+        (returnTo ?: app.orcaandroid.render.PlateView.active?.get())?.takeIf { it.isAttachedToWindow }?.requestFocus() == true
 }
 
 @Composable
@@ -610,7 +672,7 @@ private fun PanelEdge(tucked: Boolean, onClick: () -> Unit, onDrag: (androidx.co
 }
 
 @Composable
-private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
+private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
     // The filament question comes up while a project opens: it replaces the busy dialog, which would cover it.
     state.chrome.filamentChoice?.let { FilamentChoiceDialog(it) { mode, remember -> vm.files.answerFilaments(mode, remember) } }
     state.chrome.projectOrImport?.let { name ->
@@ -702,18 +764,37 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel) {
             dismissButton = { TextButton(onClick = vm::dismissCrashReport) { Text(stringResource(R.string.close)) } },
         )
     }
-    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.chrome.message) {
         state.chrome.message?.let {
             val action = state.chrome.messageAction
-            val result = snackbar.showSnackbar(it, actionLabel = action?.label,
-                duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            // A message with an action is timed below, where the timer can wait while the action has focus.
+            val result = bar.host.showSnackbar(it, actionLabel = action?.label,
+                duration = if (action != null) SnackbarDuration.Indefinite else SnackbarDuration.Short)
+            val back = bar.returnTo.takeIf { bar.focused }
+            bar.returnTo = null
             vm.dismissMessage()
             if (result == SnackbarResult.ActionPerformed) action?.run?.invoke()
+            back?.requestFocus()
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        SnackbarHost(snackbar, Modifier.padding(bottom = 72.dp))
+        SnackbarHost(bar.host, Modifier.padding(bottom = 72.dp)) { data ->
+            var focused by remember(data) { mutableStateOf(false) }
+            // The one fading out must not share the focus requester with the new one.
+            val current = bar.host.currentSnackbarData === data
+            if (current) androidx.compose.runtime.SideEffect { bar.focused = focused }
+            if (data.visuals.actionLabel != null) {
+                val accessibility = androidx.compose.ui.platform.LocalAccessibilityManager.current
+                LaunchedEffect(data, focused) {
+                    if (focused) return@LaunchedEffect
+                    // SnackbarDuration.Long's 10 s, stretched by the system's time-to-act setting.
+                    kotlinx.coroutines.delay(accessibility?.calculateRecommendedTimeoutMillis(10_000L, true, true, true) ?: 10_000L)
+                    data.dismiss()
+                }
+            }
+            androidx.compose.material3.Snackbar(data, (if (current) Modifier.focusRequester(bar.action) else Modifier)
+                .onFocusChanged { focused = it.hasFocus }.focusGroup())
+        }
     }
 }
 

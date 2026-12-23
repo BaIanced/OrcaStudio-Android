@@ -97,6 +97,7 @@ import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.SectionTitle
 import app.orcaandroid.ui.components.Vec3Fields
+import app.orcaandroid.ui.components.scrollingFocus
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
@@ -148,7 +149,8 @@ fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
         }
         // Keyed: the settings and the page don't share a scroll position.
         androidx.compose.runtime.key(page) {
-            Column(Modifier.fillMaxSize().semantics { paneTitle = paneName }.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxSize().semantics { paneTitle = paneName }.scrollingFocus(scroll).verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!page) PresetsTab(state, vm) else if (multi) MultiSelectionCard(state, vm) else ObjectDetails(state, vm, ws.selection!!.obj)
             }
         }

@@ -4676,6 +4676,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 - User (2026-12-14): "Need to wind down and reinstate clear cue blitz over we finish on coordinator with subagents if cheaper". In flight: C1 K1 K3 K6 K7 L1 D1; details PLAN-BLITZ-5.md.
 
 ## 2026-12-14 Main merge history (moved from HANDOFF)
+- 2026-12-22: PR #101 merged as d1c0991b (blitz 12-15, app code r624; all 4 PR checks passed). "Scale to mm" button + Undo untested.
 - Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
 
 ## 2026-12-14 Blitz 5 D1 + FX1
@@ -5137,3 +5138,6 @@ Merged on the work branch: tower inside round beds, slice-interrupted notice, Pr
 
 ## 2026-12-22 blitz 15 (r623, r624)
 By-object arrange leaves room for per-object skirts; a lone part keeps its filament on save; printer text replies capped, timeouts shown as unreachable; New project drops unsaved edits as the desktop does; "Scale to mm" offer; preset/filament picks count as unsaved; stray GLB bytes tolerated; "too large to open" for big FBX; arriving files wait while a project question is up (r624). Checked on SHIELD with r623 (NOTES-b15-dev.md); r624 PASS for the rest by key navigation; only the "Scale to mm" button + Undo is unverified. Details: PLAN-BLITZ-15.md.
+
+## 2026-12-22 blitz 16 (r626-r629)
+Tab reaches the message bar's action and a second Tab returns to the 3D view; D-pad up / down scrolls through the Prepare panel; files arriving during an AI client's confirmation wait for the answer; New project keeps the mixed sublayer switch; by-object arrange counts raft height; faster round-bed tower search. SHIELD checks PASS (NOTES-b16-dev.md). The number field "trap" of r627 / r628 was the TV's on-screen keyboard, not the app's focus code. Details: PLAN-BLITZ-16.md.

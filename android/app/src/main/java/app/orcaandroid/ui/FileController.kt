@@ -31,6 +31,12 @@ import kotlinx.coroutines.withContext
 /** Mesh files a zip with an OpenSCAD design ships as pre-rendered variants of it. */
 private val VARIANT_EXTENSIONS = setOf("stl", "obj", "3mf", "step", "stp", "amf")
 
+/** The setting changes a new project keeps: the sublayer switch of a mixed filament, while a slot is still mixed. */
+internal fun overridesForNewProject(overrides: Map<PresetType, Map<String, String>>, filaments: List<FilamentSlot>): Map<PresetType, Map<String, String>> {
+    val kept = overrides[PresetType.PRINT].orEmpty().filterKeys { it == "enable_mixed_color_sublayer" }
+    return if (kept.isEmpty() || filaments.none(Mix::isMixed)) emptyMap() else mapOf(PresetType.PRINT to kept)
+}
+
 /** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
 @Volatile private var restoreRan = false
 
@@ -60,6 +66,9 @@ class FileController(
     }
 
     private val imports = ImportGate()
+
+    /** Keeps arriving files waiting while [block] runs; they then load in the order they came. [block] must not open models. */
+    suspend fun <T> holdImports(block: suspend () -> T): T = imports.hold(block)
 
     private suspend fun importModels(uris: List<Uri>, append: Boolean) {
         if (uris.isEmpty()) return
@@ -484,16 +493,19 @@ class FileController(
 
     /** "Try again" on the notice: the kept session becomes the session again and is restored. */
     fun retryBadSession() = store.launch(store.str(R.string.loading_model)) {
-        // Reopening replaces the scene, so it only runs on an empty plate; the notice stays until then.
-        if (!store.value.workspace.scene.isEmpty) {
-            store.toast(store.str(R.string.session_retry_empty_plate))
-            return@launch
-        }
-        store.update { it.copy(chrome = it.chrome.copy(sessionBad = false)) }
-        sessionLock.withLock {
-            if (!withContext(Dispatchers.IO) { session.restoreBad() }) return@launch
-            sessionLoadedOrAbsent = false
-            restoreSession()
+        // Arriving files wait, then load into the restored project. The restore never opens models itself.
+        imports.hold {
+            // Reopening replaces the scene, so it only runs on an empty plate; the notice stays until then.
+            if (!store.value.workspace.scene.isEmpty) {
+                store.toast(store.str(R.string.session_retry_empty_plate))
+                return@hold
+            }
+            store.update { it.copy(chrome = it.chrome.copy(sessionBad = false)) }
+            sessionLock.withLock {
+                if (!withContext(Dispatchers.IO) { session.restoreBad() }) return@hold
+                sessionLoadedOrAbsent = false
+                restoreSession()
+            }
         }
     }
 
@@ -523,7 +535,7 @@ class FileController(
         // Unsaved setting changes go too, as on the desktop after "discard" (Plater::new_project reloads the presets).
         // Mixed-filament slots keep their definition; saved presets are not touched.
         store.update { it.copy(workspace = it.workspace.copy(activePlate = 0, projectName = null, projectDirty = false, calibration = null), slicing = it.slicing.copy(results = emptyMap(), external = null, sliceError = null, fitIssue = null),
-            device = it.device.copy(overrides = emptyMap(), filaments = it.device.filaments.map { f -> f.copy(overrides = f.overrides.filterKeys { k -> k in Mix.KEYS }) })) }
+            device = it.device.copy(overrides = overridesForNewProject(it.device.overrides, it.device.filaments), filaments = it.device.filaments.map { f -> f.copy(overrides = f.overrides.filterKeys { k -> k in Mix.KEYS }) })) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT, PresetType.PRINTER))
     }
 
