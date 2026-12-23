@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -257,8 +258,13 @@ class SliceController(private val store: Store, private val presets: PresetContr
     fun sliceAll() = store.launch {
         if (batch) return@launch
         batch = true
-        userCancelled = false
         try {
+            // A slice the user already waits for ends first: while it runs, slice() refuses every plate.
+            if (store.value.slicing.isSlicing) {
+                store.state.first { !it.slicing.isSlicing }
+                if (userCancelled) return@launch
+            }
+            userCancelled = false
             for (p in store.value.workspace.scene.plates.indices) {
                 if (store.value.workspace.scene.objectsOn(p).isEmpty()) continue
                 slice(p).join()
@@ -268,7 +274,6 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // Cancelled between two plates: the background slice stays off too, as after a cancel during one.
             if (userCancelled) failedKey = editKey(store.value, store.value.workspace.activePlate)
             batch = false
-            // A slice that was already running when Slice all was tapped clears it itself.
             if (!store.value.slicing.isSlicing) progress.value = null
         }
     }
