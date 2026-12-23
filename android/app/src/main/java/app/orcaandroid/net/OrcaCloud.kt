@@ -61,6 +61,8 @@ object OrcaCloud {
     private class Session(val access: String, val refresh: String, val user: User, val expiresAt: Long)
 
     private val lock = Any()
+    /** One refresh at a time: a refresh token works only once. Taken before [lock]. */
+    private val refreshLock = Any()
     private var session: Session? = null
     private var loaded = false
     private var pkce: Pkce? = null
@@ -271,16 +273,16 @@ object OrcaCloud {
     // --- Session -------------------------------------------------------------------------------
 
     private fun load(context: Context) {
-        val stored = synchronized(lock) {
+        synchronized(lock) {
             if (loaded) return
             loaded = true
-            readSecret(context)
-        } ?: return
-        val user = User(stored.optString("user_id"), stored.optString("username"), stored.optString("nickname"), stored.optString("avatar"))
-        val refresh = stored.optString("refresh_token")
-        if (refresh.isEmpty() || user.id.isEmpty()) return
-        // Like start(): the stored user counts as signed in; the access token is refreshed now.
-        synchronized(lock) { session = Session("", refresh, user, 0) }
+            val stored = readSecret(context) ?: return
+            val user = User(stored.optString("user_id"), stored.optString("username"), stored.optString("nickname"), stored.optString("avatar"))
+            val refresh = stored.optString("refresh_token")
+            if (refresh.isEmpty() || user.id.isEmpty()) return
+            // Like start(): the stored user counts as signed in; the access token is refreshed now.
+            session = Session("", refresh, user, 0)
+        }
         refresh(context)
     }
 
@@ -291,22 +293,30 @@ object OrcaCloud {
 
     /**
      * refresh_session_with_token. A rejected refresh token (400/401/403) signs out; a network or
-     * server failure keeps the session for a later retry (classify_refresh_result).
+     * server failure keeps the session for a later retry (classify_refresh_result). The answer only
+     * counts for the session it was asked for, not after a sign-out or a new sign-in meanwhile.
      */
     private fun refresh(context: Context): Boolean {
         val s = synchronized(lock) { session } ?: return false
-        val (http, body) = runCatching {
-            post("$AUTH_URL$TOKEN_PATH?grant_type=refresh_token", JSONObject().put("refresh_token", s.refresh).toString(), bearer = null)
-        }.getOrElse { 0 to "" }
-        return when {
-            http in 200..299 -> runCatching { setSession(context, JSONObject(body)); true }.getOrDefault(false)
-            http == 400 || http == 401 || http == 403 -> {
-                Log.w(TAG, "refresh token rejected (HTTP $http), signing out")
-                synchronized(lock) { session = null }
-                sessionFile(context).delete()
-                false
+        return synchronized(refreshLock) {
+            // Another thread refreshed while this one waited.
+            synchronized(lock) { if (session !== s) return session?.access?.isNotEmpty() == true }
+            val (http, body) = runCatching {
+                post("$AUTH_URL$TOKEN_PATH?grant_type=refresh_token", JSONObject().put("refresh_token", s.refresh).toString(), bearer = null)
+            }.getOrElse { 0 to "" }
+            synchronized(lock) {
+                when {
+                    session !== s -> session?.access?.isNotEmpty() == true
+                    http in 200..299 -> runCatching { setSession(context, JSONObject(body)); true }.getOrDefault(false)
+                    http == 400 || http == 401 || http == 403 -> {
+                        Log.w(TAG, "refresh token rejected (HTTP $http), signing out")
+                        session = null
+                        sessionFile(context).delete()
+                        false
+                    }
+                    else -> false
+                }
             }
-            else -> false
         }
     }
 
