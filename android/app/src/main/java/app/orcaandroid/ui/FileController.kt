@@ -475,7 +475,9 @@ class FileController(
     /** Restores the last session if the engine has no scene (a fresh start of the process). */
     suspend fun restoreSession() {
         restoreRan = true
-        if (!store.value.workspace.scene.isEmpty) return
+        val scene = store.value.workspace.scene
+        // A calibration test is never the session: the project saved before it comes back, as after a restart.
+        if (!scene.isEmpty && !scene.calibrationActive) return adoptOpenProject()
         withContext(Dispatchers.IO) { session.recoverInterrupted() }
         if (!session.project.exists()) {
             restoreGuard.end()
@@ -509,11 +511,18 @@ class FileController(
         }
         openedShares.restore(info)
         sessionLoadedOrAbsent = true
-        store.update {
-            it.copy(
-                workspace = it.workspace.copy(activePlate = (info?.optInt("activePlate") ?: 0).coerceIn(0, (it.workspace.scene.plates.size - 1).coerceAtLeast(0)), projectName = info?.optString("projectName")?.ifBlank { null }, projectDirty = info?.optBoolean("projectDirty") ?: true),
-            )
-        }
+        store.update { it.copy(workspace = it.workspace.withSessionInfo(info?.optInt("activePlate") ?: 0, info?.optString("projectName"), info?.optBoolean("projectDirty") ?: true)) }
+    }
+
+    /**
+     * The window was closed and opened again while the process lived on (a print notification keeps it): the engine still has
+     * the project, only what the last session save noted about it is missing.
+     */
+    private suspend fun adoptOpenProject() {
+        val info = withContext(Dispatchers.IO) { session.recoverInterrupted(); runCatching { JSONObject(session.info.readText()) }.getOrNull() }
+        openedShares.restore(info)
+        sessionLoadedOrAbsent = true
+        store.update { it.copy(workspace = it.workspace.withSessionInfo(info?.optInt("activePlate") ?: 0, info?.optString("projectName"), info?.optBoolean("projectDirty") ?: true)) }
     }
 
     /** "Try again" on the notice: the kept session becomes the session again and is restored. */
@@ -679,3 +688,7 @@ class FileController(
         return false
     }
 }
+
+/** The scene with what the session noted besides it: the open plate (as far as it exists), the project's name and unsaved state. */
+internal fun SceneState.withSessionInfo(plate: Int, name: String?, dirty: Boolean): SceneState =
+    copy(activePlate = plate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), projectName = name?.ifBlank { null }, projectDirty = dirty)
