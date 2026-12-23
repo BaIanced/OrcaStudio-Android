@@ -527,7 +527,7 @@ private fun WipeTowerRow(state: UiState, vm: AppViewModel) {
             NumberField(pos.second, { vm.scene.setWipeTower(plate.index, pos.first to it) }, Modifier.weight(1f), "Y", "mm", 1)
             Tip(stringResource(R.string.reset)) { IconButton(onClick = { vm.scene.setWipeTower(plate.index, null) }) { Icon(Icons.Default.Delete, stringResource(R.string.reset)) } }
         } else {
-            TextButton(onClick = { vm.scene.setWipeTower(plate.index, 15f to 150f) }) { Text(stringResource(R.string.set_position)) }
+            TextButton(onClick = { vm.scene.fixWipeTower(plate.index) }) { Text(stringResource(R.string.set_position)) }
         }
     }
 }

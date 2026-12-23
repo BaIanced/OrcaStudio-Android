@@ -436,7 +436,20 @@ class SceneController(private val store: Store, private val presets: PresetContr
         engine.setPlateBedType(plate, bedType)
     }
     fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp { engine.setLayerGcodes(plate, items) }
-    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos) }
+    /** Places [plate]'s prime tower at [pos] (printer coordinates of its lower left corner), or back to automatic with null. */
+    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp { engine.setWipeTower(plate, pos?.let { towerSpot(plate, it) }) }
+
+    /** [pos] kept on the printer's bed ([TowerPlace.asked]). */
+    internal fun towerSpot(plate: Int, pos: Pair<Float, Float>): Pair<Float, Float> {
+        val s = store.value
+        return TowerPlace.asked(pos, s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: return pos)
+    }
+
+    /** "Set position": the tower stays where it is shown and its place becomes fixed; without one, a place on the bed. */
+    fun fixWipeTower(plate: Int) {
+        val s = store.value
+        setWipeTower(plate, TowerPlace.start(s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: FloatArray(0)))
+    }
 
     /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
     val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
