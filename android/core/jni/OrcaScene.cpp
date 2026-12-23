@@ -1051,7 +1051,6 @@ json OrcaEngine::set_transform(int object, int instance, const json &transform, 
         throw std::runtime_error("Invalid instance");
     if (volume >= int(obj.volumes.size()))
         throw std::runtime_error("Invalid volume");
-    push_undo();
     ModelInstance *inst = obj.instances[instance];
     ModelVolume *vol = volume >= 0 ? obj.volumes[volume] : nullptr;
     Geometry::Transformation t = vol ? vol->get_transformation() : inst->get_transformation();
@@ -1067,6 +1066,7 @@ json OrcaEngine::set_transform(int object, int instance, const json &transform, 
     }
     if (transform.contains("mirror"))
         t.set_mirror(vec_from(transform["mirror"]));
+    push_undo(); // after the checks: a bad value throws and must not leave an empty undo step
     if (vol) {
         vol->set_transformation(t);
         obj.invalidate_bounding_box();
@@ -1225,6 +1225,8 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
 json OrcaEngine::auto_orient(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    if (object >= 0)
+        object_at(object); // throws on a bad index, before the undo step
     push_undo();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)

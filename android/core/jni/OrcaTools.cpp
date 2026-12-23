@@ -947,6 +947,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         // selectors index their triangles by facet.
         if (h.facet >= int(obj.volumes[h.volume]->mesh().its.indices.size()))
             throw std::runtime_error("Invalid paint target");
+        facets_of(*obj.volumes[h.volume], kind); // throws on an unknown kind, before the undo step
     }
     const auto t0 = std::chrono::steady_clock::now();
     int loads = 0;
@@ -1336,6 +1337,18 @@ json OrcaEngine::paint_clear(int object, const std::string &kind)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
+    // Nothing painted (or an unknown kind, which throws): no undo step.
+    bool any = false;
+    for (ModelVolume *vol : obj.volumes) {
+        if (kind.empty()) {
+            for (const char *k : {"fuzzy", "support", "seam", "color"})
+                any = any || !facets_of(*vol, k).empty();
+        } else {
+            any = !facets_of(*vol, kind).empty() || any;
+        }
+    }
+    if (!any)
+        return scene_json();
     push_undo();
     bool tower_changed = false;
     for (ModelVolume *vol : obj.volumes) {
