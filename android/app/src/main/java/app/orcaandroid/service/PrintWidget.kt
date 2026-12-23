@@ -47,6 +47,8 @@ class PrintWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0,
                 Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             val state = p.getString("state", null)?.let { runCatching { PrinterStatus.State.valueOf(it) }.getOrNull() }
+                // A running print is only current while a monitor follows it: not after a reboot, an app update or a force stop.
+                ?.takeIf { PrintMonitorService.running || (it != PrinterStatus.State.PRINTING && it != PrinterStatus.State.PAUSED) }
             if (state == null) {
                 views.setTextViewText(R.id.widget_title, context.getString(R.string.app_name))
                 views.setTextViewText(R.id.widget_detail, context.getString(R.string.widget_idle))

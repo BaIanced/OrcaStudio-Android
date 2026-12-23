@@ -75,6 +75,7 @@ class PrintMonitorService : Service() {
         host?.close()
         // The result of the print before this one.
         getSystemService(android.app.NotificationManager::class.java).cancel(DONE_ID)
+        running = true
         val h = PrintHost.create(connection).also { host = it }
         job = scope.launch {
             val rules = PrintMonitorRules()
@@ -169,12 +170,17 @@ class PrintMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
         host?.close()
         super.onDestroy()
     }
 
     companion object {
+        /** A monitor runs in this process, so the widget's saved status is current. */
+        @Volatile var running = false
+            private set
+
         private const val NOTIFICATION_ID = 2
         private const val DONE_ID = 3
         private const val ALERT_ID = 4
