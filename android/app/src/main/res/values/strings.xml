@@ -1260,6 +1260,7 @@
     <string name="shape_blend_hint">Rounds the edges where the group\'s shapes meet, and hole rims (in Make). Works with boxes, rounded boxes, round cylinders and cones, and spheres.</string>
     <string name="shape_blend_unsupported">Blend joins can\'t take \"%1$s\" yet: only boxes, rounded boxes, round cylinders and cones, and spheres, not hollow; holes only directly in the blended group.</string>
     <string name="shape_scale">Scale % (whole group)</string>
+    <string name="shape_scale_limits">Scale not changed: it can be 1 to 10000 %.</string>
     <string name="shape_blending">Blending joins…</string>
     <string name="shape_shell_wall">Wall (mm, 0 = solid)</string>
     <string name="shape_open_top">Open top</string>

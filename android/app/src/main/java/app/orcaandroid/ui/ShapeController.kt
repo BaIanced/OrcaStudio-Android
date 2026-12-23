@@ -605,6 +605,16 @@ class ShapeController(private val store: Store, private val scad: ScadController
         commit(held(d, (0..2).fold(d) { acc, i -> withField(acc, id, "size.${"xyz"[i]}", sizes[i]) ?: acc }, id))
     }
 
+    /**
+     * [setField] with a number typed into the field. A Scale outside its limits is a typo ("10150" for 101.50): it is refused
+     * with a note (false), where [clampField] would make the group 100 times as large.
+     */
+    fun typeField(id: Int, field: String, value: Double): Boolean {
+        if (!typedOk(field, value)) { store.toast(store.str(R.string.shape_scale_limits)); return false }
+        setField(id, field, value)
+        return true
+    }
+
     /** [d] with [field] of shape [id] set to [value]; a field bound to a dimension changes the dimension instead. */
     fun withField(d: ShapeDesign, id: Int, field: String, value: Double): ShapeDesign? {
         val s = d.find(id) ?: return null
@@ -1036,7 +1046,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
             else -> 0.0
         }
 
-        /** A group's Scale stops where an object's Scale % does ([SceneController] keeps a factor to 100): a mistyped number is clamped. */
+        /** A group's Scale stops where an object's Scale % does ([SceneController] keeps a factor to 100); a number typed past it is refused ([typedOk]). */
         const val MAX_GROUP_SCALE = 10000.0
 
         /** [v] kept to what [field] can hold, the same whether the field is its own or a slider's: a size at least 0.01 mm, a Scale 1 to [MAX_GROUP_SCALE] %. */
@@ -1045,6 +1055,9 @@ class ShapeController(private val store: Store, private val scad: ScadController
             field == Shape.SCALE -> v.coerceIn(1.0, MAX_GROUP_SCALE)
             else -> v
         }
+
+        /** Whether [v] typed into [field] can be meant: a Scale has to lie within its limits. */
+        fun typedOk(field: String, v: Double): Boolean = field != Shape.SCALE || clampField(field, v) == v
 
         /**
          * The locked size row: size [axis] set to [mm], the other two scaled from [start] by the same factor. [mm] is raised

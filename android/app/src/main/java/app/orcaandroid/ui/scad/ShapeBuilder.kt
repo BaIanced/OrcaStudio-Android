@@ -655,10 +655,12 @@ private fun FieldRow(title: String, shape: Shape, d: ShapeDesign, vm: AppViewMod
 private fun ExtraField(title: String, shape: Shape, d: ShapeDesign, vm: AppViewModel, key: String, def: Double,
                        slider: Boolean = true, decimals: Int = 2) {
     var menu by remember { mutableStateOf(false) }
+    // Counts the refused numbers: the field then shows the value it still has.
+    var refused by remember { mutableIntStateOf(0) }
     val bound = shape.bind[key]?.takeIf { d.dim(it) != null }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NumberField(d.value(shape, key, shape.x(key, def)).toFloat(), { vm.shapes.setField(shape.id, key, it.toDouble()) },
-            Modifier.weight(1f), label = if (bound != null) "$title = $bound" else title, decimals = decimals)
+        NumberField(d.value(shape, key, shape.x(key, def)).toFloat(), { if (!vm.shapes.typeField(shape.id, key, it.toDouble())) refused++ },
+            Modifier.weight(1f), label = if (bound != null) "$title = $bound" else title, decimals = decimals, answer = refused)
         if (slider) Column {
             Tip(stringResource(R.string.shape_slider_menu)) { IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.MoreVert, stringResource(R.string.shape_slider_menu))
