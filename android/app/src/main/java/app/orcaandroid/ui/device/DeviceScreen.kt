@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.orcaandroid.net.ObnCredentials
 import android.webkit.WebView
 import androidx.compose.ui.graphics.asImageBitmap
@@ -91,11 +94,13 @@ import app.orcaandroid.ui.preview.MismatchDialog
 fun DeviceScreen(state: UiState, vm: AppViewModel) {
     var editing by remember { mutableStateOf(false) }
     val connection = state.device.connection
+    val owner = LocalLifecycleOwner.current
     if (connection == null || !connection.isConfigured) {
         NotConnected(state, vm) { editing = true }
     } else {
-        LaunchedEffect(connection) {
-            vm.device.pollStatus()
+        LaunchedEffect(connection, owner) {
+            // The print monitor service follows a running print in the background.
+            owner.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.device.pollStatus() }
         }
         // A slim bar above the web UI, so Mainsail/Fluidd keep the full width.
         Column(Modifier.fillMaxSize()) {
