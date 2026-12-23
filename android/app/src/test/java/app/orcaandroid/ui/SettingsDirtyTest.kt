@@ -52,6 +52,34 @@ class SettingsDirtyTest {
         assertFalse(clean.withFilaments(synced).workspace.projectDirty)
     }
 
+    private val edited = clean.copy(workspace = clean.workspace.copy(projectDirty = true, projectName = "old"))
+
+    @Test fun aSaveClearsTheUnsavedMark() {
+        val next = edited.afterSave(edited, "new")
+        assertFalse(next.workspace.projectDirty)
+        assertEquals("new", next.workspace.projectName)
+    }
+
+    @Test fun anEditDuringTheSaveStaysUnsaved() {
+        val setting = edited.withOverrides(PresetType.PRINT, 0) { it + ("k" to "1") }.afterSave(edited, "new")
+        assertTrue(setting.workspace.projectDirty)
+        assertEquals("new", setting.workspace.projectName)
+        assertTrue(edited.withOverrides(PresetType.FILAMENT, 1) { it + ("k" to "1") }.afterSave(edited, "new").workspace.projectDirty)
+        val moved = edited.copy(workspace = edited.workspace.copy(scene = app.orcaandroid.core.Scene()))
+        assertTrue(moved.afterSave(edited, "new").workspace.projectDirty)
+    }
+
+    @Test fun aTraySyncDuringTheSaveIsNoEdit() {
+        val synced = edited.withFilaments(edited.device.filaments.map { it.copy(source = TraySource("s/0/0", "id", it.preset)) })
+        assertFalse(synced.afterSave(edited, "new").workspace.projectDirty)
+    }
+
+    @Test fun aProjectOpenedDuringTheSaveKeepsItsName() {
+        val other = edited.copy(workspace = edited.workspace.copy(projectName = "other", projectDirty = false))
+        assertEquals("other", other.afterSave(edited, "new").workspace.projectName)
+        assertFalse(other.afterSave(edited, "new").workspace.projectDirty)
+    }
+
     @Test fun undoingAnEditKeepsTheProjectUnsaved() {
         val edited = clean.withOverrides(PresetType.PRINT, 0) { it + ("k" to "1") }
         assertTrue(edited.withOverrides(PresetType.PRINT, 0) { it - "k" }.workspace.projectDirty)

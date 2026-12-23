@@ -554,13 +554,15 @@ class FileController(
     }
 
     fun saveProject(target: Uri) = store.launch(store.str(R.string.saving_project)) {
+        // Before the first engine call: an edit made from here on may be missing in the file.
+        val saved = store.value
         presets.syncSelection()
         val tmp = File(outDir, "project.3mf")
         engine.saveProject(tmp.path)
         if (!copyTo(tmp, target)) return@launch
         val name = resources.displayName(target).removeSuffix(".3mf")
         rememberRecent(target, "$name.3mf", true)
-        store.update { it.copy(workspace = it.workspace.copy(projectName = name, projectDirty = false)) }
+        store.update { it.afterSave(saved, name) }
         store.toast(store.str(R.string.project_saved))
     }
 

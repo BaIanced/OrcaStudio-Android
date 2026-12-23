@@ -705,4 +705,16 @@ internal fun UiState.withFilaments(list: List<FilamentSlot>): UiState {
         slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
 
+/**
+ * The state after [saved], the state as a project save started, was written as project [name]: clean, unless something the
+ * project holds changed during the save. The name stays if another project took its place meanwhile.
+ */
+internal fun UiState.afterSave(saved: UiState, name: String): UiState {
+    val same = workspace.scene === saved.workspace.scene && device.printer == saved.device.printer && device.print == saved.device.print &&
+        device.overridesByType() == saved.device.overridesByType() &&
+        device.filaments.map { it.copy(source = null) } == saved.device.filaments.map { it.copy(source = null) }
+    return copy(workspace = workspace.copy(projectName = if (workspace.projectName == saved.workspace.projectName) name else workspace.projectName,
+        projectDirty = workspace.projectDirty && !same))
+}
+
 private fun DeviceState.overridesByType() = overrides.filterValues { it.isNotEmpty() }
