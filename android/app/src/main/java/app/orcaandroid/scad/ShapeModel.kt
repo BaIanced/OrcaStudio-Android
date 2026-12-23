@@ -1159,9 +1159,9 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             if (revolve) return s.copy(sketch = sketch, size = D3(now.x * k.x, now.y * k.y, now.z * k.z))
             var pos = s.pos
             if (old != null) {
-                // The box centre follows the drawing's centre.
+                // The box centre follows the drawing's centre, the way the shape is mirrored and turned.
                 val shift = D3((lo.x + hi.x - old.first.x - old.second.x) / 2 * k.x, (lo.y + hi.y - old.first.y - old.second.y) / 2 * k.y, 0.0)
-                pos += rotate(shift, D3(0.0, 0.0, s.rot.z))
+                pos += rotate(flip(shift, s.mirror), s.rot)
             }
             return s.copy(sketch = sketch, pos = pos, size = D3(now.x * k.x, now.y * k.y, s.size.z))
         }

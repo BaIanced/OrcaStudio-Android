@@ -111,6 +111,24 @@ class DuplicateAndSketchFitTest {
         assertEquals(D3(30.0, 20.0, 10.0), ShapeDesign.fitSketch(fresh, edited, keepScale = true).size)
     }
 
+    @Test fun theUnchangedCornerStaysPutOnAMirroredOrTurnedSketch() {
+        val edited = Sketch().plus(Loop.rect(P2(-10.0, -10.0), P2(20.0, 14.0)), rect = true)
+        // Where the drawing's lower left corner (-10, -10), at the bottom of the extrusion, is in the design.
+        fun corner(s: Shape): D3 {
+            val m = ShapeDesign(listOf(s), nextId = 2).pieces().single().matrix
+            val p = listOf(-s.size.x / 2, -s.size.y / 2, 0.0, 1.0)
+            fun row(r: Int) = (0..3).sumOf { m[r * 4 + it] * p[it] }
+            return D3(row(0), row(1), row(2))
+        }
+        for (mirror in listOf(D3(), D3(1.0, 0.0, 0.0), D3(1.0, 1.0, 0.0), D3(0.0, 1.0, 1.0)))
+            for (rot in listOf(D3(), D3(0.0, 0.0, 30.0), D3(90.0, 0.0, 0.0), D3(20.0, 35.0, -50.0))) {
+                val s = Shape(1, Shape.Kind.SKETCH, "S", D3(20.0, 20.0, 10.0), D3(3.0, 4.0, 5.0), rot, mirror = mirror, sketch = Sketch.START)
+                val a = corner(s)
+                val b = corner(ShapeDesign.fitSketch(s, edited, keepScale = true))
+                for (i in 0..2) assertEquals("mirror $mirror rot $rot axis $i", a[i], b[i], 1e-6)
+            }
+    }
+
     @Test fun revolveBoxKeepsItsScaleInTheSameMode() {
         // Revolved: box = diameter 2 * max x, height. START spans x 0..? use a drawing and stretch the box 2x.
         val drawing = Sketch().plus(Loop.rect(P2(0.0, 0.0), P2(10.0, 20.0)), rect = true)
