@@ -793,6 +793,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         keepSelection()
         mcp.stop()
+        // Its result has nowhere to go, and a window opened again would wait for it at "Starting".
+        if (state.value.slicing.slice is SliceStatus.Running) slicing.cancelSlice()
         // The notification's Cancel must not reach this cleared controller.
         if (store.container.cancelSlice == slicing::cancelSlice) store.container.cancelSlice = null
         super.onCleared()
