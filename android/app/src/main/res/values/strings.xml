@@ -469,6 +469,8 @@
     <string name="not_sliced">This plate has not been sliced yet.</string>
     <string name="notify_progress">Show in notifications</string>
     <string name="monitor_no_connection">No connection</string>
+    <string name="monitor_action_failed">%1$s failed: %2$s</string>
+    <string name="monitor_action_unsupported">%1$s is not supported by this printer</string>
     <string name="object_info">%1$d× · plate %2$s · %3$d triangles</string>
     <string name="object_settings">Object settings (%d)</string>
     <string name="object_settings_title">Object settings</string>

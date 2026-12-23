@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -38,6 +39,12 @@ class PrintMonitorService : Service() {
     private var host: PrintHost? = null
     private var lastStart = 0
 
+    /** What the notification last showed, and why the last pause / resume / cancel did not work. */
+    private var shownPrinter = ""
+    private var shown = PrinterStatus(PrinterStatus.State.PRINTING)
+    private var failure: String? = null
+    private var failureUntil = 0L
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -51,7 +58,10 @@ class PrintMonitorService : Service() {
                     else -> PrintHost.JobAction.CANCEL
                 }
                 scope.launch {
-                    withContext(Dispatchers.IO) { runCatching { host?.control(action) } }
+                    val used = host
+                    val result = withContext(Dispatchers.IO) { runCatching { used?.control(action) } }
+                    // Not for a monitor that has ended or moved to another print meanwhile.
+                    if (job?.isActive == true && host === used) showControlResult(action, result)
                     // No monitor runs: only this intent started the service, or the print ended after the tap, and this
                     // start, still on its way then, kept finish() from stopping the service.
                     if (job?.isActive != true) stopSelf(startId)
@@ -79,11 +89,13 @@ class PrintMonitorService : Service() {
         // The result of the print before this one.
         getSystemService(android.app.NotificationManager::class.java).cancel(DONE_ID)
         running = true
+        shownPrinter = printer
+        shown = PrinterStatus(PrinterStatus.State.PRINTING)
+        failure = null
         val h = PrintHost.create(connection).also { host = it }
         job = scope.launch {
             val rules = PrintMonitorRules()
             var lastPrompt: String? = null
-            var shown = PrinterStatus(PrinterStatus.State.PRINTING)
             while (true) {
                 val answer = withContext(Dispatchers.IO) {
                     runCatching { h.status()?.let { HmsCatalog.describe(this@PrintMonitorService, connection.serial, it) } }
@@ -99,7 +111,7 @@ class PrintMonitorService : Service() {
                     val manager = getSystemService(android.app.NotificationManager::class.java)
                     if (status.state != PrinterStatus.State.OFFLINE) {
                         shown = status
-                        manager.notify(NOTIFICATION_ID, notification(printer, status))
+                        manager.notify(NOTIFICATION_ID, notification(printer, status, currentFailure()))
                     }
                     PrintWidget.publish(this@PrintMonitorService, printer, status)
                     // A new prompt (the printer waits for an answer) gets its own, audible notification.
@@ -110,7 +122,7 @@ class PrintMonitorService : Service() {
                 }
                 if (!rules.next(status)) break
                 if (rules.lost) getSystemService(android.app.NotificationManager::class.java)
-                    .notify(NOTIFICATION_ID, notification(printer, shown, getString(R.string.monitor_no_connection)))
+                    .notify(NOTIFICATION_ID, notification(printer, shown, currentFailure() ?: getString(R.string.monitor_no_connection)))
                 delay(rules.delayMs)
             }
             finish(printer, rules.result)
@@ -118,6 +130,22 @@ class PrintMonitorService : Service() {
         // With the printer again when Android ends the process: a restart without the intent could not go on.
         return START_REDELIVER_INTENT
     }
+
+    private fun showControlResult(action: PrintHost.JobAction, result: Result<Boolean?>) {
+        val name = getString(when (action) {
+            PrintHost.JobAction.PAUSE -> R.string.pause
+            PrintHost.JobAction.RESUME -> R.string.resume
+            PrintHost.JobAction.CANCEL -> R.string.cancel_print
+        })
+        failure = result.fold(
+            { if (it == false) getString(R.string.monitor_action_unsupported, name) else null },
+            { getString(R.string.monitor_action_failed, name, it.message ?: it.javaClass.simpleName) },
+        )
+        failureUntil = SystemClock.elapsedRealtime() + FAILURE_MS
+        getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification(shownPrinter, shown, failure))
+    }
+
+    private fun currentFailure() = failure?.takeIf { SystemClock.elapsedRealtime() < failureUntil }
 
     /** [last]: how this monitor's job ended, not the shared status, which the Device tab writes for the printer it shows. */
     private fun finish(printer: String, last: PrinterStatus?) {
@@ -197,6 +225,7 @@ class PrintMonitorService : Service() {
         private const val NOTIFICATION_ID = 2
         private const val DONE_ID = 3
         private const val ALERT_ID = 4
+        private const val FAILURE_MS = 30_000L
         private const val EXTRA_PRINTER = "printer"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_RESUME = "resume"
