@@ -11,6 +11,8 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -307,7 +309,7 @@ object OrcaCloud {
             synchronized(lock) {
                 when {
                     session !== s -> session?.access?.isNotEmpty() == true
-                    http in 200..299 -> runCatching { setSession(context, JSONObject(body)); true }.getOrDefault(false)
+                    http in 200..299 -> runCatching { setSession(context, JSONObject(body), signIn = false); true }.getOrDefault(false)
                     http == 400 || http == 401 || http == 403 -> {
                         Log.w(TAG, "refresh token rejected (HTTP $http), signing out")
                         session = null
@@ -320,8 +322,11 @@ object OrcaCloud {
         }
     }
 
-    /** set_user_session(json): the GoTrue session (nested user) or the page's flat token message. */
-    private fun setSession(context: Context, j: JSONObject): User {
+    /**
+     * set_user_session(json): the GoTrue session (nested user) or the page's flat token message. [signIn]: a new
+     * sign-in, which fails when it can't be stored; false for a refresh of the running session.
+     */
+    private fun setSession(context: Context, j: JSONObject, signIn: Boolean = true): User {
         val access = j.optString("access_token").ifEmpty { j.optString("token") }
         val refresh = j.optString("refresh_token")
         val u = j.optJSONObject("user")
@@ -341,14 +346,16 @@ object OrcaCloud {
         synchronized(lock) {
             // A refresh response without a new refresh token keeps the old one.
             val keep = refresh.ifEmpty { session?.refresh.orEmpty() }
-            session = Session(access, keep, user, jwtExpiry(access))
-            loaded = true
-            writeSecret(context, JSONObject()
+            val secret = JSONObject()
                 .put("refresh_token", keep)
                 .put("user_id", user.id)
                 .put("username", user.userName)
                 .put("nickname", user.nickname)
-                .put("avatar", user.avatar))
+                .put("avatar", user.avatar)
+            keepSession(signIn, { writeSecret(context, secret) }) {
+                session = Session(access, keep, user, jwtExpiry(access))
+                loaded = true
+            }
         }
         return user
     }
@@ -376,9 +383,9 @@ object OrcaCloud {
      * backup older than the last refresh no longer works and the next refresh signs out.
      */
     fun importSession(context: Context, secret: JSONObject) = synchronized(lock) {
+        writeSecret(context, secret)
         session = null
         loaded = false
-        writeSecret(context, secret)
     }
 
     private fun key(): SecretKey {
@@ -393,16 +400,15 @@ object OrcaCloud {
         return gen.generateKey()
     }
 
+    /** Stores [secret] encrypted; throws when that fails, and the stored session is then the one from before. */
     private fun writeSecret(context: Context, secret: JSONObject) {
-        runCatching {
+        try {
             val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-            val out = c.iv + c.doFinal(secret.toString().toByteArray())
-            val f = sessionFile(context)
-            f.parentFile?.mkdirs()
-            val tmp = File(f.path + ".tmp")
-            tmp.writeBytes(out)
-            if (!tmp.renameTo(f)) throw IOException("rename failed")
-        }.onFailure { Log.w(TAG, "could not store the session: ${it.message}") }
+            replaceSession(sessionFile(context), c.iv + c.doFinal(secret.toString().toByteArray()))
+        } catch (e: Exception) {
+            Log.w(TAG, "could not store the session: ${e.javaClass.simpleName}")
+            throw IOException("The Orca Cloud sign-in could not be saved on this device. Check the free storage and sign in again.", e)
+        }
     }
 
     private fun readSecret(context: Context): JSONObject? {
@@ -448,4 +454,29 @@ object OrcaCloud {
     private fun randomBytes(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
 
     private fun b64url(b: ByteArray) = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+}
+
+/**
+ * Stores a session with [write], then takes it over with [adopt]. A sign-in that can't be stored is none: it throws and
+ * [adopt] is not called. A refresh goes on without the file, because the refresh token stored there is used up already.
+ */
+internal fun keepSession(signIn: Boolean, write: () -> Unit, adopt: () -> Unit) {
+    try {
+        write()
+    } catch (e: IOException) {
+        if (signIn) throw e
+    }
+    adopt()
+}
+
+/** Replaces [file] by [bytes] in one step, or throws and leaves it as it was. */
+internal fun replaceSession(file: File, bytes: ByteArray) {
+    file.parentFile?.mkdirs()
+    val tmp = File(file.path + ".tmp")
+    try {
+        tmp.writeBytes(bytes)
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        tmp.delete()
+    }
 }
