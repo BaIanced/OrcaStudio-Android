@@ -260,7 +260,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val d = design ?: return
         if (selected.isEmpty() || v == D3()) return
         // A shape inside a group moves in the group's frame (its turn and flip).
-        commit(selected.fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, v, buildGroupCopies.value)), id) })
+        commit(outermost(d, selected).fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, v, buildGroupCopies.value)), id) })
     }
 
     /** [d] with shape [id] moved by [delta] (its parent's frame); a moved axis bound to a slider leaves it, so only this shape moves. */
@@ -764,7 +764,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     fun move(delta: D3, ids: List<Int> = selected) {
         val d = design ?: return
         if (ids.isEmpty() || delta == D3()) return
-        commit(ids.fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, delta)), id) })
+        commit(outermost(d, ids).fold(d) { acc, id -> held(acc, shifted(acc, id, d.toParent(id, delta)), id) })
     }
 
     /** Puts the selected shapes' boxes on one line: [mode] -1 = min side, 0 = centre, 1 = max side. */
@@ -998,6 +998,10 @@ class ShapeController(private val store: Store, private val scad: ScadController
     private fun identifier(label: String, d: ShapeDesign) = Dim.ident(label) { d.dim(it) != null }
 
     companion object {
+        /** [ids] without the shapes inside a group that is in [ids] too: moving the group moves those already. */
+        internal fun outermost(d: ShapeDesign, ids: List<Int>): List<Int> =
+            ids.filter { id -> d.pathTo(id).dropLast(1).none { it.id in ids } }
+
         /** A face pick on shape [shapeId] no longer holds once the design went from [old] to [new]: the shape (or a slider it follows) changed. */
         fun pickStale(shapeId: Int, old: ShapeDesign?, new: ShapeDesign?): Boolean =
             old == null || new == null || new.find(shapeId) != old.find(shapeId) || new.dims != old.dims
