@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
@@ -86,7 +89,7 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
         if (uri != null && pass != null) vm.presets.exportBackup(uri, pass) else pass?.fill(' ')
     }
     val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { restoreFrom = uri; dialog = "backup_import" } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().verticalFocusScroll(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Collapsed by default (user 2026-10-28): File on the Prepare top bar has the same list; this stays as a fallback.
             if (state.chrome.recents.isNotEmpty()) Section(stringResource(R.string.recent), summary = state.chrome.recents.size.coerceAtMost(10).toString()) {
@@ -406,11 +409,15 @@ private fun PassphraseDialog(title: String, text: String, confirm: Boolean, onDi
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.passphrase)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    supportingText = if (confirm && tooShort) { { Text(stringResource(R.string.passphrase_min, AppBackup.MIN_PASSPHRASE)) } } else null)
-                if (confirm) OutlinedTextField(again, { again = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(stringResource(R.string.passphrase_repeat)) }, visualTransformation = PasswordVisualTransformation(), isError = again.isNotEmpty() && mismatch)
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth().then(tv).rowKeys(), singleLine = true, label = { Text(stringResource(R.string.passphrase)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        supportingText = if (confirm && tooShort) { { Text(stringResource(R.string.passphrase_min, AppBackup.MIN_PASSPHRASE)) } } else null)
+                }
+                if (confirm) KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(again, { again = it }, Modifier.fillMaxWidth().then(tv).rowKeys(), singleLine = true,
+                        label = { Text(stringResource(R.string.passphrase_repeat)) }, visualTransformation = PasswordVisualTransformation(), isError = again.isNotEmpty() && mismatch)
+                }
             }
         },
         confirmButton = {
@@ -429,17 +436,19 @@ private fun UndoLimitRow(limit: Int, onChange: (Int) -> Unit) {
     val value = text.toIntOrNull()?.takeIf { it in 1..app.orcaandroid.core.MAX_UNDO_LIMIT }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.undo_limit), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(
-            text,
-            { t ->
-                text = t.filter(Char::isDigit).take(4)
-                text.toIntOrNull()?.takeIf { it in 1..app.orcaandroid.core.MAX_UNDO_LIMIT && it != limit }?.let(onChange)
-            },
-            Modifier.width(110.dp),
-            singleLine = true,
-            isError = value == null,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-        )
+        KeyboardOnOk { tv, _ ->
+            OutlinedTextField(
+                text,
+                { t ->
+                    text = t.filter(Char::isDigit).take(4)
+                    text.toIntOrNull()?.takeIf { it in 1..app.orcaandroid.core.MAX_UNDO_LIMIT && it != limit }?.let(onChange)
+                },
+                Modifier.width(110.dp).then(tv).rowKeys(),
+                singleLine = true,
+                isError = value == null,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            )
+        }
     }
 }
 
@@ -515,18 +524,20 @@ private fun AutoSaveRow(seconds: Int, onChange: (Int) -> Unit) {
     SwitchRow(stringResource(R.string.auto_save), seconds > 0, onChange = { on -> onChange(if (on) last else -last) })
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.auto_save_interval), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(
-            text,
-            { t ->
-                text = t.filter(Char::isDigit).take(4)
-                text.toIntOrNull()?.takeIf { it in range }?.let { last = it; if (seconds > 0 && it != seconds) onChange(it) }
-            },
-            Modifier.width(110.dp),
-            enabled = seconds > 0,
-            singleLine = true,
-            isError = text.toIntOrNull()?.takeIf { it in range } == null,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-        )
+        KeyboardOnOk { tv, _ ->
+            OutlinedTextField(
+                text,
+                { t ->
+                    text = t.filter(Char::isDigit).take(4)
+                    text.toIntOrNull()?.takeIf { it in range }?.let { last = it; if (seconds > 0 && it != seconds) onChange(it) }
+                },
+                Modifier.width(110.dp).then(tv).rowKeys(),
+                enabled = seconds > 0,
+                singleLine = true,
+                isError = text.toIntOrNull()?.takeIf { it in range } == null,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            )
+        }
     }
 }
 
@@ -572,8 +583,10 @@ private fun FilamentVendorsDialog(state: UiState, vm: AppViewModel, onDismiss: (
         text = {
             Column {
                 if (vendors.size > 8)
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search)) })
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().then(tv).rowKeys(), singleLine = true,
+                            placeholder = { Text(stringResource(R.string.search)) })
+                    }
                 Row {
                     // Applies to the brands the search shows.
                     TextButton(onClick = { hidden = hidden - shown.toSet() }) { Text(stringResource(R.string.show_all)) }

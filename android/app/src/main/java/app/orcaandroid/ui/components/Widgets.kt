@@ -123,14 +123,16 @@ fun PickerDialog(
         text = {
             Column {
                 if (items.size > 8) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        placeholder = { Text(stringResource(R.string.search)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            placeholder = { Text(stringResource(R.string.search)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().then(tv).rowKeys(),
+                        )
+                    }
                 }
                 LazyColumn(Modifier.heightIn(max = 460.dp).padding(top = 8.dp)) {
                     // One section per path element; callers' lists are not always sorted by group (synced
@@ -277,7 +279,12 @@ fun TextInputDialog(title: String, initial: String, label: String, onConfirm: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(label) }, singleLine = true) },
+        text = {
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(label) }, singleLine = true,
+                    modifier = tv.rowKeys())
+            }
+        },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

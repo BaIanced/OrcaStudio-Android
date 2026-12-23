@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,7 +72,7 @@ internal fun RoomBar(room: Room, state: UiState, vm: AppViewModel, view: PlateVi
 internal fun PaintShopDock(state: UiState, vm: AppViewModel, side: Boolean, modifier: Modifier) {
     val tool = state.workspace.tool as? Tool.Paint ?: return
     Surface(modifier, tonalElevation = 2.dp) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.verticalFocusScroll().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("color" to (R.string.paint_color to 2), "support" to (R.string.paint_supports to 1),
                     "seam" to (R.string.paint_seam to 1), "fuzzy" to (R.string.paint_fuzzy to 1))

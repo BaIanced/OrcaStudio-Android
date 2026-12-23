@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -141,7 +142,7 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.print_doctor)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalFocusScroll()) {
                     Text(stringResource(R.string.print_doctor_text), style = MaterialTheme.typography.bodySmall)
                     DOCTOR_SYMPTOMS.forEach { d -> TextButton({ symptom = d }, Modifier.fillMaxWidth()) { Text(stringResource(d.title), Modifier.fillMaxWidth()) } }
                 }
@@ -159,7 +160,7 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
             onDismissRequest = onDismiss,
             title = { Text(stringResource(s.title)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.doc_slider_value, fmt(snapped)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     Slider(snapped, { pos = it }, Modifier.fillMaxWidth(), valueRange = sl.min..sl.max, steps = Math.round((sl.max - sl.min) / sl.step) - 1)
@@ -180,7 +181,7 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(s.title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
                 if (loaded && changes.isEmpty()) Text(stringResource(R.string.doctor_nothing_to_change))
                 changes.forEach { (f, cur, new) ->

@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -78,7 +79,7 @@ fun FeatureLevelDialog(initial: FeatureLevel, onChoose: (FeatureLevel) -> Unit) 
         onDismissRequest = { onChoose(selected) },
         title = { Text(stringResource(R.string.feature_level_dialog_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FeatureLevelPicker(selected, { selected = it })
                 Text(stringResource(R.string.feature_level_dialog_hint), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

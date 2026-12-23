@@ -3,6 +3,8 @@ package app.orcaandroid.ui.components
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -141,3 +143,8 @@ private class FieldKeysNode : Modifier.Node(), KeyInputModifierNode, Composition
     }
     override fun onKeyEvent(event: KeyEvent) = false
 }
+
+/** verticalScroll whose rows a D-pad reaches one by one ([scrollingFocus]). */
+@Composable
+internal fun Modifier.verticalFocusScroll(state: ScrollState = rememberScrollState()): Modifier =
+    scrollingFocus(state).verticalScroll(state)

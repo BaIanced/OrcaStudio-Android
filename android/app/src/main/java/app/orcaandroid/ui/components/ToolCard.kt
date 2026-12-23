@@ -77,7 +77,7 @@ fun ToolCard(
                 if (onClose != null) IconButton(onClose, Modifier.size(ToolCardDefaults.HEADER)) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             }
             if (!folded) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = ToolCardDefaults.PAD),
+                Column(Modifier.weight(1f, fill = false).verticalFocusScroll().padding(horizontal = ToolCardDefaults.PAD),
                     verticalArrangement = Arrangement.spacedBy(ToolCardDefaults.GAP)) { content() }
                 if (footer != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

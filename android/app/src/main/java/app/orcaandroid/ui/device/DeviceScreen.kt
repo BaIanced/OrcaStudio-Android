@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Notifications
@@ -219,7 +222,7 @@ private fun AlertList(alerts: List<PrinterAlert>, onClose: () -> Unit, onAnswer:
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.printer_messages)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 alerts.forEach { a ->
                     Column(Modifier.fillMaxWidth().then(if (a.isPrintError) Modifier.clickable(onClick = onAnswer) else Modifier)) {
                         Text(alertText(a), style = MaterialTheme.typography.bodyMedium)
@@ -277,13 +280,13 @@ private fun PrinterPanel(state: UiState, vm: AppViewModel, modifier: Modifier) {
         val error = state.device.printerStatusError
         if (error == null) {
             // Hosts without a status (MKS) wait here for good, so the history stays reachable beside the spinner.
-            Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier.verticalFocusScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 PrintHistoryCard(state, vm, canReprint = true)
             }
         } else {
             // The error wraps and scrolls instead of being cut off, and the rest of the page stays usable.
-            Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier.verticalFocusScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PanelCard(stringResource(R.string.device_status)) {
                     Text(stringResource(R.string.status_failed, error), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = vm.device::refreshStatus) { Text(stringResource(R.string.retry)) }
@@ -348,7 +351,7 @@ private fun PrinterPanel(state: UiState, vm: AppViewModel, modifier: Modifier) {
     }
     // Wide screens: two columns, so the cards don't stretch across the whole window.
     BoxWithConstraints(modifier) {
-        val scroll = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)
+        val scroll = Modifier.fillMaxWidth().verticalFocusScroll().padding(16.dp)
         val gap = Arrangement.spacedBy(12.dp)
         if (maxWidth >= WIDE_LAYOUT) Row(scroll, horizontalArrangement = gap) {
             Column(Modifier.weight(1f), verticalArrangement = gap) { jobAndTemps() }
@@ -453,21 +456,29 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.connection)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PickerField(stringResource(R.string.host_type), type.id, types.map { PickerItem(it.id, it.label) },
                     { type = HostType.fromId(it) })
                 val bambu = type == HostType.BAMBU || type == HostType.BAMBU_SIGNED
-                OutlinedTextField(url, { url = it }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (type != HostType.OTHER && type != HostType.MKS) {
-                    OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(if (bambu) R.string.access_code else R.string.api_key)) },
-                        supportingText = { if (!bambu) Text(stringResource(R.string.api_key_hint)) },
-                        singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(url, { url = it }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
                 }
-                if (bambu) OutlinedTextField(serial, { serial = it }, label = { Text(stringResource(R.string.serial_number)) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                if (type.hasWebUi) OutlinedTextField(webUrl, { webUrl = it }, label = { Text(stringResource(R.string.web_ui_url)) },
-                    placeholder = { Text(url) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (type != HostType.OTHER && type != HostType.MKS) {
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(if (bambu) R.string.access_code else R.string.api_key)) },
+                            supportingText = { if (!bambu) Text(stringResource(R.string.api_key_hint)) },
+                            singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                    }
+                }
+                if (bambu) KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(serial, { serial = it }, label = { Text(stringResource(R.string.serial_number)) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                }
+                if (type.hasWebUi) KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(webUrl, { webUrl = it }, label = { Text(stringResource(R.string.web_ui_url)) },
+                        placeholder = { Text(url) }, singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                }
                 if (type == HostType.BAMBU) Text(stringResource(R.string.bambu_lan_hint), style = MaterialTheme.typography.bodySmall)
                 if (type == HostType.BAMBU_SIGNED) { ObnCredentialsSection(); CloudSection() }
                 if (bambu) BambuAccountSection { p ->

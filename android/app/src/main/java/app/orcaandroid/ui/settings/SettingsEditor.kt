@@ -93,6 +93,8 @@ import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.EditorTarget
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.WIDE_LAYOUT
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.ConfirmDialog
 import app.orcaandroid.ui.components.PickerDialog
 import app.orcaandroid.ui.components.PickerItem
@@ -287,8 +289,10 @@ private fun EditorFrame(
             tabs()
             if (searching) {
                 val focus = remember { FocusRequester() }
-                OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.search_setting)) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus))
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.search_setting)) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus).then(tv).rowKeys())
+                }
                 LaunchedEffect(Unit) { focus.requestFocus() }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -624,20 +628,22 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
         val edited = if (plain != null) quoted(text.trim()) else text.trim()
         if (edited != value) onChange(edited)
     }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        singleLine = true,
-        enabled = enabled,
-        suffix = if (def.sidetext.isNotEmpty() && !def.sidetext.startsWith("%")) { { Text(tr.tr(def.sidetext), maxLines = 1) } } else null,
-        isError = numeric && !isValidNumber(def, text.trim()),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (numeric && !def.isVector) KeyboardType.Decimal else KeyboardType.Text,
-            imeAction = ImeAction.Done,
-        ),
-        keyboardActions = KeyboardActions(onDone = { commit() }),
-        modifier = Modifier.fillMaxWidth().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
-    )
+    KeyboardOnOk { tv, done ->
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            enabled = enabled,
+            suffix = if (def.sidetext.isNotEmpty() && !def.sidetext.startsWith("%")) { { Text(tr.tr(def.sidetext), maxLines = 1) } } else null,
+            isError = numeric && !isValidNumber(def, text.trim()),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (numeric && !def.isVector) KeyboardType.Decimal else KeyboardType.Text,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { commit(); done() }),
+            modifier = Modifier.fillMaxWidth().then(tv).rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
+        )
+    }
 }
 
 /**
@@ -678,8 +684,10 @@ private fun CodeEditor(title: String, value: String, enabled: Boolean, onChange:
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
-                OutlinedTextField(text, { text = it }, textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 600.dp))
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(text, { text = it }, textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 600.dp).then(tv))
+                }
             },
             confirmButton = { TextButton(onClick = { open = false; onChange(escape(text)) }) { Text(stringResource(R.string.apply)) } },
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
