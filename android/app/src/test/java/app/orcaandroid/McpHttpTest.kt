@@ -3,6 +3,7 @@ package app.orcaandroid
 import app.orcaandroid.ai.ConnectionGate
 import app.orcaandroid.ai.DeadlineInputStream
 import app.orcaandroid.ai.McpRefusal
+import app.orcaandroid.ai.SessionIds
 import app.orcaandroid.ai.readBody
 import app.orcaandroid.ai.readHead
 import app.orcaandroid.ai.refusal
@@ -24,6 +25,15 @@ class McpHttpTest {
         (listOf(line, *headers, "Content-Length: ${body.length}").joinToString("\r\n") + "\r\n\r\n" + body).toByteArray())
 
     private fun check(input: ByteArrayInputStream) = refusal(readHead(input)!!, { "secret" }) { it == "s1" }
+
+    @Test fun theLeastRecentlyUsedSessionIsDropped() {
+        val ids = SessionIds(2)
+        ids.add("a")
+        ids.add("b")
+        assertEquals(true, "a" in ids)
+        ids.add("c")
+        assertEquals(listOf(true, false, true), listOf("a", "b", "c").map { it in ids })
+    }
 
     @Test fun refusalsLeaveTheBodyUnread() {
         val cases = listOf(

@@ -30,7 +30,7 @@ class McpServer(private val port: Int, private val token: () -> String, private 
     private var local: LocalServerSocket? = null
     private var job: Job? = null
     /** Sessions issued by `initialize`; a request naming another one gets 404 so the client starts over. */
-    private val sessions = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val sessions = SessionIds(MAX_SESSIONS)
 
     val running get() = socket?.isClosed == false
 
@@ -149,7 +149,7 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         return when (method) {
             "initialize" -> {
                 val sid = UUID.randomUUID().toString()
-                sessions += sid
+                sessions.add(sid)
                 Reply(200, result(id, initialize(params)), mapOf("Mcp-Session-Id" to sid))
             }
             "ping" -> Reply(200, result(id, JSONObject()))
@@ -207,6 +207,8 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         /** Per listener (TCP, adb socket). */
         private const val MAX_CONNECTIONS = 8
         private const val MAX_WAITING = 24
+        /** Clients that never said goodbye are forgotten beyond this; one of them then initializes again. */
+        private const val MAX_SESSIONS = 64
         /** Newest first; an older client gets its own version back when we know it. */
         private val VERSIONS = listOf("2025-06-18", "2025-03-26", "2024-11-05")
         private val REASONS = mapOf(200 to "OK", 202 to "Accepted", 400 to "Bad Request", 401 to "Unauthorized",

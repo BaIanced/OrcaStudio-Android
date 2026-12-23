@@ -119,6 +119,20 @@ internal class DeadlineInputStream(
     }
 }
 
+/** The last [max] sessions that were used; a client whose id was dropped gets 404 and initializes again. */
+internal class SessionIds(private val max: Int) {
+    private val ids = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>) = size > max
+    }
+
+    @Synchronized fun add(id: String) { ids[id] = Unit }
+
+    /** Also counts as a use of [id] (containsKey would not). */
+    @Synchronized operator fun contains(id: String): Boolean = ids[id] != null
+
+    @Synchronized fun clear() = ids.clear()
+}
+
 /** Runs at most [active] connections at once; up to [waiting] more wait their turn, the rest are closed. */
 internal class ConnectionGate(active: Int, private val waiting: Int) {
     private val permits = Semaphore(active)
