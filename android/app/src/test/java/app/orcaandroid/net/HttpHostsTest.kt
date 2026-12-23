@@ -416,20 +416,20 @@ class HttpHostsTest {
     // --- Duet -------------------------------------------------------------------------------------
 
     /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
-    private fun duet(sent: MutableList<String>, state: Array<String>, stuck: Boolean = false): HttpServer {
+    private fun duet(sent: MutableList<String>, state: Array<String>, stuck: Boolean = false, pausePolls: Int = 2, deaf: Boolean = false): HttpServer {
         var polls = 0
         var resuming = 0
         return server(
             "/rr_connect" to { ex -> ex.reply(200, """{"err":0}""") },
             "/rr_status" to { ex ->
-                if (state[0] == "D" && !stuck && ++polls >= 2) state[0] = "S"
+                if (state[0] == "D" && !stuck && ++polls >= pausePolls) state[0] = "S"
                 if (state[0] == "R" && ++resuming >= 2) state[0] = "P"
                 ex.reply(200, """{"status":"${state[0]}"}""")
             },
             "/rr_gcode" to { ex ->
                 val code = ex.requestURI.query.substringAfter("gcode=")
                 sent += code
-                if (code == "M25" && state[0] != "R") state[0] = "D"
+                if (code == "M25" && state[0] != "R" && !deaf) state[0] = "D"
                 if (code == "M0" && state[0] == "S") state[0] = "I"
                 ex.reply(200, """{"buff":200}""")
             },
@@ -469,15 +469,29 @@ class HttpHostsTest {
 
     @Test
     fun duetCancelThatCannotPauseIsAnError() {
-        val sent = mutableListOf<String>()
-        val s = duet(sent, arrayOf("P"), stuck = true)
-        try {
-            DuetHost(PrinterConnection(HostType.DUET, url(s)), pauseTimeoutMs = 600).control(PrintHost.JobAction.CANCEL)
-            fail("expected IOException")
-        } catch (e: IOException) {
-            assertTrue(e.message!!, e.message!!.contains("not cancelled"))
+        // A pause that never ends, and a print that goes on.
+        for (deaf in listOf(false, true)) {
+            val sent = mutableListOf<String>()
+            val s = duet(sent, arrayOf("P"), stuck = true, deaf = deaf)
+            val start = System.nanoTime()
+            try {
+                DuetHost(PrinterConnection(HostType.DUET, url(s)), pauseTimeoutMs = 600, pausingTimeoutMs = if (deaf) 60_000 else 1_200).control(PrintHost.JobAction.CANCEL)
+                fail("expected IOException")
+            } catch (e: IOException) {
+                assertTrue(e.message!!, e.message!!.contains("not cancelled"))
+            }
+            assertEquals(listOf("M25"), sent)
+            assertTrue(System.nanoTime() - start < 10_000_000_000L)
         }
-        assertEquals(listOf("M25"), sent)
+    }
+
+    @Test
+    fun duetCancelWaitsForASlowPause() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("P")
+        DuetHost(PrinterConnection(HostType.DUET, url(duet(sent, state, pausePolls = 4))), pauseTimeoutMs = 600).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
     }
 
     // --- PrusaLink --------------------------------------------------------------------------------

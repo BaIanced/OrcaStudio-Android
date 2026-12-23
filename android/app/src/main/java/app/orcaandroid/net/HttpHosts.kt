@@ -573,7 +573,12 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
 
 // --- Duet / RepRapFirmware (standalone HTTP API) --------------------------------------------------------
 
-internal class DuetHost(private val c: PrinterConnection, private val pauseTimeoutMs: Long = 30_000) : PrintHost {
+internal class DuetHost(
+    private val c: PrinterConnection,
+    /** How long a print may go on after M25, and how long its pause (or a resume before it) may take: pause.g may move, wait and cool. */
+    private val pauseTimeoutMs: Long = 30_000,
+    private val pausingTimeoutMs: Long = 180_000,
+) : PrintHost {
     private val http = Http()
     private val base = c.baseUrl()
 
@@ -629,9 +634,13 @@ internal class DuetHost(private val c: PrinterConnection, private val pauseTimeo
         fun state() = http.getJson("$base/rr_status?type=1").optString("status")
         var s = state()
         var asked = false
-        val until = System.nanoTime() + pauseTimeoutMs * 1_000_000
+        val start = System.nanoTime()
+        var printing = start
         while (s in PRINTING || s == "D") {
-            if (System.nanoTime() > until) throw IOException("The printer did not pause, so the print was not cancelled")
+            val now = System.nanoTime()
+            if (s == "D" || s == "R") printing = now
+            if (now - printing > pauseTimeoutMs * 1_000_000) throw IOException("The printer did not pause, so the print was not cancelled")
+            if (now - start > pausingTimeoutMs * 1_000_000) throw IOException("The printer is still pausing, so the print was not cancelled. Cancel again when it is paused.")
             if (s == "R") {
                 asked = false
             } else if (s != "D" && !asked) {
