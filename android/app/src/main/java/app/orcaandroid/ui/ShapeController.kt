@@ -170,7 +170,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
     // Edits are handled by [commit] (the picked shape changed), undo / redo above.
     // [ScadController.setShapes] (also the Customizer's slider path, which bypasses [commit]) reports shape changes the same way.
     init {
-        scad.onDesignChanged = { clearPick() }
+        // So does an open drawing: load ids start over when the editor is opened again, the next design's shape would open it.
+        scad.onDesignChanged = { clearPick(); sketchOpen = null; justAdded = null }
         scad.onShapesChanged = { old, new -> if (old != new) pickGen++; facePick.value?.let { p -> if (pickStale(p.shapeId, old, new)) clearPick() } }
     }
 
