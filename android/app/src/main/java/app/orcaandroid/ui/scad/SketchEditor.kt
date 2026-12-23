@@ -154,8 +154,13 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
         if (c.a.loop !in s.loops.indices) return
         val n = s.loops[c.a.loop].pts.size
         val keep = if (c.b != null) setOf(c.a.loop to c.a.i, c.a.loop to (c.a.i + 1) % n) else emptySet()
-        val rest = s.cons.filterNot { it.kind == c.kind && it.a == c.a && it.b == c.b || it.kind == c.kind && it.a == c.b && it.b == c.a }
-        val first = solved(s.copy(cons = rest + c), keep)
+        // Level and plumb together leave a side no length: the new one replaces the other, and the side turns with it.
+        val other = when (c.kind) { Con.Kind.LEVEL -> Con.Kind.PLUMB; Con.Kind.PLUMB -> Con.Kind.LEVEL; else -> null }
+        val swap = other != null && s.cons.any { it.kind == other && it.a == c.a }
+        val rest = s.cons.filterNot { it.kind == c.kind && it.a == c.a && it.b == c.b || it.kind == c.kind && it.a == c.b && it.b == c.a ||
+            swap && it.kind == other && it.a == c.a }
+        val base = if (swap) turned(s, c.a) else s
+        val first = solved(base.copy(cons = rest + c), keep)
         // Kept still, side a may make a solvable set impossible (top fixed at 30, right equal to it): then let it move too.
         edit(if (first.unmet(::dimValue).isEmpty()) first else solved(first))
     }
@@ -179,6 +184,15 @@ private class SketchState(initial: Sketch, initialDims: List<Dim>) {
         val old = sketch.cons.firstOrNull { it.kind == Con.Kind.LENGTH && it.a == side }
         val l = sketch.loops[side.loop]
         val len = l.pts[side.i].dist(l.pts[(side.i + 1) % l.pts.size])
+    /** [s] with side [side] turned a quarter about its middle. */
+    private fun turned(s: Sketch, side: Side) = s.copy(loops = s.loops.mapIndexed { i, l ->
+        if (i != side.loop) l else {
+            val j = (side.i + 1) % l.pts.size
+            val m = (l.pts[side.i] + l.pts[j]) * 0.5
+            l.copy(pts = l.pts.mapIndexed { k, v -> if (k == side.i || k == j) P2(m.x - (v.y - m.y), m.y + (v.x - m.x)) else v })
+        }
+    })
+
         val nextDims = if (made != null) dims + made else dims
         val c = if (name == null) Con(Con.Kind.LENGTH, side, value = old?.dim?.let(::dimValue) ?: old?.value ?: len)
             else Con(Con.Kind.LENGTH, side, value = old?.value ?: len, dim = name)
