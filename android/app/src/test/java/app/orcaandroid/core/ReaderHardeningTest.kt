@@ -306,6 +306,13 @@ class ReaderHardeningTest {
         assertNotNull(convert("a.off", "OFF 3 1 0 0 0 0 1 0 0 0 1 0 3 0 1 2".toByteArray()))
     }
 
+    @Test fun offFacesAndVerticesWrappedOverLinesStillLoad() {
+        val face = convert("a.off", "OFF\n4 1 0\n0 0 0\n10 0 0\n10 10 0\n0 10 0\n4 0 1\n2 3\n".toByteArray())!!
+        assertEquals(4 to 2, counts(model(face)))
+        val vertices = convert("b.off", "OFF\n3 1 0\n0\n0\n0\n10\n0\n0\n0\n10\n0\n3 0 1 2\n".toByteArray())!!
+        assertEquals(3 to 1, counts(model(vertices)))
+    }
+
     @Test fun plyDecimalColorsAreScaled() {
         val ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
             "property float red\nproperty float green\nproperty float blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n" +

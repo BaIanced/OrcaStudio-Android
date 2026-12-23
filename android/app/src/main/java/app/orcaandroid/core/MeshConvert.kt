@@ -217,13 +217,17 @@ object MeshConvert {
         // One vertex or face per line, as nearly every file has it: extra values on a line (normals, colors) are then no trouble.
         if (head.size in 2..3) {
             val nv = head[0].toInt(); val nf = head[1].toInt()
-            if (nv >= 0 && nf >= 0 && nv.toLong() + nf <= lines.size - at) {
+            // A vertex or face wrapped over several lines leaves a line too short: the token reader below takes those files.
+            val perLine = nv >= 0 && nf >= 0 && nv.toLong() + nf <= lines.size - at &&
+                (at until at + nv).all { lines[it].size >= 3 } &&
+                (at + nv until at + nv + nf).all { i -> lines[i][0].toIntOrNull().let { it != null && it < lines[i].size } }
+            if (perLine) {
                 val v = FloatArray(nv * 3) { lines[at + it / 3][it % 3].toFloat() }
                 val out = TriBuilder()
                 for (i in 0 until nf) {
                     val l = lines[at + nv + i]
                     val k = l[0].toInt()
-                    require(k >= 0 && k < l.size) { "OFF face" }
+                    require(k >= 0) { "OFF face" }
                     fan(v, IntArray(k) { l[it + 1].toInt() }, out, offColor(l.drop(k + 1)))
                 }
                 return out.finish()
