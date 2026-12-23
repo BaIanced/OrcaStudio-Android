@@ -284,17 +284,18 @@ class DeviceController(private val store: Store) {
     /** Sends a manual control (temperature, speed, fan, light, jog); the status poll shows the printer's report of it. */
     fun sendControl(control: PrinterControl) = store.launch {
         val connection = store.value.device.connection ?: return@launch
-        val result = runCatching {
+        try {
             withHost(connection) { host ->
                 control.print?.let { print -> host.command(print) { BambuCommands.shows(print, it) } }
                 // The light's command gets no reply; the status shows it.
                 control.system?.let { host.systemCommand(it) }
             }
+        } catch (e: IOException) {
+            if (store.value.device.connection != connection) return@launch
+            if (e is NotConfirmedException) return@launch showUnconfirmed()
+            // As an error of its own: the status poll clears printerStatusError, and the panel shows that only without a status.
+            throw PrinterFailure(e)
         }
-        if (store.value.device.connection != connection) return@launch
-        // Not a lost connection, and the next status poll would clear it there.
-        if (result.exceptionOrNull() is NotConfirmedException) return@launch showUnconfirmed()
-        store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
     }
 
     /** Answers the printer's prompt for [alert] with one of its buttons, as the desktop's error dialog does. */
