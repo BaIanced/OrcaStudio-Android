@@ -157,6 +157,8 @@ class ScadController(private val store: Store) {
     /** The STL [ScadEditorState.preview] was read from and the input it was rendered from. */
     private var previewStl: File? = null
     private var previewKey: String? = null
+    /** That render's console output and status (null for a coarse one): shown again when a failed edit is taken back. */
+    private var previewNote: Pair<String, String>? = null
 
     /** Path of the STL the current preview mesh was read from, for [design_snapshot]; null when none rendered. */
     val previewStlPath: String? get() = previewStl?.takeIf { it.isFile }?.path
@@ -193,6 +195,14 @@ class ScadController(private val store: Store) {
 
     private fun set(transform: (ScadEditorState) -> ScadEditorState) =
         store.update { s -> s.copy(design = s.design.copy(scad = s.design.scad?.let(transform))) }
+
+    /**
+     * After an edit: the preview is of older code until it is rendered again, which without live preview only happens on
+     * request. Not while a slider is dragged: its previews follow at once.
+     */
+    private fun markPreview() { if (!dragging) set { it.copy(previewStale = staleFor(it)) } }
+
+    private fun staleFor(s: ScadEditorState) = s.preview != null && previewKey != key(s)
 
     /**
      * Opens the editor on the saved draft (or the first example). A [newDesign] (not an object's own design)
@@ -504,7 +514,7 @@ class ScadController(private val store: Store) {
         renderJob?.cancel()
         previewDelay?.cancel()
         previewJob?.cancel()
-        previewStl?.delete(); previewStl = null; previewKey = null
+        previewStl?.delete(); previewStl = null; previewKey = null; previewNote = null
         saveDraft(now = true)
         store.update { it.copy(design = it.design.copy(scad = null, scadOnPlate = false)) }
         client.release()
@@ -566,6 +576,7 @@ class ScadController(private val store: Store) {
         if (st?.shapes != null) return
         if (st?.source == source) return
         set { it.copy(source = source) }
+        markPreview()
         refreshParams(600)
         saveDraft()
         pushToPlate = false
@@ -582,6 +593,7 @@ class ScadController(private val store: Store) {
         }
         if (st?.value(p) == value) return
         set { s -> s.copy(values = if (value == p.initial) s.values - p.name else s.values + (p.name to value)) }
+        markPreview()
         saveDraft()
         onCustomizerChange()
     }
@@ -601,6 +613,7 @@ class ScadController(private val store: Store) {
 
     fun resetValues() {
         set { it.copy(values = emptyMap()) }
+        markPreview()
         saveDraft()
         onCustomizerChange()
     }
@@ -638,7 +651,13 @@ class ScadController(private val store: Store) {
         val s = st ?: return
         val draft = dragging
         val k = key(s, draft)
-        if (k == previewKey && s.preview != null) { set { it.copy(previewStale = false) }; pushPreview(); return }
+        if (k == previewKey && s.preview != null) {
+            // Back at the code the preview shows: the error of the version in between goes.
+            val note = previewNote
+            set { if (note != null && it.statusError) it.copy(previewStale = false, log = note.first, status = note.second, statusError = false)
+                else it.copy(previewStale = false) }
+            pushPreview(); return
+        }
         previewJob = store.scope.launch {
             set { it.copy(previewing = true, previewStale = it.preview != null) }
             try {
@@ -659,6 +678,7 @@ class ScadController(private val store: Store) {
                     previewStl?.delete()
                     previewStl = stl
                     previewKey = k
+                    previewNote = if (draft) null else r.log to summary(r)
                     // A draft's log would only warn about the overridden $fn.
                     if (draft) set { it.copy(preview = mesh, previewStale = false, draftPreview = true) }
                     else set { it.copy(log = r.log, preview = mesh, previewStale = false, status = summary(r), statusError = false, draftPreview = false) }
@@ -831,7 +851,9 @@ class ScadController(private val store: Store) {
                             keep.parentFile?.mkdirs()
                             if (gen == loadGen && stl.renameTo(keep)) {
                                 previewStl?.delete(); previewStl = keep; previewKey = key(s)
-                                set { it.copy(preview = mesh, previewStale = false) }
+                                previewNote = r.log to summary(r)
+                                // The code may have been edited while it rendered.
+                                set { it.copy(preview = mesh, previewStale = staleFor(it), draftPreview = false) }
                             }
                         }
                     }
