@@ -383,6 +383,13 @@ void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rec
             ModelInstance *inst = obj->instances[i];
             inst->set_offset(inst->get_offset() + shift);
         }
+    // A prime tower placed by hand moves along. Its place is in bed coordinates, so the plate's origin plays no part.
+    // tower_box() keeps it on the bed; the other plates' towers stay at the default place.
+    for (PlateInfo &plate : m_plates)
+        if (plate.has_wipe_tower_pos) {
+            plate.wipe_tower_x += (rect[0] + rect[2] - old_rect[0] - old_rect[2]) / 2;
+            plate.wipe_tower_y += (rect[1] + rect[3] - old_rect[1] - old_rect[3]) / 2;
+        }
     for (ModelObject *obj : m_model->objects)
         obj->invalidate_bounding_box();
     m_layout_rect = rect;
