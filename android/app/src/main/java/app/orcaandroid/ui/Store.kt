@@ -126,7 +126,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
     }
 
-    fun str(@StringRes id: Int, vararg args: Any): String = app.getString(id, *args)
+    /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */
+    fun str(@StringRes id: Int, vararg args: Any): String = if (args.isEmpty()) app.getString(id) else app.getString(id, *args)
 
     fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String = app.resources.getQuantityString(id, count, *args)
 

@@ -10,7 +10,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob; long slice with the screen off (wake lock 5094bfd7).
 - Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): multi-file picker import, tab underline after restoring a code design.
 - ANR once on WSA after a very heavy Slice all (1.1 GB): GL thread in glGetShaderiv from onSurfaceCreated, main waiting on RenderThread; WSA GL stall inferred, not reproduced. Trace ~/orca-android-tools/plugintest/anr.txt (Claude, 2026-12-22, r620).
-- Blitz 12 leftovers: opening a project from Recent/Open asks "Open project?" at most, never mentions unsaved changes; a group Scale typo under 10000 % is still accepted (10150 -> 10000).
 - Blitz 9 leftovers, findings: G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone. The N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
 - Models tab, Thangs + Cults3D (added in 5faa795f, blitz 10): real sign-in and download on each site not confirmed in the log.
@@ -74,11 +73,11 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Device checks for the first build after 519e1824 (r638): restore a session after another printer was chosen last; tower moved by hand, delete all, other-bed printer, add object keeps the offset; damaged .3mf error; 3MF import as model; Undo after Align (outside and in a focus room); leave Reshape by key with the finger down; share a 3MF with "Don't keep activities"; flushing dialog after adding a filament; Height range From above To; rotate the device with the top outline / path open; new sketch, Home, kill the process, reopen the builder; fast typing in a Customizer text; Scale 10150 gives a toast; Cancel on a running upload (fake printer).
 - Not run from blitz 17: Home during the update install prompt, relaunch from Recents, font-size change during startup, crash record filter; touch checks for the render fixes; print notification; plugin page.
 - Net fixes never tried on real printers (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
-- `DeviceController.sendControl` / `answerAlert` ignore a missing reply. The Device tab and the print monitor follow one printer at a time.
-- `OrcaCloud.writeSecret` ignores errors; the sign-in page's policy links do nothing.
+- The Device tab and the print monitor follow one printer at a time.
+- Bambu sign-in page: links that ask for a new window do nothing (OrcaCloudSection.kt has the fix to reuse).
 - Backup restore merges presets but replaces the preferences completely.
-- MCP: batch requests of 2025-03-26 clients are not supported. Align in an open focus room is still several Undo steps.
+- MCP: batch requests of 2025-03-26 clients are not supported.
 - A 180 mm cube at 0.1 mm with 40 % gyroid ends by low memory at ~15 GB.
 - smoke.sh does not answer the Discard dialog. ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
-- Shape builder: undo of "Place on plate" leaves the empty plate that `ScadController.useEmptyPlate` added (steps in NOTES-b18-dev.md, 11). D-pad on the multi-select Details page not run.
+- Fixed, unverified on a device: undo / redo of "Place on plate" with its plate (3c8d889e; steps in NOTES-b18-dev.md, 11), sign-in policy links (1cc85c06), a share that finished before the process ended opens once (30ee7939), two files of the same name in one import (f94e6bb9). D-pad on the multi-select Details page not run.
