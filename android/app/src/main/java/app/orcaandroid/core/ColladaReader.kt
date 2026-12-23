@@ -508,6 +508,8 @@ object ColladaReader {
                 for (i in 0 until kids.length) (kids.item(i) as? Element)?.let { collect(it) }
             }
             collect(sceneLib)
+            // SketchUp puts its components here and only instances them in the scene.
+            root.children("library_nodes").forEach { collect(it) }
             for (scene in sceneLib.children("visual_scene")) {
                 for (node in scene.children("node")) {
                     walkNode(node, identity(), nodesById, 0)
