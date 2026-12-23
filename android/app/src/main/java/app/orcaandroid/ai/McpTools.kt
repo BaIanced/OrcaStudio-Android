@@ -1064,11 +1064,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (op.isEmpty() && move == null && scale == null && rotate == null) throw ToolError("Give a ray, an op or a transform")
         val ray = if (origin != null && dir != null) origin.f() to dir.f() else null
         if ((op == "select" || op == "cut") && ray == null) throw ToolError("$op needs origin and dir")
-        if (ray != null && op in listOf("select", "extrude", "inset", "cut", "fillet", "chamfer")) {
-            meshEditTarget = store.engine.pick(ray.first, ray.second) ?: throw ToolError("the ray misses every object")
-            meshEditVersion = store.value.workspace.scene.meshVersion
-        } else if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
-        val target = meshEditTarget ?: throw ToolError("Nothing selected (or the plate changed since): select with a ray first")
+        if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
+        val target = if (ray != null) store.engine.pick(ray.first, ray.second) ?: throw ToolError("the ray misses every object")
+            else meshEditTarget ?: throw ToolError("Nothing selected (or the plate changed since): select with a ray first")
         // Every argument is checked before the tag goes: a call that fails them changes nothing.
         val amount = when (op) {
             "extrude", "inset" -> args.optDouble("amount", Double.NaN).takeIf { it.isFinite() && (if (op == "inset") it > 0 else it != 0.0) }
@@ -1085,6 +1083,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // design object has no selection left to work on.
         if (mutating && ray == null && carriesDesign(store.value.workspace.scene.objects.getOrNull(target.obj)))
             throw ToolError("Object ${target.obj + 1} is still a design: give origin and dir so the faces are selected as the edit starts")
+        // Not before the checks: a refused call must not re-target the next ray-less one.
+        if (ray != null) {
+            meshEditTarget = target
+            meshEditVersion = store.value.workspace.scene.meshVersion
+        }
         val dropped = mutating && dropTag(target.obj)
         if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
         try {
