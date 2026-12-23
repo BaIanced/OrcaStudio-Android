@@ -114,6 +114,11 @@ class SliceStateForSceneTest {
 
     @Test fun theErrorGoesWithADeletedPlate() = assertNull(sliced.forScene(before, edited { it.copy(plates = plates(2)) }).sliceError)
 
+    @Test fun theErrorGoesWhenAnUndoneDeleteMovesItsPlate() {
+        val undone = edited { s -> s.copy(plates = plates(4), objects = listOf(obj(0, "x", 0)) + s.objects.map { o -> o.copy(index = o.index + 1, instances = o.instances.map { it.copy(plate = it.plate + 1) }) }) }
+        assertNull(sliced.forScene(before, undone).sliceError)
+    }
+
     @Test fun anEditOrANewPlateKeepsBoth() {
         for (count in 3..4) {
             val next = sliced.forScene(before, edited { it.copy(plates = plates(count)) })

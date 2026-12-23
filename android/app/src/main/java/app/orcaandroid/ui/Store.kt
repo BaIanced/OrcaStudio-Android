@@ -30,6 +30,9 @@ private fun Scene.printOn(index: Int): List<Any?>? {
     }
 }
 
+/** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
+private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }
+
 /**
  * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
  * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
@@ -42,14 +45,15 @@ private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boole
 
 /**
  * The slicing state for the scene [after] an edit of [before]. A result stays only when [commits] says that the scene shows
- * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists, and with
- * a plate gone the last error's plate number may mean another plate.
+ * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists. The last
+ * error goes when its plate number may mean another plate: with a plate gone, or one more (an undone delete puts it back in
+ * its old place) and other work on that number.
  */
 internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0): SliceState = copy(
     results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> before.printOn(p).let { it != null && it == after.printOn(p) } }
         else emptyMap(),
     previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
-    sliceError = sliceError.takeIf { after.plates.size >= before.plates.size },
+    sliceError = sliceError?.takeIf { (p) -> after.plates.size == before.plates.size || after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p) },
 )
 
 /**
