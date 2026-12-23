@@ -383,4 +383,22 @@ class FbxReaderTest {
         f.writeBytes(scene(7700, objects, conns))
         org.junit.Assert.assertThrows(MeshConvert.TooManyTrianglesException::class.java) { FbxReader.read(f, 0) }
     }
+
+    @Test
+    fun blendShapesAndEmptyMeshesAreSkipped() {
+        val (objects, conns) = tri()
+        val shape = obj("Geometry", 300, "Key", "Shape", listOf(
+            N("Indexes", listOf(pArrI(intArrayOf(0))), emptyList()),
+            N("Vertices", listOf(pArrD(doubleArrayOf(0.0, 0.0, 1.0))), emptyList())))
+        val empty = geom(301, doubleArrayOf(), intArrayOf())
+        val (verts, _) = read(scene(7400, objects + shape + empty + model(302), conns + conn(301, 302)))
+        assertEquals(9, verts.size)
+    }
+
+    @Test
+    fun onlyABlendShapeThrows() {
+        val shape = obj("Geometry", 300, "Key", "Shape", listOf(
+            N("Vertices", listOf(pArrD(doubleArrayOf(0.0, 0.0, 1.0))), emptyList())))
+        expectThrow(scene(7400, listOf(shape, model(200)), listOf(conn(300, 200))))
+    }
 }

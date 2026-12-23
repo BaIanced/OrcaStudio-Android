@@ -416,7 +416,9 @@ object FbxReader {
         val materialForPolygon: IntArray?, // material index per polygon, or null
     )
 
-    private fun parseGeometry(node: Node, unpack: Unpacker): MeshData {
+    /** Null for a geometry without faces: a blend shape, a curve or an empty mesh. */
+    private fun parseGeometry(node: Node, unpack: Unpacker): MeshData? {
+        val pviNode = node.child("PolygonVertexIndex") ?: return null
         val verticesNode = node.child("Vertices") ?: fail("geometry without Vertices")
         val rawVerts = unpack(verticesNode.props.firstOrNull())
         val positions: DoubleArray = when (rawVerts) {
@@ -427,7 +429,6 @@ object FbxReader {
         if (positions.size % 3 != 0) fail("Vertices length ${positions.size} not a multiple of 3")
         val vcount = positions.size / 3
 
-        val pviNode = node.child("PolygonVertexIndex") ?: fail("geometry without PolygonVertexIndex")
         val pvi: IntArray = when (val raw = unpack(pviNode.props.firstOrNull())) {
             is IntArray -> raw
             is LongArray -> IntArray(raw.size) {
@@ -457,7 +458,7 @@ object FbxReader {
             }
         }
         if (current.isNotEmpty()) fail("polygon vertex index list ends mid-polygon")
-        if (polygons.isEmpty()) fail("geometry has no polygons")
+        if (polygons.isEmpty()) return null
 
         // LayerElementMaterial (direct child, or nested in a Layer element).
         val lem = node.child("LayerElementMaterial")
@@ -571,7 +572,7 @@ object FbxReader {
             if (obj.props.size < 3) continue
             val id = obj.props[0] as? Long ?: continue
             when (obj.name) {
-                "Geometry" -> geometries[id] = parseGeometry(obj, unpack)
+                "Geometry" -> parseGeometry(obj, unpack)?.let { geometries[id] = it }
                 "Model" -> {
                     models[id] = obj
                     modelProps[id] = properties70(obj)
