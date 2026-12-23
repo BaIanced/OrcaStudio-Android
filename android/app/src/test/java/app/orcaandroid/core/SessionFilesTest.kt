@@ -164,12 +164,17 @@ class SessionFilesTest {
 
     @Test fun aCalibrationKeepsTheSavedSession() {
         for (empty in listOf(true, false)) for (restored in listOf(true, false))
-            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = true, restored = restored))
+            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = true, restored = restored, opening = false))
+    }
+
+    @Test fun aProjectBeingOpenedKeepsTheSavedSession() {
+        for (empty in listOf(true, false)) for (restored in listOf(true, false))
+            assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty, calibrating = false, restored = restored, opening = true))
     }
 
     @Test fun anEmptyPlateClearsTheSessionOnlyAfterTheRestore() {
-        assertEquals(SessionSaveStep.CLEAR, sessionSaveStep(empty = true, calibrating = false, restored = true))
-        assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty = true, calibrating = false, restored = false))
-        assertEquals(SessionSaveStep.WRITE, sessionSaveStep(empty = false, calibrating = false, restored = true))
+        assertEquals(SessionSaveStep.CLEAR, sessionSaveStep(empty = true, calibrating = false, restored = true, opening = false))
+        assertEquals(SessionSaveStep.KEEP, sessionSaveStep(empty = true, calibrating = false, restored = false, opening = false))
+        assertEquals(SessionSaveStep.WRITE, sessionSaveStep(empty = false, calibrating = false, restored = true, opening = false))
     }
 }

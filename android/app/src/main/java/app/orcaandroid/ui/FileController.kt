@@ -274,8 +274,8 @@ class FileController(
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
     }
 
-    /** A project the user opened is being loaded, possibly waiting for the filament answer. */
-    private var openingProject = false
+    /** A project the user opened is being loaded, possibly waiting for the filament answer. No session is saved meanwhile. */
+    @Volatile private var openingProject = false
 
     private suspend fun openProjectFile(file: File, uri: Uri?) {
         // The session restore asks nothing and is never refused.
@@ -284,6 +284,8 @@ class FileController(
         if (openingProject) return
         openingProject = true
         try {
+            // A session save already under way still belongs to the project before: it ends before the engine gets the new one.
+            sessionLock.withLock { }
             loadProjectFile(file, uri)
         } finally {
             openingProject = false
@@ -411,7 +413,7 @@ class FileController(
     private suspend fun saveSessionLocked() {
         val s = store.value
         if (s.chrome.phase != Phase.READY) return
-        when (sessionSaveStep(s.workspace.scene.isEmpty, s.workspace.calibration != null, sessionLoadedOrAbsent)) {
+        when (sessionSaveStep(s.workspace.scene.isEmpty, s.workspace.calibration != null, sessionLoadedOrAbsent, openingProject)) {
             SessionSaveStep.KEEP -> return
             SessionSaveStep.CLEAR -> return withContext(Dispatchers.IO) { session.clear() }
             SessionSaveStep.WRITE -> Unit

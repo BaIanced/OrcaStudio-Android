@@ -9,10 +9,12 @@ enum class SessionSaveStep { WRITE, CLEAR, KEEP }
 
 /**
  * A calibration test cannot be resumed from a project, so while one is on the plate the project saved before it stays.
- * An empty plate needs no session, but only deletes it once the restore has run ([restored]).
+ * An empty plate needs no session, but only deletes it once the restore has run ([restored]). While a project is being
+ * opened ([opening], which can wait for an answer) the engine holds the new project and the app state is still the old
+ * one's, so nothing is saved.
  */
-fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean): SessionSaveStep = when {
-    calibrating -> SessionSaveStep.KEEP
+fun sessionSaveStep(empty: Boolean, calibrating: Boolean, restored: Boolean, opening: Boolean): SessionSaveStep = when {
+    calibrating || opening -> SessionSaveStep.KEEP
     !empty -> SessionSaveStep.WRITE
     restored -> SessionSaveStep.CLEAR
     else -> SessionSaveStep.KEEP
