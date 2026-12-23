@@ -73,6 +73,8 @@ class PrintMonitorService : Service() {
         }
         job?.cancel()
         host?.close()
+        // The result of the print before this one.
+        getSystemService(android.app.NotificationManager::class.java).cancel(DONE_ID)
         val h = PrintHost.create(connection).also { host = it }
         job = scope.launch {
             val rules = PrintMonitorRules()
@@ -117,9 +119,11 @@ class PrintMonitorService : Service() {
         }
         if (done != null) {
             val text = getString(done)
+            // Without a content intent a tap neither opens the app nor clears it (setAutoCancel).
+            val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             getSystemService(android.app.NotificationManager::class.java).notify(DONE_ID,
                 NotificationCompat.Builder(this, OrcaApp.CHANNEL_PRINT).setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(printer).setContentText(text).setAutoCancel(true).build())
+                    .setContentTitle(printer).setContentText(text).setContentIntent(open).setAutoCancel(true).build())
         }
         // Not when the next print has already asked for the service (startForegroundService): its start is still to come.
         stopSelf(lastStart)
