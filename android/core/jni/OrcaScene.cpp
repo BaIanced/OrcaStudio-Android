@@ -1662,6 +1662,14 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     return commit();
 }
 
+// A new mesh with other faces: the painting (stored by face index) moves onto them, as GLGizmoSimplify::apply_simplify does.
+static void set_mesh_keep_painting(ModelVolume &vol, indexed_triangle_set &&its)
+{
+    const auto saved = vol.save_painting();
+    vol.set_mesh(std::move(its));
+    vol.restore_painting(saved);
+}
+
 json OrcaEngine::simplify(int object, double ratio)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1675,7 +1683,7 @@ json OrcaEngine::simplify(int object, double ratio)
         indexed_triangle_set its = vol->mesh().its;
         const uint32_t target = std::max<uint32_t>(4, uint32_t(its.indices.size() * ratio));
         its_quadric_edge_collapse(its, target);
-        vol->set_mesh(std::move(its));
+        set_mesh_keep_painting(*vol, std::move(its));
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
@@ -1695,7 +1703,10 @@ json OrcaEngine::repair(int object)
         fixed += its_merge_vertices(its);
         fixed += its_remove_degenerate_faces(its);
         fixed += its_compactify_vertices(its);
-        vol->set_mesh(std::move(its));
+        if (its.indices.size() != vol->mesh().its.indices.size())
+            set_mesh_keep_painting(*vol, std::move(its));
+        else // same faces in the same order: the painting stays as it is
+            vol->set_mesh(std::move(its));
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
