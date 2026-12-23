@@ -330,6 +330,16 @@ class ReaderHardeningTest {
         assertTrue(model(out).contains("""x="2250.0""""))
     }
 
+    @Test fun gltfInMetresWithABrokenVertexIsScaledToMillimetres() {
+        for (broken in listOf(Float.NaN, Float.POSITIVE_INFINITY)) {
+            val bin = ByteBuffer.allocate(72).order(ByteOrder.LITTLE_ENDIAN)
+            floatArrayOf(0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0.25f, 0f, broken, broken, broken, 0.25f, 0f, 0f, 0f, 0.25f, 0f).forEach { bin.putFloat(it) }
+            val out = File(withBin(bin.array(), accessorModel("""{"bufferView":0,"componentType":5126,"type":"VEC3","count":6}""") + ""","nodes":[{"mesh":0}]""")!!)
+            assertTrue(model(out).contains("""x="250.0""""))
+            assertEquals(3 to 1, counts(model(out)))
+        }
+    }
+
     @Test fun negativeZeroIsTheSameVertex() {
         val out = convert("a.off", "OFF\n5 2 0\n0 0 0\n10 0 0\n0 10 0\n-0.0 -0.0 0\n0 0 10\n3 0 1 2\n3 3 1 4\n".toByteArray())!!
         assertEquals(4 to 2, counts(model(out)))
