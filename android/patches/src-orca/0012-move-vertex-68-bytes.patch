@@ -1,0 +1,158 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8b19ba554 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -670,15 +670,8 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
+                 curr_move.type != EMoveType::Wipe)
+               continue;
+ 
+-            assert(curr_move.actual_feedrate == 0.0f);
+-
+             GCodeProcessorResult::MoveVertex& prev_move = result.moves[block.move_id - 1];
+             const bool interpolate = (prev_move.type == curr_move.type);
+-            if (!interpolate &&
+-                prev_move.type != EMoveType::Extrude &&
+-                prev_move.type != EMoveType::Travel &&
+-                prev_move.type != EMoveType::Wipe)
+-                prev_move.actual_feedrate = block.feedrate_profile.entry;
+ 
+             if (EPSILON < block.trapezoid.accelerate_until && block.trapezoid.accelerate_until < block.distance - EPSILON) {
+                 const float t = block.trapezoid.accelerate_until / block.distance;
+@@ -7598,37 +7591,6 @@ void GCodeProcessor::process_filament_change(int id)
+ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type, bool internal_only)
+ {
+     int filament_id = get_filament_id();
+-    const auto normal_mode = PrintEstimatedStatistics::ETimeMode::Normal;
+-    const size_t normal_mode_id = static_cast<size_t>(normal_mode);
+-    const float delta_x = std::abs(m_end_position[X] - m_start_position[X]);
+-    const float delta_y = std::abs(m_end_position[Y] - m_start_position[Y]);
+-    const float delta_z = std::abs(m_end_position[Z] - m_start_position[Z]);
+-    const float delta_e = std::abs(m_end_position[E] - m_start_position[E]);
+-    const bool has_x = delta_x > 0.0f;
+-    const bool has_y = delta_y > 0.0f;
+-    const bool has_z = delta_z > 0.0f;
+-    const bool has_e = delta_e > 0.0f;
+-    const float move_acceleration =
+-        (type == EMoveType::Travel) ? get_travel_acceleration(normal_mode) :
+-        ((type == EMoveType::Retract || type == EMoveType::Unretract) ? get_retract_acceleration(normal_mode) :
+-                                                                    get_acceleration(normal_mode));
+-    const float junction_deviation = get_option_value(m_time_processor.machine_limits.machine_max_junction_deviation, normal_mode_id);
+-    const bool use_jd_jerk = (m_flavor == gcfMarlinFirmware && junction_deviation > 0.0f);
+-    const auto axis_jerk_for_preview = [this, use_jd_jerk, move_acceleration](Axis axis) {
+-        return use_jd_jerk ? get_axis_max_jerk_with_jd(normal_mode, axis, move_acceleration) : get_axis_max_jerk(normal_mode, axis);
+-    };
+-    const float jerk_x = axis_jerk_for_preview(X);
+-    const float jerk_y = axis_jerk_for_preview(Y);
+-    const float jerk_z = axis_jerk_for_preview(Z);
+-    const float jerk_e = axis_jerk_for_preview(E);
+-    const float move_jerk =
+-        (has_e && !has_x && !has_y && !has_z) ? jerk_e :
+-        (has_z && !has_x && !has_y) ? jerk_z :
+-        (has_x && has_y) ? std::min(jerk_x, jerk_y) :
+-        has_x ? jerk_x :
+-        has_y ? jerk_y :
+-        has_z ? jerk_z :
+-                std::min(jerk_x, jerk_y);
+     m_last_line_id = (type == EMoveType::Color_change || type == EMoveType::Pause_Print || type == EMoveType::Custom_GCode) ?
+         m_line_id + 1 :
+         ((type == EMoveType::Seam) ? m_last_line_id : m_line_id);
+@@ -7659,28 +7621,18 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type,
+         type,
+         m_extrusion_role,
+         static_cast<unsigned char>(filament_id),
+-        m_cp_color.current,
++        internal_only,
+         //BBS: add plate's offset to the rendering vertices
+         Vec3f(m_end_position[X] + m_x_offset, m_end_position[Y] + m_y_offset, store_z) + m_extruder_offsets[filament_id],
+         static_cast<float>(m_end_position[E] - m_start_position[E]),
+         m_feedrate,
+-        0.0f, // actual feedrate
+         m_width,
+         m_height,
+         m_mm3_per_mm,
+-        m_travel_dist,
+         m_fan_speed,
+         m_extruder_temps[filament_id],
+-// ORCA: Add Pressure Advance visualization support
+-        m_pressure_advance,
+-        // ORCA: Add Acceleration visualization support
+-        move_acceleration,
+-        // ORCA: Add Jerk visualization support
+-        move_jerk,
+         { 0.0f, 0.0f }, // time
+-        static_cast<float>(m_layer_id), //layer_duration: set later
+         std::max<unsigned int>(1, m_layer_id) - 1,
+-        internal_only,
+         m_object_label_id,
+         m_print_z
+     });
+@@ -8209,10 +8161,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+         // A VG1 block has no move of its own, so its id can fall behind the previous block's or point past the list.
+         if (move_id < moves.size() && (kept == 0 || move_id > actual_speed_moves[kept - 1].move_id)) {
+             inserted_actual_speed_moves_count += i - group_start;
+-            moves[move_id].actual_feedrate = actual_speed_moves[i].actual_feedrate;
+-            // A seam vertex right after a block's move shares its actual speed.
+-            if (move_id + 1 < moves.size() && moves[move_id + 1].type == EMoveType::Seam)
+-                moves[move_id + 1].actual_feedrate = actual_speed_moves[i].actual_feedrate;
+             for (size_t j = group_start; j <= i; ++j, ++kept)
+                 if (kept != j)
+                     actual_speed_moves[kept] = std::move(actual_speed_moves[j]);
+@@ -8240,7 +8188,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+             GCodeProcessorResult::MoveVertex new_move = block_move;
+             new_move.time = { 0.0f, 0.0f };
+             new_move.position = *it.position;
+-            new_move.actual_feedrate = it.actual_feedrate;
+             new_move.delta_extruder = *it.delta_extruder;
+             new_move.feedrate = *it.feedrate;
+             new_move.width = *it.width;
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index e24fb61a82b714391309ef5be92c7e19a8ab1a45..03ed1ae8b384055ed335a4a63e6baa803962ef60 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -233,41 +233,34 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             }
+         };
+ 
++        // Android (OrcaStudio patch 0012): one of these per move sets the memory peak of a large slice, so the fields
++        // that only the desktop viewer reads (color print id, actual feedrate, travel distance, pressure advance,
++        // acceleration, jerk, layer duration) are left out and internal_only fills the free byte: 68 instead of 96 bytes.
+         struct MoveVertex
+         {
+             unsigned int gcode_id{ 0 };
+             EMoveType type{ EMoveType::Noop };
+             ExtrusionRole extrusion_role{ erNone };
+             unsigned char extruder_id{ 0 };
+-            unsigned char cp_color_id{ 0 };
++            bool internal_only{ false };
+             Vec3f position{ Vec3f::Zero() }; // mm
+             float delta_extruder{ 0.0f }; // mm
+             float feedrate{ 0.0f }; // mm/s
+-            float actual_feedrate{ 0.0f }; // mm/s
+             float width{ 0.0f }; // mm
+             float height{ 0.0f }; // mm
+             float mm3_per_mm{ 0.0f };
+-            float travel_dist{ 0.0f }; // mm
+             float fan_speed{ 0.0f }; // percentage
+             float temperature{ 0.0f }; // Celsius degrees
+-// ORCA: Add Pressure Advance visualization support
+-            float pressure_advance{ 0.0f };
+-            // ORCA: Add Acceleration visualization support
+-            float acceleration{ 0.0f }; // mm/s^2
+-            // ORCA: Add Jerk visualization support
+-            float jerk{ 0.0f }; // mm/s
+             std::array<float, static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count)> time{ 0.0f, 0.0f }; // s
+-            float layer_duration{ 0.0f }; // s
+             unsigned int layer_id{ 0 };
+-            bool internal_only{ false };
+ 
+             //BBS
+             int  object_label_id{-1};
+             float print_z{0.0f};
+ 
+             float volumetric_rate() const { return feedrate * mm3_per_mm; }
+-            float actual_volumetric_rate() const { return actual_feedrate * mm3_per_mm; }
+         };
++        static_assert(sizeof(MoveVertex) == 68, "MoveVertex grew: a large slice stores more than 100 million of them");
+ 
+         struct SliceWarning {
+             int         level;                  // 0: normal tips, 1: warning; 2: error
