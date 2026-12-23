@@ -11,7 +11,7 @@ import org.junit.Test
 /** [migrateFeatureLevelPrefs]: a new install starts on Standard and is asked once; an existing one keeps Everything and is not asked. */
 class FeatureLevelMigrationTest {
     /** A map-backed SharedPreferences that counts how often it was written. */
-    private class FakePrefs(initial: Map<String, Any> = emptyMap()) : SharedPreferences {
+    internal class FakePrefs(initial: Map<String, Any> = emptyMap(), private val diskFull: Boolean = false) : SharedPreferences {
         val data = initial.toMutableMap()
         var writes = 0
         override fun getAll(): MutableMap<String, *> = data
@@ -35,7 +35,7 @@ class FeatureLevelMigrationTest {
             override fun putBoolean(key: String, value: Boolean) = apply { puts[key] = value }
             override fun remove(key: String) = apply { puts[key] = null }
             override fun clear() = apply { clear = true }
-            override fun commit(): Boolean { apply(); return true }
+            override fun commit(): Boolean { if (diskFull) return false; apply(); return true }
             override fun apply() {
                 writes++
                 if (clear) data.clear()
