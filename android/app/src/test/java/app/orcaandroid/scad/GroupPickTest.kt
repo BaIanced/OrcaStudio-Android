@@ -194,4 +194,19 @@ class GroupPickTest {
         assertEquals(8.0, next.dim("h")!!.value, 1e-9)
         close(next.pos(next.find(1)!!), D3(0.0, -2.0, 8.0))
     }
+
+    @Test fun deletingTheLastShapeOfANestedGroupTakesTheEmptyGroupsWithIt() {
+        // Group 13 held only box 14; G keeps its two other shapes.
+        val next = design.without(14)
+        assertEquals(listOf(1, 10, 11, 12), next.shapes.flatMap { s -> s.all().map { it.id } })
+        // One of two children: the group stays.
+        assertEquals(listOf(1, 10, 11, 13, 14), design.without(12).shapes.flatMap { s -> s.all().map { it.id } })
+        // Down to the last shape of G: G goes too, the shape beside it stays as it was.
+        assertEquals(listOf(design.shapes[0]), next.without(11).without(12).shapes)
+        // Groups that hold only each other go at once.
+        val nest = ShapeDesign(listOf(Shape(20, Shape.Kind.GROUP, "A", D3(), children = listOf(
+            Shape(21, Shape.Kind.GROUP, "B", D3(), children = listOf(box(22, D3(4.0, 4.0, 4.0))))))))
+        assertEquals(emptyList<Shape>(), nest.without(22).shapes)
+        assertEquals(nest, nest.without(99))
+    }
 }

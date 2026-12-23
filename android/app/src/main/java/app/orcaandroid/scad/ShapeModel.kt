@@ -288,6 +288,14 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
     private fun Shape.updated(id: Int, f: (Shape) -> Shape): Shape =
         if (this.id == id) f(this) else if (children.isEmpty()) this else copy(children = children.map { it.updated(id, f) })
 
+    /** The design without shape [id]; a group left with nothing in it goes too, and so does a group that held only such groups. */
+    fun without(id: Int): ShapeDesign {
+        fun prune(list: List<Shape>): List<Shape> = list.filter { it.id != id }
+            .map { if (it.isGroup) it.copy(children = prune(it.children)) else it }
+            .filter { !it.isGroup || it.children.isNotEmpty() }
+        return copy(shapes = prune(shapes))
+    }
+
     fun dim(name: String) = dims.firstOrNull { it.name == name }
 
     /** [f] applied to every shape, groups' children included. */

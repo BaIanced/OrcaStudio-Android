@@ -694,11 +694,12 @@ class ShapeController(private val store: Store, private val scad: ScadController
         if (ids.isEmpty()) return
         // One at a time, so the groups that held each one move to keep their other (turned) children where they were.
         val next = ids.fold(d) { acc, id ->
-            val parent = acc.pathTo(id).dropLast(1).lastOrNull() ?: return@fold acc.copy(shapes = acc.shapes.filter { it.id != id })
-            val pruned = acc.update(parent.id) { g -> g.copy(children = g.children.filter { it.id != id }) }
-            held(acc, pruned, pruned.find(parent.id)?.children?.firstOrNull()?.id ?: parent.id)
+            val pruned = acc.without(id)
+            // The innermost group that held it and still stands (emptied groups go with their last shape).
+            val inner = acc.pathTo(id).dropLast(1).asReversed().firstNotNullOfOrNull { pruned.find(it.id) } ?: return@fold pruned
+            held(acc, pruned, inner.children.first().id)
         }
-        commit(next.copy(shapes = next.shapes.filter { !it.isGroup || it.children.isNotEmpty() }), emptyList())
+        commit(next, emptyList())
     }
 
     /** Copies the selected top-level shapes, 10 mm to the right and back (their X / Y leave a slider, so the copy moves). */
