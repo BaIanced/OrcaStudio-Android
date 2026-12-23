@@ -316,6 +316,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         try {
             val result = engine.viewGcode(file.path) { p, t -> store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(-1, p, t))) } }
             store.update { it.copy(slicing = it.slicing.copy(external = result, preview = it.slicing.preview.showingAll(result.layers.lastIndex)), chrome = it.chrome.copy(screen = Screen.PREVIEW)) }
+        } catch (e: Exception) {
+            if (e.message != CANCELLED) throw e
         } finally {
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle)) }
         }
