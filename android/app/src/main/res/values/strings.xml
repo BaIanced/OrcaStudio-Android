@@ -807,6 +807,14 @@
     <string name="bambu_account_sign_out">Sign out</string>
     <string name="bambu_account_use_printer">Use printer from account</string>
     <string name="bambu_account_no_printers">No printers are bound to this Bambu account.</string>
+    <string name="bambu_account_no_loopback">The browser sign-in could not start on this device. Try again, or sign in with your e-mail and a password. If your account has none, set one on the Bambu website first.</string>
+    <string name="bambu_account_no_browser">No web browser was found for this sign-in. Install one, or sign in with your e-mail and a password.</string>
+    <string name="bambu_account_browser_timeout">The browser sign-in took too long and was stopped. Press the button again to retry.</string>
+    <string name="bambu_browser_done">Sign-in received</string>
+    <string name="bambu_browser_done_text">Return to OrcaStudio-Android to finish.</string>
+    <string name="bambu_browser_failed">Sign-in not completed</string>
+    <string name="bambu_browser_failed_text">Return to OrcaStudio-Android and try again.</string>
+    <string name="bambu_browser_return">Return to OrcaStudio-Android</string>
     <!-- Printer messages (Bambu print errors and HMS), buttons as in the desktop's error dialog -->
     <string name="printer_message">Printer message</string>
     <string name="printer_messages">Printer messages</string>
