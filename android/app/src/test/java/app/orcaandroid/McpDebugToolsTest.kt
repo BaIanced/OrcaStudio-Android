@@ -29,6 +29,14 @@ class McpDebugToolsTest {
         assertEquals("cookie=***; path=/", LogMask.mask("cookie=a1b2; path=/"))
     }
 
+    @Test fun masksOtherSchemesEscapedJsonAndSpaces() {
+        assertEquals("Authorization: Basic ***", LogMask.mask("Authorization: Basic dXNlcjpwdw=="))
+        assertEquals("Authorization: Digest ***", LogMask.mask("Authorization: Digest username=\"u\", response=\"abc\""))
+        assertEquals("""body {\"token\":\"***\",\"n\":1}""", LogMask.mask("""body {\"token\":\"abc\",\"n\":1}"""))
+        assertEquals("""{"password": "***", "n": 1}""", LogMask.mask("""{"password": "two words", "n": 1}"""))
+        assertEquals("""{"password":"***","n":1}""", LogMask.mask("""{"password":"a\"b","n":1}"""))
+    }
+
     @Test fun leavesPlainLinesAlone() {
         val line = "D/OrcaInput: 2f PAN shift 80 gap 12"
         assertEquals(line, LogMask.mask(line))

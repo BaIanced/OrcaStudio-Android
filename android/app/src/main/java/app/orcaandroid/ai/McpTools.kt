@@ -620,9 +620,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             .redirectErrorStream(true).start()
         val all = proc.inputStream.bufferedReader().readLines()
         proc.waitFor()
-        val picked = all.filter { filter == null || it.contains(filter, ignoreCase = true) }.takeLast(lines)
+        // Filtered after masking: otherwise the filter would tell whether a guess at a hidden value is right.
+        val picked = all.map(LogMask::mask).filter { filter == null || it.contains(filter, ignoreCase = true) }.takeLast(lines)
         if (picked.isEmpty()) "No log lines" + (filter?.let { " containing \"$it\"" } ?: "") + "."
-        else picked.joinToString("\n") { LogMask.mask(it) }
+        else picked.joinToString("\n")
     }
 
     private suspend fun perf(): String = withContext(Dispatchers.Main.immediate) {
