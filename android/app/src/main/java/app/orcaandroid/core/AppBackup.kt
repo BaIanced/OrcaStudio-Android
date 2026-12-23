@@ -9,6 +9,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -20,6 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -70,7 +73,10 @@ object AppBackup {
         out.write(cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv).doFinal(zip.toByteArray()))
     }
 
-    /** Restores a backup over the current data; the app must restart afterwards. */
+    /**
+     * Restores a backup over the current data; the app must restart afterwards. Everything is unpacked and checked
+     * first; when putting it in place fails, the data from before is back.
+     */
     fun import(context: Context, input: InputStream, passphrase: CharArray) {
         val bytes = input.readBytes()
         if (bytes.size < MAGIC.size + 28 || !bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC))
@@ -83,27 +89,91 @@ object AppBackup {
             throw IOException("Wrong passphrase, or the file is damaged")
         }
         val roots = mapOf("user" to File(context.filesDir, "data/user"), "obn" to ObnCredentials.dir(context))
-        ZipInputStream(ByteArrayInputStream(zip)).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                val name = e.name
-                when {
-                    e.isDirectory -> Unit
-                    name == ORCA_CLOUD_ENTRY -> OrcaCloud.importSession(context, JSONObject(z.readBytes().decodeToString()))
-                    name == PLUGIN_CONFIG_ENTRY -> File(context.filesDir, PLUGIN_CONFIG).apply { parentFile?.mkdirs() }.writeBytes(z.readBytes())
-                    name.startsWith("prefs/") -> name.removePrefix("prefs/").removeSuffix(".json").takeIf { it in PREFS }
-                        ?.let { prefsFromJson(context, it, JSONObject(z.readBytes().decodeToString())) }
-                    else -> {
-                        val root = roots[name.substringBefore('/')] ?: continue
-                        val target = File(root, name.substringAfter('/'))
-                        // Never write outside the two folders (".." in a crafted entry).
-                        if (!target.canonicalPath.startsWith(root.canonicalPath + File.separator)) continue
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { z.copyTo(it) }
+        // Holds logins in plain form for a moment: private storage that no system backup takes.
+        val work = File(context.noBackupFilesDir, "restore")
+        work.deleteRecursively()
+        try {
+            val staged = stage(zip, roots, File(context.filesDir, PLUGIN_CONFIG), File(work, "new"))
+            replaceFiles(staged.files, File(work, "old")) {
+                val before = staged.prefs.keys.associateWith { HashMap(context.getSharedPreferences(it, Context.MODE_PRIVATE).all) }
+                try {
+                    staged.prefs.forEach { (name, values) -> if (!writePrefs(context, name, values)) throw IOException("Could not save the settings") }
+                    staged.session?.let { OrcaCloud.importSession(context, it) }
+                } catch (e: Throwable) {
+                    before.forEach { (name, values) -> writePrefs(context, name, values) }
+                    throw e
+                }
+            }
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
+    /** A backup's contents, read completely: [files] maps each target to its unpacked copy, [prefs] a preferences file to its values. */
+    internal class Staged(val files: Map<File, File>, val prefs: Map<String, Map<String, Any>>, val session: JSONObject?)
+
+    /** Unpacks [zip] into [dir] without touching any current data; throws when an entry can't be read. */
+    internal fun stage(zip: ByteArray, roots: Map<String, File>, pluginConfig: File, dir: File): Staged {
+        val files = LinkedHashMap<File, File>()
+        val prefs = LinkedHashMap<String, Map<String, Any>>()
+        var session: JSONObject? = null
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Could not create $dir")
+        fun unpack(z: ZipInputStream, target: File) {
+            val copy = files.getOrPut(target) { File(dir, files.size.toString()) }
+            copy.outputStream().use { z.copyTo(it) }
+        }
+        try {
+            ZipInputStream(ByteArrayInputStream(zip)).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    val name = e.name
+                    when {
+                        e.isDirectory -> Unit
+                        name == ORCA_CLOUD_ENTRY -> session = JSONObject(z.readBytes().decodeToString())
+                        name == PLUGIN_CONFIG_ENTRY -> unpack(z, pluginConfig)
+                        name.startsWith("prefs/") -> name.removePrefix("prefs/").removeSuffix(".json").takeIf { it in PREFS }
+                            ?.let { prefs[it] = prefsFromJson(JSONObject(z.readBytes().decodeToString())) }
+                        else -> {
+                            val root = roots[name.substringBefore('/')] ?: continue
+                            val target = File(root, name.substringAfter('/'))
+                            // Never write outside the two folders (".." in a crafted entry).
+                            if (!target.canonicalPath.startsWith(root.canonicalPath + File.separator)) continue
+                            unpack(z, target)
+                        }
                     }
                 }
             }
+        } catch (e: JSONException) {
+            throw IOException("The backup is damaged", e)
         }
+        return Staged(files, prefs, session)
+    }
+
+    /**
+     * Moves each unpacked copy in [files] over its target, then runs [rest]. When either fails, the targets are as they
+     * were. The current files are copied to [old] before the first one is replaced, and each is replaced in one step,
+     * so a full disk or a killed app never leaves half a file.
+     */
+    internal fun replaceFiles(files: Map<File, File>, old: File, rest: () -> Unit) {
+        if (!old.isDirectory && !old.mkdirs()) throw IOException("Could not create $old")
+        val before = HashMap<File, File>()
+        for (target in files.keys) if (target.isFile) before[target] = target.copyTo(File(old, before.size.toString()), overwrite = true)
+        val replaced = ArrayList<File>()
+        try {
+            for ((target, copy) in files) {
+                target.parentFile?.mkdirs()
+                move(copy, target)
+                replaced += target
+            }
+            rest()
+        } catch (e: Throwable) {
+            for (target in replaced) runCatching { before[target]?.let { move(it, target) } ?: target.delete() }.onFailure(e::addSuppressed)
+            throw e
+        }
+    }
+
+    private fun move(from: File, to: File) {
+        Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun cipher(mode: Int, passphrase: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
@@ -143,19 +213,33 @@ object AppBackup {
         return out
     }
 
-    private fun prefsFromJson(context: Context, name: String, json: JSONObject) {
-        val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+    private fun prefsFromJson(json: JSONObject): Map<String, Any> {
+        val out = HashMap<String, Any>()
         for (key in json.keys()) {
             val o = json.getJSONObject(key)
             when (o.getString("t")) {
-                "s" -> edit.putString(key, o.getString("v"))
-                "i" -> edit.putInt(key, o.getInt("v"))
-                "l" -> edit.putLong(key, o.getLong("v"))
-                "f" -> edit.putFloat(key, o.getDouble("v").toFloat())
-                "b" -> edit.putBoolean(key, o.getBoolean("v"))
-                "set" -> edit.putStringSet(key, o.getJSONArray("v").let { a -> (0 until a.length()).map(a::getString).toSet() })
+                "s" -> out[key] = o.getString("v")
+                "i" -> out[key] = o.getInt("v")
+                "l" -> out[key] = o.getLong("v")
+                "f" -> out[key] = o.getDouble("v").toFloat()
+                "b" -> out[key] = o.getBoolean("v")
+                "set" -> out[key] = o.getJSONArray("v").let { a -> (0 until a.length()).map(a::getString).toSet() }
             }
         }
-        edit.commit()
+        return out
+    }
+
+    /** Replaces everything in the preferences file [name] by [values]; false when it could not be saved. */
+    private fun writePrefs(context: Context, name: String, values: Map<String, Any?>): Boolean {
+        val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+        for ((key, v) in values) when (v) {
+            is String -> edit.putString(key, v)
+            is Int -> edit.putInt(key, v)
+            is Long -> edit.putLong(key, v)
+            is Float -> edit.putFloat(key, v)
+            is Boolean -> edit.putBoolean(key, v)
+            is Set<*> -> edit.putStringSet(key, v.map { it.toString() }.toSet())
+        }
+        return edit.commit()
     }
 }
