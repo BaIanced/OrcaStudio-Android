@@ -7,6 +7,7 @@ import app.orcaandroid.net.PrinterStatus
 internal class PrintMonitorRules {
     private var idlePolls = 0
     private var missedPolls = 0
+    private var seenActive = false
     private var last: PrinterStatus? = null
 
     /** Whether the printer has not answered for a while; the monitor then asks less often. */
@@ -22,13 +23,15 @@ internal class PrintMonitorRules {
         last = status
         if (status.isActive) {
             idlePolls = 0
+            seenActive = true
             return true
         }
-        return ++idlePolls < IDLE_POLLS
+        // A printer slow to start still reports idle, or how the job before this one ended.
+        return ++idlePolls < if (seenActive) IDLE_POLLS else START_POLLS
     }
 
-    /** The finished / stopped / failed job; null when the monitor ended for another reason (it lost the printer). */
-    val result: PrinterStatus? get() = last?.takeIf { it.state in ENDED }
+    /** The finished / stopped / failed job; null when it was never seen running, or the monitor lost the printer. */
+    val result: PrinterStatus? get() = last?.takeIf { seenActive && it.state in ENDED }
 
     companion object {
         private const val POLL_MS = 5_000L
@@ -37,6 +40,8 @@ internal class PrintMonitorRules {
         /** At [LOST_POLL_MS] half an hour: longer than a Wi-Fi drop, short enough for the battery. */
         private const val LOST_POLLS = 60
         private const val IDLE_POLLS = 3
+        /** How long a print may take to show as running: 5 minutes. */
+        private const val START_POLLS = 60
         private val ENDED = setOf(PrinterStatus.State.FINISHED, PrinterStatus.State.STOPPED, PrinterStatus.State.ERROR)
 
         /** Whether the Device tab, which shows the printer connected through [shown], may show a status read through [monitored]. */

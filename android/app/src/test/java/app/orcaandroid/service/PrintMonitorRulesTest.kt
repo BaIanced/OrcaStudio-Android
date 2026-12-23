@@ -52,6 +52,20 @@ class PrintMonitorRulesTest {
         assertNull(rules.result)
     }
 
+    @Test fun aSlowStartIsNotReportedAsFinished() {
+        repeat(10) { assertTrue(poll(State.FINISHED)) }
+        assertTrue(poll(State.PRINTING))
+        repeat(2) { assertTrue(poll(State.FINISHED)) }
+        assertFalse(poll(State.FINISHED))
+        assertEquals(State.FINISHED, rules.result?.state)
+    }
+
+    @Test fun aPrintNeverSeenRunningEndsWithoutAResult() {
+        repeat(59) { assertTrue(poll(State.FINISHED)) }
+        assertFalse(poll(State.FINISHED))
+        assertNull(rules.result)
+    }
+
     @Test fun theDeviceTabShowsOnlyItsOwnPrinter() {
         val a = PrinterConnection(url = "http://a.local")
         assertTrue(PrintMonitorRules.showsInDeviceTab(a, a.copy()))
