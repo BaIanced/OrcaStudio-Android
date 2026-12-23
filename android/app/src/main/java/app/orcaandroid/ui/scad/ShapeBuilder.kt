@@ -91,6 +91,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.ScrubCell
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.Dim
@@ -103,6 +104,7 @@ import app.orcaandroid.scad.Sketch
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
+import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.ShapeController
 import app.orcaandroid.core.FilamentSlot
@@ -385,9 +387,11 @@ private fun Properties(shape: Shape, d: ShapeDesign, vm: AppViewModel, filaments
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Keyed on the model's name too, so an undo shows in the field; a run of keystrokes is one undo step.
         var name by remember(shape.id, shape.name) { mutableStateOf(shape.name) }
-        OutlinedTextField(name, { name = it; if (it.isNotBlank()) sh.type(shape.id, "name") { s -> s.copy(name = it) } },
-            label = { Text(stringResource(R.string.shape_name)) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) sh.endTyping() })
+        KeyboardOnOk { tv, _ ->
+            OutlinedTextField(name, { name = it; if (it.isNotBlank()) sh.type(shape.id, "name") { s -> s.copy(name = it) } },
+                label = { Text(stringResource(R.string.shape_name)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().then(tv).rowKeys().onFocusChanged { if (!it.isFocused) sh.endTyping() })
+        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(!shape.hole, { sh.update(shape.id) { it.copy(hole = false) } }, SegmentedButtonDefaults.itemShape(0, 2)) {
                 Text(stringResource(R.string.shape_solid))
@@ -406,9 +410,11 @@ private fun Properties(shape: Shape, d: ShapeDesign, vm: AppViewModel, filaments
         }
         if (shape.kind == Shape.Kind.TEXT) {
             var text by remember(shape.id, shape.text) { mutableStateOf(shape.text) }
-            OutlinedTextField(text, { text = it; sh.type(shape.id, "text") { s -> s.copy(text = it) } },
-                label = { Text(stringResource(R.string.shape_text_value)) }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) sh.endTyping() })
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(text, { text = it; sh.type(shape.id, "text") { s -> s.copy(text = it) } },
+                    label = { Text(stringResource(R.string.shape_text_value)) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().then(tv).rowKeys().onFocusChanged { if (!it.isFocused) sh.endTyping() })
+            }
         }
         if (shape.kind == Shape.Kind.SKETCH) SketchSettings(shape, d, vm, onEditSketch)
         if (!shape.isGroup) {

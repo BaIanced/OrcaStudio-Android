@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -210,10 +212,12 @@ private fun TempDialog(label: String, current: Float?, onDismiss: () -> Unit, on
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.control_set_temp, label)) },
         text = {
-            OutlinedTextField(
-                text, { text = it.filter(Char::isDigit).take(3) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(
+                    text, { text = it.filter(Char::isDigit).take(3) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = tv.rowKeys(),
+                )
+            }
         },
         confirmButton = { TextButton({ onSet(text.toIntOrNull() ?: 0) }) { Text(stringResource(android.R.string.ok)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },

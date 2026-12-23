@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +45,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 
 /** Common filament colours (roughly a basic PLA range), light to dark per hue family. */
 private val PALETTE = listOf(
@@ -85,19 +86,21 @@ internal fun ColorDialog(current: String?, onPick: (String) -> Unit, onDismiss: 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.color)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.width(88.dp).height(48.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, outline, RoundedCornerShape(10.dp))) {
                         Box(Modifier.weight(1f).fillMaxHeight().background(colorOf(start)).clickable { set(start) })
                         Box(Modifier.weight(1f).fillMaxHeight().background(colorOf(hex)))
                     }
-                    OutlinedTextField(text, { t ->
-                        text = t
-                        val c = if (t.startsWith("#")) t else "#$t"
-                        if (HEX.matches(c)) { hex = c.uppercase(); hsvOf(hex).let { h = it[0]; s = it[1]; v = it[2] } }
-                    }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.design_hex)) },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    KeyboardOnOk { tv, _ ->
+                        OutlinedTextField(text, { t ->
+                            text = t
+                            val c = if (t.startsWith("#")) t else "#$t"
+                            if (HEX.matches(c)) { hex = c.uppercase(); hsvOf(hex).let { h = it[0]; s = it[1]; v = it[2] } }
+                        }, Modifier.weight(1f).then(tv).rowKeys(), singleLine = true, label = { Text(stringResource(R.string.design_hex)) },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    }
                 }
                 // Saturation left to right, brightness top to bottom.
                 val pure = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f)))

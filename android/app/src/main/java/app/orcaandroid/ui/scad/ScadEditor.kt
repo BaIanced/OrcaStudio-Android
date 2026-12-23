@@ -106,10 +106,13 @@ import app.orcaandroid.scad.ScadSnippets
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
+import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.appIsDark
+import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.verticalFocusScroll
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -497,7 +500,7 @@ private class ScadHighlight(private val c: ScadColors) : VisualTransformation {
 
 @Composable
 private fun Customizer(s: ScadEditorState, vm: AppViewModel, onAddSetting: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalFocusScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.parseError) Notice(stringResource(R.string.scad_parse_error), error = true)
         if (s.params.isEmpty()) {
             // Shape designs get sliders from the Shapes tab, not from code annotations.
@@ -596,12 +599,14 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                 Spacer(Modifier.weight(1f))
                 Switch(value as Boolean, { onChange(it) })
             }
-            ScadParam.Kind.STRING -> OutlinedTextField(
-                value = value as String,
-                onValueChange = { t -> onChange(p.maxLength?.let { t.take(it) } ?: t) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ScadParam.Kind.STRING -> KeyboardOnOk { tv, _ ->
+                OutlinedTextField(
+                    value = value as String,
+                    onValueChange = { t -> onChange(p.maxLength?.let { t.take(it) } ?: t) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().then(tv).rowKeys(),
+                )
+            }
             ScadParam.Kind.CHOICE -> PickerField(
                 label = label,
                 selected = value.toString(),
