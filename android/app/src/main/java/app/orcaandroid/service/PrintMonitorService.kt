@@ -50,9 +50,12 @@ class PrintMonitorService : Service() {
                     ACTION_RESUME -> PrintHost.JobAction.RESUME
                     else -> PrintHost.JobAction.CANCEL
                 }
-                // No monitor runs (its process or its job just ended): don't stay around as an idle started service.
-                if (job == null) stopSelf(startId)
-                else scope.launch { withContext(Dispatchers.IO) { runCatching { host?.control(action) } } }
+                scope.launch {
+                    withContext(Dispatchers.IO) { runCatching { host?.control(action) } }
+                    // No monitor runs: only this intent started the service, or the print ended after the tap, and this
+                    // start, still on its way then, kept finish() from stopping the service.
+                    if (job?.isActive != true) stopSelf(startId)
+                }
                 return START_NOT_STICKY
             }
         }

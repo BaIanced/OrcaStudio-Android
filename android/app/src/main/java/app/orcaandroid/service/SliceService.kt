@@ -48,8 +48,10 @@ class SliceService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             val c = application.container
             c.cancelSlice?.invoke() ?: c.engine.cancel()
-            // Started only by this intent (no slice running): don't stay around as an idle started service.
-            if (job == null) stopSelf(startId)
+            // No slice runs: either only this intent started the service, or the slice ended after the tap, and this
+            // start, still on its way then, kept the collector below from stopping the service.
+            if ((job == null || c.sliceProgress.value == null) && stopSelfResult(startId))
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             return START_NOT_STICKY
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(SliceProgress(0, "")),
