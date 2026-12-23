@@ -1,6 +1,7 @@
 package app.orcaandroid.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -141,6 +142,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Waits until startup has finished (intents that arrive while the app starts). */
     suspend fun awaitReady() = state.first { it.chrome.phase == Phase.READY }
+
+    /** Shared files on their way in; MainActivity saves them with its state. */
+    val pendingFiles = PendingFiles()
+
+    /** Opens files another app handed over, once the app is ready. In this scope: the wait must survive a recreated activity. */
+    fun openShared(uris: List<Uri>) = viewModelScope.launch {
+        pendingFiles.track(uris.map { it.toString() }) {
+            awaitReady()
+            files.openModels(uris).join()
+        }
+    }
 
     // --- App-wide UI state ---------------------------------------------------------------------------
 
