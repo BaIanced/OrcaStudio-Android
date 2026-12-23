@@ -42,6 +42,12 @@ internal fun sliceEnd(changed: Boolean, waited: Boolean, cancelled: Boolean, run
 
 internal const val MAX_SLICE_RUNS = 3
 
+/** A plate's last successful slice, for the delta badge; [objects]: the names of what was on it. */
+internal data class SliceSummary(val project: String?, val objects: Set<String>, val seconds: Double, val grams: Double) {
+    /** Whether [other] is a slice of the same work: plate numbers shift with a delete, and unsaved projects have no name. */
+    fun comparable(other: SliceSummary) = project == other.project && objects.any { it in other.objects }
+}
+
 /** Slicing with progress, the preview state and viewing external G-code files. */
 class SliceController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
@@ -151,8 +157,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 }
             }
             val waited = store.value.slicing.isSlicing
-            val before = lastSlices[plate]?.takeIf { it.project == key.project }
-            lastSlices[plate] = SliceSummary(key.project, result.printTimeSeconds, result.filamentGrams)
+            val summary = SliceSummary(key.project, key.scene.objectsOn(plate).map { it.name }.toSet(), result.printTimeSeconds, result.filamentGrams)
+            val before = lastSlices.put(plate, summary)?.takeIf(summary::comparable)
             val delta = before?.let { SliceDelta(plate, result.printTimeSeconds - it.seconds, result.filamentGrams - it.grams) }
             store.update {
                 val shown = if (waited) it.copy(
@@ -207,8 +213,6 @@ class SliceController(private val store: Store, private val presets: PresetContr
         val project: String?)
 
     private fun editKey(s: UiState, plate: Int) = EditKey(plate, s.workspace.scene, s.device.printer, s.device.print, s.device.filaments, s.device.overrides, s.workspace.projectName)
-
-    private data class SliceSummary(val project: String?, val seconds: Double, val grams: Double)
 
     /** Each plate's last successful slice, for the delta badge. */
     private val lastSlices = mutableMapOf<Int, SliceSummary>()
