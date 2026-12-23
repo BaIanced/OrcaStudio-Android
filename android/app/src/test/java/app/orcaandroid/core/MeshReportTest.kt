@@ -48,7 +48,7 @@ class MeshReportTest {
         ) { put("thickness", 0.4) }
         val expected = """
             Bad: 10 faces, 1 shell, volume -5 mm3
-              - 3 open edges (the mesh has holes; Repair may help)
+              - 3 open edges (holes; Repair helps only where duplicate points cause them)
               - 2 zero-area faces (Repair removes them)
               - negative volume (faces point inward)
               - 4 pairs of faces cut through each other (self-intersections)
