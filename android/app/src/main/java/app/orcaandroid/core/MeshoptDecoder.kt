@@ -418,7 +418,7 @@ object MeshoptDecoder {
     fun decodeIndexSequence(data: ByteArray, indexCount: Int, indexSize: Int): IntArray {
         if (indexSize != 2 && indexSize != 4) fail("indexSize $indexSize (must be 2 or 4)")
         if (indexCount < 0) fail("indexCount $indexCount")
-        if (data.size < 1 + indexCount + 4) fail("sequence stream too small")
+        if (data.size < 1L + indexCount + 4) fail("sequence stream too small")
         if (data.u8(0) and 0xF0 != SEQUENCE_HEADER) fail("bad sequence stream header")
         val version = data.u8(0) and 0x0F
         if (version > 1) fail("unsupported sequence stream version $version")
