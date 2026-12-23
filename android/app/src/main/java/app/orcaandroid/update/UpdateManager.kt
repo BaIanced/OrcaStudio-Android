@@ -184,6 +184,8 @@ class UpdateManager private constructor(private val app: Context) {
 
     /** Result of the install session, from [UpdateReceiver]. */
     internal fun onInstallResult(intent: Intent) {
+        // After an update the result can reach the new version's process, which has no pending install: the file is done with there too.
+        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE) == PackageInstaller.STATUS_SUCCESS) dir.deleteRecursively()
         val p = pending ?: return
         if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != p.sessionId) return
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
@@ -197,7 +199,6 @@ class UpdateManager private constructor(private val app: Context) {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 pending = null
-                dir.deleteRecursively()
                 _state.value = UpdateState.Idle
             }
             // The user said no in the system prompt: the verified file is still good.
