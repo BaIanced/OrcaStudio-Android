@@ -401,6 +401,8 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
             std::sort(corners.begin(), corners.end());
             corners.erase(std::unique(corners.begin(), corners.end()), corners.end());
             meshsculpt::update_normals(ss.mesh, ss.topo, corners);
+            // The drag may have stretched edges past the brush's refine length: the next stroke checks them again.
+            ss.refined_to = std::numeric_limits<double>::max();
             drop_to_bed(obj);
             scene = commit();
             // The drop moved the copy: overlay positions follow the new frame.
