@@ -158,6 +158,9 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
     ModelVolume *keep = obj.volumes[first];
     const Transform3d back = (inst * keep->get_matrix()).inverse();
     its_transform(out, back);
+    // Going back into a mirrored part's frame turns the winding round; the part's own mesh is wound outward.
+    if (back.linear().determinant() < 0.)
+        its_flip_triangles(out);
     keep->set_mesh(std::move(out));
     keep->supported_facets.reset();
     keep->seam_facets.reset();
