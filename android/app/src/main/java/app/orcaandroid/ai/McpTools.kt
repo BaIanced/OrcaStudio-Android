@@ -1457,7 +1457,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val dim = dims.optJSONObject(i) ?: run { errs += "dims[$i] is not an object"; null } ?: continue
             val name = dim.optString("name")
             if (!IDENT.matches(name)) errs += "dims[$i].name '$name' must be a plain identifier (letters, digits, _)"
-            else if (name in Dim.RESERVED) errs += "dims[$i].name '$name' is reserved in OpenSCAD"
+            // A name the open design already has stays: older designs may use one that was reserved later.
+            else if (name in Dim.RESERVED && current?.dim(name) == null) errs += "dims[$i].name '$name' is reserved in OpenSCAD"
             else if (!dimNames.add(name)) errs += "dims[$i].name '$name' is used twice"
             if (dim.optDouble("value").isNaN()) errs += "dims[$i].value must be a number"
         }
