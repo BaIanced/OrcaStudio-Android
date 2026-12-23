@@ -391,6 +391,16 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         } else if (sculpt_flush_locked()) {
             // Regions follow the moved faces from here (kept during the drag: the overlay's creases stay put).
             ss.edit_region.clear();
+            // The unmoved corners of the moved faces turned too: a sculpt stroke next (same session) pushes along these normals.
+            std::vector<int> corners;
+            for (int v : ss.edit_sel)
+                for (int j = ss.topo.fstart[size_t(v)]; j < ss.topo.fstart[size_t(v) + 1]; ++j) {
+                    const auto &t = ss.mesh.faces[size_t(ss.topo.faces[size_t(j)])];
+                    corners.insert(corners.end(), t.begin(), t.end());
+                }
+            std::sort(corners.begin(), corners.end());
+            corners.erase(std::unique(corners.begin(), corners.end()), corners.end());
+            meshsculpt::update_normals(ss.mesh, ss.topo, corners);
             drop_to_bed(obj);
             scene = commit();
             // The drop moved the copy: overlay positions follow the new frame.
