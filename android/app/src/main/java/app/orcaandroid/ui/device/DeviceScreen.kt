@@ -131,6 +131,10 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
     }
 }
 
+/** The closed prompt's code while the printer still shows it. A missed poll (no [status]) says nothing about it, so the prompt must not pop up again. */
+internal fun keptDismissal(dismissed: String?, status: PrinterStatus?): String? =
+    if (status == null || status.alerts.firstOrNull { it.isPrintError }?.code == dismissed) dismissed else null
+
 /** Printer, state, temperatures and progress in one line; job controls and settings on the right. */
 @Composable
 private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConnection, onEdit: () -> Unit) {
@@ -138,8 +142,8 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     val error = state.device.printerStatusError
     // Per connection: a "Cancel print?" asked about one printer must not cancel the next one's job.
     var confirmCancel by remember(connection) { mutableStateOf(false) }
-    var showAlerts by remember { mutableStateOf(false) }
-    var dismissedPrompt by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAlerts by remember(connection) { mutableStateOf(false) }
+    var dismissedPrompt by rememberSaveable(connection) { mutableStateOf<String?>(null) }
     val line = when {
         !connection.type.canUpload -> stringResource(R.string.web_ui_only_short)
         status != null -> listOfNotNull(
@@ -188,7 +192,10 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     }
     // The printer's prompt pops up like the desktop's error dialog, once per error until it changes.
     val prompt = status?.alerts?.firstOrNull { it.isPrintError }
-    LaunchedEffect(prompt?.code) { if (prompt?.code != dismissedPrompt) dismissedPrompt = null }
+    LaunchedEffect(status == null, prompt?.code, status?.alerts?.isEmpty()) {
+        dismissedPrompt = keptDismissal(dismissedPrompt, status)
+        if (status?.alerts?.isEmpty() == true) showAlerts = false
+    }
     if (prompt != null && prompt.code != dismissedPrompt) AlertPrompt(prompt, vm) { dismissedPrompt = prompt.code }
     if (showAlerts && status != null) AlertList(status.alerts, { showAlerts = false }) { dismissedPrompt = null; showAlerts = false }
     if (confirmCancel) ConfirmDialog(stringResource(R.string.cancel_print), stringResource(R.string.cancel_print_text), stringResource(R.string.cancel_print),
