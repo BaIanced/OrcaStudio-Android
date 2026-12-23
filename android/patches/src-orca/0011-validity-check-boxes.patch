@@ -1,0 +1,44 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 955175aae5a6fc59a2a5a216a42e4f89f1293de2..c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -2998,8 +2998,9 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+ 
+     struct GCodePosInfo
+     {
+-        Points pos;
+-        Points pos_custom;
++        // Android (OrcaStudio patch 0011): only the box of the points is needed. Keeping every extrusion point
++        // (16 bytes each, three copies at once below) was the memory peak of a large slice.
++        BoundingBox pos;
+         float  max_print_z;
+         float  max_print_z_custom;
+     };
+@@ -3014,11 +3015,10 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+             // non-belt behaviour is bit-for-bit unchanged.
+             const float z_for_height = machine_frame_active ? float(cp.z()) : move.print_z;
+             if (move.extrusion_role == ExtrusionRole::erCustom) {
+-                gcode_path_pos[move.object_label_id][int(move.extruder_id)].pos_custom.emplace_back(to_2d(cp));
+                 gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z_custom =
+                     std::max(gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z_custom, z_for_height);
+             } else {
+-                gcode_path_pos[move.object_label_id][int(move.extruder_id)].pos.emplace_back(to_2d(cp));
++                gcode_path_pos[move.object_label_id][int(move.extruder_id)].pos.merge(to_2d(cp));
+                 gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z = std::max(gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z,
+                                                                                                    z_for_height);
+             }
+@@ -3062,11 +3062,9 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+             // filament's extruder, so leave that filament unchecked.
+             if (extruder_id < 0)
+                 continue;
+-            Points iter_points;//temp points
+-            iter_points.insert(iter_points.end(), iter->second.pos.begin(), iter->second.pos.end());// put object/wipetower extrude position in
+-            Polygon     path_poly(iter_points);
+-            if (path_poly.empty()) continue;
+-            BoundingBox bbox = path_poly.bounding_box();
++            if (!iter->second.pos.defined) continue; // no object/wipetower extrusion
++            // Same box as from the point list, which is undefined when it has no area.
++            BoundingBox bbox(iter->second.pos.min, iter->second.pos.max);
+             if (plate_printable_bbox.defined) {
+                 if (!plate_printable_bbox.contains(bbox)) { // out of the bed area
+                     m_result.gcode_check_result.error_code |= (1<<2);
