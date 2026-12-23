@@ -3,6 +3,7 @@ package app.orcaandroid.net
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -68,6 +69,25 @@ class BambuHostTest {
         val file = File.createTempFile("orca", ".bin").apply { writeBytes(ByteArray(200_001) { (it * 31).toByte() }) }
         assertEquals(MessageDigest.getInstance("MD5").digest(file.readBytes()).joinToString("") { "%02x".format(it) }, md5Hex(file))
         file.delete()
+    }
+
+    @Test
+    fun anOldAnswerToAnotherAppIsNotOurs() {
+        FakeBambuPrinter {
+            if (it.has("pushing")) {
+                val next = BambuReport.nextSequence().toLong()
+                for (seq in next..next + 5) report("""{"print":{"command":"pause","sequence_id":"$seq","result":"FAIL","reason":"other app"}}""")
+                fullReport("RUNNING")
+            }
+            it.optJSONObject("print")?.let { p ->
+                report("""{"print":{"command":"pause","sequence_id":"${p.getString("sequence_id")}","result":"SUCCESS"}}""")
+            }
+        }.use { printer ->
+            val host = printer.host()
+            host.status()
+            assertEquals("SUCCESS", host.command(JSONObject().put("command", "pause"))!!.getString("result"))
+            host.close()
+        }
     }
 
     @Test

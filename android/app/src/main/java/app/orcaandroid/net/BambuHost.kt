@@ -112,6 +112,8 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     override fun command(print: JSONObject): JSONObject? {
         val seq = BambuReport.nextSequence()
+        // Another app's command (the desktop counts from 20000 too) may have left an answer under this number.
+        report.reply(seq)
         request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
         var reply: JSONObject? = null
         report.await(5_000) { report.reply(seq)?.also { reply = it } != null }
