@@ -98,3 +98,7 @@ Wave 1b launched 02:20, 25 min box, worktree/branch b17-<id>, hunts in areas nob
 - 03:55 TOWER2 picked (2901fe5a ae0f1581 c049181c). NOTIF done: fa56d2d0 21f39694 534bcdf6 (print monitor), a72131c3 64007b2d 280c98e5 (plugins); 13 tests pass, not on a device.
 - 04:10 NOTIF picked, HEAD 85f38089; combined compileReleaseKotlin + all unit tests run (see next line).
 - 04:12 Combined run at 85f38089: compile green, 976 unit tests, 0 failed.
+- 04:14 Pushed fd3dd17d, CI run 51316062693 (r636).
+- 04:08 WSA3 done on r635: smoke 8/8 twice, no FAIL; Simplify/Repair on a painted object, tower and others NOT RUN (NOTES-b17-wsa.md).
+- 04:20 WSA shut down on request (memory needed elsewhere); r636 device checks move to the phone's hidden display, only while its screen is off.
+- 04:35 CI 51316062693 (r636) green. Installed on SHIELD and phone (WSA is off). Phone checks wait for its screen to be off: smoke, tower by hand + printer change + undo, save/reopen, delta Center, Simplify/Repair on a painted object, STL round trip.
