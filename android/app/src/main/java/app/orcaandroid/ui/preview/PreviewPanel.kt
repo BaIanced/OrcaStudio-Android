@@ -84,6 +84,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.orcaandroid.ui.prepare.SliceRunning
 import app.orcaandroid.ui.prepare.Tip
 
 /** Extrusion role names as the desktop shows them, by ExtrusionRole value. */
@@ -105,13 +106,16 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     val result = state.slicing.shownResult
     Column(Modifier.fillMaxSize().verticalFocusScroll().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (result == null) {
-            Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
+            val running = state.slicing.slice as? SliceStatus.Running
+            // Slicing (also a repeat after a setting changed meanwhile): the 3D view's Slice button shows this only on Prepare.
+            if (running?.background == false) SliceRunning(running, vm)
+            else Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
             // G4: the background slice of this plate shows up here by itself; Slice makes it a normal one.
-            (state.slicing.slice as? SliceStatus.Running)?.takeIf { it.background && it.plate == state.slicing.previewPlate }?.let {
+            running?.takeIf { it.background && it.plate == state.slicing.previewPlate }?.let {
                 Text("${stringResource(R.string.auto_slicing)} ${it.percent} %", style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
             }
-            if (!state.workspace.scene.isEmpty) Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }, enabled = !state.slicing.isSlicing) {
+            if (!state.workspace.scene.isEmpty && !state.slicing.isSlicing) Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }) {
                 Text(stringResource(R.string.slice_plate_n, state.slicing.previewPlate + 1))
             }
             OutlinedButton(onClick = { vm.setScreen(Screen.PREPARE) }) { Text(stringResource(R.string.tab_prepare)) }
