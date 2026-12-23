@@ -22,6 +22,10 @@ import kotlinx.coroutines.withContext
 internal fun sliceStep(percent: Int, text: String, platesLeft: Boolean, preparing: String): SliceProgress =
     if (platesLeft && percent >= 100) SliceProgress(0, preparing) else SliceProgress(percent, text)
 
+/** The presets and edits a slice depends on. An emptied edit list equals a missing one, and the AMS tray a slot came from does not matter. */
+internal fun DeviceState.sliceSettings(): List<Any?> =
+    listOf(printer, print, overrides.filterValues { it.isNotEmpty() }, filaments.map { Triple(it.preset, it.color, it.overrides) })
+
 /** Slicing with progress, the preview state and viewing external G-code files. */
 class SliceController(private val store: Store, private val presets: PresetController) {
     private val engine = store.engine
@@ -99,6 +103,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         val key = editKey(store.value, plate)
         try {
             beforeSlice?.invoke(background)
+            val sliced = store.value.device.sliceSettings()
             presets.syncSelection()
             // Cancel tapped while preparing: the native slice clears a cancel from before its start, so it must not start.
             if (userCancelled && store.value.slicing.isSlicing) return
@@ -109,6 +114,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
                 if (store.value.slicing.isSlicing) progress.value = SliceProgress(p, t)
             }
+            // A preset or setting changed meanwhile: the edit cleared the results, and this one has the old settings.
+            if (store.value.device.sliceSettings() != sliced) return
             val waited = store.value.slicing.isSlicing
             val before = lastSlices[plate]?.takeIf { it.project == key.project }
             lastSlices[plate] = SliceSummary(key.project, result.printTimeSeconds, result.filamentGrams)
