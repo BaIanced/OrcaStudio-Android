@@ -642,12 +642,12 @@ private fun PickBar(st: SketchState, name: String, path: Boolean, holes: Boolean
                 Pick.What.POINT -> {
                     val q = l.pts[p.index]
                     fun set(v: P2) = st.edit(st.movePoint(st.sketch, p.loop, p.index, v))
-                    NumberField(q.x.toFloat(), { set(q.copy(x = it.toDouble())) }, Modifier.width(110.dp), label = "X")
-                    NumberField(q.y.toFloat(), { set(q.copy(y = it.toDouble())) }, Modifier.width(110.dp), label = "Y")
+                    NumberField(q.x.toFloat(), { set(q.copy(x = it.typed())) }, Modifier.width(110.dp), label = "X")
+                    NumberField(q.y.toFloat(), { set(q.copy(y = it.typed())) }, Modifier.width(110.dp), label = "Y")
                 }
                 Pick.What.SIDE -> {
                     val k = l.bulgeAt(p.index)
-                    NumberField(k.toFloat(), { v -> st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) v.toDouble().coerceIn(-3.0, 3.0) else lp.bulgeAt(j) }) }) },
+                    NumberField(k.toFloat(), { v -> st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) v.typed().coerceIn(-3.0, 3.0) else lp.bulgeAt(j) }) }) },
                         Modifier.width(190.dp), label = stringResource(R.string.sketch_bend))
                     TextButton(onClick = { st.setLoop(p.loop, { lp -> lp.copy(bulge = lp.pts.indices.map { j -> if (j == p.index) 0.0 else lp.bulgeAt(j) }) }) }, enabled = k != 0.0) {
                         Text(stringResource(R.string.sketch_straight))
@@ -676,7 +676,7 @@ private fun SideConstraints(st: SketchState, side: Side, l: Loop, name: String) 
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val title = stringResource(if (l.bulgeAt(side.i) != 0.0) R.string.sketch_chord else R.string.sketch_side_length)
-        NumberField(cur.toFloat(), { st.setLength(side, it.toDouble()) }, Modifier.width(if (bound != null) 230.dp else 160.dp), label = when {
+        NumberField(cur.toFloat(), { st.setLength(side, it.typed()) }, Modifier.width(if (bound != null) 230.dp else 160.dp), label = when {
             bound != null -> "$title = $bound"
             len != null -> stringResource(R.string.sketch_fixed, title)
             else -> title

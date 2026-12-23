@@ -575,7 +575,7 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                     val count = ((max - min) / step).roundToInt()
                     Slider(
                         value = v.coerceIn(min.toFloat(), max.toFloat()),
-                        onValueChange = { f -> onSlide(snap(f.toDouble(), min, step)) },
+                        onValueChange = { f -> onSlide(snap(f.toDouble(), min, max, step)) },
                         onValueChangeFinished = onSlideEnd,
                         valueRange = min.toFloat()..max.toFloat(),
                         steps = if (count in 2..200) count - 1 else 0,
@@ -585,15 +585,15 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(12.dp))
-                    NumberField(v, { onChange(it.toDouble().coerceIn(min, max)) }, Modifier.width(96.dp), decimals = p.decimals)
-                } else NumberField(v, { onChange(it.toDouble()) }, Modifier.fillMaxWidth(), decimals = p.decimals)
+                    NumberField(v, { onChange(it.typed().coerceIn(min, max)) }, Modifier.width(96.dp), decimals = p.decimals)
+                } else NumberField(v, { onChange(it.typed()) }, Modifier.fillMaxWidth(), decimals = p.decimals)
             }
             ScadParam.Kind.VECTOR -> {
                 @Suppress("UNCHECKED_CAST") val list = value as List<Double>
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     list.forEachIndexed { i, d ->
                         NumberField(d.toFloat(), { f ->
-                            val x = f.toDouble().let { x -> p.min?.let { x.coerceAtLeast(it) } ?: x }.let { x -> p.max?.let { x.coerceAtMost(it) } ?: x }
+                            val x = f.typed().let { x -> p.min?.let { x.coerceAtLeast(it) } ?: x }.let { x -> p.max?.let { x.coerceAtMost(it) } ?: x }
                             onChange(list.toMutableList().also { it[i] = x })
                         }, Modifier.weight(1f), label = "${i + 1}", decimals = p.decimals)
                     }
@@ -624,8 +624,12 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
     }
 }
 
-private fun snap(v: Double, min: Double, step: Double): Double {
-    val s = min + ((v - min) / step).roundToInt() * step
+/** A typed number as it was typed: 0.1f is 0.10000000149 as a double, which is neither the default 0.1 nor what the code should get. */
+internal fun Float.typed(): Double = toString().toDouble()
+
+/** [v] on the slider's steps from [min]; a range that is no whole number of steps still ends at [max]. */
+internal fun snap(v: Double, min: Double, max: Double, step: Double): Double {
+    val s = (min + ((v - min) / step).roundToInt() * step).coerceIn(min, max)
     // Round away float noise (0.30000000000000004).
     return java.math.BigDecimal.valueOf(s).setScale(8, java.math.RoundingMode.HALF_UP).toDouble()
 }
