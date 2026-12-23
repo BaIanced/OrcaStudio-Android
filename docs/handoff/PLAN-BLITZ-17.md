@@ -5,15 +5,15 @@ Scope: opus/high on hard items, sonnet/medium on routine ones, haiku on mechanic
 Rules for every agent: `PLAN-BLITZ-15.md` "Rules for every agent", with a 30 min time box. Hunt items: fix only bugs with a concrete failure path in the code (cite file:line), one commit per fix, a unit test where the JVM can reach it; list the unfixed ones.
 
 ## Wave 1
-- [ ] CAMX opus/high: GitHub #99, X2D camera uses the port 6000 path; that printer streams RTSPS on 322. Files: K/net/BambuCamera.kt, new K/net/Rtsp*.kt, K/ui/device/CameraCard.kt, K/net/PrinterModel.kt, tests. Done when: model/`ipcam.rtsp_url` picks the transport, fake-server test passes.
-- [ ] LOGIN opus/high: GitHub #100, Google / Apple / Facebook buttons do nothing on the Bambu sign-in page. Files: K/net/BambuAccount.kt, K/ui/device/BambuAccountSection.kt, tests. Done when: cause proven from source, fix or a clear message committed.
-- [ ] FOCUS sonnet/medium: D-pad scrolling (`scrollingFocus`) on the other scrolling panels; text fields on a TV open the keyboard on OK only. Files: K/ui/components/ScrollFocus.kt + field files, PreviewPanel, DeviceScreen, ToolPanel, PaintShop, PrepareOverlay, MenuLevel, ToolCard, SettingsEditor. Not K/ui/scad.
-- [ ] SCAD opus/high (hunt): shape builder, sketch, OpenSCAD. Files: K/scad/*, K/ui/scad/*, K/ui/ScadController.kt, K/ui/ShapeController.kt, tests.
-- [ ] NET opus/high (hunt): printer connections. Files: K/net/* except BambuCamera, BambuAccount, PrinterModel, Rtsp*; tests.
-- [ ] CORE opus/high (hunt): mesh readers, backup, slicing service. Files: K/core/*, K/service/*, K/update/*, tests.
-- [ ] NATIVE opus/high (hunt): JNI code. Files: android/core/jni/*. Uncompiled locally, CI compiles.
-- [ ] DEV sonnet/medium: SHIELD, hidden display, r631: open device checks in the backlog. Output NOTES-b17-dev.md.
-- [ ] TRIAGE haiku/medium (read-only): which "Workable now" / leftovers backlog lines are already done. Output NOTES-b17-triage.md.
+- [x] CAMX opus/high: GitHub #99, X2D camera uses the port 6000 path; that printer streams RTSPS on 322. Files: K/net/BambuCamera.kt, new K/net/Rtsp*.kt, K/ui/device/CameraCard.kt, K/net/PrinterModel.kt, tests. Done when: model/`ipcam.rtsp_url` picks the transport, fake-server test passes.
+- [x] LOGIN opus/high: GitHub #100, Google / Apple / Facebook buttons do nothing on the Bambu sign-in page. Files: K/net/BambuAccount.kt, K/ui/device/BambuAccountSection.kt, tests. Done when: cause proven from source, fix or a clear message committed.
+- [x] FOCUS sonnet/medium: D-pad scrolling (`scrollingFocus`) on the other scrolling panels; text fields on a TV open the keyboard on OK only. Files: K/ui/components/ScrollFocus.kt + field files, PreviewPanel, DeviceScreen, ToolPanel, PaintShop, PrepareOverlay, MenuLevel, ToolCard, SettingsEditor. Not K/ui/scad.
+- [x] SCAD opus/high (hunt): shape builder, sketch, OpenSCAD. Files: K/scad/*, K/ui/scad/*, K/ui/ScadController.kt, K/ui/ShapeController.kt, tests.
+- [x] NET opus/high (hunt): printer connections. Files: K/net/* except BambuCamera, BambuAccount, PrinterModel, Rtsp*; tests.
+- [x] CORE opus/high (hunt): mesh readers, backup, slicing service. Files: K/core/*, K/service/*, K/update/*, tests.
+- [x] NATIVE opus/high (hunt): JNI code. Files: android/core/jni/*. Uncompiled locally, CI compiles.
+- [x] DEV sonnet/medium: SHIELD, hidden display, r631: open device checks in the backlog. Output NOTES-b17-dev.md.
+- [x] TRIAGE haiku/medium (read-only): which "Workable now" / leftovers backlog lines are already done. Output NOTES-b17-triage.md.
 
 ## Run log
 Start usage 5h 17 %, weekly 50 % (02:10). C: has 22 GB free, so builds stay on D:.
@@ -34,11 +34,11 @@ Wave 2 plan: integrate, compile + all unit tests, REV (opus/high) of the combine
 - 02:18 TRIAGE checked: 8 backlog lines closed and archived; T-044 device run stays open (triage was wrong). Send T-044 to the DEV recheck.
 
 Wave 1b launched 02:20, 25 min box, worktree/branch b17-<id>, hunts in areas nobody owned. 5h window resets 02:40.
-- [ ] SCENE opus/high a2af412ec14ffac2f: K/ui/*.kt top level except ScadController, ShapeController
-- [ ] RENDER opus/high adf5f938b334d7b7d: K/render; round-bed picking and framing first
-- [ ] MCP opus/high a251c41ee5590ecad: K/ai, K/plugins
-- [ ] SET sonnet/medium aa59150546cd04471: K/ui/settings except SettingsEditor; K/ui/models
-- [ ] PREP sonnet/medium aba0c283ece8b68fa: K/ui/prepare and K/ui/preview files FOCUS does not own
+- [x] SCENE opus/high a2af412ec14ffac2f: K/ui/*.kt top level except ScadController, ShapeController
+- [x] RENDER opus/high adf5f938b334d7b7d: K/render; round-bed picking and framing first
+- [x] MCP opus/high a251c41ee5590ecad: K/ai, K/plugins
+- [x] SET sonnet/medium aa59150546cd04471: K/ui/settings except SettingsEditor; K/ui/models
+- [x] PREP sonnet/medium aba0c283ece8b68fa: K/ui/prepare and K/ui/preview files FOCUS does not own
 - 02:21 NATIVE done: 6 commits 2a4509bc..8c6c08c8 (mirrored winding x5, prime tower place saved), uncompiled. Not read: OrcaPlugins, ObnBridge, most of OrcaEngine, MeshEdit/MeshDeform/MeshSculpt.
 
 02:22 WSA and local LLM allowed again. gradle.sh now runs 3 builds at once (old copy: gradle.sh.bak).
@@ -102,3 +102,4 @@ Wave 1b launched 02:20, 25 min box, worktree/branch b17-<id>, hunts in areas nob
 - 04:08 WSA3 done on r635: smoke 8/8 twice, no FAIL; Simplify/Repair on a painted object, tower and others NOT RUN (NOTES-b17-wsa.md).
 - 04:20 WSA shut down on request (memory needed elsewhere); r636 device checks move to the phone's hidden display, only while its screen is off.
 - 04:35 CI 51316062693 (r636) green. Installed on SHIELD and phone (WSA is off). Phone checks wait for its screen to be off: smoke, tower by hand + printer change + undo, save/reopen, delta Center, Simplify/Repair on a painted object, STL round trip.
+- 05:45 Blitz 17 closed: everything listed is on the work branch; what it left open is in the backlog ("Blitz 17/18 leftovers") or went to blitz 18.

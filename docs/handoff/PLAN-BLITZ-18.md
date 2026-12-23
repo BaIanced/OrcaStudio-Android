@@ -14,3 +14,14 @@ Not in scope: rename, store texts, anything listed under "Needs a user decision"
 
 ## Run log
 Start usage 5h 60 %, weekly 69 %; the window resets 07:40.
+- 05:44 launched NET a1d541081b30e0d45, SESSION a6616f9d0bf89aec2, SHAPE abac9e34153785638, NATIVE a0625139fdd96060d, SMALL a413e7e13b87c2baf (report by 06:20). Restore fix 6137a03d on the work branch: compile + unit tests green, needs the next build on a device.
+- 05:50 WSA back on with r636; DEV launched. SHIELD restored to its state before the tests; it is only an extra test device.
+- In-session printer change A1 -> A1 mini -> A1 on r636: PASS (objects recentre, tower returns to the same G-code box).
+Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff, push, CI, install WSA + phone, recheck, merge if clean. A one-shot at 07:44 restarts the loop after the reset.
+- 05:52 NATIVE done and picked: relayout on an empty scene, PlateData freed on errors, 3MF import leak (syntax-checked, needs CI). ObnBridge cancel flag: not reachable today, unchanged.
+- 05:56 SESSION (6 commits) and SMALL (5 commits) reviewed and picked, plus a021c9fe (monitor call that SMALL could not edit). Combined compile and full tests still to run. SHAPE: 3 commits reviewed, not picked yet, more work open in its worktree. NET, DEV running. Review of the combined diff once NET and SHAPE are in.
+  Device checks to add: Undo after Align (outside and in a focus room); leave Reshape by key with the finger down; share a 3MF with "Don't keep activities" on; flushing dialog after adding a filament; Height range From above To.
+- 05:59 SHAPE done (4 commits) and picked. Open question for the user: a group's position axis that follows a slider stays put, so its children can shift when another slider makes one taller (GroupPickTest locks this in).
+- 06:05 NET done (7 commits) and picked; upload cancel wired into the Preview panel. CI for 909b2e90 (native fixes) green.
+- 06:10 519e1824: compile + 1016 unit tests green, pushed, CI started. REV (opus/high, 6137a03d..HEAD) waits for the reset at 07:40.
+- 06:16 DEV done on WSA r636 (NOTES-b18-dev.md): 10 of 11 checks PASS, one minor FAIL (empty plate left after undo, backlog). Arrow keys nudging the selection while Details is open is the desktop's behaviour, kept. WSA is free.
