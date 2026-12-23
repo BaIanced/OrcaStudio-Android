@@ -1494,7 +1494,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         }
     }
 
-    private fun JSONObject.ids(): List<Int> = optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }
+    /** Each id once: the edits fold over the list, so a repeated id would be moved (or counted) twice. */
+    private fun JSONObject.ids(): List<Int> = optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.distinct() }
         ?.takeIf { it.isNotEmpty() } ?: throw ToolError("ids must be a non-empty array of shape ids")
 
     private fun JSONObject.vec3(key: String): D3? = optJSONArray(key)?.let { a ->
