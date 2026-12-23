@@ -92,9 +92,14 @@ class PrintMonitorService : Service() {
         shownPrinter = printer
         shown = PrinterStatus(PrinterStatus.State.PRINTING)
         failure = null
+        // Android ends the process and redelivers the start: the print may have ended meanwhile.
+        val watched = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val seenBefore = flags and START_FLAG_REDELIVERY != 0 && watched.getString(KEY_RUNNING, null) == printer
+        if (!seenBefore) watched.edit().remove(KEY_RUNNING).apply()
+        val awaitStart = intent.getBooleanExtra(EXTRA_AWAIT_START, true)
         val h = PrintHost.create(connection).also { host = it }
         job = scope.launch {
-            val rules = PrintMonitorRules()
+            val rules = PrintMonitorRules(awaitStart, seenBefore)
             var lastPrompt: String? = null
             while (true) {
                 val answer = withContext(Dispatchers.IO) {
@@ -120,7 +125,9 @@ class PrintMonitorService : Service() {
                     if (prompt == null) manager.cancel(ALERT_ID)
                     lastPrompt = prompt?.code
                 }
-                if (!rules.next(status)) break
+                val more = rules.next(status)
+                if (rules.seenActive) watched.edit().putString(KEY_RUNNING, printer).apply()
+                if (!more) break
                 if (rules.lost) getSystemService(android.app.NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, notification(printer, shown, currentFailure() ?: getString(R.string.monitor_no_connection)))
                 delay(rules.delayMs)
@@ -149,6 +156,7 @@ class PrintMonitorService : Service() {
 
     /** [last]: how this monitor's job ended, not the shared status, which the Device tab writes for the printer it shows. */
     private fun finish(printer: String, last: PrinterStatus?) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_RUNNING).apply()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         // Keep a finished / stopped / failed result on the widget; anything else (monitor lost the printer) clears it.
         PrintWidget.publish(this, printer, last)
@@ -227,12 +235,17 @@ class PrintMonitorService : Service() {
         private const val ALERT_ID = 4
         private const val FAILURE_MS = 30_000L
         private const val EXTRA_PRINTER = "printer"
+        private const val EXTRA_AWAIT_START = "await_start"
+        private const val PREFS = "print_monitor"
+        /** The printer whose job the monitor has seen running, until it has ended. */
+        private const val KEY_RUNNING = "running"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_RESUME = "resume"
         private const val ACTION_CANCEL = "cancel"
 
-        fun start(context: Context, printer: String) = ContextCompat.startForegroundService(context,
-            Intent(context, PrintMonitorService::class.java).putExtra(EXTRA_PRINTER, printer))
+        /** [awaitStart]: a print was just sent, so wait minutes for it to show; false ends soon on an idle printer. */
+        fun start(context: Context, printer: String, awaitStart: Boolean = true) = ContextCompat.startForegroundService(context,
+            Intent(context, PrintMonitorService::class.java).putExtra(EXTRA_PRINTER, printer).putExtra(EXTRA_AWAIT_START, awaitStart))
 
         fun formatDuration(seconds: Double): String {
             val s = seconds.toLong()

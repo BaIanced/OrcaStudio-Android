@@ -4,10 +4,17 @@ import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterStatus
 
 /** What the print monitor makes of its polls: when the job has ended, and how. Holds only its own printer's reports. */
-internal class PrintMonitorRules {
+internal class PrintMonitorRules(
+    /** A print was just sent: an idle printer may only be slow to start it. */
+    private val awaitStart: Boolean = true,
+    /** The job was seen running by the monitor this one takes over from. */
+    seenBefore: Boolean = false,
+) {
     private var idlePolls = 0
     private var missedPolls = 0
-    private var seenActive = false
+    /** Whether the job has been seen running or paused. */
+    var seenActive = seenBefore
+        private set
     private var last: PrinterStatus? = null
 
     /** Whether the printer has not answered for a while; the monitor then asks less often. */
@@ -27,7 +34,7 @@ internal class PrintMonitorRules {
             return true
         }
         // A printer slow to start still reports idle, or how the job before this one ended.
-        return ++idlePolls < if (seenActive) IDLE_POLLS else START_POLLS
+        return ++idlePolls < if (seenActive || !awaitStart) IDLE_POLLS else START_POLLS
     }
 
     /** The finished / stopped / failed job; null when it was never seen running, or the monitor lost the printer. */

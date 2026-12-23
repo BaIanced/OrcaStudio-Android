@@ -66,6 +66,20 @@ class PrintMonitorRulesTest {
         assertNull(rules.result)
     }
 
+    @Test fun anIdlePrinterEndsSoonWhenNoPrintWasSent() {
+        val asked = PrintMonitorRules(awaitStart = false)
+        repeat(2) { assertTrue(asked.next(PrinterStatus(State.IDLE))) }
+        assertFalse(asked.next(PrinterStatus(State.IDLE)))
+        assertNull(asked.result)
+    }
+
+    @Test fun aRestartedMonitorReportsThePrintThatEndedMeanwhile() {
+        val restarted = PrintMonitorRules(seenBefore = true)
+        repeat(2) { assertTrue(restarted.next(PrinterStatus(State.FINISHED))) }
+        assertFalse(restarted.next(PrinterStatus(State.FINISHED)))
+        assertEquals(State.FINISHED, restarted.result?.state)
+    }
+
     @Test fun theDeviceTabShowsOnlyItsOwnPrinter() {
         val a = PrinterConnection(url = "http://a.local")
         assertTrue(PrintMonitorRules.showsInDeviceTab(a, a.copy()))
