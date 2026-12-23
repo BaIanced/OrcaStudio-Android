@@ -25,11 +25,22 @@ internal class BambuReport {
             val seq = print.optString("sequence_id")
             if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies[seq] = print
             else {
-                print.keys().forEach { k -> snapshot.put(k, print.get(k)) }
+                // "msg" 1 marks a report of changes only.
+                val full = print.length() >= FULL_REPORT_KEYS && print.optInt("msg") != 1
+                if (full) print.keys().forEach { k -> snapshot.put(k, print.get(k)) } else merge(print, snapshot)
                 if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
                 if (print.length() >= FULL_REPORT_KEYS) fullReports++
             }
             lock.notifyAll()
+        }
+    }
+
+    /** Merges changes into [out] like the desktop's json_diff: objects key by key, anything else is replaced. */
+    private fun merge(changes: JSONObject, out: JSONObject) {
+        for (k in changes.keys()) {
+            val new = changes.get(k)
+            val old = out.opt(k)
+            if (new is JSONObject && old is JSONObject) merge(new, old) else out.put(k, new)
         }
     }
 
