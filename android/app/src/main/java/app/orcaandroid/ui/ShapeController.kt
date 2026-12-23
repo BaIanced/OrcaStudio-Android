@@ -645,7 +645,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
         if (justAdded?.id == id) { justAdded = null; scad.holdBuild(false) }
         // The box keeps its scale to the drawing: a resized box stays resized after Done, also when the drawing was edited or
         // re-solved a hair differently (an exact bounds compare put it back to 1:1). A fresh drawing is at scale 1 anyway.
-        commit(held(d, (if (dims != null) d.withDims(dims) else d).update(id) { ShapeDesign.fitSketch(it, sketch, keepScale = true) }, id))
+        val next = if (dims != null) d.withDims(dims) else d
+        commit(held(d, next.update(id) { ShapeDesign.fitSketch(it, sketch, keepScale = true, rot = next.rot(it)) }, id))
     }
 
     /** Sketch shape [id]'s top outline its sides loft to (null = straight extrusion). */
@@ -657,12 +658,13 @@ class ShapeController(private val store: Store, private val scad: ScadController
     /** Sketch shape [id]'s path its drawing is swept along (null = extruded straight up); the box fits the result. */
     fun setPath(id: Int, path: Sketch?, dims: List<Dim>? = null) {
         val d = design ?: return
-        commit(held(d, (if (dims != null) d.withDims(dims) else d).update(id) { s ->
+        val next = if (dims != null) d.withDims(dims) else d
+        commit(held(d, next.update(id) { s ->
             val p = path?.takeIf { it.loops.isNotEmpty() }
             // A sweep's box is the swept solid's (1:1), so a changed path starts over; an unchanged path (or a revolve, which ignores
             // the path) leaves the box's scale alone.
             val keep = s.path == p || s.x(Shape.REVOLVE, 0.0) != 0.0
-            s.sketch?.let { ShapeDesign.fitSketch(s.copy(path = p), it, keepScale = keep) } ?: s.copy(path = p)
+            s.sketch?.let { ShapeDesign.fitSketch(s.copy(path = p), it, keepScale = keep, rot = next.rot(s)) } ?: s.copy(path = p)
         }, id))
     }
 
@@ -673,7 +675,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         // setting the mode it already has keeps the box's scale.
         commit(held(d, d.update(id) { s ->
             val same = (s.x(Shape.REVOLVE, 0.0) != 0.0) == revolve
-            ShapeDesign.fitSketch(s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), s.sketch ?: Sketch.START, keepScale = same)
+            ShapeDesign.fitSketch(s.copy(extra = s.extra + (Shape.REVOLVE to if (revolve) 1.0 else 0.0)), s.sketch ?: Sketch.START, keepScale = same, rot = d.rot(s))
         }, id))
     }
 

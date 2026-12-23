@@ -164,6 +164,27 @@ class DuplicateAndSketchFitTest {
             }
     }
 
+    @Test fun aSketchWhoseTurnFollowsASliderGrowsAlongItsPresentTurn() {
+        // Drawn tilted (raw rot.x 90), then its turn's slider was put to 0: it lies flat now.
+        // Its right side (half as long as the left one, at the bottom) is as long as slider "len" says.
+        val sk = Sketch(listOf(Loop(listOf(P2(-10.0, -10.0), P2(10.0, -10.0), P2(10.0, 0.0), P2(-10.0, 10.0)))),
+            listOf(Con(Con.Kind.LENGTH, Side(0, 1), value = 10.0, dim = "len")))
+        val flat = Shape(1, Shape.Kind.SKETCH, "S", D3(20.0, 20.0, 10.0), D3(3.0, 4.0, 0.0), sketch = sk)
+        val bound = flat.copy(rot = D3(90.0, 0.0, 0.0), bind = mapOf("rot.x" to "tilt"))
+        val dims = listOf(Dim("len", 10.0, 0.0, 100.0), Dim("tilt", 0.0, 0.0, 360.0))
+        val edited = Sketch().plus(Loop.rect(P2(-10.0, -10.0), P2(10.0, 20.0)), rect = true)
+        val d = ShapeDesign(listOf(bound), dims, 2)
+        assertEquals(D3(3.0, 9.0, 0.0), ShapeDesign.fitSketch(bound, edited, keepScale = true, rot = d.rot(bound)).pos)
+        // A slider that drives a side: the same box as on a sketch that simply lies flat.
+        val longer = dims.map { if (it.name == "len") it.copy(value = 50.0) else it }
+        val a = ShapeDesign(listOf(flat), dims, 2).withDims(longer).find(1)!!
+        val b = d.withDims(longer).find(1)!!
+        assertEquals(50.0, a.size.y, 1e-5)
+        assertEquals(flat.pos.y - 5.0, a.pos.y, 1e-5)
+        assertEquals(a.size, b.size)
+        assertEquals(a.pos, b.pos)
+    }
+
     @Test fun revolveBoxKeepsItsScaleInTheSameMode() {
         // Revolved: box = diameter 2 * max x, height. START spans x 0..? use a drawing and stretch the box 2x.
         val drawing = Sketch().plus(Loop.rect(P2(0.0, 0.0), P2(10.0, 20.0)), rect = true)

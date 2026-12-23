@@ -345,7 +345,7 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             val solved = s.mapDrawings { if (follows(it)) it.solve({ n -> d.dim(n)?.value }) else it }
             val sk = solved.sketch
             // The box follows the outline and the path; the top outline is drawn in the outline's box.
-            if (sk == null || !follows(s.sketch) && !follows(s.path)) solved else fitSketch(solved.copy(sketch = s.sketch), sk, keepScale = true)
+            if (sk == null || !follows(s.sketch) && !follows(s.path)) solved else fitSketch(solved.copy(sketch = s.sketch), sk, keepScale = true, rot = d.rot(s))
         }
     }
 
@@ -1189,9 +1189,10 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
 
         /**
          * Sketch shape [s] with the drawing [sketch]: its box takes the drawing's size, 1:1 (or, with
-         * [keepScale], at the box's current scale), and the unchanged part of the drawing stays in place.
+         * [keepScale], at the box's current scale), and the unchanged part of the drawing stays in place. [rot]: the turn it
+         * has now ([ShapeDesign.rot]); its own is out of date when a slider drives it.
          */
-        fun fitSketch(s: Shape, sketch: Sketch, keepScale: Boolean = false): Shape {
+        fun fitSketch(s: Shape, sketch: Sketch, keepScale: Boolean = false, rot: D3 = s.rot): Shape {
             val (lo, hi) = sketch.bounds() ?: return s.copy(sketch = sketch)
             val old = s.sketch?.bounds()
             val revolve = s.x(Shape.REVOLVE, 0.0) != 0.0
@@ -1207,7 +1208,7 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             if (old != null) {
                 // The box centre follows the drawing's centre, the way the shape is mirrored and turned.
                 val shift = D3((lo.x + hi.x - old.first.x - old.second.x) / 2 * k.x, (lo.y + hi.y - old.first.y - old.second.y) / 2 * k.y, 0.0)
-                pos += rotate(flip(shift, s.mirror), s.rot)
+                pos += rotate(flip(shift, s.mirror), rot)
             }
             return s.copy(sketch = sketch, pos = pos, size = D3(now.x * k.x, now.y * k.y, s.size.z))
         }
