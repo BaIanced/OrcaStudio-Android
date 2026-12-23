@@ -21,6 +21,7 @@ import app.orcaandroid.render.SectionView
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.ui.prepare.PaintMode
 import app.orcaandroid.core.VolumeType
+import app.orcaandroid.core.plateBox
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -178,8 +179,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val items = selectedFootprints().ifEmpty { return }
         val scene = store.value.workspace.scene
         val plate = scene.plates.getOrNull(items.first().third.plate.takeIf { it >= 0 } ?: activePlate) ?: return
-        val (dx, dy) = AlignMath.center(items.map { Footprint.of(it.third) },
-            plate.originX + scene.plateWidth / 2, plate.originY + scene.plateDepth / 2)
+        val (lo, hi) = scene.plateBox(plate, store.value.device.setup?.bed)
+        val (dx, dy) = AlignMath.center(items.map { Footprint.of(it.third) }, (lo.x + hi.x) / 2, (lo.y + hi.y) / 2)
         if (dx != 0f || dy != 0f) store.sceneOp { engine.moveItems(items.map { it.first to it.second }, dx, dy) }
     }
 

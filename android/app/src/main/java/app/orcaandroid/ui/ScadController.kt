@@ -9,6 +9,7 @@ import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.Volume
 import app.orcaandroid.core.VolumeSpec
 import app.orcaandroid.core.VolumeType
+import app.orcaandroid.core.plateBox
 import app.orcaandroid.render.PreviewMesh
 import app.orcaandroid.scad.PieceMatch
 import app.orcaandroid.scad.PlateShapes
@@ -1399,7 +1400,8 @@ class ScadController(private val store: Store) {
         val plate = s.plates.getOrNull(inst.plate) ?: return s
         val others = s.objects.filterIndexed { i, _ -> i != idx }.flatMap { o -> o.instances.filter { it.plate == inst.plate } }
             .map { PlateSpot.Box(it.min.x, it.min.y, it.size.x, it.size.y) }
-        val (bx, by) = PlateSpot.nearestCentre(inst.size.x, inst.size.y, plate.originX, plate.originY, s.plateWidth, s.plateDepth, others) ?: return s
+        val (lo, hi) = s.plateBox(plate, store.value.device.setup?.bed)
+        val (bx, by) = PlateSpot.nearestCentre(inst.size.x, inst.size.y, lo.x, lo.y, hi.x - lo.x, hi.y - lo.y, others) ?: return s
         if (bx == inst.min.x && by == inst.min.y) return s
         return engine.setTransform(idx, 0, offset = Vec3(inst.offset.x + bx - inst.min.x, inst.offset.y + by - inst.min.y, inst.offset.z))
     }

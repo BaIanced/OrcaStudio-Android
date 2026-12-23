@@ -6,6 +6,7 @@ import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.meshEditMatrix
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
+import app.orcaandroid.core.plateBox
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.Dim
@@ -687,11 +688,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "object ${sel.obj + 1} copy ${sel.instance + 1}" + if (sel.volume >= 0) " part ${sel.volume + 1}" else ""
             })
             for (plate in scene.plates) {
-                val lo = Vec3(plate.originX, plate.originY, 0f)
+                val (lo, hi) = scene.plateBox(plate, s.device.setup?.bed)
                 append("Plate ${plate.index + 1}${if (plate.index == s.workspace.activePlate) " (active)" else ""}: ")
-                appendLine(box(lo, Vec3(plate.originX + scene.plateWidth, plate.originY + scene.plateDepth, 0f)))
+                appendLine(box(lo, hi))
                 plate.tower?.let { (x, y, tw, td, th) ->
-                    appendLine("  prime tower: ${box(Vec3(lo.x + x, lo.y + y, 0f), Vec3(lo.x + x + tw, lo.y + y + td, th))}")
+                    // In bed coordinates, so from the plate's origin and not from the box's corner.
+                    val tx = plate.originX + x; val ty = plate.originY + y
+                    appendLine("  prime tower: ${box(Vec3(tx, ty, 0f), Vec3(tx + tw, ty + td, th))}")
                 }
             }
             for (o in scene.objects) for (i in o.instances) {
