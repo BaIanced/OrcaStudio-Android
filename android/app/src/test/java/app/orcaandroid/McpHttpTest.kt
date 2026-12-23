@@ -6,6 +6,8 @@ import app.orcaandroid.ai.McpRefusal
 import app.orcaandroid.ai.readBody
 import app.orcaandroid.ai.readHead
 import app.orcaandroid.ai.refusal
+import app.orcaandroid.ai.drainBody
+import app.orcaandroid.ai.tooLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -44,6 +46,23 @@ class McpHttpTest {
         assertNull(refusal(head, { "secret" }) { it == "s1" })
         assertEquals(body, String(readBody(input, head, 100)!!))
         assertNull(readBody(input, head, 3))
+    }
+
+    @Test fun tooLongBodiesAreToldApart() {
+        fun head(length: String) = readHead(ByteArrayInputStream("POST /mcp HTTP/1.1\r\nContent-Length: $length\r\n\r\n".toByteArray()))!!
+        assertEquals(false, tooLong(head("100"), 100))
+        assertEquals(true, tooLong(head("101"), 100))
+        assertEquals(true, tooLong(head("5000000000"), 100))
+        assertEquals(false, tooLong(head("x"), 100))
+    }
+
+    @Test fun drainTakesTheBodyUpToItsLimit() {
+        val all = request()
+        drainBody(all, readHead(all)!!)
+        assertEquals(0, all.available())
+        val some = request()
+        drainBody(some, readHead(some)!!, 3)
+        assertEquals(body.length - 3, some.available())
     }
 
     @Test fun repeatedHeadersAreLimited() {

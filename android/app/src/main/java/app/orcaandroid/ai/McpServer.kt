@@ -106,6 +106,11 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         val head = readHead(input) ?: return write(output, badRequest())
         // Path, Origin and token are settled before any of the body is read.
         val refused = refusal(head, token) { it in sessions }
+        if (refused == null && tooLong(head, MAX_BODY)) {
+            write(output, Reply(413, error(null, -32600, "Request over ${MAX_BODY shr 20} MB; send less at once (mesh_add: split the model into smaller meshes)")))
+            // Closing with the rest unread would reset the connection before the caller has read why.
+            return drainBody(input, head, MAX_DRAIN)
+        }
         val body = if (refused == null) readBody(input, head, MAX_BODY) ?: return write(output, badRequest()) else null
         val reply = if (body != null) route(body) else reply(refused!!)
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "${head.method} ${head.path} from $peer -> ${reply.code}")
@@ -186,6 +191,8 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         const val SOCKET_NAME = "orcastudio_mcp"
         private const val TIMEOUT = 15_000
         private const val MAX_BODY = 4 shl 20
+        /** How much of a too long request is still taken in after the reply. */
+        private const val MAX_DRAIN = 64 shl 20
         /** For receiving one whole request; tool calls and replies are not timed. */
         private const val RECEIVE_TIMEOUT = 30_000L
         /** Per listener (TCP, adb socket). */
@@ -194,6 +201,6 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         /** Newest first; an older client gets its own version back when we know it. */
         private val VERSIONS = listOf("2025-06-18", "2025-03-26", "2024-11-05")
         private val REASONS = mapOf(200 to "OK", 202 to "Accepted", 400 to "Bad Request", 401 to "Unauthorized",
-            403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed")
+            403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Content Too Large")
     }
 }
