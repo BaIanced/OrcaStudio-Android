@@ -1037,13 +1037,15 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val brush = args.optString("brush")
         if (brush !in listOf("draw", "inflate", "smooth", "flatten", "pinch", "crease", "grab")) throw ToolError("unknown brush")
         val radius = args.optDouble("radius", 5.0)
-        if (radius.isNaN() || radius <= 0) throw ToolError("radius must be > 0")
+        if (!radius.isFinite() || radius <= 0) throw ToolError("radius must be > 0")
+        val strength = args.optDouble("strength", 0.5)
+        if (strength !in 0.0..1.0) throw ToolError("strength must be 0..1")
         val hit = store.engine.pick(origin.f(), dir.f()) ?: throw ToolError("the ray misses every object")
         val dabs = args.optInt("dabs", 1).coerceIn(1, 50)
         val mirror = args.optString("mirror").lowercase().fold(0) { m, c -> m or when (c) { 'x' -> 1; 'y' -> 2; 'z' -> 4; else -> throw ToolError("mirror takes x, y and z") } }
         // The pick stays valid: dropping the tag rewrites the mesh with the same triangles.
         return plateEdit("sculpted object ${hit.obj + 1}", R.string.deforming, tagObj = hit.obj) {
-            store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), args.optDouble("strength", 0.5).toFloat(),
+            store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), strength.toFloat(),
                 args.optBoolean("invert", false), newStroke = true, end = true, mirror = mirror).scene ?: throw ToolError("sculpt returned no scene")
         }
     }
