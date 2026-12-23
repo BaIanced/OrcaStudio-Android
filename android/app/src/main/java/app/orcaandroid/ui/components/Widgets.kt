@@ -216,6 +216,8 @@ fun NumberField(
     decimals: Int = 2,
     live: Boolean = false,
     labelColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    /** Changes with every answer to a commit: one that left [value] as it was (a limit) then shows the value again. */
+    answer: Any? = null,
 ) {
     val formatted = "%.${decimals}f".format(Locale.ROOT, value + 0f)
         .let { if (it.contains('.')) it.trimEnd('0').trimEnd('.') else it }
@@ -223,9 +225,11 @@ fun NumberField(
     var text by remember { mutableStateOf(formatted) }
     // Follow outside changes of the value, but not the echo of an edit ("0." stays while typing "0.5").
     LaunchedEffect(value) { if (parseNumber(text) != value) text = formatted }
+    var sent by remember { mutableStateOf(false) }
+    LaunchedEffect(answer) { if (sent) { sent = false; if (parseNumber(text) != value) text = formatted } }
     var focused by remember { mutableStateOf(false) }
     // Only real edits count: the field shows a rounded value, which must not be written back.
-    val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) onCommit(it) } }
+    val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) { sent = true; onCommit(it) } } }
     KeyboardOnOk { keyboardOnOk, done ->
         OutlinedTextField(
             value = text,

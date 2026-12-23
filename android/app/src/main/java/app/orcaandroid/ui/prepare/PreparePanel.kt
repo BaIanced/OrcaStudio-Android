@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.composed
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -523,8 +524,15 @@ private fun WipeTowerRow(state: UiState, vm: AppViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(vm.translator.tr("Prime tower"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         if (pos != null) {
-            NumberField(pos.first, { vm.scene.setWipeTower(plate.index, it to pos.second) }, Modifier.weight(1f), "X", "mm", 1)
-            NumberField(pos.second, { vm.scene.setWipeTower(plate.index, pos.first to it) }, Modifier.weight(1f), "Y", "mm", 1)
+            val version = state.workspace.scene.meshVersion
+            // The place asked for last, until the engine answers: Y typed right after X must not bring the old X back.
+            var asked by remember(plate.index, version, pos) { mutableStateOf(pos) }
+            fun move(to: Pair<Float, Float>) { asked = to; vm.scene.setWipeTower(plate.index, to) }
+            // Per plate: a number typed for one plate never goes to the next one.
+            key(plate.index) {
+                NumberField(pos.first, { move(it to asked.second) }, Modifier.weight(1f), "X", "mm", 1, answer = version)
+                NumberField(pos.second, { move(asked.first to it) }, Modifier.weight(1f), "Y", "mm", 1, answer = version)
+            }
             Tip(stringResource(R.string.reset)) { IconButton(onClick = { vm.scene.setWipeTower(plate.index, null) }) { Icon(Icons.Default.Delete, stringResource(R.string.reset)) } }
         } else {
             TextButton(onClick = { vm.scene.fixWipeTower(plate.index) }) { Text(stringResource(R.string.set_position)) }
