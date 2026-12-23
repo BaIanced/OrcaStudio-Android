@@ -222,6 +222,8 @@ object FbxReader {
                 val size = prop.length.toLong() * when (prop.type) { 'f', 'i' -> 4; 'd', 'l' -> 8; else -> 1 }
                 inflated += size
                 if (inflated > MAX_INFLATED_BYTES) throw MeshConvert.ModelDataTooLargeException()
+                // zlib packs at most 1032 to 1: a damaged length is refused before its array is allocated.
+                if (size > prop.data.size * 1032L) fail("array length ${prop.length} does not fit its data")
                 inflate(prop.data, size.toInt())
             }
             val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
