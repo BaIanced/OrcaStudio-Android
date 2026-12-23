@@ -96,6 +96,8 @@ data class PrinterStatus(
     val light: Boolean? = null,
     /** Bambu: how the camera's live view is served, when reported. */
     val camera: BambuCameraReport? = null,
+    /** Bambu: a complete report has arrived, so what is missing here the printer does not have; else it may only not be known yet. */
+    val complete: Boolean = false,
 ) {
     enum class State { IDLE, PRINTING, PAUSED, FINISHED, STOPPED, ERROR, OFFLINE }
 

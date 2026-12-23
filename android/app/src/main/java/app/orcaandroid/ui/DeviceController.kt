@@ -13,6 +13,7 @@ import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterControl
 import app.orcaandroid.net.PrinterModel
+import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.net.PrinterTray
 import app.orcaandroid.service.PrintMonitorRules
 import app.orcaandroid.service.PrintMonitorService
@@ -130,7 +131,7 @@ class DeviceController(private val store: Store) {
         val used = if (startPrint && bambu) withContext(Dispatchers.IO) { AmsMapping.usedFilaments(out.file) } else emptyList()
         if (used.isNotEmpty()) {
             val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) { throw PrinterFailure(e) }
-            when (trayStep(status, connection, store.value.device.connection)) {
+            when (stepAfterReport(status, connection, store.value.device.connection)) {
                 TrayStep.SEND -> {}
                 TrayStep.NO_ANSWER -> throw PrinterFailure(SocketTimeoutException("The printer did not answer with its loaded filaments"))
                 TrayStep.PRINTER_CHANGED -> {
@@ -314,6 +315,10 @@ class DeviceController(private val store: Store) {
         const val POLL_MS = 1_000L
     }
 }
+
+/** [trayStep], but a complete report without trays prints whatever else it leaves out: some models never report progress, nozzle or bed. */
+internal fun stepAfterReport(status: PrinterStatus?, readFrom: PrinterConnection, shown: PrinterConnection?): TrayStep =
+    if (status?.complete == true && status.trays.isEmpty()) TrayStep.SEND else trayStep(status, readFrom, shown)
 
 /**
  * A print / send that failed. [unreachable]: the printer could not be reached at all (off, on another network), so the UI

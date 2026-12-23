@@ -17,6 +17,9 @@ internal class BambuReport {
     private var trayReports = 0
     private var fullReports = 0
 
+    /** A complete report is in the snapshot, not only reports of changes. */
+    private var complete = false
+
     /** Kept apart from the snapshot: a report may carry only a part of "ipcam". */
     private var camera: BambuCameraReport? = null
 
@@ -30,7 +33,10 @@ internal class BambuReport {
             else {
                 // "msg" 1 marks a report of changes only.
                 val full = print.length() >= FULL_REPORT_KEYS && print.optInt("msg") != 1
-                if (full) print.keys().forEach { k -> snapshot.put(k, print.get(k)) } else merge(print, snapshot)
+                if (full) {
+                    print.keys().forEach { k -> snapshot.put(k, print.get(k)) }
+                    complete = true
+                } else merge(print, snapshot)
                 print.optJSONObject("ipcam")?.let { camera = camera(it, camera) }
                 if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
                 if (print.length() >= FULL_REPORT_KEYS) fullReports++
@@ -111,6 +117,7 @@ internal class BambuReport {
             partFan = partFan(r),
             light = lights(r),
             camera = camera,
+            complete = complete,
         )
     }
 

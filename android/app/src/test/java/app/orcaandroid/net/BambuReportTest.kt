@@ -1,10 +1,27 @@
 package app.orcaandroid.net
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BambuReportTest {
+    @Test
+    fun onlyAWholeReportMakesTheStatusComplete() {
+        val r = BambuReport()
+        val many = (1..25).joinToString(",") { "\"k$it\":$it" }
+        assertFalse(r.status().complete)
+        r.apply("""{"print":{"command":"push_status","msg":1,"gcode_state":"IDLE"}}""")
+        assertFalse(r.status().complete)
+        r.apply("""{"print":{"command":"push_status","msg":1,$many}}""")
+        assertFalse("a long report of changes counts as a whole one", r.status().complete)
+        r.apply("""{"print":{"command":"push_status","msg":0,"gcode_state":"IDLE",$many}}""")
+        assertTrue(r.status().complete)
+        r.apply("""{"print":{"command":"push_status","msg":1,"gcode_state":"RUNNING"}}""")
+        assertTrue(r.status().complete)
+    }
+
     @Test
     fun aPartialObjectKeepsTheRestOfTheSnapshot() {
         val r = BambuReport()
