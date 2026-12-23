@@ -681,6 +681,11 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         m_running_print = p;
     };
     set_running(&print);
+    // A Cancel during the preparation above found no running print and only set the flag: stop here, not after the slice.
+    if (m_interrupt) {
+        set_running(nullptr);
+        throw std::runtime_error("Slicing cancelled");
+    }
     try {
         print.process();
         gcode_path = print.export_gcode(gcode_out, &result, thumbnails);
