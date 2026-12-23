@@ -1677,7 +1677,7 @@ json OrcaEngine::check_mesh(int object, int instance, double thickness)
         json part = {{"volume", v}, {"name", vol->name}, {"faces", its.indices.size()}};
         part["openEdges"] = its_num_open_edges(its);
         part["shells"] = its_number_of_patches(its);
-        part["volumeMm3"] = its_volume(its);
+        part["volumeMm3"] = side * its_volume(its); // a mirrored copy is not inside-out
         size_t degenerate = 0, thin = 0;
         std::vector<char> skip(its.indices.size(), 0);
         for (size_t f = 0; f < its.indices.size(); ++f) {
