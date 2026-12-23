@@ -181,7 +181,10 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
     state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }
     when (upload) {
-        is UploadState.Running -> LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.fillMaxWidth())
+        is UploadState.Running -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.weight(1f))
+            TextButton(onClick = { vm.device.cancelUpload() }) { Text(stringResource(R.string.cancel)) }
+        }
         is UploadState.Done -> {
             Text(upload.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             // Like the site's slicer logger, which asks after each slice: log what was just sent.

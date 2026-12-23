@@ -613,6 +613,7 @@
     <string name="selecting_printer">Selecting printer…</string>
     <string name="send">Send</string>
     <string name="sent_to_printer">Sent to the printer</string>
+    <string name="send_cancelled">Sending cancelled</string>
     <string name="serial_number">Serial number</string>
     <string name="set_position">Set position</string>
     <string name="set_up_connection">Set up connection</string>

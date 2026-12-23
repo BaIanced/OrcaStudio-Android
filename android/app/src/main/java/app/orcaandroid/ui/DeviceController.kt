@@ -8,6 +8,7 @@ import app.orcaandroid.net.BambuReport
 import app.orcaandroid.net.Discovery
 import app.orcaandroid.net.HmsCatalog
 import app.orcaandroid.net.HostType
+import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
@@ -15,6 +16,7 @@ import app.orcaandroid.net.PrinterControl
 import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.net.PrinterTray
+import app.orcaandroid.net.UploadCancelledException
 import app.orcaandroid.service.PrintMonitorRules
 import app.orcaandroid.service.PrintMonitorService
 import app.orcaandroid.ui.device.LiveHost
@@ -101,6 +103,7 @@ class DeviceController(private val store: Store) {
         if (s.device.upload is UploadState.Running) return@launch
         if (!confirmed && !result.external &&
             asksForModel(s.device.printer, connection, startPrint) { upload(startPrint, confirmed = true) }) return@launch
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, startPrint), amsPrompt = null)) }
         try {
             val bambu = connection.type.isBambu && !result.external
@@ -131,6 +134,7 @@ class DeviceController(private val store: Store) {
         val used = if (startPrint && bambu) withContext(Dispatchers.IO) { AmsMapping.usedFilaments(out.file) } else emptyList()
         if (used.isNotEmpty()) {
             val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) { throw PrinterFailure(e) }
+            if (sendCancelled) return sendEnded()
             when (stepAfterReport(status, connection, store.value.device.connection)) {
                 TrayStep.SEND -> {}
                 TrayStep.NO_ANSWER -> throw PrinterFailure(SocketTimeoutException("The printer did not answer with its loaded filaments"))
@@ -156,6 +160,7 @@ class DeviceController(private val store: Store) {
         if (store.value.device.upload is UploadState.Running) return@launch
         val file = store.printHistory.file(entry) ?: return@launch store.toast(store.str(R.string.history_file_missing))
         if (!confirmed && asksForModel(entry.printer, target.connection, true) { reprint(entry, confirmed = true) }) return@launch
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(upload = UploadState.Running(0f, true), amsPrompt = null)) }
         try {
             dispatch(Outgoing(target, file, entry.sentName, null, entry.filaments.size), true, entry.sentName.endsWith(".3mf"))
@@ -212,6 +217,7 @@ class DeviceController(private val store: Store) {
             return@launch store.toast(store.str(R.string.print_printer_changed))
         }
         pendingPrint = null
+        sendCancelled = false
         store.update { it.copy(device = it.device.copy(amsPrompt = null, upload = UploadState.Running(0f, true))) }
         try {
             send(out, true, AmsMapping(prompt.filamentCount, choice))
@@ -226,18 +232,41 @@ class DeviceController(private val store: Store) {
         store.update { it.copy(device = it.device.copy(amsPrompt = null)) }
     }
 
+    /** Set by [cancelUpload]: also ends a send whose file is still being written or whose trays are still being read. */
+    @Volatile private var sendCancelled = false
+
+    /** Ends the running upload; comes too late once the printer has the job, which then ends as usual. */
+    fun cancelUpload() = store.launch {
+        sendCancelled = true
+        liveHost.cancelUpload()
+    }
+
     private suspend fun send(out: Outgoing, startPrint: Boolean, ams: AmsMapping?) {
+        var unconfirmed: String? = null
         try {
-            withHost(out.target.connection) { host ->
+            if (sendCancelled) throw UploadCancelledException()
+            liveHost.upload(out.target.connection) { host ->
                 host.upload(out.file, out.name, startPrint, ams) { p -> store.update { it.copy(device = it.device.copy(upload = UploadState.Running(p, startPrint))) } }
             }
+        } catch (_: UploadCancelledException) {
+            return sendEnded()
+        } catch (e: NotConfirmedException) {
+            // The file is there and the print may be running: logged and watched like a confirmed one.
+            unconfirmed = e.message
         } catch (e: IOException) {
             throw PrinterFailure(e)
         }
         logSent(out)
         if (!store.value.chrome.guideDone) { store.settings.guideDone = true; store.update { it.copy(chrome = it.chrome.copy(guideDone = true)) } }
-        store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
+        if (unconfirmed != null) store.update { it.copy(device = it.device.copy(upload = null), chrome = it.chrome.copy(error = unconfirmed)) }
+        else store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
         if (startPrint) monitor(out.target.printer)
+    }
+
+    /** The user cancelled the send. */
+    private fun sendEnded() {
+        store.update { it.copy(device = it.device.copy(upload = null)) }
+        store.toast(store.str(R.string.send_cancelled))
     }
 
     /** Shows the print progress as a notification (foreground service). */
