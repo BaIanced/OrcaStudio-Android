@@ -28,3 +28,5 @@ Start usage 5h 1 %, weekly 78 %; the window resets about 18:00.
 14:45 launched FLOW and DEVUI (worktree and branch b19-<id>).
 14:55 WSA r646: smoke 8/8 before the checks; Cancel in Preview and Prepare stays cancelled, a setting change slices again, preview draws.
 15:00 FLOW done (10 fixes) and DEVUI done (8 fixes), reviewed and on the work branch; combined compile and unit tests pass. Device checks open: Slice all + Cancel, Slice all during a slice, plate delete with Preview open, window closed and reopened. Need a real send or print: G-code save during a send, reopened window during a print, all DEVUI checks.
+15:05 pushed, CI run 51448217866 (r647). Wave 3, the leftovers of both hunts, same agents and worktrees, base 2a6eedca: DEVUI (one missed poll empties the Bambu panel; connection dialog keeps the old address), FLOW (unsaved setting edits lost with a reopened window; Share and Save use one file).
+15:25 wave 3 done, reviewed, on the work branch with two small follow-ups (Share race, access code of the previous printer); combined compile and unit tests pass. r647 cancelled in favour of a build with everything (r648).
