@@ -433,7 +433,7 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
         val job = http.getJson("$base/api/job")
         val stateText = job.optString("state")
         val state = when {
-            stateText.startsWith("Printing") -> PrinterStatus.State.PRINTING
+            ACTIVE.any { stateText.startsWith(it) } -> PrinterStatus.State.PRINTING
             stateText.startsWith("Paus") -> PrinterStatus.State.PAUSED
             stateText.startsWith("Error") -> PrinterStatus.State.ERROR
             stateText.startsWith("Offline") -> PrinterStatus.State.OFFLINE
@@ -459,6 +459,11 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
         }
         http.send("$base/api/job", "POST", body)
         return true
+    }
+
+    private companion object {
+        /** State texts of a job that holds the printer (OctoPrint's comm.py getStateString); "Pausing" and "Paused" are apart. */
+        val ACTIVE = listOf("Printing", "Starting", "Resuming", "Finishing", "Cancelling")
     }
 }
 
@@ -579,7 +584,7 @@ internal class DuetHost(private val c: PrinterConnection, private val pauseTimeo
         connect()
         val s = http.getJson("$base/rr_status?type=3")
         val state = when (s.optString("status")) {
-            "P", "R" -> PrinterStatus.State.PRINTING
+            in PRINTING -> PrinterStatus.State.PRINTING
             "S", "D", "A" -> PrinterStatus.State.PAUSED
             "H" -> PrinterStatus.State.ERROR
             else -> PrinterStatus.State.IDLE

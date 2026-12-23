@@ -338,6 +338,17 @@ class HttpHostsTest {
         assertNull(st.progress)
     }
 
+    @Test
+    fun octoprintStartingAndCancellingAreActive() {
+        var text = ""
+        val s = server("/api/job" to { ex -> ex.reply(200, """{"state":"$text"}""") })
+        fun state(t: String): PrinterStatus.State { text = t; return octoprint(s).status()!!.state }
+        for (t in listOf("Printing", "Printing from SD", "Starting", "Resuming", "Finishing", "Cancelling")) assertEquals(t, PrinterStatus.State.PRINTING, state(t))
+        for (t in listOf("Pausing", "Paused")) assertEquals(t, PrinterStatus.State.PAUSED, state(t))
+        assertEquals(PrinterStatus.State.IDLE, state("Operational"))
+        assertEquals(PrinterStatus.State.OFFLINE, state("Offline after error"))
+    }
+
     // --- ESP3D, MKS -------------------------------------------------------------------------------
 
     @Test
@@ -402,6 +413,14 @@ class HttpHostsTest {
         state[0] = "S"
         DuetHost(PrinterConnection(HostType.DUET, url(s))).control(PrintHost.JobAction.CANCEL)
         assertEquals(listOf("M0"), sent)
+    }
+
+    @Test
+    fun duetSimulationIsActive() {
+        fun state(s: String) = DuetHost(PrinterConnection(HostType.DUET, url(duet(mutableListOf(), arrayOf(s))))).status()!!.state
+        for (s in listOf("P", "R", "M")) assertEquals(s, PrinterStatus.State.PRINTING, state(s))
+        assertEquals(PrinterStatus.State.PAUSED, state("S"))
+        assertEquals(PrinterStatus.State.IDLE, state("I"))
     }
 
     @Test
