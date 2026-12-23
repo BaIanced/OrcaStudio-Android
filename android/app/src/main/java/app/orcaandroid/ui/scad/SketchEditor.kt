@@ -460,6 +460,8 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
                                                 k = k.coerceIn(-3.0, 3.0)
                                                 if (abs(k) < 0.05) k = 0.0
                                                 if (abs(abs(k) - 1) < 0.05) k = if (k > 0) 1.0 else -1.0
+                // Two fingers were down: until all are up the gesture only moves the view.
+                var pinched = false
                                                 st.sketch = start.copy(loops = start.loops.mapIndexed { i, lp ->
                                                     if (i == t.loop) lp.copy(bulge = lp.pts.indices.map { j -> if (j == t.index) k else lp.bulgeAt(j) }) else lp
                                                 })
@@ -476,6 +478,7 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
                                             })
                                             st.pick = t
                                         }
+                            pinched = false
                                         null -> st.origin += ch.position - ch.previousPosition
                                     }
                                 }
@@ -486,11 +489,19 @@ private fun SketchCanvas(st: SketchState, revolve: Boolean, focus: FocusRequeste
                                 Tool.LINE -> st.origin += ch.position - ch.previousPosition
                             }
                             ch.consume()
+                                if (!pinched) {
+                                    // What the first finger dragged before the second came down goes back.
+                                    pinched = true
+                                    startSketch?.let { st.sketch = it }
+                                }
                         }
                         PointerEventType.Release -> if (e.changes.none { it.pressed }) {
                             val p = st.toMm(ch.position)
+                                st.dragTo = null
                             if (!moved) when (st.tool) {
                                 Tool.SELECT -> {
+                            // The finger that stays down after a pinch would drag the shape, or draw one, from the pinch's start.
+                            if (pinched) { ch.consume(); continue }
                                     val kind = st.pairing
                                     val from = st.pick?.takeIf { it.what == Pick.What.SIDE }?.let { Side(it.loop, it.index) }
                                     if (kind != null && from != null) {
