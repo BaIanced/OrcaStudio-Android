@@ -184,7 +184,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         } finally {
             store.sliceMarker.clear()
             // A slice the user cancelled stays cancelled: without this the background slice starts it again at once.
-            if (userCancelled && store.value.slicing.isSlicing) failedKey = editKey(store.value, plate)
+            // The background slice takes the active plate, which in Slice all can be another one than the cancelled.
+            if (userCancelled && store.value.slicing.isSlicing) failedKey = editKey(store.value, if (batch) store.value.workspace.activePlate else plate)
             // Slice all keeps it until its last plate: null stops the service, which may not start again from the background.
             if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
@@ -233,7 +234,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!onPreview) delay(IDLE_MS)
             if (power?.isPowerSaveMode == true) return@collectLatest
             val s = store.value
-            if (s.slicing.slice != SliceStatus.Idle || s.chrome.busy != null || editKey(s, s.workspace.activePlate) != key) return@collectLatest
+            if (s.slicing.slice != SliceStatus.Idle || s.chrome.busy != null || editKey(s, s.workspace.activePlate) != key || key == failedKey) return@collectLatest
             // Marked running at once, so a Slice tap from here on finds it; its own job, so a plate switch doesn't throw away
             // a slice that is still valid.
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(key.plate, 0, store.str(R.string.preparing), background = true))) }
@@ -264,6 +265,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 if (store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
             }
         } finally {
+            // Cancelled between two plates: the background slice stays off too, as after a cancel during one.
+            if (userCancelled) failedKey = editKey(store.value, store.value.workspace.activePlate)
             batch = false
             // A slice that was already running when Slice all was tapped clears it itself.
             if (!store.value.slicing.isSlicing) progress.value = null
