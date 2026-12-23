@@ -606,7 +606,8 @@ class FileController(
         pluginMessages = emptyList()
         val r = s.slicing.shownResult ?: return null
         if (r.external) return File(r.gcodeFile)
-        val copy = File(outDir, "export.gcode")
+        // A send reads its file until the printer has it all, so Save and Share meanwhile write another one.
+        val copy = File(outDir, if (host == "File") "export.gcode" else "upload.gcode")
         withContext(Dispatchers.IO) { File(r.gcodeFile).copyTo(copy, overwrite = true) }
         pluginMessages = Plugins.postProcess(s.slicing.previewPlate, copy, host, outputName)
         pluginMessages.forEach { store.toast(it) }
@@ -637,10 +638,11 @@ class FileController(
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
     suspend fun exportGcode3mf(host: String = "File"): File? {
+        // Before the copy, which takes a moment: another plate may be shown after it.
         val plate = store.value.slicing.previewPlate
+        val sliced = store.value.slicing.shownResult?.gcodeFile
         val gcode = exportedGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
-        val sliced = store.value.slicing.shownResult?.gcodeFile ?: gcode.path
-        return File(outDir, "export.gcode.3mf").also { engine.exportGcode3mf(plate, gcode.path, it.path, sliced) }
+        return File(outDir, if (host == "File") "export.gcode.3mf" else "upload.gcode.3mf").also { engine.exportGcode3mf(plate, gcode.path, it.path, sliced ?: gcode.path) }
     }
 
     fun openRecent(recent: RecentFile) = store.launch {
