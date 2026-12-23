@@ -233,10 +233,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "every object over all plates (plates are added when they don't fit). $PLATE_EDIT",
             obj(emptyList(), "plate" to p("integer", "Plate number"), "all" to p("boolean", "true = every plate"))) { arrange(it) },
         Tool("prime_tower", "Plate edit: moves the prime tower of a plate (default the active one; it only exists when the plate " +
-            "uses more than one filament) to x, y = the tower's lower-left corner in plate mm, or resets it to automatic with " +
+            "uses more than one filament) to x, y = the tower's lower-left corner in the printer's bed coordinates (mm; 0, 0 is the middle on a bed with its origin in the centre, such as a delta's), or resets it to automatic with " +
             "reset true. $PLATE_EDIT",
             obj(emptyList(), "plate" to p("integer", "Plate number; default the active plate"),
-                "x" to p("number", "mm from the plate's left edge"), "y" to p("number", "mm from the plate's front edge"),
+                "x" to p("number", "mm, bed coordinates"), "y" to p("number", "mm, bed coordinates"),
                 "reset" to p("boolean", "true = automatic position"))) { primeTower(it) },
         Tool("slice", "Run: slices a plate (default the active one) with the chosen printer, process and filaments and waits " +
             "for it (up to 10 min). The app then shows the Preview tab. Replies with the full result (same as slice_result, " +
@@ -1206,8 +1206,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val x = args.optDouble("x").toFloat()
         val y = args.optDouble("y").toFloat()
         if (!reset && !(x.isFinite() && y.isFinite())) throw ToolError("x and y must be numbers")
-        val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to $x, $y"
-        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else x to y) }
+        val spot = sceneCtl.towerSpot(plate, x to y)
+        val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to ${spot.first}, ${spot.second}"
+        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else spot) }
         val t = store.value.workspace.scene.plates.getOrNull(plate)?.tower
         return reply.removeSuffix("Nothing changed on the plates.").trimEnd() + "\n" + if (t == null)
             "The plate prints no prime tower now (one filament); the position applies once it uses more." else
