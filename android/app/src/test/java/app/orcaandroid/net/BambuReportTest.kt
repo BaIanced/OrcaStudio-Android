@@ -16,10 +16,20 @@ class BambuReportTest {
         assertFalse(r.status().complete)
         r.apply("""{"print":{"command":"push_status","msg":1,$many}}""")
         assertFalse("a long report of changes counts as a whole one", r.status().complete)
+        assertEquals(0, r.fullCount)
         r.apply("""{"print":{"command":"push_status","msg":0,"gcode_state":"IDLE",$many}}""")
         assertTrue(r.status().complete)
         r.apply("""{"print":{"command":"push_status","msg":1,"gcode_state":"RUNNING"}}""")
         assertTrue(r.status().complete)
+    }
+
+    /** A printer with few fields still marks its complete report with "msg" 0. */
+    @Test
+    fun aShortReportMarkedAsCompleteIsOne() {
+        val r = BambuReport()
+        r.apply("""{"print":{"command":"push_status","msg":0,"gcode_state":"IDLE"}}""")
+        assertTrue(r.status().complete)
+        assertEquals(1, r.fullCount)
     }
 
     @Test

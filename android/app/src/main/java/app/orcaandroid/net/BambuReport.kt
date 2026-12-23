@@ -31,15 +31,15 @@ internal class BambuReport {
             val seq = print.optString("sequence_id")
             if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies["$seq $command"] = print
             else {
-                // "msg" 1 marks a report of changes only.
-                val full = print.length() >= FULL_REPORT_KEYS && print.optInt("msg") != 1
+                // As the desktop (DeviceManager.cpp parse_json): "msg" 0 marks a complete report, 1 one of changes only. Without "msg" its size tells.
+                val full = if (print.has("msg")) print.optInt("msg", 1) == 0 else print.length() >= FULL_REPORT_KEYS
                 if (full) {
                     print.keys().forEach { k -> snapshot.put(k, print.get(k)) }
                     complete = true
                 } else merge(print, snapshot)
                 print.optJSONObject("ipcam")?.let { camera = camera(it, camera) }
                 if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
-                if (print.length() >= FULL_REPORT_KEYS) fullReports++
+                if (full) fullReports++
             }
             lock.notifyAll()
         }
@@ -204,7 +204,7 @@ internal class BambuReport {
     }
 
     companion object {
-        /** A report with this many fields is a full one (untested threshold: pushall answers carry far more than a delta). */
+        /** Without "msg", a report with this many fields is a full one (untested threshold: pushall answers carry far more than a delta). */
         private const val FULL_REPORT_KEYS = 20
 
         private val sequence = AtomicLong(20_000)
