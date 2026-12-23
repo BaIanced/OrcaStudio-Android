@@ -96,6 +96,7 @@ import app.orcaandroid.ui.components.ScrubCell
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.FitPresets
+import app.orcaandroid.scad.P2
 import app.orcaandroid.scad.Part
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.Shape
@@ -138,17 +139,18 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
     // rebuilt panel shows it again.
     sh.sketching(s.loadId)?.let { (id, part) ->
         val shape = d.find(id)
+        val keep = { s: Sketch, dims: List<Dim>, draft: List<P2> -> sh.drawingChanged(id, part, s, dims, draft) }
         if (shape == null) LaunchedEffect(id) { sh.openSketch(null) }
         // Only the base's holes are cut through a loft: the top outline has no Hole switch.
-        else if (part == SketchPart.TOP) SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name, holes = false,
+        else if (part == SketchPart.TOP) SketchEditor(shape.top ?: shape.sketch ?: Sketch.START, false, d.dims, shape.name, holes = false, resumed = sh.resumed, onChange = keep,
             onDone = { s, dims -> sh.setTop(id, s, dims); sh.openSketch(null) }, onCancel = { sh.openSketch(null) })
-        else if (part == SketchPart.PATH) SketchEditor(shape.path ?: Sketch(), false, d.dims, shape.name, path = true,
+        else if (part == SketchPart.PATH) SketchEditor(shape.path ?: Sketch(), false, d.dims, shape.name, path = true, resumed = sh.resumed, onChange = keep,
             onDone = { s, dims -> sh.setPath(id, s, dims); sh.openSketch(null) }, onCancel = { sh.openSketch(null) })
         else {
             // Leaving without Done or Cancel (the panel rebuilt or hidden) must not keep the build held.
             DisposableEffect(id) { sh.sketchShown(id, true); onDispose { sh.sketchShown(id, false) } }
             SketchEditor(shape.sketch ?: Sketch.START, shape.x(Shape.REVOLVE, 0.0) != 0.0, d.dims, shape.name,
-                title = if (shape.path != null && shape.x(Shape.REVOLVE, 0.0) == 0.0) stringResource(R.string.sketch_title_profile) else null,
+                title = if (shape.path != null && shape.x(Shape.REVOLVE, 0.0) == 0.0) stringResource(R.string.sketch_title_profile) else null, resumed = sh.resumed, onChange = keep,
                 onDone = { s, dims -> sh.setSketch(id, s, dims); sh.openSketch(null) }, onCancel = { sh.cancelNewSketch(id); sh.openSketch(null) })
         }
     }

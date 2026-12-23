@@ -12,6 +12,8 @@ import app.orcaandroid.scad.BuildTransform
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.FitPresets
+import app.orcaandroid.scad.OpenDrawing
+import app.orcaandroid.scad.P2
 import app.orcaandroid.scad.Part
 import app.orcaandroid.scad.Repeat
 import app.orcaandroid.scad.SavedParts
@@ -172,7 +174,9 @@ class ShapeController(private val store: Store, private val scad: ScadController
     // [ScadController.setShapes] (also the Customizer's slider path, which bypasses [commit]) reports shape changes the same way.
     init {
         // So does an open drawing: load ids start over when the editor is opened again, the next design's shape would open it.
-        scad.onDesignChanged = { clearPick(); sketchOpen = null; justAdded = null }
+        // Only an open drawing takes its kept copy along: one kept from before the app was ended waits for its design.
+        scad.onDesignChanged = { clearPick(); if (sketchOpen != null) openSketch(null); justAdded = null }
+        scad.onDesignOpened = ::resumeDrawing
         scad.onShapesChanged = { old, new -> if (old != new) pickGen++; facePick.value?.let { p -> if (pickStale(p.shapeId, old, new)) clearPick() } }
     }
 
@@ -418,7 +422,34 @@ class ShapeController(private val store: Store, private val scad: ScadController
     fun sketching(loadId: Int): Pair<Int, SketchPart>? = sketchOpen?.takeIf { it.first == loadId }?.second
 
     /** Opens drawing [part] of sketch shape [id] in the builder panel (null closes it). */
-    fun openSketch(id: Int?, part: SketchPart = SketchPart.SKETCH) { sketchOpen = id?.let { (st?.loadId ?: 0) to (it to part) } }
+    fun openSketch(id: Int?, part: SketchPart = SketchPart.SKETCH) {
+        resumed = null
+        sketchOpen = id?.let { (st?.loadId ?: 0) to (it to part) }
+        if (id == null) scad.keepDrawing(null)
+    }
+
+    /** The open drawing as it was when Android ended the app ([resumeDrawing]): the editor goes on from it. */
+    var resumed: OpenDrawing? = null
+        private set
+
+    /** The editor of drawing [part] of shape [id] shows [sketch] (sliders [dims], lines being drawn [draft]): kept in case the app is ended. */
+    fun drawingChanged(id: Int, part: SketchPart, sketch: Sketch, dims: List<Dim>, draft: List<P2>) {
+        if (sketchOpen != (st?.loadId ?: 0) to (id to part)) return
+        scad.keepDrawing(OpenDrawing(id, part, part == SketchPart.SKETCH && justAdded?.id == id, sketch, dims, draft))
+    }
+
+    /** A design was opened: a drawing of it that was open when the app was ended opens again, with what was drawn. */
+    private fun resumeDrawing() {
+        val d = design ?: return
+        val kept = scad.keptDrawing()?.takeIf { d.find(it.id)?.kind == Shape.Kind.SKETCH } ?: return
+        openSketch(kept.id, kept.part)
+        resumed = kept
+        if (!kept.added) return
+        // The design before it is not known any more: Cancel then deletes the shape ([cancelNewSketch]).
+        justAdded = JustAdded(kept.id, st?.loadId ?: 0, null, emptyList(), null)
+        scad.holdBuild(true)
+        releaseIfNotShown(kept.id)
+    }
 
     /** The sketch shape whose drawing editor is on screen now ([sketchShown]). */
     private var editorShown: Int? = null
@@ -432,11 +463,13 @@ class ShapeController(private val store: Store, private val scad: ScadController
         if (id == null) { scad.holdBuild(false); return }
         justAdded = JustAdded(id, st?.loadId ?: 0, before.first, before.second, design)
         openSketch(id)
-        // No editor on screen to let it go (the Shapes tab is not showing): the build goes on, the placeholder shows.
-        store.launch {
-            kotlinx.coroutines.delay(2000)
-            if (justAdded?.id == id && editorShown != id) scad.holdBuild(false)
-        }
+        releaseIfNotShown(id)
+    }
+
+    /** No editor on screen to let the build go (the Shapes tab is not showing): it goes on, the placeholder shows. */
+    private fun releaseIfNotShown(id: Int) = store.launch {
+        kotlinx.coroutines.delay(2000)
+        if (justAdded?.id == id && editorShown != id) scad.holdBuild(false)
     }
 
     /**

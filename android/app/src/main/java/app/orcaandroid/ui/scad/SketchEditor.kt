@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -80,6 +81,7 @@ import app.orcaandroid.R
 import app.orcaandroid.scad.Con
 import app.orcaandroid.scad.Dim
 import app.orcaandroid.scad.Loop
+import app.orcaandroid.scad.OpenDrawing
 import app.orcaandroid.scad.P2
 import app.orcaandroid.scad.ShapeDesign
 import app.orcaandroid.scad.Side
@@ -150,6 +152,13 @@ internal class SketchState(initial: Sketch, private val initialDims: List<Dim>) 
         undoCount = history.size
         sketch = next
         dims = nextDims
+    }
+
+    /** Goes on with a drawing kept from before the app was ended, as one undo step; lines being drawn need their tool. */
+    fun resume(d: OpenDrawing) {
+        edit(d.sketch.pruned(), d.dims)
+        draft = d.draft
+        if (draft.isNotEmpty()) tool = Tool.LINE
     }
 
     fun undo() {
@@ -393,12 +402,17 @@ private object OpenSketch {
  * into arcs, mark outlines as holes. Snaps to corners, the grid, and level / plumb lines. [revolve]
  * shows the turning axis (x = 0): the profile on its right is turned about it. [path] draws a sweep path: lines
  * may stay open. [title] replaces the heading. [holes]: outlines can be marked as holes (not in a loft's top outline,
- * which cuts none).
+ * which cuts none). [resumed]: what was drawn when Android ended the app, as one undo step. [onChange] gets the drawing, the
+ * sliders and the lines being drawn with every change.
  */
 @Composable
 fun SketchEditor(initial: Sketch, revolve: Boolean, dims: List<Dim>, name: String, path: Boolean = false, title: String? = null,
-                 holes: Boolean = true, onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
-    val st = remember { OpenSketch.state(listOf(initial, dims, name, path, title, holes)) { SketchState(initial, dims) } }
+                 holes: Boolean = true, resumed: OpenDrawing? = null, onChange: (Sketch, List<Dim>, List<P2>) -> Unit = { _, _, _ -> },
+                 onDone: (Sketch, List<Dim>) -> Unit, onCancel: () -> Unit) {
+    val st = remember { OpenSketch.state(listOf(initial, dims, name, path, title, holes)) {
+        SketchState(initial, dims).also { s -> resumed?.let { s.resume(it) } }
+    } }
+    LaunchedEffect(st) { snapshotFlow { Triple(st.sketch, st.dims, st.draft) }.collect { (s, d, draft) -> onChange(s, d, draft) } }
     val focus = remember { FocusRequester() }
     // A tap on a button doesn't move the focus: a number still being typed is committed first. With a remote or keys the
     // button has the focus (the field is committed) and keeps it.

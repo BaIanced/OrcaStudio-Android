@@ -11,6 +11,7 @@ import app.orcaandroid.core.VolumeSpec
 import app.orcaandroid.core.VolumeType
 import app.orcaandroid.core.plateBox
 import app.orcaandroid.render.PreviewMesh
+import app.orcaandroid.scad.OpenDrawing
 import app.orcaandroid.scad.PieceMatch
 import app.orcaandroid.scad.PlateShapes
 import app.orcaandroid.scad.PlateSpot
@@ -136,6 +137,10 @@ class ScadController(private val store: Store) {
     private val draftMeta get() = File(dir, "draft.json")
     /** The unsaved design the last replacement would have lost ([restorePrevious]). */
     private val previousFile get() = File(dir, "draft.prev.json")
+    /** The drawing open in the sketch editor ([keepDrawing]). */
+    private val drawingFile get() = File(dir, "drawing.json")
+    @Volatile private var drawing: OpenDrawing? = null
+    private var drawingJob: Job? = null
     /** The draft on disk while [open] shows its placeholder: what the caller's [load] replaces. */
     private var closedDraft: ScadDraft? = null
     private val draftLock = Any()
@@ -191,6 +196,8 @@ class ScadController(private val store: Store) {
 
     /** The open design was replaced, closed or turned into code: what the shape builder picked in it (a face) is stale. */
     var onDesignChanged: () -> Unit = {}
+    /** A design is open (the saved draft or a loaded one), nothing of it is rendered yet: a drawing kept for it can go on ([keptDrawing]). */
+    var onDesignOpened: () -> Unit = {}
     /** The shape design goes from the first to the second ([setShapes], every edit incl. a slider): a face pick on it may be stale. */
     var onShapesChanged: (ShapeDesign?, ShapeDesign) -> Unit = { _, _ -> }
 
@@ -251,6 +258,7 @@ class ScadController(private val store: Store) {
                 previous = readPrevious()?.name,
             )), chrome = it.chrome.copy(screen = Screen.PREPARE))
         }
+        onDesignOpened()
         val placed = st?.onPlate?.let { n -> store.value.workspace.scene.objects.any { it.name == n } } == true
         if (newDesign && !placed) useEmptyPlate()
         refreshParams(0)
@@ -466,6 +474,7 @@ class ScadController(private val store: Store) {
         set { it.copy(name = name, file = file, source = source, loadId = it.loadId + 1, values = values,
             params = emptyList(), log = "", status = null, onPlate = onPlate, onPlateAt = onPlateAt, preview = null, shapes = shapes,
             selected = emptyList(), saved = saved, previous = previous) }
+        onDesignOpened()
         refreshParams(0)
         saveDraft()
         pushToPlate = false
@@ -774,9 +783,36 @@ class ScadController(private val store: Store) {
         else draftJob = store.scope.launch { delay(1500); write(st) }
     }
 
-    /** Writes an edit still waiting in [saveDraft]'s delay: the app may be ended while in the background. */
+    /** Writes an edit still waiting in [saveDraft]'s or [keepDrawing]'s delay: the app may be ended while in the background. */
     fun flushDraft() {
         if (draftJob?.isActive == true) saveDraft(now = true)
+        if (drawingJob?.isActive == true) writeDrawing()
+    }
+
+    /** Keeps the drawing open in the sketch editor on disk, after a pause; null (Done, Cancel, another design): it goes. */
+    fun keepDrawing(d: OpenDrawing?) {
+        drawingJob?.cancel()
+        drawing = d
+        if (d != null) { drawingJob = store.scope.launch { delay(700); writeDrawing() }; return }
+        store.container.appScope.launch(Dispatchers.IO) { synchronized(draftLock) { if (drawing == null) drawingFile.delete() } }
+    }
+
+    private fun writeDrawing() {
+        drawingJob?.cancel()
+        val d = drawing ?: return
+        val source = st?.source ?: return
+        store.container.appScope.launch(Dispatchers.IO) {
+            synchronized(draftLock) {
+                // Closed or drawn on since: that one is written (or the file deleted) by its own call.
+                if (drawing === d) runCatching { writeAtomic(drawingFile, d.encode(source)) }
+                    .onFailure { android.util.Log.w("Orca", "open drawing not kept", it) }
+            }
+        }
+    }
+
+    /** The drawing that was open in the design that is open now when the app was ended; null when none was. */
+    fun keptDrawing(): OpenDrawing? = st?.let { s ->
+        OpenDrawing.decode(drawingFile.takeIf { it.isFile }?.runCatching { readText() }?.getOrNull(), s.source)
     }
 
     /**

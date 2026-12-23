@@ -2,9 +2,11 @@ package app.orcaandroid.ui.scad
 
 import app.orcaandroid.scad.Con
 import app.orcaandroid.scad.Loop
+import app.orcaandroid.scad.OpenDrawing
 import app.orcaandroid.scad.P2
 import app.orcaandroid.scad.Side
 import app.orcaandroid.scad.Sketch
+import app.orcaandroid.scad.SketchPart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +25,18 @@ class SketchStateTest {
         val (a, b) = st.sketch.loops[0].pts
         assertEquals(a.x, b.x, 1e-6)
         assertEquals(20.0, a.dist(b), 1e-6)
+    }
+
+    @Test fun aResumedDrawingIsAChangeThatUndoTakesBack() {
+        val st = SketchState(Sketch.START, emptyList())
+        val drawn = Sketch(listOf(Loop(corners)))
+        st.resume(OpenDrawing(1, SketchPart.SKETCH, false, drawn, emptyList(), corners.take(2)))
+        assertTrue(st.changed)
+        assertEquals(corners.take(2), st.draft)
+        st.undo(); st.undo()
+        assertEquals(drawn, st.sketch)
+        st.undo()
+        assertFalse(st.changed)
     }
 
     @Test fun backKeepsLinesBeingDrawn() {
