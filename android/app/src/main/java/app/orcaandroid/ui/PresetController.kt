@@ -488,6 +488,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
                 val printers = engine.printerList()
                 store.update { it.copy(device = it.device.copy(printers = printers, overrides = it.device.overrides - type)) }
                 selectPrinterNow(newName, s.device.print, s.device.filaments)
+                // Switching printers drops the process edits; here only the printer's name changed, so they stay (synced below).
+                val print = s.device.overrides[PresetType.PRINT].orEmpty()
+                if (print.isNotEmpty()) store.update {
+                    if (it.device.print == s.device.print) it.copy(device = it.device.copy(overrides = it.device.overrides + (PresetType.PRINT to print))) else it
+                }
             }
             PresetType.PRINT -> {
                 s.device.printer?.let { settings.setLastPrint(it, newName) }
