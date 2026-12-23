@@ -80,11 +80,12 @@ class FileController(
         var failedConvert = 0
         var tooLarge: Long? = null
         var dataTooLarge = false
+        val converted = mutableMapOf<File, File>()
         val all = withContext(Dispatchers.IO) {
             unpacked.flatten().mapNotNull { f ->
                 if (f.extension.lowercase() !in app.orcaandroid.core.MeshConvert.EXTENSIONS) f
                 else try {
-                    app.orcaandroid.core.MeshConvert.convert(f, slotColors) ?: run { failedConvert++; null }
+                    app.orcaandroid.core.MeshConvert.convert(f, slotColors)?.also { converted[f] = it } ?: run { failedConvert++; null }
                 } catch (e: app.orcaandroid.core.MeshConvert.ModelDataTooLargeException) {
                     dataTooLarge = true
                     null
@@ -139,7 +140,7 @@ class FileController(
         store.applyScene(s)
         if (!ownPlates) syncCalibration(s)
         else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
-        uris.forEachIndexed { i, u -> if (unpacked[i].any { it in files }) rememberRecent(u, imported[i].name, false) }
+        uris.forEachIndexed { i, u -> if (unpacked[i].any { (converted[it] ?: it) in files }) rememberRecent(u, imported[i].name, false) }
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(s.objects.lastIndex), multiSelection = emptyList()), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
         // Not for project files (as on the desktop), and not over the zip variants' Add button on the message bar.
         if (variants.isEmpty() && files.none { it.name.endsWith(".3mf", true) && isProject(it) }) offerUnitScale(s.objects.drop(before), before)
