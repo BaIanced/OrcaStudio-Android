@@ -1487,8 +1487,8 @@ json OrcaEngine::layer_adaptive(int object, double quality)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     obj.layer_height_profile.set(layer_height_profile_adaptive(params, obj, float(std::clamp(quality, 0., 1.))));
     return layer_result(obj);
 }
@@ -1497,8 +1497,8 @@ json OrcaEngine::layer_smooth(int object, int radius, bool keep_min)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
     if (profile.empty())
         PrintObject::update_layer_height_profile(obj, params, profile);
@@ -1510,8 +1510,8 @@ json OrcaEngine::layer_adjust(int object, double z, double delta, double band)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     const SlicingParameters params = slicing_params(selection_config(), obj);
+    push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
     if (profile.empty())
         PrintObject::update_layer_height_profile(obj, params, profile);
@@ -1525,6 +1525,7 @@ json OrcaEngine::layer_reset(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
+    slicing_params(selection_config(), obj); // throws without a valid selection: before the undo step and the reset
     push_undo();
     obj.layer_height_profile.clear();
     return layer_result(obj);
