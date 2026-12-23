@@ -101,3 +101,19 @@ TV box, versionCode 629, hidden display, `input keyevent`.
 For a TV remote user this means Back once per number field before the D-pad moves on. Whether that is acceptable is a product choice (for example, open the keyboard only on OK).
 
 Restored: app_settings.xml and session (byte-compared), no unsaved edits, empty plate; app stopped, display and forward removed.
+
+## Recheck (r631, 544ebbfc): keyboard only on OK
+
+Hidden portrait display on the TV box, Sparse infill density field, `mInputShown` from `dumpsys input_method`.
+
+| Check | Result |
+|---|---|
+| D-pad focus leaves the keyboard closed; UP / DOWN pass the field without Back | PASS |
+| OK opens it, Back closes it, OK opens it again | PASS |
+| Digits typed on a hardware keyboard with it closed; DOWN keeps the edit (settings page: 1 modified) | PASS |
+| Done on the on-screen keyboard commits and closes it | NOT CHECKED |
+| Crash log | PASS |
+
+Done: with the TV's main display asleep the on-screen keyboard shows but its keys do nothing, and Enter does not close it. The settings search field, which this change does not touch, behaves the same, so it is the test setup. Needs the TV screen on.
+
+Restored: shared_prefs and session (compared); app stopped, display and forward removed.
