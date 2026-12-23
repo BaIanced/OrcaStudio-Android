@@ -496,6 +496,17 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val target = args.vec3("target")
         fun num(key: String) = if (args.has(key)) args.optDouble(key).takeIf { it.isFinite() }?.toFloat() ?: throw ToolError("$key must be a number") else null
         val yaw = num("yaw"); val pitch = num("pitch"); val distance = num("distance")
+        val section = num("section"); val regime = num("regime")
+        // Every name is checked before anything changes: the settings below are saved.
+        val supersample = args.optString("supersample").takeIf { it.isNotEmpty() }?.let { name ->
+            listOf("off", "still", "always").indexOf(name).also { if (it < 0) throw ToolError("supersample: off, still or always") }
+        }
+        val perspective = when (args.optString("projection")) {
+            "" -> null
+            "perspective" -> true
+            "orthographic" -> false
+            else -> throw ToolError("projection must be perspective or orthographic")
+        }
         val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) }
         var fitted = false
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
@@ -526,25 +537,18 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             view.camera.fit(lo, hi, keepAngles = true)
         }
         if (fitted) kotlinx.coroutines.delay(150) else view.camera.aim(yaw, pitch, distance, to)
-        num("section")?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
+        section?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
         if (args.has("shadows")) {
             val on = args.optBoolean("shadows")
             store.settings.contactShadows = on
             store.update { it.copy(workspace = it.workspace.copy(contactShadows = on)) }
         }
-        args.optString("supersample").takeIf { it.isNotEmpty() }?.let { name ->
-            val mode = listOf("off", "still", "always").indexOf(name)
-            if (mode < 0) throw ToolError("supersample: off, still or always")
+        supersample?.let { mode ->
             store.settings.supersample = mode
             store.update { it.copy(workspace = it.workspace.copy(supersample = mode)) }
         }
-        num("regime")?.let { r -> view.renderer.accumRegime = r.coerceIn(0.3f, 1.5f) }
-        args.optString("projection").takeIf { it.isNotEmpty() }?.let { name ->
-            val on = when (name) {
-                "perspective" -> true
-                "orthographic" -> false
-                else -> throw ToolError("projection must be perspective or orthographic")
-            }
+        regime?.let { r -> view.renderer.accumRegime = r.coerceIn(0.3f, 1.5f) }
+        perspective?.let { on ->
             store.settings.perspective = on
             store.update { it.copy(workspace = it.workspace.copy(perspective = on)) }
             view.camera.perspective = on
