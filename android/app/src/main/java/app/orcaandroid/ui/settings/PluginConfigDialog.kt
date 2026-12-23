@@ -114,7 +114,7 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
                             )
                         }
                         else -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val valid = runCatching { org.json.JSONTokener(text).nextValue() }.isSuccess
+                            val valid = isJson(text)
                             OutlinedTextField(
                                 text, { text = it }, Modifier.fillMaxWidth().weight(1f),
                                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
