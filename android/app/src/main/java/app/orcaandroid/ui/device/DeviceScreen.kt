@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.orcaandroid.R
 import app.orcaandroid.net.BambuReport
+import app.orcaandroid.net.DiscoveredPrinter
 import app.orcaandroid.net.HostType
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterAlert
@@ -452,6 +454,17 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
 }
 
+/** The address at which the search found the printer with this [serial] number; null: not found (yet). */
+internal fun addressOf(serial: String?, discovered: List<DiscoveredPrinter>): String? =
+    if (serial.isNullOrBlank()) null else discovered.firstOrNull { it.serial == serial }?.address
+
+/**
+ * Whether the connection dialog keeps its address when an account printer the search has not found is picked: the address
+ * belongs to the printer with the serial number [before], or, without one, was [typed] for the printer about to be picked.
+ */
+internal fun keepsAddress(before: String, picked: String, typed: Boolean): Boolean =
+    if (before.isEmpty()) typed else before == picked
+
 @Composable
 private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
     // A Bambu Lab printer is only offered its own connection types (and discovered Bambu printers).
@@ -463,13 +476,25 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
     var apiKey by remember { mutableStateOf(initial.apiKey) }
     var webUrl by remember { mutableStateOf(initial.webUrl) }
     var serial by remember { mutableStateOf(initial.serial) }
-    var testResult by remember { mutableStateOf<String?>(null) }
+    // Typed here since the last pick; and the serial number of a picked printer whose address the search may still find.
+    var urlTyped by remember { mutableStateOf(false) }
+    var awaited by remember { mutableStateOf<String?>(null) }
+    // With the connection it belongs to: an edit during or after the test drops it.
+    var testResult by remember { mutableStateOf<Pair<PrinterConnection, String>?>(null) }
     var testing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val current = PrinterConnection(type, url.trim(), apiKey.trim(), webUrl.trim(), serial.trim())
     val permissionHint = stringResource(R.string.local_network_hint)
 
+    // A printer list that loads for a while must not pick with the search results of its start.
+    val discovered by rememberUpdatedState(state.device.discovered)
+
     DisposableEffect(Unit) { onDispose { vm.device.stopDiscovery() } }
+    LaunchedEffect(state.device.discovered, awaited) {
+        val found = addressOf(awaited, state.device.discovered) ?: return@LaunchedEffect
+        if (!urlTyped && serial.trim() == awaited) url = found
+        awaited = null
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -480,7 +505,7 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     { type = HostType.fromId(it) })
                 val bambu = type == HostType.BAMBU || type == HostType.BAMBU_SIGNED
                 KeyboardOnOk { tv, _ ->
-                    OutlinedTextField(url, { url = it }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
+                    OutlinedTextField(url, { url = it; urlTyped = it.isNotBlank() }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
                 }
                 if (type != HostType.OTHER && type != HostType.MKS) {
@@ -503,10 +528,13 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                 if (bambu) BambuAccountSection { p ->
                     // A cloud-bound printer prints only with signed commands; the IP comes from discovery when found.
                     type = HostType.BAMBU_SIGNED
+                    val found = addressOf(p.serial, discovered)
+                    if (found != null) { url = found; urlTyped = false }
+                    else if (!keepsAddress(serial.trim(), p.serial, urlTyped)) { url = ""; urlTyped = false }
                     serial = p.serial
                     if (p.accessCode.isNotEmpty()) apiKey = p.accessCode
-                    state.device.discovered.firstOrNull { it.serial == p.serial }?.let { url = it.address }
-                    if (state.device.discovered.none { it.serial == p.serial } && !state.device.discovering) vm.device.startDiscovery()
+                    awaited = p.serial.takeIf { found == null }
+                    if (found == null) vm.device.startDiscovery()
                 }
 
                 HorizontalDivider()
@@ -519,10 +547,11 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     Text("${d.name} · ${d.type.label}\n${d.address}", style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().clickable {
                             // A discovered Bambu printer keeps the signed mode if the user chose it.
-                            type = if (d.type == HostType.BAMBU && type == HostType.BAMBU_SIGNED) type else d.type; url = d.address; if (d.serial.isNotEmpty()) serial = d.serial
+                            type = if (d.type == HostType.BAMBU && type == HostType.BAMBU_SIGNED) type else d.type; url = d.address; urlTyped = false; awaited = null
+                            if (d.serial.isNotEmpty()) serial = d.serial
                         }.padding(vertical = 6.dp))
                 }
-                testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                testResult?.takeIf { it.first == current.copy(webUrl = "") }?.let { (_, text) -> Text(text, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
@@ -531,11 +560,12 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     testing = true
                     testResult = null
                     scope.launch {
-                        testResult = runCatching { vm.device.testConnection(current) }.fold({ "✓ $it" }, { e ->
+                        val text = runCatching { vm.device.testConnection(current) }.fold({ "✓ $it" }, { e ->
                             val msg = e.message ?: e.toString()
                             // Blocked local network access (Android 17 permission, work profile, VPN rules).
                             if (msg.contains("EPERM") || msg.contains("not permitted", true)) "✗ $msg\n$permissionHint" else "✗ $msg"
                         })
+                        testResult = current.copy(webUrl = "") to text
                         testing = false
                     }
                 }, enabled = current.isConfigured && !testing) { Text(stringResource(R.string.test)) }
