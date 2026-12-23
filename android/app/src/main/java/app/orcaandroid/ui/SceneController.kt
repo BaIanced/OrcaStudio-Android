@@ -184,15 +184,24 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (dx != 0f || dy != 0f) store.sceneOp { engine.moveItems(items.map { it.first to it.second }, dx, dy) }
     }
 
-    /** Prepare "Align": each selected copy moves to the group's left / centre / right / front / middle / back edge. */
+    /**
+     * Prepare "Align": each selected copy moves to the group's left / centre / right / front / middle / back edge. The room
+     * calls fold the moves into one Undo; an open focus room holds the history itself, so there each move stays a step.
+     */
     fun alignSelected(kind: AlignKind) {
         val items = selectedFootprints()
         if (items.size < 2) return
-        val shifts = AlignMath.align(items.map { Footprint.of(it.third) }, kind)
+        val moves = items.zip(AlignMath.align(items.map { Footprint.of(it.third) }, kind)).filter { (_, d) -> d.first != 0f || d.second != 0f }
+        if (moves.isEmpty()) return
         store.sceneOp {
             var scene = store.value.workspace.scene
-            items.zip(shifts).forEach { (item, d) ->
-                if (d.first != 0f || d.second != 0f) scene = engine.moveItems(listOf(item.first to item.second), d.first, d.second)
+            val fold = store.value.workspace.focus == null && moves.size > 1
+            if (fold) engine.roomBegin()
+            try {
+                for ((item, d) in moves) scene = engine.moveItems(listOf(item.first to item.second), d.first, d.second)
+            } finally {
+                // Also after a failed move or a cancel: a history left open would swallow every later step.
+                if (fold) withContext(NonCancellable) { scene = engine.roomEnd(); store.applyScene(scene) }
             }
             scene
         }
