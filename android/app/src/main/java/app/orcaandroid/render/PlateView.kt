@@ -426,7 +426,9 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         } else if (dragging) dragOffsetAt(x, y, fine, flip)?.let { o ->
             val d = floatArrayOf(o.x, o.y, 0f)
             val g = axisGuide()
-            queueEvent { renderer.dragOffset = d; renderer.axisGuide = g }
+            val tower = towerPlate
+            // A zero offset (a move event without movement, a locked axis) clears dragTower: set it again after it.
+            queueEvent { renderer.dragOffset = d; if (tower >= 0) renderer.dragTower = tower; renderer.axisGuide = g }
         }
     }
 
