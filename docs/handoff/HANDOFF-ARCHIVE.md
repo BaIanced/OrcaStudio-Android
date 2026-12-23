@@ -5149,3 +5149,6 @@ Tab reaches the message bar's action and a second Tab returns to the 3D view; D-
 - `~/orca-android-tools/smoke.sh` (PKG option) + `smoke-rel.sh` (wrapper) are untracked in the tools repo; smoke-rel not run on r575.
 - Feature levels, user call: View > Bounding box shows at Simple because it is on by default and on-toggles stay visible (D3 finding 11). Options: bounding box default off at Simple, or an exception for it.
 - DONE 2026-12-13 f39e7825 (source-checked, JVM 544/0): sketch_set / setPath / same-mode setRevolve keep a resized sketch's scale; a real revolve switch or path change fits 1:1 (box meaning changes). Call-site conditions not unit-tested; not device-checked.
+
+## 2026-12-23 blitz 17 and 18 (r632-r640)
+- About 200 fixes over imports, slicing, shape builder, projects, printers and the MCP server (plans PLAN-BLITZ-17.md and -18.md, notes NOTES-b17-*.md and NOTES-b18-*.md). Independent review: nothing blocked the merge, two low findings fixed. r640 (953fba60): 1032 unit tests, smoke 8/8 and the device checks of the last fixes PASS on WSA. Printer changes: simulated replies only.

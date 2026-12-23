@@ -10,7 +10,7 @@ Not in scope: rename, store texts, anything listed under "Needs a user decision"
 - [ ] SHAPE opus/medium: shape builder state lost on rotation; an open sketch lost when Android kills the app; fast typing in the Customizer drops input; a group Scale typo under 10000 % is accepted (10150 becomes 10000); group axis. Files: K/scad/*, K/ui/scad/*, K/ui/ScadController.kt, K/ui/ShapeController.kt, tests.
 - [ ] NATIVE opus/high: `select_printer_locked` skips the relayout on an empty scene; ObnBridge print() resets the cancel flag; PlateData leak; then a bug hunt in the files the last hunt did not read (OrcaPlugins, ObnBridge, rest of OrcaEngine, MeshEdit, MeshDeform, MeshSculpt). Files: android/core/jni/*. Uncompiled locally, CI compiles.
 - [ ] SMALL sonnet/medium: MCP: `footprint()` measures from the plate origin, no JSON-RPC batch, the session set never shrinks. Print monitor: "Show in notifications" with no print running keeps the notification 5 min; restarted by Android after the print ended it reports no result. Updates: a release without SHA256SUMS.txt; the daily check stops if the clock was ahead. Prepare/Preview: LayerSliders toInt, flush dialog zeros, Height range From >= To. Files: K/ai/*, K/service/*, K/update/*, K/ui/prepare/*, K/ui/preview/*, tests.
-- [ ] DEV sonnet/medium: WSA hidden display, r636: checks still open from blitz 17 (list in the prompt). Output NOTES-b18-dev.md.
+- [x] DEV sonnet/medium: WSA hidden display, r636: checks still open from blitz 17 (list in the prompt). Output NOTES-b18-dev.md.
 
 ## Run log
 Start usage 5h 60 %, weekly 69 %; the window resets 07:40.
@@ -30,7 +30,7 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 
 ## Wave 2 (07:46, after the reset: 5h 0 %, weekly 73 %; next one-shot 12:44)
 - [x] REV opus/high, read-only, ab6bbf3fc9dc7d160: 6137a03d..ab041a5d. Output NOTES-b18-rev.md.
-- [ ] DEV sonnet/medium, a24fdb98b7323ceca, owns WSA: checks of the new fixes on r638. Output NOTES-b18-dev2.md.
+- [x] DEV sonnet/medium, a24fdb98b7323ceca, owns WSA: checks of the new fixes on r638. Output NOTES-b18-dev2.md.
 - [x] LEFT opus/medium, af0b383d7489cf7a6, worktree/branch b18-LEFT: empty plate after undo, Align in a focus room as one undo step, missing replies in sendControl / answerAlert, writeSecret errors, policy links.
 - Then: fix findings, compile + all tests, push, CI, install, PR, merge if clean.
 - 07:58 REV first pass: nothing blocks a merge, two low findings (shared file opened twice after a process kill; the "already printing" guard is empty on a fresh Bambu LAN host). Same agent now reads the four net files in full and fixes both findings in worktree/branch b18-REVFIX.
@@ -39,3 +39,4 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 08:17 1032 unit tests pass on 46acfa46, pushed, CI r639 (cancelled at 08:22 for the fix below).
 - 08:20 DEV done on r638 (NOTES-b18-dev2.md): 8 checks PASS, 1 FAIL: a group Scale outside its limits crashed the app (a plain "%" in a text without arguments). Fixed in `Store.str`. Not run: Cancel on a running upload with a fake printer, "Don't keep activities".
 - 08:42 r640 (953fba60) green, installed on all three devices, smoke on WSA 8/8 (101 s; smoke.sh now answers the "Discard unsaved changes?" question). The DEV agent rechecks the last five fixes on r640. If they pass: PR and merge.
+- 08:58 DEV recheck on r640: all five PASS (group Scale limit, undo / redo of "Place on plate", same file name twice, large share after a process end, upload Cancel against a fake Moonraker). 1032 unit tests pass on 953fba60. PR #104.
