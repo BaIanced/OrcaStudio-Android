@@ -78,7 +78,7 @@ class FileController(
 
     private suspend fun importModels(uris: List<Uri>, append: Boolean, share: String?) {
         if (uris.isEmpty()) return
-        val imported = uris.map { resources.importFile(it) }
+        val imported = resources.importFiles(uris)
         // A zip (a model site's download, "open with") opens the model files inside it.
         val unpacked = withContext(Dispatchers.IO) { imported.map { ModelDownloads.modelFiles(it) } }
         // glTF / GLB / PLY / OFF are converted to a 3MF, with colors snapped to the filament slots.
