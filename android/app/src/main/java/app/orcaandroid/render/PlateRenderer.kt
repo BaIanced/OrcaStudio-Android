@@ -1281,6 +1281,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform1f(loc(meshProgram, "uSoft"), shadowSoftMm / effects.lightSpanMm)
             glUniform1f(loc(meshProgram, "uAoSoft"), AO_SOFT_MM / effects.lightSpanMm)
             glUniform1f(loc(meshProgram, "uBiasMm"), shadowBiasMm)
+            glUniform1f(loc(meshProgram, "uDepthMm"), effects.lightDepthMm)
             glActiveTexture(GL_TEXTURE2)
             glBindTexture(GL_TEXTURE_2D, effects.realShadowTex)
             glActiveTexture(GL_TEXTURE0)
