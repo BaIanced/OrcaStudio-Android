@@ -43,7 +43,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import app.orcaandroid.OrcaApp
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -105,6 +108,11 @@ internal fun FlushDialog(state: UiState, vm: AppViewModel, onDismiss: () -> Unit
     val heads = state.device.value(PresetType.PRINTER, "nozzle_diameter")?.split(',')?.size ?: 1
     val fits = flushFits(stored, n, heads)
     var matrix by remember(stored) { mutableStateOf(if (fits) stored.take(n * n) else List(n * n) { 0f }) }
+    // After a filament change the stored matrix has another size: like the desktop, keep its values and calculate the rest.
+    val engine = (LocalContext.current.applicationContext as OrcaApp).container.engine
+    LaunchedEffect(stored, n) {
+        if (!fits) runCatching { engine.flushMatrix() }.onSuccess { if (it.size == n * n) matrix = flushFill(stored, it, n, heads) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.flushing_volumes)) },
@@ -146,6 +154,13 @@ internal fun FlushDialog(state: UiState, vm: AppViewModel, onDismiss: () -> Unit
 /** [stored] is a flushing matrix of [n] filaments: one n x n block, or one per nozzle of [heads]. */
 internal fun flushFits(stored: List<Float>, n: Int, heads: Int): Boolean =
     n > 0 && (stored.size == n * n || stored.size == heads * n * n)
+
+/** [auto] (n x n) with the values [stored] already has for the first filaments (its first nozzle block) kept. */
+internal fun flushFill(stored: List<Float>, auto: List<Float>, n: Int, heads: Int): List<Float> {
+    fun side(size: Int) = kotlin.math.sqrt(size.toDouble()).toInt().takeIf { it * it == size }
+    val m = (if (heads > 0 && stored.size % heads == 0) side(stored.size / heads) else null) ?: side(stored.size) ?: 0
+    return List(n * n) { i -> if (i / n < m && i % n < m) stored[i / n * m + i % n] else auto[i] }
+}
 
 @Composable
 internal fun AddDialogs(state: UiState, vm: AppViewModel, dialog: String?, onDismiss: () -> Unit) {

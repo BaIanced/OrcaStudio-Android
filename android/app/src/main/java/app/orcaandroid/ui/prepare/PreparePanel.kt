@@ -660,6 +660,12 @@ private fun volumeLabel(t: VolumeType) = stringResource(
     }
 )
 
+/** [r] with a new start; one at or above the end moves the end 0.5 mm above it (desktop: GUI_ObjectLayers.cpp). */
+internal fun rangeFrom(r: LayerRange, from: Float): LayerRange = r.copy(from = from, to = if (from < r.to) r.to else from + 0.5f)
+
+/** [r] with a new end; null when it is not above the start. */
+internal fun rangeTo(r: LayerRange, to: Float): LayerRange? = if (to > r.from) r.copy(to = to) else null
+
 /** Height ranges with their own settings (desktop: "Height range modifier"). */
 @Composable
 private fun LayerRanges(vm: AppViewModel, obj: Int, ranges: List<LayerRange>, height: Float, canAdd: Boolean) {
@@ -672,8 +678,14 @@ private fun LayerRanges(vm: AppViewModel, obj: Int, ranges: List<LayerRange>, he
     }
     ranges.forEachIndexed { i, r ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            NumberField(r.from, { v -> vm.scene.setLayerRanges(obj, ranges.mapIndexed { j, x -> if (j == i) x.copy(from = v) else x }) }, Modifier.weight(1f), stringResource(R.string.from), "mm")
-            NumberField(r.to, { v -> vm.scene.setLayerRanges(obj, ranges.mapIndexed { j, x -> if (j == i) x.copy(to = v) else x }) }, Modifier.weight(1f), stringResource(R.string.to), "mm")
+            // A refused end leaves the range as it is; [refused] then makes the field show it again.
+            var refused by remember { mutableIntStateOf(0) }
+            fun put(changed: LayerRange?) {
+                if (changed == null) refused++
+                else vm.scene.setLayerRanges(obj, ranges.mapIndexed { j, x -> if (j == i) changed else x })
+            }
+            NumberField(r.from, { v -> put(rangeFrom(r, v)) }, Modifier.weight(1f), stringResource(R.string.from), "mm")
+            NumberField(r.to, { v -> put(rangeTo(r, v)) }, Modifier.weight(1f), stringResource(R.string.to), "mm", answer = refused)
             Tip(stringResource(R.string.settings)) { IconButton(onClick = { vm.presets.openEditor(EditorTarget.Range(obj, i)) }) { Icon(Icons.Default.Tune, stringResource(R.string.settings)) } }
             Tip(stringResource(R.string.delete)) { IconButton(onClick = { vm.scene.setLayerRanges(obj, ranges.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } }
         }
