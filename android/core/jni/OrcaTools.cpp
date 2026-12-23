@@ -1246,10 +1246,12 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         for (; i < hits.size() && hits[i].object == first.object && hits[i].instance == first.instance && hits[i].volume == first.volume; ++i) {
             const PaintHit &h = hits[i];
             const Vec3f center = to_vec(h.local).cast<float>();
+            if (h.facet < 0) // no facet under the hit: the selector would index its triangles with it
+                continue;
             if (!brush) {
                 // As GLGizmoPainterBase::gizmo_event: select the hit triangle / its same-state region, then paint it. A fill
                 // paints once per line: dragging on over the filled region would only repaint it.
-                if (h.facet < 0 || (shape == "fill" && h.join) || (vol_locks && (*vol_locks)[size_t(selector.state_at(h.facet, center))]))
+                if ((shape == "fill" && h.join) || (vol_locks && (*vol_locks)[size_t(selector.state_at(h.facet, center))]))
                     continue;
                 selector.bucket_fill_select_triangles(center, h.facet, clip, shape == "fill" && edge_angle > 0. ? float(edge_angle) : -1.f,
                                                       shape == "fill", true);
@@ -1258,12 +1260,12 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
                 continue;
             }
             // Off the stroke's surface: nothing to paint; the line goes on from the last hit on it.
-            if (limited && (h.facet < 0 || h.facet >= int(region.faces.size()) || !region.faces[h.facet]))
+            if (limited && (h.facet >= int(region.faces.size()) || !region.faces[h.facet]))
                 continue;
             // A fast stroke's hits are far apart: join them with a capsule (GLGizmoPainterBase::gizmo_event) so the line
             // has no gaps; a hit after a miss or on another part starts a new line.
             const PaintHit *prev = h.join && m_paint_prev && m_paint_prev->object == h.object && m_paint_prev->instance == h.instance &&
-                                   m_paint_prev->volume == h.volume ? &*m_paint_prev : nullptr;
+                                   m_paint_prev->volume == h.volume && m_paint_prev->facet >= 0 ? &*m_paint_prev : nullptr;
             std::unique_ptr<TriangleSelector::Cursor> cursor;
             // The factories' cursor types, kept to the stroke's surface / off locked colours.
             auto guarded = [&](auto *type, auto &&...args) -> std::unique_ptr<TriangleSelector::Cursor> {
