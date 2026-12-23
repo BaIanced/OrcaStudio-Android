@@ -1,0 +1,29 @@
+package app.orcaandroid.ui
+
+import app.orcaandroid.core.FilamentSlot
+import app.orcaandroid.core.Mix
+import app.orcaandroid.core.PresetRef
+import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.PrinterSetup
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AdoptSetupTest {
+    private fun setup(prints: List<String>, filaments: List<String>) =
+        PrinterSetup(prints.map { PresetRef(it, "", true) }, filaments.map { PresetRef(it, "", true) }, FloatArray(0), 200f, "std", "PLA", emptyList(), "")
+    private val mix = mapOf(Mix.KEYS.first() to "1")
+    private val device = UiState().device.copy(printer = "P", print = "mine", overrides = mapOf(PresetType.PRINT to mapOf("k" to "1"), PresetType.PRINTER to mapOf("p" to "1")),
+        filaments = listOf(FilamentSlot("My PLA", "#111111", mix + ("k" to "1")), FilamentSlot("PETG", "#222222", mapOf("k" to "1"))))
+
+    @Test fun removedPresetsBecomeTheDefaults() {
+        val d = device.withSetup(setup(listOf("std"), listOf("PLA", "PETG")))
+        assertEquals("std", d.print)
+        assertEquals(mapOf(PresetType.PRINTER to mapOf("p" to "1")), d.overrides)
+        assertEquals(listOf(FilamentSlot("PLA", "#111111", mix), device.filaments[1]), d.filaments)
+    }
+
+    @Test fun presetsThatAreStillThereKeepTheirEdits() {
+        val s = setup(listOf("std", "mine"), listOf("PLA", "PETG", "My PLA"))
+        assertEquals(device.copy(setup = s), device.withSetup(s))
+    }
+}

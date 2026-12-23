@@ -9,6 +9,7 @@ import app.orcaandroid.core.OptionDef
 import app.orcaandroid.core.OptionStates
 import app.orcaandroid.core.OrcaException
 import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.SettingsGroup
 import app.orcaandroid.core.SettingsPage
 import app.orcaandroid.core.TraySource
@@ -377,15 +378,19 @@ class PresetController(private val store: Store, private val device: DeviceContr
         })
     }
 
+    /** Takes over the current printer's reread [setup] after presets came in from outside: they may have replaced or removed selected ones, so old slices go too. */
+    suspend fun adoptSetup(setup: PrinterSetup) {
+        store.update { it.copy(device = it.device.withSetup(setup), slicing = it.slicing.copy(results = emptyMap())) }
+        refreshPresetValues(PresetType.entries)
+    }
+
     private suspend fun loadCloudPresets(doneMessage: Int, fetch: () -> org.json.JSONObject) {
         val presets = withContext(Dispatchers.IO) { fetch() }
         val (count, printers) = engine.loadCloudPresets(presets)
         store.update { it.copy(device = it.device.copy(printers = printers)) }
         val current = store.value.device.printer
         if (current != null && printers.any { it.name == current }) {
-            val setup = engine.selectPrinter(current)
-            store.update { it.copy(device = it.device.copy(setup = setup)) }
-            refreshPresetValues(PresetType.entries)
+            adoptSetup(engine.selectPrinter(current))
         } else {
             store.value.device.visiblePrinters.firstOrNull()?.let { selectPrinterNow(it.name) }
         }
@@ -646,6 +651,20 @@ class PresetController(private val store: Store, private val device: DeviceContr
         fun withColors(slots: List<FilamentSlot>): List<FilamentSlot> =
             slots.mapIndexed { i, f -> if (f.color.isNullOrBlank()) f.copy(color = SLOT_COLORS[i % SLOT_COLORS.size]) else f }
     }
+}
+
+/** The state with the same printer's new preset lists; a selected process or filament that is no longer in them becomes the default (a mixed slot stays mixed). */
+internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
+    val printGone = print != null && setup.prints.none { it.name == print }
+    return copy(
+        setup = setup,
+        print = if (printGone) setup.defaultPrint else print,
+        overrides = if (printGone) overrides - PresetType.PRINT else overrides,
+        filaments = filaments.map { f ->
+            if (setup.filaments.any { it.name == f.preset }) f
+            else FilamentSlot(setup.defaultFilament, f.color, f.overrides.filterKeys { it in Mix.KEYS }, f.source)
+        },
+    )
 }
 
 /** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]. */
