@@ -279,8 +279,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("tuning_set", "Edit: sets feel knobs live and saves them: {\"key\": value, ...} with keys from tuning_get " +
             "(clamped to the range), or {\"reset\": true} for all defaults. Returns the knobs after.", obj()) { args ->
             val bad = mutableListOf<String>()
+            // Checked before the reset: a value that is no number would be saved as NaN.
+            val values = args.keys().asSequence().filter { it != "reset" }.toList().associateWith { k ->
+                args.optDouble(k).toFloat().takeIf { it.isFinite() } ?: throw ToolError("$k must be a number")
+            }
+            if (args.has("reset") && args.opt("reset") !is Boolean) throw ToolError("reset must be true or false")
             if (args.optBoolean("reset")) app.orcaandroid.core.Tuning.reset()
-            for (k in args.keys()) if (k != "reset" && !app.orcaandroid.core.Tuning.set(k, args.optDouble(k).toFloat())) bad += k
+            for ((k, v) in values) if (!app.orcaandroid.core.Tuning.set(k, v)) bad += k
             (if (bad.isEmpty()) "" else "Unknown: ${bad.joinToString()}\n") + app.orcaandroid.core.Tuning.describe()
         },
         Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera, interaction mode and tool, the " +
