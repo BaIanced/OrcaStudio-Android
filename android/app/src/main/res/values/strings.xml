@@ -32,6 +32,7 @@
     <string name="redone">Redone</string>
     <string name="printer_no_answer">The printer did not answer.</string>
     <string name="printer_no_answer_hint">Check that it is on and on this Wi-Fi.</string>
+    <string name="printer_command_unconfirmed">The printer has not confirmed the command. Check on the printer whether it worked before you try again.</string>
     <string name="printer_send_failed">Sending to the printer failed.</string>
     <string name="error_details">Details</string>
     <string name="arranging">Arranging…</string>

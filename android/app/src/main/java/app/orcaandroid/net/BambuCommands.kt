@@ -77,6 +77,30 @@ internal class BambuCommands(
             PrintHost.JobAction.CANCEL -> !s.isActive && s.state != PrinterStatus.State.OFFLINE
         }
 
+        /** Whether the printer's state shows what the manual command [print] ([PrinterControl]) asked for; never for a move, which it does not report. */
+        fun shows(print: JSONObject, s: PrinterStatus): Boolean {
+            val param = print.optString("param").trim()
+            fun number(prefix: String) = param.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.toFloatOrNull()
+            if (print.optString("command") == "print_speed") return s.speedLevel != null && s.speedLevel == param.toIntOrNull()
+            number("M104 S")?.let { return s.nozzleTarget == it }
+            number("M140 S")?.let { return s.bedTarget == it }
+            // Some models report the fan in 15 steps only.
+            number("M106 P1 S")?.let { return s.partFan != null && kotlin.math.abs(s.partFan - it * 100 / 255) <= 7 }
+            return false
+        }
+
+        /** Whether the state shows that [command] answered [alert], which the printer showed in the state [before]. */
+        fun answered(command: JSONObject, alert: PrinterAlert, before: PrinterStatus): (PrinterStatus) -> Boolean {
+            val action = when (command.optString("command")) {
+                "resume" -> PrintHost.JobAction.RESUME
+                "stop" -> PrintHost.JobAction.CANCEL
+                else -> null
+            }?.takeIf { !shows(it, before) }
+            return { s ->
+                s.state != PrinterStatus.State.OFFLINE && (s.alerts.none { it.code == alert.code } || action != null && shows(action, s))
+            }
+        }
+
         /** Whether the state shows that the print [name] started; never when it ran already [before] the command. */
         fun printStarted(name: String, before: PrinterStatus): (PrinterStatus) -> Boolean {
             val ran = before.isActive && before.file == name

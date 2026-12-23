@@ -133,6 +133,9 @@ interface PrintHost {
      */
     fun command(print: org.json.JSONObject): org.json.JSONObject? = throw UnsupportedOperationException("Not supported by this printer type")
 
+    /** As [command], but without a reply the printer's state must show [done]; else throws [NotConfirmedException]. Never sends twice. */
+    fun command(print: org.json.JSONObject, done: (PrinterStatus) -> Boolean): Unit = throw UnsupportedOperationException("Not supported by this printer type")
+
     /** Bambu: sends one {"system": ...} command (lights); throws when the printer refuses it. */
     fun systemCommand(system: org.json.JSONObject): Unit = throw UnsupportedOperationException("Not supported by this printer type")
 

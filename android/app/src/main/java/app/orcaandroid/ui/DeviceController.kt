@@ -4,6 +4,7 @@ import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrintHistoryEntry
 import app.orcaandroid.net.AmsMapping
+import app.orcaandroid.net.BambuCommands
 import app.orcaandroid.net.BambuReport
 import app.orcaandroid.net.Discovery
 import app.orcaandroid.net.HmsCatalog
@@ -285,11 +286,14 @@ class DeviceController(private val store: Store) {
         val connection = store.value.device.connection ?: return@launch
         val result = runCatching {
             withHost(connection) { host ->
-                control.print?.let { host.command(it) }
+                control.print?.let { print -> host.command(print) { BambuCommands.shows(print, it) } }
+                // The light's command gets no reply; the status shows it.
                 control.system?.let { host.systemCommand(it) }
             }
         }
         if (store.value.device.connection != connection) return@launch
+        // Not a lost connection, and the next status poll would clear it there.
+        if (result.exceptionOrNull() is NotConfirmedException) return@launch showUnconfirmed()
         store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
     }
 
@@ -298,9 +302,17 @@ class DeviceController(private val store: Store) {
         val connection = store.value.device.connection ?: return@launch
         val status = store.value.device.printerStatus ?: return@launch
         val command = BambuReport.alertCommand(button, alert, status) ?: return@launch
-        withHost(connection) { it.command(command) }
+        try {
+            withHost(connection) { it.command(command, BambuCommands.answered(command, alert, status)) }
+        } catch (_: NotConfirmedException) {
+            if (store.value.device.connection != connection) return@launch
+            showUnconfirmed()
+        }
         refreshStatus()
     }
+
+    /** A command was sent once, but the printer neither answered it nor showed its effect: the user has to look. */
+    private fun showUnconfirmed() = store.update { it.copy(chrome = it.chrome.copy(error = store.str(R.string.printer_command_unconfirmed))) }
 
     /** Refreshes the printer status once (device tab). */
     fun refreshStatus() = store.launch { refreshNow() }

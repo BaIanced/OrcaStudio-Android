@@ -269,6 +269,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     // ensureConnected() reads obn's queue first, so an old answer still in it is found too.
     override fun command(print: JSONObject): JSONObject? = commands.send(print, ensureConnected())
 
+    override fun command(print: JSONObject, done: (PrinterStatus) -> Boolean) = commands.sendConfirmed(print, ensureConnected(), done)
+
     override fun systemCommand(system: JSONObject) {
         request(JSONObject().put("system", JSONObject(system.toString()).put("sequence_id", BambuReport.nextSequence())))
     }

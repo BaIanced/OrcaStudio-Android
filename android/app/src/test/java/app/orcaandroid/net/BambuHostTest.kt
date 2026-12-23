@@ -92,6 +92,60 @@ class BambuHostTest {
         }
     }
 
+    @Test
+    fun aManualCommandIsSentOnceAndItsMissingReplyIsReported() {
+        val sent = java.util.concurrent.atomic.AtomicInteger()
+        var speed = 2
+        FakeBambuPrinter {
+            it.optJSONObject("print")?.let { p ->
+                sent.incrementAndGet()
+                if (p.getString("command") == "print_speed") speed = p.getString("param").toInt()
+            }
+            if (it.has("pushing")) {
+                report("""{"print":{"command":"push_status","msg":1,"spd_lvl":$speed}}""")
+                fullReport("RUNNING", "a")
+            }
+        }.use { printer ->
+            val host = printer.host(replyMs = 200, confirmMs = 1_500)
+            fun send(c: PrinterControl) = host.command(c.print!!) { BambuCommands.shows(c.print, it) }
+            host.status()
+            assertThrows(NotConfirmedException::class.java) { send(PrinterControl.home()) }
+            assertEquals(1, sent.get())
+            assertEquals(2, host.status().speedLevel)
+            // No reply, but the status shows it.
+            send(PrinterControl.speed(3))
+            assertEquals(2, sent.get())
+            host.close()
+        }
+    }
+
+    @Test
+    fun theStatusShowsAManualCommand() {
+        val s = PrinterStatus(PrinterStatus.State.IDLE, nozzleTarget = 220f, bedTarget = 60f, speedLevel = 2, partFan = 53)
+        fun shown(c: PrinterControl) = BambuCommands.shows(c.print!!, s)
+        assertTrue(shown(PrinterControl.nozzleTemp(220)) && shown(PrinterControl.bedTemp(60)) && shown(PrinterControl.speed(2)) && shown(PrinterControl.partFan(50)))
+        assertFalse(shown(PrinterControl.nozzleTemp(60)) || shown(PrinterControl.bedTemp(220)) || shown(PrinterControl.speed(3)) || shown(PrinterControl.partFan(100)))
+        assertFalse(shown(PrinterControl.home()) || shown(PrinterControl.jog('X', 10.0, true)) || shown(PrinterControl.extrude(5.0)))
+        assertFalse(BambuCommands.shows(PrinterControl.speed(2).print!!, PrinterStatus(PrinterStatus.State.IDLE)))
+    }
+
+    @Test
+    fun theStatusShowsAnAnsweredAlert() {
+        val alert = PrinterAlert("03008001", 0x03008001)
+        val paused = PrinterStatus(PrinterStatus.State.PAUSED, alerts = listOf(alert))
+        fun answered(button: Int, after: PrinterStatus, before: PrinterStatus = paused) =
+            BambuCommands.answered(BambuReport.alertCommand(button, alert, before)!!, alert, before)(after)
+        val running = paused.copy(state = PrinterStatus.State.PRINTING)
+        assertTrue(answered(2, running))
+        assertFalse(answered(2, paused))
+        assertFalse("it ran before", answered(2, running, running))
+        assertTrue(answered(5, paused.copy(state = PrinterStatus.State.ERROR)))
+        assertFalse(answered(5, running))
+        assertTrue(answered(11, paused.copy(alerts = emptyList())))
+        assertFalse(answered(11, paused))
+        assertFalse(answered(11, PrinterStatus(PrinterStatus.State.OFFLINE)))
+    }
+
     /** A slow printer: no answer, but its state follows later. */
     @Test
     fun theStateConfirmsACommandWithoutAReply() {

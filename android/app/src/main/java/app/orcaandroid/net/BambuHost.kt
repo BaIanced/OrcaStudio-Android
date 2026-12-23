@@ -124,6 +124,8 @@ internal class BambuHost(
 
     override fun command(print: JSONObject): JSONObject? = commands.send(print, report)
 
+    override fun command(print: JSONObject, done: (PrinterStatus) -> Boolean) = commands.sendConfirmed(print, report, done)
+
     override fun systemCommand(system: JSONObject) {
         request(JSONObject().put("system", JSONObject(system.toString()).put("sequence_id", BambuReport.nextSequence())))
     }
