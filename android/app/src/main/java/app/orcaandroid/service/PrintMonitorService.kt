@@ -50,7 +50,9 @@ class PrintMonitorService : Service() {
                     ACTION_RESUME -> PrintHost.JobAction.RESUME
                     else -> PrintHost.JobAction.CANCEL
                 }
-                scope.launch { withContext(Dispatchers.IO) { runCatching { host?.control(action) } } }
+                // No monitor runs (its process or its job just ended): don't stay around as an idle started service.
+                if (job == null) stopSelf(startId)
+                else scope.launch { withContext(Dispatchers.IO) { runCatching { host?.control(action) } } }
                 return START_NOT_STICKY
             }
         }
@@ -59,8 +61,16 @@ class PrintMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(printer, PrinterStatus(PrinterStatus.State.PRINTING)),
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(printer, PrinterStatus(PrinterStatus.State.PRINTING)),
+                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+        } catch (e: IllegalStateException) {
+            // Android 12+ may refuse this to a service it restarts while the app is in the background.
+            if (flags and START_FLAG_REDELIVERY == 0) throw e
+            PrintWidget.publish(this, printer, null)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         job?.cancel()
         host?.close()
         val h = PrintHost.create(connection).also { host = it }
@@ -90,7 +100,8 @@ class PrintMonitorService : Service() {
             }
             finish(printer, rules.result)
         }
-        return START_STICKY
+        // With the printer again when Android ends the process: a restart without the intent could not go on.
+        return START_REDELIVER_INTENT
     }
 
     /** [last]: how this monitor's job ended, not the shared status, which the Device tab writes for the printer it shows. */
