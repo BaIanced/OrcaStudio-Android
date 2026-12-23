@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.InputStream
@@ -50,7 +51,10 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         job = scope.launch(Dispatchers.IO) {
             launch {
                 while (isActive && !s.isClosed) {
-                    val client = runCatching { s.accept() }.getOrNull() ?: break
+                    val client = runCatching { s.accept() }.getOrElse { e ->
+                        if (!s.isClosed) { Log.w(TAG, "accept failed", e); delay(ACCEPT_RETRY) }
+                        null
+                    } ?: continue
                     tcpGate.submit(this, { runCatching { client.close() } }) {
                         runCatching { client.soTimeout = TIMEOUT; handle(client.getInputStream(), client.getOutputStream(), client.inetAddress.hostAddress.orEmpty()) }
                             .onFailure { Log.w(TAG, "request failed", it) }
@@ -59,7 +63,10 @@ class McpServer(private val port: Int, private val token: () -> String, private 
             }
             if (l != null) launch {
                 while (isActive && local === l) {
-                    val client = runCatching { l.accept() }.getOrNull() ?: break
+                    val client = runCatching { l.accept() }.getOrElse { e ->
+                        if (local === l) { Log.w(TAG, "adb accept failed", e); delay(ACCEPT_RETRY) }
+                        null
+                    } ?: continue
                     if (local !== l) { runCatching { client.close() }; break }
                     if (!allowedPeer(client)) {
                         Log.w(TAG, "refused an adb socket connection")
@@ -190,6 +197,8 @@ class McpServer(private val port: Int, private val token: () -> String, private 
         /** Abstract unix socket for `adb forward tcp:8765 localabstract:orcastudio_mcp`. */
         const val SOCKET_NAME = "orcastudio_mcp"
         private const val TIMEOUT = 15_000
+        /** Pause after a failed accept (out of file handles, say) before listening goes on. */
+        private const val ACCEPT_RETRY = 500L
         private const val MAX_BODY = 4 shl 20
         /** How much of a too long request is still taken in after the reply. */
         private const val MAX_DRAIN = 64 shl 20
