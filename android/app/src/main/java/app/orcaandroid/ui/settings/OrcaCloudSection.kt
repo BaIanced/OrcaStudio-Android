@@ -176,10 +176,13 @@ internal fun OrcaCloudSection(showPlugins: Boolean = true) {
                                 scope.launch {
                                     status = runCatching {
                                         val file = onIo { OrcaCloud.downloadPlugin(context, p) }.getOrThrow()
-                                        val u = user ?: error("Sign in to Orca Cloud first")
-                                        if (!Plugins.isStarted) Plugins.start(context, File(context.filesDir, "data"), u.id)
-                                        Plugins.install(file, p.id, p.name, p.version)
-                                        file.delete()
+                                        try {
+                                            val u = user ?: error("Sign in to Orca Cloud first")
+                                            if (!Plugins.isStarted) Plugins.start(context, File(context.filesDir, "data"), u.id)
+                                            Plugins.install(file, p.id, p.name, p.version)
+                                        } finally {
+                                            file.delete()
+                                        }
                                     }.fold({ "✓ " + context.getString(R.string.orca_cloud_plugin_installed, p.version) }, { "✗ ${it.message}" })
                                     installing = false
                                 }
