@@ -2,6 +2,7 @@ package app.orcaandroid.net
 
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -59,6 +60,13 @@ class BambuHostTest {
             host.startPrint(file, "a.gcode.3mf", null)
             host.close()
         }
+        file.delete()
+    }
+
+    @Test
+    fun md5CoversTheWholeFile() {
+        val file = File.createTempFile("orca", ".bin").apply { writeBytes(ByteArray(200_001) { (it * 31).toByte() }) }
+        assertEquals(MessageDigest.getInstance("MD5").digest(file.readBytes()).joinToString("") { "%02x".format(it) }, md5Hex(file))
         file.delete()
     }
 

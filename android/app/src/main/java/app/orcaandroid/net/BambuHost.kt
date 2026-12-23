@@ -6,6 +6,20 @@ import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** MD5 of [file], read in pieces: a big print does not fit in the app's memory. */
+internal fun md5Hex(file: File): String {
+    val md = MessageDigest.getInstance("MD5")
+    file.inputStream().use { input ->
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+        }
+    }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
 /**
  * Bambu Lab printers in LAN mode: FTPS (port 990) for uploads, MQTT over TLS (port 8883) for
  * status and print commands. User "bblp", password = the LAN access code shown on the printer.
@@ -60,14 +74,13 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     /** Prints the uploaded [file]; throws when the printer refuses. */
     internal fun startPrint(file: File, remoteName: String, ams: AmsMapping?) {
-        val md5 = MessageDigest.getInstance("MD5").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         // Through command(), so a refused print ("result": "FAIL") is an error and not "print started".
         command(JSONObject()
             .put("command", "project_file")
             .put("param", "Metadata/plate_1.gcode")
             .put("url", "file:///sdcard/$remoteName")
             .put("subtask_name", remoteName.removeSuffix(".gcode.3mf"))
-            .put("md5", md5)
+            .put("md5", md5Hex(file))
             .put("bed_leveling", true)
             .put("flow_cali", false)
             .put("vibration_cali", false)
