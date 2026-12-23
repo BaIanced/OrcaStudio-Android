@@ -216,7 +216,8 @@ class FileController(
                 return@launch
             }
             val (printers, setup) = engine.importPresets(listOf(file.path))
-            store.update { it.copy(device = it.device.copy(printers = printers, setup = setup)) }
+            store.update { it.copy(device = it.device.copy(printers = printers)) }
+            presets.adoptSetup(setup)
             store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, 1, 1))
             return@launch
         }

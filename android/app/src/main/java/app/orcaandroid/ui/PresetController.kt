@@ -559,7 +559,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
     fun importPresets(uris: List<Uri>) = store.launch(store.str(R.string.importing_presets)) {
         val files = uris.map { resources.importFile(it, "presets").path }
         val (printers, setup) = engine.importPresets(files)
-        store.update { it.copy(device = it.device.copy(printers = printers, setup = setup)) }
+        store.update { it.copy(device = it.device.copy(printers = printers)) }
+        adoptSetup(setup) // an imported preset replaces a user preset of the same name, also a selected one
         store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, files.size, files.size))
     }
 
