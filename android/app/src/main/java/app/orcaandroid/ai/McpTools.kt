@@ -330,6 +330,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     suspend fun call(name: String, args: JSONObject): JSONObject {
         val tool = tools.firstOrNull { it.name == name } ?: return reply("Unknown tool: $name", error = true)
+        McpArgs.check(tool.schema, args)?.let { return reply(it, error = true) }
         return try {
             // A file loaded behind the question would be discarded or changed by the Allow the user gives next.
             val result = if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
