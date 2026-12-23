@@ -229,7 +229,8 @@ class FileController(
             store.toast(store.app.resources.getQuantityString(R.plurals.presets_imported, 1, 1))
             return@launch
         }
-        openModels(listOf(Uri.fromFile(file)))
+        // Joined: the end of this block closes the busy dialog the import shows.
+        openModels(listOf(Uri.fromFile(file))).join()
     }
 
     private var presetAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
