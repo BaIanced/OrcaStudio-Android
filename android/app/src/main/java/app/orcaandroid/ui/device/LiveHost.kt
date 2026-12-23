@@ -2,6 +2,7 @@ package app.orcaandroid.ui.device
 
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterConnection
+import app.orcaandroid.net.UploadCancelledException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -46,6 +47,42 @@ internal class LiveHost(private val create: (PrinterConnection) -> PrintHost) {
             }
             block(held)
         }
+    }
+
+    /** One upload, which [cancelUpload] can end. */
+    private inner class Upload {
+        private var cancelled = false
+        private var host: PrintHost? = null
+
+        fun cancel() = synchronized(this) { cancelled = true; host }?.cancelUpload()
+
+        fun <T> run(connection: PrinterConnection, block: (PrintHost) -> T): T = once(connection) {
+            synchronized(this) {
+                if (cancelled) throw UploadCancelledException()
+                host = it
+            }
+            block(it)
+        }
+    }
+
+    private val uploading = AtomicReference<Upload?>()
+
+    /**
+     * As [use] for an upload, on a host of its own; the polls wait for it. [cancelUpload] ends it with an [UploadCancelledException],
+     * unless the printer has the job already: then [block] ends as usual.
+     */
+    suspend fun <T> upload(connection: PrinterConnection, block: (PrintHost) -> T): T {
+        val me = Upload()
+        uploading.set(me)
+        return try {
+            withContext(Dispatchers.IO) { if (holder.get() == null) me.run(connection, block) else lock.withLock { me.run(connection, block) } }
+        } finally {
+            uploading.compareAndSet(me, null)
+        }
+    }
+
+    suspend fun cancelUpload() {
+        withContext(Dispatchers.IO) { uploading.get()?.cancel() }
     }
 
     private fun <T> once(connection: PrinterConnection, block: (PrintHost) -> T): T {

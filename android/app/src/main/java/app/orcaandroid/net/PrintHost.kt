@@ -112,6 +112,12 @@ interface PrintHost {
     /** Uploads [file] as [remoteName]; with [startPrint] the host starts printing it right away. [ams]: Bambu tray per filament. */
     fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping? = null, onProgress: (Float) -> Unit)
 
+    /**
+     * Ends the [upload] that runs or is about to, which then throws [UploadCancelledException]. Once the printer has the job this
+     * comes too late, and [upload] ends as usual. Not for the main thread; use the host for nothing else afterwards.
+     */
+    fun cancelUpload() {}
+
     /** Current job state, or null if the protocol cannot report it. */
     fun status(): PrinterStatus?
 

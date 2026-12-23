@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -119,6 +120,17 @@ class FtpsClientTest {
             assertEquals("Cancelled", s.uploadFails { throw IOException("Cancelled") })
             assertEquals(1, s.sessions.get())
         }
+    }
+
+    @Test
+    fun aCancelledUploadIsNotRetried() = FakeFtps().use { s ->
+        val cancel = UploadCancel()
+        val client = FtpsClient("127.0.0.1", "u", "p", s.port, cancel)
+        assertThrows(UploadCancelledException::class.java) { client.upload(file(), "a.3mf") { cancel.cancel() } }
+        assertEquals(1, s.sessions.get())
+        assertTrue(s.clientClosed.await(5, TimeUnit.SECONDS))
+        assertThrows(UploadCancelledException::class.java) { client.upload(file(), "a.3mf") {} }
+        assertEquals("no connection for an upload cancelled before", 1, s.sessions.get())
     }
 
     @Test

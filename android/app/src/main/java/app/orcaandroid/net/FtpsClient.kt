@@ -19,7 +19,11 @@ import javax.net.ssl.SSLSocketFactory
  * protected data channels anyway; [upload] then retries with a clear data channel (PROT C).
  * Any other failure (cancelled, connection lost, printer storage full) is reported as it is.
  */
-internal class FtpsClient(private val host: String, private val user: String, private val password: String, private val port: Int = PORT) {
+internal class FtpsClient(private val host: String, private val user: String, private val password: String, private val port: Int = PORT,
+    private val cancel: UploadCancel = UploadCancel()) {
+    /** The data channel in use. */
+    @Volatile private var data: Socket? = null
+
     private open class ReplyException(message: String) : IOException(message)
 
     /** The server does not take a protected data channel. */
@@ -37,11 +41,13 @@ internal class FtpsClient(private val host: String, private val user: String, pr
         val factory = LanTls.socketFactory()
         val control = factory.createSocket() as SSLSocket
         // Also closes it when the handshake or the login fails.
-        control.use {
-            control.connect(InetSocketAddress(host, port), 8_000)
-            control.soTimeout = 30_000
-            control.startHandshake()
-            Session(factory, control).use(block)
+        cancel.run({ data?.close(); control.close() }) {
+            control.use {
+                control.connect(InetSocketAddress(host, port), 8_000)
+                control.soTimeout = 30_000
+                control.startHandshake()
+                Session(factory, control).use(block)
+            }
         }
     }
 
@@ -63,6 +69,7 @@ internal class FtpsClient(private val host: String, private val user: String, pr
             if (code != 200) throw if (protected && (code == 431 || code in 500..599)) ProtectionRefused("FTP: $line") else replyError(code, line)
             val (dataHost, dataPort) = passive()
             Socket().use { plain ->
+                data = plain
                 plain.connect(InetSocketAddress(dataHost, dataPort), 8_000)
                 plain.soTimeout = 60_000
                 send("STOR $remoteName")
@@ -73,7 +80,9 @@ internal class FtpsClient(private val host: String, private val user: String, pr
                         plain
                     }
                     expectOneOf(125, 150)
-                    data.getOutputStream().use { out -> Http.copyWithProgress(file, out, onProgress) }
+                    data.getOutputStream().use { out -> Http.copyWithProgress(file, out) { cancel.check(); onProgress(it) } }
+                } catch (e: UploadCancelledException) {
+                    throw e
                 } catch (e: ReplyException) {
                     throw e
                 } catch (e: IOException) {
@@ -86,7 +95,7 @@ internal class FtpsClient(private val host: String, private val user: String, pr
 
         /** Why the server dropped the data channel, if it says so (vsftpd: "522 SSL connection failed; session reuse required"). */
         private fun transferError(): IOException? {
-            if (Thread.currentThread().isInterrupted) return null
+            if (Thread.currentThread().isInterrupted || cancel.isCancelled) return null
             return runCatching {
                 control.soTimeout = 5_000
                 var reply = readReply()

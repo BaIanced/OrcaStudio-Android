@@ -26,6 +26,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     /** JWT for `Authorization: Bearer`, set by the host after a login. */
     @Volatile var bearer: String? = null
 
+    val cancel = UploadCancel()
+
     fun open(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as? HttpURLConnection
         // ftp:, file: and the like, e.g. from a camera list or a redirect.
         ?: throw IOException("Not an http or https address")).apply {
@@ -153,10 +155,14 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         val c = open(url, "POST")
         c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         c.setFixedLengthStreamingMode(head.size + file.length() + tail.size)
-        c.outputStream.use { out ->
-            out.write(head)
-            copyWithProgress(file, out, onProgress)
-            out.write(tail)
+        // Once the whole request is out the printer may have the job already, so its answer tells and not the cancel.
+        cancel.run(c::disconnect) {
+            c.outputStream.use { out ->
+                out.write(head)
+                copyWithProgress(file, out) { cancel.check(); onProgress(it) }
+                cancel.check()
+                out.write(tail)
+            }
         }
         finish(c)
     }
@@ -167,7 +173,10 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         c.setRequestProperty("Content-Type", contentType)
         extraHeaders.forEach { (k, v) -> c.setRequestProperty(k, v) }
         c.setFixedLengthStreamingMode(file.length())
-        c.outputStream.use { out -> copyWithProgress(file, out, onProgress) }
+        cancel.run(c::disconnect) {
+            // Not after the last piece, see [multipart].
+            c.outputStream.use { out -> cancel.check(); copyWithProgress(file, out) { if (it < 1f) cancel.check(); onProgress(it) } }
+        }
         finish(c)
     }
 
@@ -371,6 +380,8 @@ internal class MoonrakerHost(
         return true
     }
 
+    override fun cancelUpload() = http.cancel.cancel()
+
     override fun status(): PrinterStatus {
         val r = authed {
             http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks")
@@ -445,6 +456,8 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
         val started = runCatching { JSONObject(body).opt("effectivePrint") }.getOrNull()
         if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected)")
     }
+
+    override fun cancelUpload() = http.cancel.cancel()
 
     override fun status(): PrinterStatus {
         val job = http.getJson("$base/api/job")
@@ -537,6 +550,8 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
         return path.split('/').joinToString("/") { Http.enc(it) }
     }
 
+    override fun cancelUpload() = http.cancel.cancel()
+
     override fun status(): PrinterStatus {
         val s = http.getJson("$base/api/v1/status")
         val printer = s.optJSONObject("printer")
@@ -599,8 +614,11 @@ internal class DuetHost(
         val path = "0:/gcodes/$remoteName"
         val r = JSONObject(http.raw("$base/rr_upload?name=${Http.enc(path)}", "POST", file, "application/octet-stream", onProgress = onProgress))
         if (r.optInt("err", 0) != 0) throw IOException("Upload rejected by the printer")
+        http.cancel.check()
         if (startPrint) gcode("M32 \"$path\"")
     }
+
+    override fun cancelUpload() = http.cancel.cancel()
 
     override fun status(): PrinterStatus {
         connect()
@@ -681,6 +699,8 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
             fileField = "filename", onProgress = onProgress)
     }
 
+    override fun cancelUpload() = http.cancel.cancel()
+
     override fun status(): PrinterStatus {
         val list = JSONArray(http.get("$base/printer/list?${key()}"))
         val p = list.optJSONObject(0) ?: return PrinterStatus(PrinterStatus.State.OFFLINE)
@@ -722,10 +742,13 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
             fileField = "myfile[]", onProgress = onProgress)
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
+            http.cancel.check()
             command("M23 /$remoteName")
             command("M24")
         }
     }
+
+    override fun cancelUpload() = http.cancel.cancel()
 
     override fun status(): PrinterStatus? = null
 }
@@ -756,10 +779,13 @@ internal class MksHost(private val c: PrinterConnection) : PrintHost {
         if (err != 0) throw IOException("Upload rejected by the printer (error $err)")
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
+            http.cancel.check()
             send("M23 $remoteName")
             send("M24")
         }
     }
+
+    override fun cancelUpload() = http.cancel.cancel()
 
     override fun status(): PrinterStatus? = null
 

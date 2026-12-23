@@ -29,6 +29,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     @Volatile private var closed = false
     /** Reads the printer's state while another printer's host has the obn session. */
     private var reader: BambuHost? = null
+    private val cancel = UploadCancel()
     private val commands = BambuCommands(REPLY_TIMEOUT_MS, CONFIRM_TIMEOUT_MS, ::drain) { request(it) }
 
     /** The process-wide LAN session and the printer state its reports build up. */
@@ -168,7 +169,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         if (!startPrint) {
             // Plain file transfer needs no signature.
-            FtpsClient(host, "bblp", c.apiKey).upload(file, remoteName, onProgress)
+            FtpsClient(host, "bblp", c.apiKey, cancel = cancel).upload(file, remoteName, onProgress)
             return
         }
         requireCredentials()
@@ -184,16 +185,22 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         report.anyReply(BambuCommands.PRINT)
         val started = BambuCommands.printStarted(name, report.status())
         var failure: String? = null
-        val rc = ObnNative.print(
-            c.serial, host, c.apiKey, file.path, name,
-            // The tray per filament (AmsMapping); without one, use_ams stays off.
-            1, ams?.useAms ?: false, ams?.v0().orEmpty(), ams?.v1().orEmpty(), cloudPrint,
-        ) { stage, code, message ->
-            when (stage) {
-                ObnNative.STAGE_UPLOAD -> onProgress((code.coerceIn(0, 100)) / 100f)
-                ObnNative.STAGE_ERROR -> failure = message.ifBlank { "error $code" }
+        // ObnNative.print() forgets an earlier cancel when it starts, so its progress calls repeat it.
+        val rc = cancel.run(ObnNative::cancelPrint) {
+            ObnNative.print(
+                c.serial, host, c.apiKey, file.path, name,
+                // The tray per filament (AmsMapping); without one, use_ams stays off.
+                1, ams?.useAms ?: false, ams?.v0().orEmpty(), ams?.v1().orEmpty(), cloudPrint,
+            ) { stage, code, message ->
+                if (cancel.isCancelled) ObnNative.cancelPrint()
+                when (stage) {
+                    ObnNative.STAGE_UPLOAD -> onProgress((code.coerceIn(0, 100)) / 100f)
+                    ObnNative.STAGE_ERROR -> failure = message.ifBlank { "error $code" }
+                }
             }
         }
+        // With 0 the printer has the job, also when the cancel came meanwhile.
+        if (rc != 0) cancel.check()
         if (rc != 0) throw IOException("Print failed (obn $rc${failure?.let { ": $it" } ?: ""})")
         onProgress(1f)
         // obn only knows that the command was sent. A cloud print shows up in the report much later.
@@ -224,6 +231,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             null
         }
     }
+
+    override fun cancelUpload() = cancel.cancel()
 
     override fun status(): PrinterStatus {
         beside { it.status() }?.let { return it }

@@ -40,6 +40,7 @@ internal class BambuHost(
     private val report = BambuReport()
     /** A pushall has refreshed the snapshot since the last (re)connect; the printer otherwise sends only what changed. */
     @Volatile private var synced = false
+    private val cancel = UploadCancel()
     private val commands = BambuCommands(replyMs, confirmMs) { request(it); report }
 
     private fun ensureConnected(): MqttClient = synchronized(connectLock) {
@@ -74,9 +75,12 @@ internal class BambuHost(
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        FtpsClient(host, "bblp", c.apiKey).upload(file, remoteName, onProgress)
+        FtpsClient(host, "bblp", c.apiKey, cancel = cancel).upload(file, remoteName, onProgress)
+        cancel.check()
         if (startPrint) startPrint(file, remoteName, ams)
     }
+
+    override fun cancelUpload() = cancel.cancel()
 
     /** Prints the uploaded [file]; throws when the printer refuses, or [NotConfirmedException]. */
     internal fun startPrint(file: File, remoteName: String, ams: AmsMapping?) {

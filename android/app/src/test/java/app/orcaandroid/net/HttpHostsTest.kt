@@ -338,6 +338,40 @@ class HttpHostsTest {
         assertEquals(PrinterStatus.State.PRINTING, host().status()!!.state)
     }
 
+    /** The printer stops reading, so only closing the connection ends the upload. */
+    @Test
+    fun aStalledUploadCanBeCancelled() {
+        val stalled = CountDownLatch(1)
+        val over = CountDownLatch(1)
+        val s = server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/server/files/upload" to { ex -> ex.requestBody.read(); stalled.countDown(); over.await(20, TimeUnit.SECONDS) },
+        )
+        val host = moonraker(s)
+        val big = File.createTempFile("orca", ".gcode").apply { deleteOnExit(); java.io.RandomAccessFile(this, "rw").use { it.setLength(64L * 1024 * 1024) } }
+        var error: Throwable? = null
+        val t = kotlin.concurrent.thread { error = runCatching { host.upload(big, "a.gcode", true) {} }.exceptionOrNull() }
+        assertTrue(stalled.await(10, TimeUnit.SECONDS))
+        Thread.sleep(300)
+        host.cancelUpload()
+        t.join(10_000)
+        assertFalse("the upload still hangs", t.isAlive)
+        assertTrue("$error", error is UploadCancelledException)
+        over.countDown()
+    }
+
+    /** The printer has the whole job: its answer counts, not the cancel. */
+    @Test
+    fun aCancelAfterTheWholeUploadComesTooLate() {
+        lateinit var host: PrintHost
+        val s = server(
+            "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+            "/server/files/upload" to { ex -> ex.requestBody.readBytes(); Thread.sleep(200); host.cancelUpload(); ex.reply(201, """{"print_started":true}""") },
+        )
+        host = moonraker(s)
+        host.upload(tempGcode(), "a.gcode", true) {}
+    }
+
     // --- OctoPrint --------------------------------------------------------------------------------
 
     private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
