@@ -104,6 +104,8 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
         }
     }
     if (editing) ConnectionDialog(state, vm) { editing = false }
+    // A reprint asks for its trays here; the Preview tab shows the same question for the sliced plate.
+    state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
 }
 
 @Composable
@@ -124,7 +126,8 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
 private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConnection, onEdit: () -> Unit) {
     val status = state.device.printerStatus
     val error = state.device.printerStatusError
-    var confirmCancel by remember { mutableStateOf(false) }
+    // Per connection: a "Cancel print?" asked about one printer must not cancel the next one's job.
+    var confirmCancel by remember(connection) { mutableStateOf(false) }
     var showAlerts by remember { mutableStateOf(false) }
     var dismissedPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     val line = when {
