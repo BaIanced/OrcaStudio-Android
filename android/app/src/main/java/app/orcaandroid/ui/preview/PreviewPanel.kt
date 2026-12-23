@@ -121,6 +121,8 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
             OutlinedButton(onClick = { vm.setScreen(Screen.PREPARE) }) { Text(stringResource(R.string.tab_prepare)) }
             return@Column
         }
+        // Another plate is slicing (Slice all) while this one is open: its progress and Cancel.
+        (state.slicing.slice as? SliceStatus.Running)?.takeIf { !it.background }?.let { SliceRunning(it, vm) }
         Summary(state, vm, result)
         Actions(state, vm, result)
         if (state.slicing.preview.showGcode) GcodeView(state, result)
