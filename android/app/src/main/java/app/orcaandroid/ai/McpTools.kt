@@ -1414,12 +1414,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     }
 
     /** Asks the user on screen; true when they allowed it within 60 s. */
-    private suspend fun confirm(text: String): Boolean {
+    private suspend fun confirm(text: String): Boolean = withContext(Dispatchers.Main.immediate) {
+        // On the main thread also for the preset tools: two requests at once must not take each other's answer.
         if (pending != null) throw ToolError("Another request is already waiting for the user")
         val answer = CompletableDeferred<Boolean>()
         pending = answer
         store.update { it.copy(chrome = it.chrome.copy(aiConfirm = text)) }
-        return try {
+        try {
             withTimeoutOrNull(CONFIRM_TIMEOUT) { answer.await() } ?: false
         } finally {
             pending = null
