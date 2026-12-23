@@ -62,6 +62,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,6 +117,7 @@ import app.orcaandroid.ui.components.verticalFocusScroll
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import app.orcaandroid.ui.prepare.Tip
 
 private val CODE_STYLE = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
@@ -323,6 +325,8 @@ private fun CodeEditor(
     val highlight = remember(colors) { ScadHighlight(colors) }
     val vScroll = rememberScrollState()
     val focus = remember { FocusRequester() }
+    // Scrolls to a line: not in the effects below, which end as soon as their request is reported as handled.
+    val scope = rememberCoroutineScope()
     val lineHeight = with(LocalDensity.current) { CODE_STYLE.lineHeight.toPx() }
     val lines = remember(value.text) { value.text.count { it == '\n' } + 1 }
     val textColor = MaterialTheme.colorScheme.onSurface
@@ -351,8 +355,10 @@ private fun CodeEditor(
         onEdited()
         // Show the inserted lines.
         val line = v.text.take(v.selection.start).count { it == '\n' }
-        vScroll.animateScrollTo(((line - 6) * lineHeight).roundToInt().coerceAtLeast(0))
-        runCatching { focus.requestFocus() }
+        scope.launch {
+            vScroll.animateScrollTo(((line - 6) * lineHeight).roundToInt().coerceAtLeast(0))
+            runCatching { focus.requestFocus() }
+        }
     }
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).verticalScroll(vScroll)) {
