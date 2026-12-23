@@ -36,6 +36,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import app.orcaandroid.R
 import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.render.PlateView
@@ -161,17 +162,18 @@ class MainActivity : ComponentActivity() {
         // Only content:// URIs are opened: a file:// or other scheme from another app could point at private files.
         val allowed = uris.filter { it.scheme == "content" }
         if (allowed.size < uris.size) android.widget.Toast.makeText(this, R.string.import_cannot_open, android.widget.Toast.LENGTH_LONG).show()
-        if (allowed.isNotEmpty()) lifecycleScope.launch {
+        // The view model's scope: the wait for the engine must survive a recreated activity (font size, density), which does not handle the intent again.
+        if (allowed.isNotEmpty()) vm.viewModelScope.launch {
             vm.awaitReady()
             vm.files.openModels(allowed)
         }
         when (intent.action) {
             ACTION_IMPORT_DOWNLOADS -> importFromDownloads.launch(arrayOf("*/*"))
-            ACTION_SLICE -> lifecycleScope.launch {
+            ACTION_SLICE -> vm.viewModelScope.launch {
                 vm.awaitReady()
                 vm.slicing.slice()
             }
-            ACTION_OPEN_LAST -> lifecycleScope.launch {
+            ACTION_OPEN_LAST -> vm.viewModelScope.launch {
                 vm.awaitReady()
                 vm.state.value.chrome.recents.firstOrNull { it.isProject }?.let(vm.files::openRecent)
             }
