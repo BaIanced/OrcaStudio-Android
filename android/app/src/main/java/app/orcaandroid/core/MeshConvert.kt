@@ -401,9 +401,13 @@ object MeshConvert {
             val a = tris.xyz
             var i = 0
             while (i < a.size) { val y = a[i + 1]; val z = a[i + 2]; a[i + 1] = -z; a[i + 2] = y; i += 3 }
-            var min = Float.MAX_VALUE; var max = -Float.MAX_VALUE
-            for (k in a.indices) { min = minOf(min, a[k]); max = maxOf(max, a[k]) }
-            val scale = if (a.isNotEmpty() && max - min < 1f) 1000f else 1f
+            // Per axis: a small model far from the origin is still small.
+            val size = (0..2).maxOf { axis ->
+                var min = Float.MAX_VALUE; var max = -Float.MAX_VALUE
+                for (k in axis until a.size step 3) { min = minOf(min, a[k]); max = maxOf(max, a[k]) }
+                max - min
+            }
+            val scale = if (a.isNotEmpty() && size < 1f) 1000f else 1f
             if (scale != 1f) for (k in a.indices) a[k] *= scale
             return tris
         }

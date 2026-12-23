@@ -314,4 +314,14 @@ class ReaderHardeningTest {
         val out = MeshConvert.convert(file("a.ply", ply.toByteArray()), listOf(0x000000, 0xFFFFFF))!!
         assertTrue(entry(out, "Metadata/model_settings.config").contains("""<metadata key="extruder" value="2"/>"""))
     }
+
+    @Test fun gltfInMetresAwayFromTheOriginIsScaledToMillimetres() {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(2f, 0f, 0f, 2.25f, 0f, 0f, 2f, 0.25f, 0f).forEach { bin.putFloat(it) }
+        val uri = "data:application/octet-stream;base64," + java.util.Base64.getEncoder().encodeToString(bin.array())
+        val out = convert("a.gltf", gltf(""""buffers":[{"byteLength":36,"uri":"$uri"}],"bufferViews":[{"buffer":0}],""" +
+            """"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],""" +
+            """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}]"""))!!
+        assertTrue(model(out).contains("""x="2250.0""""))
+    }
 }
