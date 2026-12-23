@@ -83,17 +83,24 @@ class PrintMonitorService : Service() {
         job = scope.launch {
             val rules = PrintMonitorRules()
             var lastPrompt: String? = null
+            var shown = PrinterStatus(PrinterStatus.State.PRINTING)
             while (true) {
-                val status = withContext(Dispatchers.IO) {
-                    runCatching { h.status()?.let { HmsCatalog.describe(this@PrintMonitorService, connection.serial, it) } }.getOrNull()
+                val answer = withContext(Dispatchers.IO) {
+                    runCatching { h.status()?.let { HmsCatalog.describe(this@PrintMonitorService, connection.serial, it) } }
                 }
+                // A host type that cannot report its job at all.
+                if (answer.isSuccess && answer.getOrNull() == null) break
+                val status = answer.getOrNull()
                 if (status != null) {
                     // The Device tab may show another printer by now: its state and its job buttons must not come from this one.
                     val settings = application.container.settings
                     if (PrintMonitorRules.showsInDeviceTab(connection, settings.lastPrinter?.let(settings::connection)))
                         application.container.printerStatus.value = status
                     val manager = getSystemService(android.app.NotificationManager::class.java)
-                    manager.notify(NOTIFICATION_ID, notification(printer, status))
+                    if (status.state != PrinterStatus.State.OFFLINE) {
+                        shown = status
+                        manager.notify(NOTIFICATION_ID, notification(printer, status))
+                    }
                     PrintWidget.publish(this@PrintMonitorService, printer, status)
                     // A new prompt (the printer waits for an answer) gets its own, audible notification.
                     val prompt = status.alerts.firstOrNull { it.isPrintError }
@@ -102,7 +109,9 @@ class PrintMonitorService : Service() {
                     lastPrompt = prompt?.code
                 }
                 if (!rules.next(status)) break
-                delay(POLL_MS)
+                if (rules.lost) getSystemService(android.app.NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, notification(printer, shown, getString(R.string.monitor_no_connection)))
+                delay(rules.delayMs)
             }
             finish(printer, rules.result)
         }
@@ -147,7 +156,8 @@ class PrintMonitorService : Service() {
             .build()
     }
 
-    private fun notification(printer: String, s: PrinterStatus): Notification {
+    /** [problem] takes the place of the message or progress line. */
+    private fun notification(printer: String, s: PrinterStatus, problem: String? = null): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         fun action(a: String, code: Int) = PendingIntent.getService(this, code,
             Intent(this, PrintMonitorService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
@@ -156,7 +166,7 @@ class PrintMonitorService : Service() {
         return NotificationCompat.Builder(this, OrcaApp.CHANNEL_PRINT)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(s.file ?: printer)
-            .setContentText(s.alerts.firstOrNull()?.let(::alertText) ?: "$percent %$remaining")
+            .setContentText(problem?.let { "$it · $percent %" } ?: s.alerts.firstOrNull()?.let(::alertText) ?: "$percent %$remaining")
             .setProgress(100, percent, s.progress == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -187,7 +197,6 @@ class PrintMonitorService : Service() {
         private const val NOTIFICATION_ID = 2
         private const val DONE_ID = 3
         private const val ALERT_ID = 4
-        private const val POLL_MS = 5_000L
         private const val EXTRA_PRINTER = "printer"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_RESUME = "resume"

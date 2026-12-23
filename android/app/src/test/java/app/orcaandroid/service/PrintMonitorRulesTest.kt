@@ -22,9 +22,21 @@ class PrintMonitorRulesTest {
         assertEquals(State.FINISHED, rules.result?.state)
     }
 
-    @Test fun aPrinterThatStopsAnsweringLeavesNoResult() {
+    @Test fun aShortDropDoesNotEndTheMonitor() {
         assertTrue(poll(State.PRINTING))
         repeat(5) { assertTrue(poll(null)) }
+        assertFalse(rules.lost)
+        assertEquals(5_000L, rules.delayMs)
+        repeat(20) { assertTrue(poll(null)) }
+        assertTrue(rules.lost)
+        assertEquals(30_000L, rules.delayMs)
+        assertTrue(poll(State.PRINTING))
+        assertFalse(rules.lost)
+    }
+
+    @Test fun aPrinterThatStopsAnsweringLeavesNoResult() {
+        assertTrue(poll(State.PRINTING))
+        repeat(65) { assertTrue(poll(if (it % 2 == 0) null else State.OFFLINE)) }
         assertFalse(poll(null))
         assertNull(rules.result)
     }

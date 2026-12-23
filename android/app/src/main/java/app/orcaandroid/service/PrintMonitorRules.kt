@@ -9,9 +9,15 @@ internal class PrintMonitorRules {
     private var missedPolls = 0
     private var last: PrinterStatus? = null
 
-    /** Takes one poll's [status] (null = no answer); false when the monitor should end. */
+    /** Whether the printer has not answered for a while; the monitor then asks less often. */
+    val lost get() = missedPolls >= LOST_AFTER
+
+    /** How long to wait before the next poll. */
+    val delayMs get() = if (lost) LOST_POLL_MS else POLL_MS
+
+    /** Takes one poll's [status] (null or OFFLINE = no answer); false when the monitor should end. */
     fun next(status: PrinterStatus?): Boolean {
-        if (status == null) return ++missedPolls < MISSED_POLLS
+        if (status == null || status.state == PrinterStatus.State.OFFLINE) return ++missedPolls < LOST_AFTER + LOST_POLLS
         missedPolls = 0
         last = status
         if (status.isActive) {
@@ -25,7 +31,11 @@ internal class PrintMonitorRules {
     val result: PrinterStatus? get() = last?.takeIf { it.state in ENDED }
 
     companion object {
-        private const val MISSED_POLLS = 6
+        private const val POLL_MS = 5_000L
+        private const val LOST_POLL_MS = 30_000L
+        private const val LOST_AFTER = 6
+        /** At [LOST_POLL_MS] half an hour: longer than a Wi-Fi drop, short enough for the battery. */
+        private const val LOST_POLLS = 60
         private const val IDLE_POLLS = 3
         private val ENDED = setOf(PrinterStatus.State.FINISHED, PrinterStatus.State.STOPPED, PrinterStatus.State.ERROR)
 
