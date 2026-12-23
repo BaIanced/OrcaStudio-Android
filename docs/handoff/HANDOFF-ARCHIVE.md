@@ -4676,6 +4676,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 - 2026-12-22: PR #102 merged as 34ad0fe1 (blitz 16, app code r629; merged while one of the two PR unit-test runs was still going).
 - 2026-12-23: PR #103 merged as b2fbd35d (r631): on a TV, number fields open the on-screen keyboard on OK only.
 - 2026-12-23: PR #104 merged as 0617982f (r640): blitz 17 and 18, see "2026-12-23 blitz 17 and 18".
+- 2026-12-23: blitz 19 and the Repair mesh fix (r649) merged by PR, see "2026-12-23 blitz 19".
 - Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
 
 ## 2026-12-14 Blitz 5 D1 + FX1
@@ -5153,3 +5154,6 @@ Tab reaches the message bar's action and a second Tab returns to the 3D view; D-
 
 ## 2026-12-23 blitz 17 and 18 (r632-r640)
 - About 200 fixes over imports, slicing, shape builder, projects, printers and the MCP server (plans PLAN-BLITZ-17.md and -18.md, notes NOTES-b17-*.md and NOTES-b18-*.md). Independent review: nothing blocked the merge, two low findings fixed. r640 (953fba60): 1032 unit tests, smoke 8/8 and the device checks of the last fixes PASS on WSA. Printer changes: simulated replies only.
+
+## 2026-12-23 blitz 19 (r642-r649)
+- About 30 fixes, three waves (plan PLAN-BLITZ-19.md): cancelled slices stay cancelled, Slice all and Cancel, plate delete with Preview open, progress and Cancel in Preview, a reopened window keeps unsaved edits and no longer waits for a slice, own file for each send, save and share, memory released before the G-code export, printer status and camera polling, Connection dialog address and access code, D-pad, Repair mesh. r649: unit tests pass, smoke 8/8 and device checks PASS on WSA. Printer changes: not tried on a printer.
