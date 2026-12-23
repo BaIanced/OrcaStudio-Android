@@ -168,7 +168,12 @@ class MainActivity : ComponentActivity() {
             vm.files.openModels(allowed)
         }
         when (intent.action) {
-            ACTION_IMPORT_DOWNLOADS -> importFromDownloads.launch(arrayOf("*/*"))
+            // Some devices have no document picker.
+            ACTION_IMPORT_DOWNLOADS -> try {
+                importFromDownloads.launch(arrayOf("*/*"))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(this, R.string.import_cannot_open, android.widget.Toast.LENGTH_LONG).show()
+            }
             ACTION_SLICE -> vm.viewModelScope.launch {
                 vm.awaitReady()
                 vm.slicing.slice()
