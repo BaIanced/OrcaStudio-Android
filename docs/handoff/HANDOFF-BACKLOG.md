@@ -75,7 +75,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Net fixes never tried on real printers (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - The Device tab and the print monitor follow one printer at a time.
 - Bambu sign-in page: links that ask for a new window do nothing (OrcaCloudSection.kt has the fix to reuse).
-- Backup restore merges presets but replaces the preferences completely.
+- Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
 - MCP: batch requests of 2025-03-26 clients are not supported.
 - A 180 mm cube at 0.1 mm with 40 % gyroid ends by low memory at ~15 GB.
 - ObnBridge cancel flag: not reachable today.

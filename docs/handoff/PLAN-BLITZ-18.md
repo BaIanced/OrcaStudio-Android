@@ -43,4 +43,5 @@ Wave 2: integrate, compile + all unit tests, REV opus/high on the combined diff,
 - 09:20 PR #104 merged as 0617982f, all checks passed.
 
 ## Wave 3
-- [ ] DEV3 sonnet/medium, a0c15ac1ceb45f522, 09:06, owns WSA (r640): the never-run checks of blitz 17 and 18. Output NOTES-b18-dev3.md.
+- [x] DEV3 sonnet/medium, a0c15ac1ceb45f522, 09:06, owns WSA (r640): the never-run checks of blitz 17 and 18. Output NOTES-b18-dev3.md.
+- 09:42 DEV3 done on r640 (NOTES-b18-dev3.md): 10 of 10 checks PASS. One finding fixed: Repair mesh with nothing to repair says so and adds no undo step (needs the next build). Nothing larger is left that needs neither a decision nor a real printer.
