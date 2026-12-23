@@ -63,6 +63,7 @@ json OrcaEngine::deform(int object, int instance, const std::string &kind, int a
     // the whole object, shared by the parts' sizes) would run out first.
     const double diag = std::sqrt((hi.x - lo.x) * (hi.x - lo.x) + (hi.y - lo.y) * (hi.y - lo.y) + (hi.z - lo.z) * (hi.z - lo.z));
     const size_t budget = std::max<size_t>(1500000, faces * 2);
+    meshdeform::detail::checked_length(p, lo, hi); // throws on a bad axis or amount: before the undo step
     push_undo();
     for (size_t i = 0; i < obj.volumes.size(); ++i) {
         meshdeform::Mesh &m = meshes[i];
