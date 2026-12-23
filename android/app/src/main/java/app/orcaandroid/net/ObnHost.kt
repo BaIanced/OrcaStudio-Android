@@ -219,14 +219,16 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
 
     override fun command(print: JSONObject): JSONObject? {
         val seq = BambuReport.nextSequence()
-        // Another app's command (the desktop counts from 20000 too) may have left an answer under this number.
-        ensureConnected().reply(seq)
+        val name = print.optString("command")
+        // Another app's command (the desktop counts from 20000 too) may have left an answer under this number,
+        // also one still queued in obn: ensureConnected() reads the queue first.
+        ensureConnected().reply(seq, name)
         val report = request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
         var reply: JSONObject? = null
-        report.await(REPLY_TIMEOUT_MS, ::drain) { report.reply(seq)?.also { reply = it } != null }
+        report.await(REPLY_TIMEOUT_MS, ::drain) { report.reply(seq, name)?.also { reply = it } != null }
         reply?.takeIf { BambuReport.refused(it) }?.let { r ->
             val reason = r.optString("reason").ifBlank { r.optString("err_code") }
-            throw IOException("The printer refused \"${print.optString("command")}\"" + if (reason.isNotBlank()) ": $reason" else "")
+            throw IOException("The printer refused \"$name\"" + if (reason.isNotBlank()) ": $reason" else "")
         }
         return reply
     }

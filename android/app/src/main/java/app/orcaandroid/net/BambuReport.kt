@@ -26,7 +26,7 @@ internal class BambuReport {
         synchronized(lock) {
             val command = print.optString("command")
             val seq = print.optString("sequence_id")
-            if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies[seq] = print
+            if (command.isNotEmpty() && command != "push_status" && seq.isNotEmpty()) replies["$seq $command"] = print
             else {
                 // "msg" 1 marks a report of changes only.
                 val full = print.length() >= FULL_REPORT_KEYS && print.optInt("msg") != 1
@@ -67,8 +67,8 @@ internal class BambuReport {
         }
     }
 
-    /** The printer's answer to the command sent with [seq], if it has arrived. */
-    fun reply(seq: String): JSONObject? = synchronized(lock) { replies.remove(seq) }
+    /** The printer's answer to [command] sent with [seq], if it has arrived. Another app may use the same number for another command. */
+    fun reply(seq: String, command: String): JSONObject? = synchronized(lock) { replies.remove("$seq $command") }
 
     /** How many reports carried AMS / external spool data; a newer count means fresh tray data. */
     val trayCount get() = synchronized(lock) { trayReports }

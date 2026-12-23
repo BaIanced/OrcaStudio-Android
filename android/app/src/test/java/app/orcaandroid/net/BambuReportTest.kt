@@ -1,6 +1,7 @@
 package app.orcaandroid.net
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BambuReportTest {
@@ -18,5 +19,15 @@ class BambuReportTest {
         // Arrays are replaced whole.
         r.apply("""{"print":{"command":"push_status","msg":1,"ams":{"ams":[]}}}""")
         assertEquals(0, r.status().trays.size)
+    }
+
+    @Test
+    fun anAnswerToAnotherAppsCommandWithTheSameNumberIsNotOurs() {
+        val r = BambuReport()
+        r.apply("""{"print":{"command":"resume","sequence_id":"20000","result":"FAIL"}}""")
+        assertNull(r.reply("20000", "pause"))
+        r.apply("""{"print":{"command":"pause","sequence_id":"20000","result":"SUCCESS"}}""")
+        assertEquals("SUCCESS", r.reply("20000", "pause")!!.getString("result"))
+        assertNull(r.reply("20000", "pause"))
     }
 }

@@ -112,14 +112,15 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     override fun command(print: JSONObject): JSONObject? {
         val seq = BambuReport.nextSequence()
+        val name = print.optString("command")
         // Another app's command (the desktop counts from 20000 too) may have left an answer under this number.
-        report.reply(seq)
+        report.reply(seq, name)
         request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
         var reply: JSONObject? = null
-        report.await(5_000) { report.reply(seq)?.also { reply = it } != null }
+        report.await(5_000) { report.reply(seq, name)?.also { reply = it } != null }
         reply?.takeIf { BambuReport.refused(it) }?.let { r ->
             val reason = r.optString("reason").ifBlank { r.optString("err_code") }
-            throw IOException("The printer refused \"${print.optString("command")}\"" + if (reason.isNotBlank()) ": $reason" else "")
+            throw IOException("The printer refused \"$name\"" + if (reason.isNotBlank()) ": $reason" else "")
         }
         return reply
     }
