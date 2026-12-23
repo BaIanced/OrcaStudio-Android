@@ -369,6 +369,54 @@ class HttpHostsTest {
         assertTrue("no wait after the upload", started - uploaded >= 1_400_000_000L)
     }
 
+    // --- Duet -------------------------------------------------------------------------------------
+
+    /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
+    private fun duet(sent: MutableList<String>, state: Array<String>, stuck: Boolean = false): HttpServer {
+        var polls = 0
+        return server(
+            "/rr_connect" to { ex -> ex.reply(200, """{"err":0}""") },
+            "/rr_status" to { ex ->
+                if (state[0] == "D" && !stuck && ++polls >= 2) state[0] = "S"
+                ex.reply(200, """{"status":"${state[0]}"}""")
+            },
+            "/rr_gcode" to { ex ->
+                val code = ex.requestURI.query.substringAfter("gcode=")
+                sent += code
+                if (code == "M25") state[0] = "D"
+                if (code == "M0" && state[0] == "S") state[0] = "I"
+                ex.reply(200, """{"buff":200}""")
+            },
+        )
+    }
+
+    @Test
+    fun duetCancelPausesARunningPrintFirst() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("P")
+        val s = duet(sent, state)
+        DuetHost(PrinterConnection(HostType.DUET, url(s))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
+        sent.clear()
+        state[0] = "S"
+        DuetHost(PrinterConnection(HostType.DUET, url(s))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M0"), sent)
+    }
+
+    @Test
+    fun duetCancelThatCannotPauseIsAnError() {
+        val sent = mutableListOf<String>()
+        val s = duet(sent, arrayOf("P"), stuck = true)
+        try {
+            DuetHost(PrinterConnection(HostType.DUET, url(s)), pauseTimeoutMs = 600).control(PrintHost.JobAction.CANCEL)
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!, e.message!!.contains("not cancelled"))
+        }
+        assertEquals(listOf("M25"), sent)
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
