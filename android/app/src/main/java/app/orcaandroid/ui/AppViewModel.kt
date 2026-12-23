@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -737,18 +739,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { it.copy(chrome = it.chrome.copy(autoSaveSeconds = seconds)) }
     }
 
+    /** One switch of the MCP server at a time, in the order they were made: else a stop could overtake the start before it. */
+    private val aiSwitch = Mutex()
+
     /** Switches the MCP server for AI clients on or off (and remembers it). */
     fun setAiTools(on: Boolean, lan: Boolean = store.settings.aiToolsLan) {
         store.settings.aiTools = on
         store.settings.aiToolsLan = lan
         store.update { it.copy(chrome = it.chrome.copy(aiTools = on, aiToolsLan = lan, aiToken = store.settings.aiToken, aiError = null)) }
         viewModelScope.launch {
-            val (error, addresses) = withContext(Dispatchers.IO) {
-                mcp.stop()
-                val error = if (!on) null else runCatching { mcp.start(viewModelScope, lan) }.exceptionOrNull()?.let { it.message ?: it.toString() }
-                error to if (on && lan) lanAddresses() else emptyList()
+            aiSwitch.withLock {
+                val (error, addresses) = withContext(Dispatchers.IO) {
+                    mcp.stop()
+                    val error = if (!on) null else runCatching { mcp.start(viewModelScope, lan) }.exceptionOrNull()?.let { it.message ?: it.toString() }
+                    error to if (on && lan) lanAddresses() else emptyList()
+                }
+                store.update { it.copy(chrome = it.chrome.copy(aiError = error, aiAddresses = addresses)) }
             }
-            store.update { it.copy(chrome = it.chrome.copy(aiError = error, aiAddresses = addresses)) }
         }
     }
 
