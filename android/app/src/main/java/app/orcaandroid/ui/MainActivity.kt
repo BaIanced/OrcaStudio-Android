@@ -57,7 +57,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleIntent(intent)
+        // Reopened from Recents, Android hands over the old intent again: its file was imported (or its plate sliced) back then.
+        val fromRecents = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) handleIntent(intent)
         publishShortcuts()
         requestNotificationPermission()
         PlateView.onKey = ::viewKey
