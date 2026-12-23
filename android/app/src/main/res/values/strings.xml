@@ -888,6 +888,7 @@
     <string name="backup_import_warning">Enter the passphrase of the backup. Your current settings, connections, user presets and login are replaced and the app restarts.</string>
     <string name="backup_working">Backup…</string>
     <string name="backup_saved">Backup saved</string>
+    <string name="backup_passphrase_lost">The backup was not saved: the app was closed while the file picker was open. Start the backup again.</string>
     <string name="passphrase">Passphrase</string>
     <string name="passphrase_repeat">Repeat passphrase</string>
     <string name="passphrase_min">At least %1$d characters</string>

@@ -83,10 +83,20 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
     // The passphrase is asked first for a backup (then the file is created), after picking the file for a restore.
     var backupPassphrase by remember { mutableStateOf<CharArray?>(null) }
     var restoreFrom by remember { mutableStateOf<Uri?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val pass = backupPassphrase
         backupPassphrase = null
-        if (uri != null && pass != null) vm.presets.exportBackup(uri, pass) else pass?.fill(' ')
+        when {
+            uri != null && pass != null -> vm.presets.exportBackup(uri, pass)
+            // The process died behind the file picker and took the passphrase (never stored) with it.
+            uri != null -> {
+                vm.showError(context.getString(R.string.backup_passphrase_lost))
+                val resolver = context.applicationContext.contentResolver
+                kotlin.concurrent.thread { removeIfEmpty(resolver, uri) }
+            }
+            else -> pass?.fill(' ')
+        }
     }
     val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { restoreFrom = uri; dialog = "backup_import" } }
     Column(Modifier.fillMaxSize().verticalFocusScroll(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -289,6 +299,14 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             restoreFrom?.let { vm.presets.importBackup(it, pass) }
             restoreFrom = null
         }
+    }
+}
+
+/** Deletes the just created backup file [uri], but only while it is still empty. */
+private fun removeIfEmpty(resolver: android.content.ContentResolver, uri: Uri) {
+    runCatching {
+        if (resolver.openInputStream(uri)?.use { it.read() == -1 } == true)
+            android.provider.DocumentsContract.deleteDocument(resolver, uri)
     }
 }
 
