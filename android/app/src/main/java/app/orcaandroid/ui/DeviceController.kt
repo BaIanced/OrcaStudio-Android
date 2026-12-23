@@ -16,16 +16,14 @@ import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterTray
 import app.orcaandroid.service.PrintMonitorRules
 import app.orcaandroid.service.PrintMonitorService
+import app.orcaandroid.ui.device.LiveHost
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -271,19 +269,10 @@ class DeviceController(private val store: Store) {
      * changes are not missed between polls.
      */
     suspend fun pollStatus() {
-        polling = true
-        try {
+        liveHost.hold {
             while (true) {
                 refreshNow()
                 delay(POLL_MS)
-            }
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                liveLock.withLock {
-                    polling = false
-                    live?.second?.close()
-                    live = null
-                }
             }
         }
     }
@@ -304,22 +293,9 @@ class DeviceController(private val store: Store) {
         return withHost(connection) { it.fullStatus()?.trays.orEmpty() }
     }
 
-    @Volatile private var polling = false
-    private val liveLock = Mutex()
-    private var live: Pair<PrinterConnection, PrintHost>? = null
+    private val liveHost = LiveHost(PrintHost::create)
 
-    private suspend fun <T> withHost(connection: PrinterConnection, block: (PrintHost) -> T): T = withContext(Dispatchers.IO) {
-        if (!polling) {
-            val host = PrintHost.create(connection)
-            try { block(host) } finally { host.close() }
-        } else liveLock.withLock {
-            val held = live?.takeIf { it.first == connection }?.second ?: run {
-                live?.second?.close()
-                PrintHost.create(connection).also { live = connection to it }
-            }
-            block(held)
-        }
-    }
+    private suspend fun <T> withHost(connection: PrinterConnection, block: (PrintHost) -> T): T = liveHost.use(connection, block)
 
     private companion object {
         const val DISCOVERY_MS = 20_000L
