@@ -17,7 +17,7 @@ import org.json.JSONObject
  *
  * obn keeps one LAN session per process, so every ObnHost shares it ([Session]): the device tab's
  * status polls and the print notification no longer disconnect each other, and the session closes
- * when the last host does.
+ * when the last host does. Two open hosts of different printers: see [beside].
  *
  * With the user's opt-in to the Bambu cloud ([ObnCredentials.CloudSettings]), a printer the LAN
  * does not reach is followed through the account instead: obn's cloud MQTT carries the same
@@ -27,6 +27,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
     private var joined = false
     @Volatile private var closed = false
+    /** Reads the printer's state while another printer's host has the obn session. */
+    private var reader: BambuHost? = null
     private val commands = BambuCommands(REPLY_TIMEOUT_MS, CONFIRM_TIMEOUT_MS, ::drain) { request(it) }
 
     /** The process-wide LAN session and the printer state its reports build up. */
@@ -38,7 +40,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         var lastError: String? = null
         /** Counts the (re)connects, so a caller that waited can tell whether the session is still the one it asked. */
         var epoch = 0
-        var users = 0
+        /** The open hosts that took the session, now or before. */
+        val hosts = ArrayList<ObnHost>()
         var report = BambuReport()
         /** Connected through the cloud channel rather than the LAN. */
         var cloud = false
@@ -52,7 +55,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         synchronized(Session) {
             // A poll still running after a printer switch must not take the session back from the new printer.
             if (closed) throw IOException("The connection was closed")
-            if (!joined) { Session.users++; joined = true }
+            if (!joined) { Session.hosts += this; joined = true }
             drain()
             if (Session.connected && Session.serial == c.serial) return Session.report
             if (Session.serial != c.serial) Session.report = BambuReport()
@@ -197,7 +200,33 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         if (!cloudPrint) commands.confirm(BambuCommands.PRINT, report, { it.anyReply(BambuCommands.PRINT) }, started)
     }
 
+    /**
+     * [read] over an own, unsigned connection while the session serves another open host's printer: taking it
+     * for each poll would make two printers disconnect each other all the time. Only commands and prints take it.
+     * Null = read through the session.
+     */
+    private fun beside(read: (BambuHost) -> PrinterStatus): PrinterStatus? {
+        val own = synchronized(Session) {
+            if (closed) throw IOException("The connection was closed")
+            val others = Session.hosts.filter { it !== this }.map { it.c.serial }
+            if (host.isBlank() || c.apiKey.isBlank() || !readsBeside(Session.serial, c.serial, others)) {
+                reader?.close()
+                reader = null
+                return null
+            }
+            reader ?: BambuHost(c).also { reader = it }
+        }
+        return try {
+            read(own)
+        } catch (e: IOException) {
+            if (closed || !ObnCredentials.cloudSettings(ObnCredentials.appContext()).cloud) throw e
+            // Only the cloud reaches this printer, and that needs the session.
+            null
+        }
+    }
+
     override fun status(): PrinterStatus {
+        beside { it.status() }?.let { return it }
         var report = BambuReport()
         var before = 0
         var epoch = 0
@@ -218,6 +247,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun fullStatus(): PrinterStatus {
+        beside { it.fullStatus() }?.let { return it }
         val old = ensureConnected()
         val before = old.trayCount
         val full = old.fullCount
@@ -244,23 +274,29 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         // Before the lock: a connect still waiting for this printer gives up and frees it.
         closed = true
         synchronized(Session) {
+            reader?.close()
+            reader = null
             if (!joined) return
             joined = false
             // The cloud channel stays subscribed; it is cheap and obn reconnects it itself.
-            if (--Session.users == 0 && Session.connected && !Session.cloud) {
+            Session.hosts -= this
+            if (Session.hosts.isEmpty() && Session.connected && !Session.cloud) {
                 ObnNative.disconnect()
                 Session.connected = false
             }
         }
     }
 
-    private companion object {
-        const val CONNECT_TIMEOUT_MS = 15_000L
-        const val CERT_TIMEOUT_MS = 15_000
-        const val REPLY_TIMEOUT_MS = 5_000L
-        const val CONFIRM_TIMEOUT_MS = 15_000L
+    companion object {
+        /** Whether the printer [own] is read beside the session: that is on the printer [session] of one of the [others], the other open hosts. */
+        internal fun readsBeside(session: String?, own: String, others: List<String>) = session != null && session != own && session in others
+
+        private const val CONNECT_TIMEOUT_MS = 15_000L
+        private const val CERT_TIMEOUT_MS = 15_000
+        private const val REPLY_TIMEOUT_MS = 5_000L
+        private const val CONFIRM_TIMEOUT_MS = 15_000L
         /** With the cloud as fallback, a printer the LAN does not reach is given up on sooner. */
-        const val LAN_TRY_MS = 6_000L
-        const val CLOUD_TIMEOUT_MS = 15_000
+        private const val LAN_TRY_MS = 6_000L
+        private const val CLOUD_TIMEOUT_MS = 15_000
     }
 }
