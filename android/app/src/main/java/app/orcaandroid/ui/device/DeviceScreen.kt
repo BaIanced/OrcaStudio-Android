@@ -324,7 +324,7 @@ private fun PrinterPanel(state: UiState, vm: AppViewModel, modifier: Modifier) {
     }
     val traysAndAlerts: @Composable () -> Unit = {
         val bambu = state.device.connection?.type.let { it == HostType.BAMBU || it == HostType.BAMBU_SIGNED }
-        if (bambu) state.device.connection?.let { CameraCard(it) }
+        if (bambu) state.device.connection?.let { CameraCard(it, status.camera) }
         if (bambu || status.trays.isNotEmpty()) {
             PanelCard(stringResource(R.string.loaded_filaments)) {
                 if (status.trays.isEmpty())

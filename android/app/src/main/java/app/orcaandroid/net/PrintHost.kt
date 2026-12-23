@@ -94,6 +94,8 @@ data class PrinterStatus(
     val speedLevel: Int? = null,
     val partFan: Int? = null,
     val light: Boolean? = null,
+    /** Bambu: how the camera's live view is served, when reported. */
+    val camera: BambuCameraReport? = null,
 ) {
     enum class State { IDLE, PRINTING, PAUSED, FINISHED, STOPPED, ERROR, OFFLINE }
 
