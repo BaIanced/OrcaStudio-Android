@@ -25,6 +25,11 @@ import app.orcaandroid.core.plateBox
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1151,6 +1156,19 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** The finger lifted: the stroke's mesh goes into the part (and the scene, its outline and slicing). */
     fun sculptEnd() = queueSculpt(SculptSample(Vec3.ZERO, Vec3.ZERO, false, true))
+
+    /**
+     * The tool was left (a key, the pen button, another screen, a delete) with the finger still down: its lift no longer
+     * reaches [sculptEnd], so the stroke is ended here. Without a stroke this does nothing.
+     */
+    private fun sculptLeft() {
+        synchronized(pendingSculpt) { pendingSculpt.addLast(SculptSample(Vec3.ZERO, Vec3.ZERO, false, true)) }
+        drainSculpt()
+    }
+
+    init {
+        store.scope.launch { store.state.map { it.workspace.tool is Tool.Sculpt }.distinctUntilChanged().drop(1).filter { !it }.collect { sculptLeft() } }
+    }
 
     /** A mouse or pen hovers along this ray (null: it left the view): the brush ring follows the surface under it. */
     fun sculptHover(ray: Pair<Vec3, Vec3>?) {
