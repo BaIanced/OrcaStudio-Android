@@ -346,12 +346,17 @@ class ShapeController(private val store: Store, private val scad: ScadController
         commit(held(d, posed(d, sel.map { it.id to BuildTransform.turned(d, it, m, c) }), sel.first().id))
     }
 
-    /** [next] (shape [id] changed from [before]) with the groups holding it moved so their other children stay put ([ShapeDesign.groupShifts]). */
-    private fun held(before: ShapeDesign, next: ShapeDesign, id: Int): ShapeDesign =
-        next.groupShifts(before, id).fold(next) { acc, (g, pos) ->
+    /**
+     * [next] (shape [id] changed from [before]) with the groups holding it moved so their other children stay put
+     * ([ShapeDesign.groupShifts]); the same for other groups a slider that moved along changed ([ShapeDesign.childrenHeld]).
+     */
+    private fun held(before: ShapeDesign, next: ShapeDesign, id: Int): ShapeDesign {
+        val others = next.childrenHeld(before, except = next.pathTo(id).dropLast(1).map { it.id }.toSet())
+        return others.groupShifts(before, id).fold(others) { acc, (g, pos) ->
             val s = acc.find(g) ?: return@fold acc
             (0..2).fold(acc) { a, i -> if (kotlin.math.abs(acc.pos(s)[i] - pos[i]) > 1e-6) withField(a, g, "pos.${"xyz"[i]}", pos[i]) ?: a else a }
         }
+    }
 
     /**
      * [d] with each shape of [poses] (all worked out on [d]) at its pose, in one pass; only changed fields are set. A slider
@@ -646,7 +651,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     /** Sketch shape [id]'s top outline its sides loft to (null = straight extrusion). */
     fun setTop(id: Int, top: Sketch?, dims: List<Dim>? = null) {
         val d = design ?: return
-        commit((if (dims != null) d.withDims(dims) else d).update(id) { it.copy(top = top) })
+        commit(held(d, (if (dims != null) d.withDims(dims) else d).update(id) { it.copy(top = top) }, id))
     }
 
     /** Sketch shape [id]'s path its drawing is swept along (null = extruded straight up); the box fits the result. */
@@ -945,12 +950,13 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val s = d.find(id) ?: return
         // Unlinking keeps the value the field had.
         if (dim == null) commit(d.update(id) { setRaw(it, field, current(d, s, field)).copy(bind = it.bind - field) })
-        else commit(d.update(id) { it.copy(bind = it.bind + (field to dim)) })
+        else commit(held(d, d.update(id) { it.copy(bind = it.bind + (field to dim)) }, id))
     }
 
     fun setDim(dim: Dim) {
         val d = design ?: return
-        commit(d.withDims(d.dims.map { if (it.name == dim.name) dim else it }))
+        // The shapes that follow it can sit in any group: each group keeps its other children where they are.
+        commit(d.withDims(d.dims.map { if (it.name == dim.name) dim else it }).childrenHeld(d))
     }
 
     /**

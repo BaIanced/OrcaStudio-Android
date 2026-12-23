@@ -661,15 +661,44 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             val now = d.find(g.id) ?: continue
             val k = (d.height(now) - before.height(old)) / 2
             if (abs(k) < 1e-9) continue
-            // x -> p + h/2 + R F (x - h/2) stays put when p' = p + (R F - I) (0, 0, (h' - h) / 2).
-            val m = matrix(rot(now))
-            val fz = if (now.mirror.z != 0.0) -1.0 else 1.0
-            val pos = pos(now) + D3(m[0][2] * fz * k, m[1][2] * fz * k, m[2][2] * fz * k - k)
+            val pos = d.pos(now) + d.heldShift(now, k)
             if ((0..2).all { abs(pos[it] - pos(now)[it]) < 1e-9 }) continue
             out += g.id to pos
             d = d.update(g.id) { it.copy(pos = pos) }
         }
         return out
+    }
+
+    /** How far turned / flipped group [g] moves so its children stay put when its middle rises by [k]: p' = p + (R F - I) (0, 0, k). */
+    private fun heldShift(g: Shape, k: Double): D3 {
+        // x -> p + h/2 + R F (x - h/2) stays put for k = (h' - h) / 2.
+        val m = matrix(rot(g))
+        val fz = if (g.mirror.z != 0.0) -1.0 else 1.0
+        return D3(m[0][2] * fz * k, m[1][2] * fz * k, m[2][2] * fz * k - k)
+    }
+
+    /**
+     * After any number of shapes changed (from [before], a slider several of them follow): every group, innermost first, whose
+     * children got taller or lower moved so the other children stay where they were ([groupShifts] does the groups of one
+     * shape). A group's own scale is no such change, and an axis of its position that follows a slider stays on the slider.
+     * The groups in [except] are left alone.
+     */
+    fun childrenHeld(before: ShapeDesign, except: Set<Int> = emptySet()): ShapeDesign {
+        var d = this
+        fun hold(s: Shape) {
+            if (!s.isGroup) return
+            s.children.forEach(::hold)
+            val old = before.find(s.id)
+            val now = d.find(s.id)
+            if (s.id in except || old == null || now == null) return
+            val k = (d.height(now) / d.scaleOf(now) - before.height(old) / before.scaleOf(old)) * d.scaleOf(now) / 2
+            if (abs(k) < 1e-9) return
+            val shift = d.heldShift(now, k)
+            val pos = (0..2).fold(now.pos) { p, i -> if (now.bind["pos.${"xyz"[i]}"]?.let { d.dim(it) } != null) p else p.with(i, p[i] + shift[i]) }
+            d = d.update(s.id) { it.copy(pos = pos) }
+        }
+        shapes.forEach(::hold)
+        return d
     }
 
     // --- Push / pull ------------------------------------------------------------------------------------

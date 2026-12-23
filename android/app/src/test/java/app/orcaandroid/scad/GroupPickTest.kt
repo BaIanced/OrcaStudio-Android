@@ -161,4 +161,37 @@ class GroupPickTest {
         val tilted = design.update(10) { it.copy(rot = D3(0.0, 0.0, 30.0)) }
         assertEquals(null, BuildTransform.scaleInFrame(tilted.parentFrame(12), f))
     }
+
+    @Test fun aSliderChangesASizeInsideTurnedGroupsAndTheOtherShapesStayPut() {
+        // Box 14 (in turned group 13, in G) and box 31 (in turned group 30) are as high as slider "h" says.
+        fun bound(s: Shape) = s.copy(bind = mapOf("size.z" to "h"))
+        val d = design.update(10) { it.copy(rot = D3(0.0, 90.0, 0.0)) }.update(14, ::bound)
+            .update(13) { it.copy(children = it.children + box(15, D3(2.0, 2.0, 2.0), D3(9.0, 0.0, 0.0))) }
+            .let { it.copy(shapes = it.shapes + Shape(30, Shape.Kind.GROUP, "K", D3(), D3(60.0, 0.0, 0.0), D3(90.0, 0.0, 0.0), children = listOf(
+                bound(box(31, D3(4.0, 4.0, 4.0))), box(32, D3(2.0, 2.0, 2.0), D3(9.0, 0.0, 0.0)))), dims = listOf(Dim("h", 6.0, 0.0, 100.0, 1.0)), nextId = 33) }
+        fun slid(from: ShapeDesign, h: Double) = from.withDims(from.dims.map { it.copy(value = h) }).let { it to it.childrenHeld(from) }
+        val (raw, next) = slid(d, 30.0)
+        // Without the correction the neighbour in the same group swings away.
+        assert(at(raw, 15, D3()).let { a -> (0..2).any { kotlin.math.abs(a[it] - at(d, 15, D3())[it]) > 1.0 } })
+        for (id in listOf(11, 12, 15, 32)) for (k in corners(d.size(d.find(id)!!))) close(at(next, id, k), at(d, id, k))
+        // The changed shapes keep their foot.
+        for (id in listOf(14, 31)) close(at(next, id, D3()), at(d, id, D3()))
+        // Sliding back puts every group back.
+        val back = slid(next, 6.0).second
+        for (id in listOf(10, 13, 30)) close(back.find(id)!!.pos, d.find(id)!!.pos)
+        // Only the slider's range changed: nothing moves.
+        val range = d.withDims(d.dims.map { it.copy(max = 200.0) })
+        assertEquals(range, range.childrenHeld(d))
+    }
+
+    @Test fun aGroupsOwnScaleAndASliderItsPositionFollowsAreLeftAlone() {
+        val g = Shape(1, Shape.Kind.GROUP, "G", D3(), D3(), D3(90.0, 0.0, 0.0), children = listOf(box(2, D3(4.0, 4.0, 4.0)).copy(bind = mapOf("size.z" to "h"))))
+        val scaled = ShapeDesign(listOf(g.copy(bind = mapOf(Shape.SCALE to "s"))), listOf(Dim("h", 4.0, 0.0, 9.0, 1.0), Dim("s", 100.0, 0.0, 200.0, 1.0)))
+        val bigger = scaled.withDims(scaled.dims.map { if (it.name == "s") it.copy(value = 200.0) else it })
+        assertEquals(bigger, bigger.childrenHeld(scaled))
+        val d = ShapeDesign(listOf(g.copy(bind = mapOf("pos.z" to "h"))), listOf(Dim("h", 4.0, 0.0, 9.0, 1.0)))
+        val next = d.withDims(d.dims.map { it.copy(value = 8.0) }).childrenHeld(d)
+        assertEquals(8.0, next.dim("h")!!.value, 1e-9)
+        close(next.pos(next.find(1)!!), D3(0.0, -2.0, 8.0))
+    }
 }
