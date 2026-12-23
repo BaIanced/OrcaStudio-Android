@@ -151,6 +151,16 @@ void match_filament_indices(DynamicPrintConfig &config)
         variants.resize(n, variants.empty() ? std::string("Direct Drive Standard") : variants.front());
 }
 
+// The prime tower's place on [plate] in a config with one value per plate (or one for all, like the presets).
+std::array<double, 2> tower_pos_of(const DynamicPrintConfig &config, size_t plate)
+{
+    auto at = [&](const char *key, double fallback) {
+        const auto *o = config.option<ConfigOptionFloats>(key);
+        return o && !o->values.empty() ? o->values[std::min(plate, o->values.size() - 1)] : fallback;
+    };
+    return {at("wipe_tower_x", 15.), at("wipe_tower_y", 220.)}; // PrintConfig's defaults
+}
+
 // Model::mesh() with every triangle wound outward: that one leaves mirrored copies and parts inside-out.
 TriangleMesh outward_mesh(const Model &model)
 {
@@ -178,6 +188,15 @@ json OrcaEngine::save_project(const std::string &path)
     // The project's own bed type (the printer's plate selector on desktop) is the default; it showed as unknown without one.
     if (const std::string def = default_bed_type(); !def.empty())
         config.set_deserialize_strict("curr_bed_type", def);
+    // A dragged prime tower's place, one value per plate like the desktop's; the other plates keep the default.
+    std::vector<double> tower_x, tower_y;
+    for (size_t p = 0; p < m_plates.size(); ++p) {
+        const std::array<double, 2> pos = tower_pos_of(config, p);
+        tower_x.push_back(m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_x : pos[0]);
+        tower_y.push_back(m_plates[p].has_wipe_tower_pos ? m_plates[p].wipe_tower_y : pos[1]);
+    }
+    config.option<ConfigOptionFloats>("wipe_tower_x", true)->values = tower_x;
+    config.option<ConfigOptionFloats>("wipe_tower_y", true)->values = tower_y;
 
     std::vector<std::array<float, 3>> colors;
     if (const auto *opt = config.option<ConfigOptionStrings>("filament_colour"))
@@ -254,6 +273,17 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     // Positions are laid out for the project's printer bed; move them onto ours.
     const std::array<double, 4> file_rect = rect_of(config, bed_rect());
     relayout(m_plates.size(), file_rect);
+    // The prime towers too, relative to the bed centre like the objects. The default place stays automatic.
+    const std::array<double, 4> own_rect = bed_rect();
+    const std::array<double, 2> tower_default = tower_pos_of(DynamicPrintConfig(), 0);
+    for (size_t p = 0; p < m_plates.size(); ++p) {
+        const std::array<double, 2> pos = tower_pos_of(config, p);
+        if (std::abs(pos[0] - tower_default[0]) < 0.001 && std::abs(pos[1] - tower_default[1]) < 0.001)
+            continue;
+        m_plates[p].has_wipe_tower_pos = true;
+        m_plates[p].wipe_tower_x = pos[0] + (own_rect[0] + own_rect[2] - file_rect[0] - file_rect[2]) / 2;
+        m_plates[p].wipe_tower_y = pos[1] + (own_rect[1] + own_rect[3] - file_rect[1] - file_rect[3]) / 2;
+    }
     for (ModelObject *obj : m_model->objects) {
         if (obj->instances.empty()) {
             obj->center_around_origin();
