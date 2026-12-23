@@ -146,6 +146,8 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     var canGoForward by mutableStateOf(false)
         private set
     private var started = false
+    /** Counts the loads asked for, so a MakerWorld sign-in ticket that arrives late can't undo a newer choice. */
+    private var loads = 0
     var adBlockOn by mutableStateOf(AdBlock.isEnabled(context))
         private set
     /** Listing pages with page numbers (Thingiverse, Printables) load the next page as you scroll. */
@@ -285,7 +287,8 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
                 val id = u.getQueryParameter("modelid")?.takeIf { it.all(Char::isDigit) } ?: return
                 if (site != ModelSite.MAKERWORLD || u.host?.endsWith("makerworld.com") != true) return
                 val lang = u.pathSegments.firstOrNull()?.takeIf { it.length in 2..5 } ?: "en"
-                view.loadUrl("https://${u.host}/$lang/models/$id")
+                // Replacing the pop-up's history entry: with a new one, Back returned to it and opened the model again.
+                view.evaluateJavascript("location.replace(${JSONObject.quote("https://${u.host}/$lang/models/$id")})", null)
             }
         }
         webChromeClient = object : android.webkit.WebChromeClient() {
@@ -347,6 +350,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
 
     /** Opens a site's home page; MakerWorld through the account's sign-in ticket when signed in. */
     fun open(target: ModelSite) {
+        val load = ++loads
         site = target
         if (target != ModelSite.MAKERWORLD) {
             web.settings.userAgentString = mobileUserAgent
@@ -355,6 +359,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
         }
         scope.launch {
             val ticket = withContext(Dispatchers.IO) { runCatching { BambuAccount.webTicket(context) }.getOrNull() }
+            if (load != loads) return@launch
             web.settings.userAgentString = makerWorldUserAgent()
             val host = "https://makerworld.com/"
             web.loadUrl(if (ticket != null) "${host}api/sign-in/ticket?to=${Uri.encode(target.home)}&ticket=$ticket" else target.home)
@@ -363,6 +368,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
 
     /** Opens [url] of a site other than MakerWorld (which needs its sign-in ticket and user agent). */
     fun openUrl(url: String) {
+        loads++
         started = true
         val host = Uri.parse(url).host.orEmpty()
         site = sites.firstOrNull { Uri.parse(it.home).host?.removePrefix("www.") == host.removePrefix("www.") } ?: site
@@ -567,6 +573,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     }
 
     fun destroy() {
+        loads++
         if (active?.get() === this) active = null
         (web.parent as? ViewGroup)?.removeView(web)
         channel.close()
