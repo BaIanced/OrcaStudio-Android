@@ -289,6 +289,8 @@ internal class PresetTools(
         val slot = if (type == PresetType.FILAMENT) args.slot() else 0
         val name = args.optString("name").trim()
         if (name.isEmpty() || name.any { it.isISOControl() }) throw McpTools.ToolError("name must be a plain, non-empty name")
+        // The name becomes a file name in the preset folder; the same characters as OrcaSlicer's save dialog refuses.
+        name.firstOrNull { it in "<>[]:/\\|?*\"" }?.let { throw McpTools.ToolError("name must not contain $it") }
         val (current, edits) = selected(type, slot)
         val existing = refs(type).firstOrNull { it.name == name } ?: store.value.device.printers.firstOrNull { it.name == name }?.let { Ref(it.name, it.system, it.base, "") }
         if (existing?.system == true) throw McpTools.ToolError("\"$name\" is a system preset; pick another name")
