@@ -314,6 +314,30 @@ class HttpHostsTest {
         assertEquals(PrinterStatus.State.PRINTING, host.status()!!.state)
     }
 
+    /** Port 80 that drops packets looks like a printer that is off, but 7125 answers. */
+    @Test
+    fun moonrakerFoundOnItsOwnPortWhenPort80IsSilent() {
+        val asked = mutableListOf<String>()
+        fun host() = MoonrakerHost(PrinterConnection(HostType.MOONRAKER, "http://127.0.0.78")) { http, url ->
+            asked += url
+            if (!url.endsWith(":7125")) throw ConnectException("silent").apply { initCause(java.net.SocketTimeoutException()) }
+            http.getJson("$url/server/info")
+        }
+        try {
+            host().status()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("silent", e.message)
+        }
+        assertEquals("nothing listens on 7125 either", listOf("http://127.0.0.78"), asked)
+        val s = HttpServer.create(InetSocketAddress("127.0.0.78", 7125), 0)
+        s.createContext("/server/info") { ex -> ex.reply(200, """{"result":{"klippy_state":"ready"}}"""); ex.close() }
+        s.createContext("/printer/objects/query") { ex -> ex.reply(200, """{"result":{"status":{"print_stats":{"state":"printing"}}}}"""); ex.close() }
+        s.start()
+        servers += s
+        assertEquals(PrinterStatus.State.PRINTING, host().status()!!.state)
+    }
+
     // --- OctoPrint --------------------------------------------------------------------------------
 
     private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))

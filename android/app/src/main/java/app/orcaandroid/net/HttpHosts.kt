@@ -260,7 +260,11 @@ private fun keyHeaders(c: PrinterConnection) = if (c.apiKey.isBlank()) emptyMap(
 
 // --- Klipper / Moonraker -------------------------------------------------------------------------------
 
-internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
+internal class MoonrakerHost(
+    private val c: PrinterConnection,
+    /** The request that tells whether Moonraker is at an address. */
+    private val ask: (Http, String) -> Unit = { http, url -> http.getJson("$url/server/info") },
+) : PrintHost {
     /** "user:password" in the key field logs in with a JWT; a plain key is sent as X-Api-Key. */
     private val login: Pair<String, String>? = c.apiKey.indexOf(':').takeIf { it > 0 }?.let { c.apiKey.substring(0, it) to c.apiKey.substring(it + 1) }
     private val http = Http(if (login != null) emptyMap() else keyHeaders(c))
@@ -277,13 +281,14 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
     private fun findBase(): String {
         val configured = c.baseUrl()
         var unreachable: IOException? = null
-        for (url in listOfNotNull(configured, PrinterConnection.withPort(configured, 7125))) {
+        val direct = PrinterConnection.withPort(configured, 7125)
+        for (url in listOfNotNull(configured, direct)) {
             try {
-                http.getJson("$url/server/info")
+                ask(http, url)
             } catch (e: IOException) {
                 if (url == configured && (e is java.net.SocketException || e is java.net.UnknownHostException)) unreachable = e
-                // Port 7125 would only take as long again.
-                if (url == configured && Http.nobodyThere(e)) throw e
+                // A firewall may drop port 80 silently, so a short look at 7125 tells whether the printer is there at all.
+                if (url == configured && Http.nobodyThere(e) && !(e.cause is SocketTimeoutException && direct != null && listens(direct))) throw e
                 // A 401 still proves that Moonraker is there (only the credentials are missing).
                 if ((e as? HttpStatusException)?.code != 401) continue
             }
@@ -293,6 +298,12 @@ internal class MoonrakerHost(private val c: PrinterConnection) : PrintHost {
         // Something answered at the address, so the real request can report what is wrong.
         throw unreachable ?: return configured
     }
+
+    /** Whether the port of [url] takes a connection, asked for a short time only. */
+    private fun listens(url: String): Boolean = runCatching {
+        val u = URL(url)
+        Socket().use { it.connect(InetSocketAddress(u.host, u.port), 2_000) }
+    }.isSuccess
 
     private fun jwtLogin() {
         val (user, pass) = login ?: return
