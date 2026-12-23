@@ -324,4 +324,13 @@ class ReaderHardeningTest {
             """"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}]"""))!!
         assertTrue(model(out).contains("""x="2250.0""""))
     }
+
+    @Test fun negativeZeroIsTheSameVertex() {
+        val out = convert("a.off", "OFF\n5 2 0\n0 0 0\n10 0 0\n0 10 0\n-0.0 -0.0 0\n0 0 10\n3 0 1 2\n3 3 1 4\n".toByteArray())!!
+        assertEquals(4 to 2, counts(model(out)))
+    }
+
+    @Test fun nonFiniteAndCollapsedTrianglesAreNotWritten() {
+        assertNull(convert("a.off", "OFF\n3 2 0\nNaN 0 0\n10 0 0\n0 10 0\n3 0 1 2\n3 1 1 2\n".toByteArray()))
+    }
 }

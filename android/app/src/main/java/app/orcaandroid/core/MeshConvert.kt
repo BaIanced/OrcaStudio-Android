@@ -134,7 +134,7 @@ object MeshConvert {
         return best
     }
 
-    private fun write3mf(out: File, name: String, t: Tris, slots: List<Int?>): File {
+    private fun write3mf(out: File, name: String, t: Tris, slots: List<Int?>): File? {
         val n = t.rgb.size
         val colored = slots.count { it != null } > 1 && t.rgb.any { it >= 0 }
         val slotFor = IntArray(n) { if (colored) slotOf(t.rgb[it], slots) else 1 }
@@ -150,17 +150,20 @@ object MeshConvert {
         val faces = LinkedHashMap<Int, StringBuilder>()
         val vcount = HashMap<Int, Int>()
         for (tri in order) {
+            if ((0 until 9).any { !t.xyz[tri * 9 + it].isFinite() }) continue
             val slot = slotFor[tri]
             val vb = verts.getOrPut(slot) { StringBuilder() }
             val ids = IntArray(3)
             for (k in 0 until 3) {
-                val x = t.xyz[tri * 9 + k * 3]; val y = t.xyz[tri * 9 + k * 3 + 1]; val z = t.xyz[tri * 9 + k * 3 + 2]
+                // + 0f turns -0 into 0, which would be another vertex and leave an open edge.
+                val x = t.xyz[tri * 9 + k * 3] + 0f; val y = t.xyz[tri * 9 + k * 3 + 1] + 0f; val z = t.xyz[tri * 9 + k * 3 + 2] + 0f
                 val key = Pair(slot, Triple(x.toBits(), y.toBits(), z.toBits()))
                 ids[k] = vertIndex.getOrPut(key) { vb.append("<vertex x=\"$x\" y=\"$y\" z=\"$z\"/>"); vcount.merge(slot, 1, Int::plus)!! - 1 }
             }
             if (ids[0] == ids[1] || ids[1] == ids[2] || ids[0] == ids[2]) continue
             faces.getOrPut(slot) { StringBuilder() }.append("<triangle v1=\"${ids[0]}\" v2=\"${ids[1]}\" v3=\"${ids[2]}\"/>")
         }
+        if (faces.isEmpty()) return null
         val safe = name.replace(Regex("[^A-Za-z0-9 _.-]"), "_")
         // One mesh object per filament slot (ids 1..n) and an assembly object whose components are the parts. Native
         // (bbs_3mf.cpp) only builds volumes and extruders this way, and only for 3MFs tagged as made by Orca (m_is_bbl_3mf).
