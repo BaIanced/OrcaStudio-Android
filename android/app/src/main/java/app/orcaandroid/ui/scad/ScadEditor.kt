@@ -606,9 +606,11 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                 Switch(value as Boolean, { onChange(it) })
             }
             ScadParam.Kind.STRING -> KeyboardOnOk { tv, _ ->
+                val typed = remember(p.name) { TypedText(value as String) }
+                LaunchedEffect(typed, value, typed.text) { typed.follow(value as String) }
                 OutlinedTextField(
-                    value = value as String,
-                    onValueChange = { t -> onChange(p.maxLength?.let { t.take(it) } ?: t) },
+                    value = typed.text,
+                    onValueChange = { t -> (p.maxLength?.let { t.take(it) } ?: t).let { if (typed.type(it)) onChange(it) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().then(tv).rowKeys(),
                 )
