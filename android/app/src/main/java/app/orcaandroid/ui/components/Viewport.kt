@@ -349,6 +349,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         if (done && d != null && d != vm.shapes.facePick.value?.op?.d?.toFloat()) vm.shapes.pushPicked(d.toDouble())
                     }
                     override fun onTowerMoved(plate: Int, dx: Float, dy: Float) {
+                        // Back where it was (or along a locked axis): no undo step, and an automatic place stays automatic.
+                        if (dx == 0f && dy == 0f) { v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) }; return }
                         val t = vm.state.value.workspace.scene.plates.getOrNull(plate)?.tower ?: return
                         val gen = holdPreview(v, BUILD_RENDER_WAIT)
                         // The engine keeps the position on the bed, so a drop past the edge stops at it.
