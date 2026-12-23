@@ -607,14 +607,20 @@ internal class DuetHost(private val c: PrinterConnection, private val pauseTimeo
         return true
     }
 
-    /** RepRapFirmware refuses M0 while it prints ("Pause the print before attempting to cancel it"), so this pauses first. */
+    /** RepRapFirmware refuses M0 while it prints ("Pause the print before attempting to cancel it"), so this pauses first. M25 is lost while a resume still runs. */
     private fun cancel() {
         fun state() = http.getJson("$base/rr_status?type=1").optString("status")
         var s = state()
-        if (s in PRINTING) gcode("M25")
+        var asked = false
         val until = System.nanoTime() + pauseTimeoutMs * 1_000_000
         while (s in PRINTING || s == "D") {
             if (System.nanoTime() > until) throw IOException("The printer did not pause, so the print was not cancelled")
+            if (s == "R") {
+                asked = false
+            } else if (s != "D" && !asked) {
+                gcode("M25")
+                asked = true
+            }
             Thread.sleep(500)
             s = state()
         }

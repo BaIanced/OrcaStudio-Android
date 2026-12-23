@@ -385,16 +385,18 @@ class HttpHostsTest {
     /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
     private fun duet(sent: MutableList<String>, state: Array<String>, stuck: Boolean = false): HttpServer {
         var polls = 0
+        var resuming = 0
         return server(
             "/rr_connect" to { ex -> ex.reply(200, """{"err":0}""") },
             "/rr_status" to { ex ->
                 if (state[0] == "D" && !stuck && ++polls >= 2) state[0] = "S"
+                if (state[0] == "R" && ++resuming >= 2) state[0] = "P"
                 ex.reply(200, """{"status":"${state[0]}"}""")
             },
             "/rr_gcode" to { ex ->
                 val code = ex.requestURI.query.substringAfter("gcode=")
                 sent += code
-                if (code == "M25") state[0] = "D"
+                if (code == "M25" && state[0] != "R") state[0] = "D"
                 if (code == "M0" && state[0] == "S") state[0] = "I"
                 ex.reply(200, """{"buff":200}""")
             },
@@ -421,6 +423,15 @@ class HttpHostsTest {
         for (s in listOf("P", "R", "M")) assertEquals(s, PrinterStatus.State.PRINTING, state(s))
         assertEquals(PrinterStatus.State.PAUSED, state("S"))
         assertEquals(PrinterStatus.State.IDLE, state("I"))
+    }
+
+    @Test
+    fun duetCancelDuringAResumePausesOnceItPrints() {
+        val sent = mutableListOf<String>()
+        val state = arrayOf("R")
+        DuetHost(PrinterConnection(HostType.DUET, url(duet(sent, state)))).control(PrintHost.JobAction.CANCEL)
+        assertEquals(listOf("M25", "M0"), sent)
+        assertEquals("I", state[0])
     }
 
     @Test
