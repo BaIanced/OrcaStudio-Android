@@ -513,6 +513,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
     fun deleteSelectedPreset(type: PresetType) = store.launch(store.str(R.string.deleting_preset)) {
         val name = store.value.device.presetName(type) ?: return@launch
         val setup = engine.deletePreset(type, name)
+        // Another preset takes its place: a slice made with the deleted one is old.
+        store.update { it.copy(slicing = it.slicing.copy(results = emptyMap())) }
         when (type) {
             PresetType.PRINTER -> {
                 val printers = engine.printerList()
