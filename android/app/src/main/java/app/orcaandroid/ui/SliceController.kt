@@ -240,6 +240,12 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     /** Shows an existing G-code file in the preview. */
     suspend fun viewGcodeFile(file: File) {
+        // A background slice ends first: marked as running below, its pre-emption would show as a failed slice.
+        // Repeated: a cancel that comes before the native slice has started does nothing (Engine.slice).
+        while ((store.value.slicing.slice as? SliceStatus.Running)?.background == true) {
+            engine.cancel()
+            delay(100)
+        }
         store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(-1, 0, store.str(R.string.reading_gcode)))) }
         try {
             val result = engine.viewGcode(file.path) { p, t -> store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(-1, p, t))) } }
