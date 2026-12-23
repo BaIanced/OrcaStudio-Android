@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && !fromRecents) handleIntent(intent)
         // Shared files the last activity had not opened yet when Android ended it (the intent is not handled again).
         savedInstanceState?.let { s -> vm.pendingFiles.lost(s.getString(PENDING_OWNER), s.getStringArrayList(PENDING_FILES)) }
-            ?.forEach { batch -> vm.openShared(batch.map(Uri::parse)) }
+            ?.forEach { vm.openShared(it) }
         publishShortcuts()
         requestNotificationPermission()
         PlateView.onKey = ::viewKey
@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
         // Only content:// URIs are opened: a file:// or other scheme from another app could point at private files.
         val allowed = uris.filter { it.scheme == "content" }
         if (allowed.size < uris.size) android.widget.Toast.makeText(this, R.string.import_cannot_open, android.widget.Toast.LENGTH_LONG).show()
-        if (allowed.isNotEmpty()) vm.openShared(allowed)
+        if (allowed.isNotEmpty()) vm.openShared(PendingFiles.Batch(allowed.map { it.toString() }))
         when (intent.action) {
             // Some devices have no document picker.
             ACTION_IMPORT_DOWNLOADS -> try {

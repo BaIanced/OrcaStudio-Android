@@ -147,10 +147,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val pendingFiles = PendingFiles()
 
     /** Opens files another app handed over, once the app is ready. In this scope: the wait must survive a recreated activity. */
-    fun openShared(uris: List<Uri>) = viewModelScope.launch {
-        pendingFiles.track(uris.map { it.toString() }) {
+    fun openShared(batch: PendingFiles.Batch) = viewModelScope.launch {
+        pendingFiles.track(batch) {
             awaitReady()
-            files.openModels(uris).join()
+            // The restored session may hold them already.
+            if (!files.isShareOpen(batch.id)) files.openModels(batch.uris.map(Uri::parse), share = batch.id).join()
         }
     }
 

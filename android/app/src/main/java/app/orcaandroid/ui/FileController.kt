@@ -40,6 +40,9 @@ internal fun overridesForNewProject(overrides: Map<PresetType, Map<String, Strin
 /** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
 @Volatile private var restoreRan = false
 
+/** For the process, like the engine's scene. */
+private val openedShares = OpenedShares()
+
 class FileController(
     private val store: Store,
     private val presets: PresetController,
@@ -52,13 +55,16 @@ class FileController(
     var scad: ScadController? = null
     private val outDir get() = File(store.app.cacheDir, "out").apply { mkdirs() }
 
-    /** Opens models (appended to the plate), a project (replacing the scene) or a G-code file (preview). */
-    fun openModels(uris: List<Uri>, append: Boolean = true) = store.launch {
+    /** Whether the files of the share [id] are on the plate already (see [OpenedShares]). Known once the app is ready. */
+    fun isShareOpen(id: String) = id in openedShares
+
+    /** Opens models (appended to the plate), a project (replacing the scene) or a G-code file (preview). [share]: the id of files another app shared. */
+    fun openModels(uris: List<Uri>, append: Boolean = true, share: String? = null) = store.launch {
         // Files arriving while a question is up (or a project is half open) wait and then load into what was chosen.
         imports.enter {
             store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.loading_model), busyCancel = null)) }
             try {
-                importModels(uris, append)
+                importModels(uris, append, share)
             } finally {
                 store.update { it.copy(chrome = it.chrome.copy(busy = null, busyCancel = null)) }
             }
@@ -70,7 +76,7 @@ class FileController(
     /** Keeps arriving files waiting while [block] runs; they then load in the order they came. [block] must not open models. */
     suspend fun <T> holdImports(block: suspend () -> T): T = imports.hold(block)
 
-    private suspend fun importModels(uris: List<Uri>, append: Boolean) {
+    private suspend fun importModels(uris: List<Uri>, append: Boolean, share: String?) {
         if (uris.isEmpty()) return
         val imported = uris.map { resources.importFile(it) }
         // A zip (a model site's download, "open with") opens the model files inside it.
@@ -145,6 +151,8 @@ class FileController(
         val before = store.value.workspace.scene.objects.size
         val s = engine.loadModels(files.map { it.path }, append = append || ownPlates, plate = store.value.workspace.activePlate, ownPlates = ownPlates)
         store.applyScene(s)
+        // Not when a file failed to convert or went elsewhere (the design editor, the Add button).
+        if (share != null && files.size == unpacked.sumOf { it.size }) openedShares.add(share)
         if (!ownPlates) syncCalibration(s)
         else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
         uris.forEachIndexed { i, u -> if (unpacked[i].any { (converted[it] ?: it) in files }) rememberRecent(u, imported[i].name, false) }
@@ -420,12 +428,13 @@ class FileController(
         }
         try {
             presets.syncSelection()
-            engine.saveProject(session.tmpProject.path)
             val info = JSONObject().apply {
+                openedShares.save(this)
                 put("projectName", s.workspace.projectName ?: "")
                 put("projectDirty", s.workspace.projectDirty)
                 put("activePlate", s.workspace.activePlate)
             }.toString()
+            engine.saveProject(session.tmpProject.path)
             if (!withContext(Dispatchers.IO) { session.commit(info) })
                 throw java.io.IOException("the new session could not replace the old one (the old one was kept)")
             saveFailures.succeeded()
@@ -497,6 +506,7 @@ class FileController(
             // Whatever way the load came back, the process is alive.
             restoreGuard.end()
         }
+        openedShares.restore(info)
         sessionLoadedOrAbsent = true
         store.update {
             it.copy(
