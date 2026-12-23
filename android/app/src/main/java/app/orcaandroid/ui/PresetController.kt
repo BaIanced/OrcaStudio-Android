@@ -521,7 +521,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             }
             PresetType.PRINT -> store.update { it.copy(device = it.device.copy(setup = setup, print = setup.defaultPrint, overrides = it.device.overrides - type)) }
             PresetType.FILAMENT -> store.update {
-                it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.mapIndexed { i, f -> if (i == it.device.activeFilament) FilamentSlot(setup.defaultFilament, f.color, source = f.source) else f }))
+                it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.withoutPreset(name, setup.defaultFilament)))
             }
         }
         refreshPresetValues(listOf(type))
@@ -645,6 +645,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
             slots.mapIndexed { i, f -> if (f.color.isNullOrBlank()) f.copy(color = SLOT_COLORS[i % SLOT_COLORS.size]) else f }
     }
 }
+
+/** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]. */
+internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =
+    map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, source = f.source) else f }
 
 /**
  * The state with [edit] applied to the edits of [type] (filament: of slot [slot]). A change marks the project unsaved:
