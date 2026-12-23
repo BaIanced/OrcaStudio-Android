@@ -183,6 +183,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!userCancelled) store.checkFit()
         } finally {
             store.sliceMarker.clear()
+            // A slice the user cancelled stays cancelled: without this the background slice starts it again at once.
+            if (userCancelled && store.value.slicing.isSlicing) failedKey = editKey(store.value, plate)
             // Slice all keeps it until its last plate: null stops the service, which may not start again from the background.
             if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
@@ -209,7 +211,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
     /** Each plate's last successful slice, for the delta badge. */
     private val lastSlices = mutableMapOf<Int, SliceSummary>()
 
-    /** The edit state a background slice failed on; not retried until it changes. */
+    /** The edit state a background slice failed on or the user cancelled; not sliced in the background until it changes. */
     @Volatile private var failedKey: EditKey? = null
 
     private var autoJob: Job? = null
