@@ -36,10 +36,12 @@ class PrintMonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
     private var host: PrintHost? = null
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         val printer = intent?.getStringExtra(EXTRA_PRINTER)
         when (intent?.action) {
             ACTION_PAUSE, ACTION_RESUME, ACTION_CANCEL -> {
@@ -111,7 +113,8 @@ class PrintMonitorService : Service() {
                 NotificationCompat.Builder(this, OrcaApp.CHANNEL_PRINT).setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(printer).setContentText(text).setAutoCancel(true).build())
         }
-        stopSelf()
+        // Not when the next print has already asked for the service (startForegroundService): its start is still to come.
+        stopSelf(lastStart)
     }
 
     private fun alertText(a: PrinterAlert) = a.text ?: getString(R.string.printer_error_code, a.display)

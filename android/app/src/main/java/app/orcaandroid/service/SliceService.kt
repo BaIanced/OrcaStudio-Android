@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 class SliceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
+    private var lastStart = 0
 
     /** Keeps the CPU running with the screen off; every progress step re-arms the timeout. */
     private val wakeLock by lazy {
@@ -43,6 +44,7 @@ class SliceService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         if (intent?.action == ACTION_CANCEL) {
             val c = application.container
             c.cancelSlice?.invoke() ?: c.engine.cancel()
@@ -57,8 +59,9 @@ class SliceService : Service() {
         job = scope.launch {
             application.container.sliceProgress.collect { progress ->
                 if (progress == null) {
-                    ServiceCompat.stopForeground(this@SliceService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                    // Not when the next slice has already asked for the service: stopping before that start arrives
+                    // would crash the app (startForegroundService without startForeground).
+                    if (stopSelfResult(lastStart)) ServiceCompat.stopForeground(this@SliceService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 } else {
                     wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
                     getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification(progress))
