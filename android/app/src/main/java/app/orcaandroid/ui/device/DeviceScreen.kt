@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,7 +102,8 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
             StatusBar(state, vm, connection) { editing = true }
             // These hosts show their web UI, so their camera sits above it.
             if (connection.type == HostType.MOONRAKER || connection.type == HostType.PRUSALINK) CameraCard(connection)
-            if (connection.type.hasWebUi) WebUi(connection, Modifier.weight(1f).fillMaxWidth())
+            // A page (and its load error) per address: another printer must not keep the page of the one before.
+            if (connection.type.hasWebUi) key(connection.webUiUrl()) { WebUi(connection, Modifier.weight(1f).fillMaxWidth()) }
             else PrinterPanel(state, vm, Modifier.weight(1f).fillMaxWidth())
         }
     }
@@ -398,7 +400,7 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
     }
     val url = connection.webUiUrl()
     var web by remember { mutableStateOf<WebView?>(null) }
-    var loadError by remember(url) { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     Surface(modifier) {
         Box {
             val dark = app.orcaandroid.ui.components.appIsDark()
@@ -423,7 +425,6 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                         web = this
                     }
                 },
-                update = { v -> if (v.url?.startsWith(url) != true && v.tag != url) { v.tag = url; v.loadUrl(url) } },
                 modifier = Modifier.fillMaxSize(),
             )
             loadError?.let { err ->
