@@ -113,7 +113,13 @@ class PresetController(private val store: Store, private val device: DeviceContr
             ?: visible.firstOrNull { it.name == settings.lastPrinter }
             ?: visible.firstOrNull { it.system && abs(it.nozzle - 0.4) < 1e-3 }
             ?: visible.firstOrNull()
-        printer?.let { selectPrinterNow(it.name) }
+        val before = store.value.device
+        if (printer == null) return
+        if (printer.name != before.printer) return selectPrinterNow(printer.name)
+        // The printer in use, with new profiles: the user's presets and unsaved edits stay.
+        selectPrinterNow(printer.name, before.print, before.filaments)
+        store.update { it.copy(device = it.device.withEditsOf(before)) }
+        refreshPresetValues(listOf(PresetType.PRINT))
     }
 
     fun selectPrinter(name: String) = store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
@@ -653,6 +659,17 @@ class PresetController(private val store: Store, private val device: DeviceContr
             slots.mapIndexed { i, f -> if (f.color.isNullOrBlank()) f.copy(color = SLOT_COLORS[i % SLOT_COLORS.size]) else f }
     }
 }
+
+/** The state after the printer in use was loaded again, with the unsaved edits it had [before]; process edits only while their preset is still selected. */
+internal fun DeviceState.withEditsOf(before: DeviceState): DeviceState = copy(
+    overrides = before.overrides.filterKeys { it != PresetType.PRINT || print == before.print },
+    activeFilament = before.activeFilament.coerceIn(0, (filaments.size - 1).coerceAtLeast(0)),
+)
+
+/** A new window's state with the printer, presets and unsaved edits of the [closed] one, for [PresetController.reloadPresets] to keep. */
+internal fun DeviceState.continuing(closed: DeviceState?): DeviceState =
+    if (closed?.printer == null) this
+    else copy(printer = closed.printer, print = closed.print, filaments = closed.filaments, activeFilament = closed.activeFilament, overrides = closed.overrides)
 
 /** The state with the same printer's new preset lists; a selected process or filament that is no longer in them becomes the default (a mixed slot stays mixed). */
 internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {

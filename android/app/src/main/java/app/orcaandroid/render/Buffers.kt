@@ -40,11 +40,17 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
         const val TRAVEL_STRIDE = 6
         const val MARKER_STRIDE = 4
 
-        fun load(dir: String) = PreviewData(
-            FloatData.load("$dir/extrusions.bin", EXTRUSION_STRIDE)!!,
-            FloatData.load("$dir/travels.bin", TRAVEL_STRIDE)!!,
-            FloatData.load("$dir/markers.bin", MARKER_STRIDE)!!,
-        )
+        /** Null when a file cannot be mapped: one mapping ends at 2 GB, about 36 million extrusion moves. */
+        fun load(dir: String): PreviewData? = try {
+            PreviewData(
+                FloatData.load("$dir/extrusions.bin", EXTRUSION_STRIDE)!!,
+                FloatData.load("$dir/travels.bin", TRAVEL_STRIDE)!!,
+                FloatData.load("$dir/markers.bin", MARKER_STRIDE)!!,
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("OrcaRender", "preview not loaded: ${e.message}")
+            null
+        }
     }
 
     /** G-code line of extrusion [index] (for the G-code text view). */

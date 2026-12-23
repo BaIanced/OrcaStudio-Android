@@ -25,7 +25,8 @@ data class DiscoveredPrinter(val name: String, val type: HostType, val address: 
 class Discovery(private val context: Context) {
 
     fun scan(): Flow<DiscoveredPrinter> = callbackFlow {
-        val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+        // Each part may be missing or refused by the system (it throws then): the others still search, and nothing leaves the flow.
+        val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
         val seen = HashSet<String>()
         fun emit(p: DiscoveredPrinter) {
             if (seen.add("${p.type}:${p.address}")) trySend(p)
@@ -33,8 +34,7 @@ class Discovery(private val context: Context) {
 
         // Before Android 14 only one resolve may run at a time: a second printer found meanwhile fails (already active), so ask again.
         fun resolve(found: NsdServiceInfo, type: HostType, retries: Int) {
-            @Suppress("DEPRECATION")
-            nsd.resolveService(found, object : NsdManager.ResolveListener {
+            val listener = object : NsdManager.ResolveListener {
                 override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
                     if (retries > 0) launch {
                         delay(RESOLVE_RETRY_MS)
@@ -47,7 +47,9 @@ class Discovery(private val context: Context) {
                     val port = if (info.port == 80) "" else ":${info.port}"
                     emit(DiscoveredPrinter(info.serviceName, type, "$host$port"))
                 }
-            })
+            }
+            @Suppress("DEPRECATION")
+            runCatching { nsd?.resolveService(found, listener) }
         }
 
         val listeners = SERVICES.map { (service, type) ->
@@ -58,12 +60,12 @@ class Discovery(private val context: Context) {
                 override fun onServiceLost(info: NsdServiceInfo) {}
                 override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            }.also { nsd.discoverServices(service, NsdManager.PROTOCOL_DNS_SD, it) }
+            }.also { runCatching { nsd?.discoverServices(service, NsdManager.PROTOCOL_DNS_SD, it) } }
         }
 
         // Bambu printers broadcast SSDP NOTIFY messages every few seconds.
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val multicast = wifi.createMulticastLock("orca-discovery").apply { setReferenceCounted(false); acquire() }
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val multicast = runCatching { wifi?.createMulticastLock("orca-discovery")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         val running = java.util.concurrent.atomic.AtomicBoolean(true)
         val ssdp = thread(name = "bambu-ssdp", isDaemon = true) {
             runCatching {
@@ -93,8 +95,8 @@ class Discovery(private val context: Context) {
 
         awaitClose {
             running.set(false)
-            listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } }
-            multicast.release()
+            listeners.forEach { runCatching { nsd?.stopServiceDiscovery(it) } }
+            runCatching { multicast?.release() }
             ssdp.interrupt()
         }
     }

@@ -8,7 +8,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Blitz 9 leftovers, code: AppBackup.kt:39 `secure_settings` (user decision).
 - Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob; long slice with the screen off (wake lock 5094bfd7).
-- Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): multi-file picker import, tab underline after restoring a code design.
+- Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): tab underline after restoring a code design.
 - ANR once on WSA after a very heavy Slice all (1.1 GB): GL thread in glGetShaderiv from onSurfaceCreated, main waiting on RenderThread; WSA GL stall inferred, not reproduced. Trace ~/orca-android-tools/plugintest/anr.txt (Claude, 2026-12-22, r620).
 - Blitz 9 leftovers, findings: G lead (draw 12 of 20 box triangles while moving) needs a look comparison on the phone. The N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
@@ -51,7 +51,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build.
 
 ## Blitz 2026-12-03 leftovers
-- Unchecked on a device: A1 nearest-free-spot (centre taken), on-screen Duplicate button, A4b wrap of a mid-origin raw mesh (no "below the bed"), close() flush dialog, T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
+- Unchecked on a device: A4b wrap of a mid-origin raw mesh (no "below the bed"), T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
 
 ## Blitz 2 (2026-12-04) leftovers
 - Feature levels: `setFeatureLevel` drop branch (AppViewModel.kt:597-606) is unreachable from the UI: the picker lives on More, and `setScreen` (AppViewModel.kt:126-129) already closes rooms and tools. Keep it as a guard; not JVM-reachable (AppViewModel needs Robolectric; blitz 5 K5), pure rule covered by FeatureLevelTest.
@@ -65,19 +65,28 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 16 (2026-12-22) leftovers
 - TV number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Left: its Done key closing the keyboard needs the TV screen on (ask first). Other text fields still open it on focus.
-- Not device-checked: D-pad on the object details page, the prime tower X / Y dialog, a number field next to a fully hidden row; whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
-- `scrollingFocus` is only on the Prepare panel. Same scroll pattern, unchecked: PreviewPanel, DeviceScreen, ScadEditor, ShapeBuilder, ToolPanel, PaintShop, PrepareOverlay, MenuLevel, ToolCard.
+- Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 - Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test. Round-bed tower checked on a substitute round bed only.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Device checks for the first build after 519e1824 (r638): restore a session after another printer was chosen last; tower moved by hand, delete all, other-bed printer, add object keeps the offset; damaged .3mf error; 3MF import as model; Undo after Align (outside and in a focus room); leave Reshape by key with the finger down; share a 3MF with "Don't keep activities"; flushing dialog after adding a filament; Height range From above To; rotate the device with the top outline / path open; new sketch, Home, kill the process, reopen the builder; fast typing in a Customizer text; Scale 10150 gives a toast; Cancel on a running upload (fake printer).
-- Not run from blitz 17: Home during the update install prompt, relaunch from Recents, font-size change during startup, crash record filter; touch checks for the render fixes; print notification; plugin page.
+- Not run on a device: share a 3MF with "Don't keep activities" on; ACTION_SEND_MULTIPLE; rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
+- Not run from blitz 17: Home during the update install prompt, relaunch from Recents, crash record filter; touch checks for the render fixes; print notification; plugin page.
 - Net fixes never tried on real printers (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - The Device tab and the print monitor follow one printer at a time.
-- Bambu sign-in page: links that ask for a new window do nothing (OrcaCloudSection.kt has the fix to reuse).
-- Backup restore merges presets but replaces the preferences completely.
+- Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
 - MCP: batch requests of 2025-03-26 clients are not supported.
-- A 180 mm cube at 0.1 mm with 40 % gyroid ends by low memory at ~15 GB.
-- smoke.sh does not answer the Discard dialog. ObnBridge cancel flag: not reachable today.
+- A 180 mm cube at 0.1 mm with 40 % gyroid still needs about 16 GB: `GCodeProcessorResult::moves` is 96 B per move. Only a smaller or streamed `moves` (src-orca patch) changes that.
+- ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
-- Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06). D-pad on the multi-select Details page not run.
+- Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
+- ShapeBuilder: the D-pad moves shapes, so it cannot reach the panel. Decide whether it should.
+- Multi-select Details opened by a touch long press: the 3D view keeps focus, so D-pad arrows still move the objects.
+## Blitz 19 (2026-12-23) leftovers
+- Fixed, needs a real send or print: G-code save during a send, a slice ending during a send, a window reopened during a print.
+- Fixed, needs a printer: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
+- Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
+- Undoing a plate delete keeps an error raised after it (rare).
+- Connection dialog: Save is disabled while the IP is empty, also for cloud use.
+- `answerAlert` may act on a status up to 15 s old.
+- A reopened window also waits while a large G-code file is being read (only slices are cancelled on close).
+- Idea: keep the slices of plates a scene change did not touch (now any change clears all).

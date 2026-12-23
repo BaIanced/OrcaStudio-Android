@@ -935,15 +935,21 @@ private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSi
     }
 }
 
+/** Progress and Cancel of a slice the user waits for. */
+@Composable
+internal fun SliceRunning(running: SliceStatus.Running, vm: AppViewModel) {
+    Text("${running.text} · ${running.percent} %", style = MaterialTheme.typography.bodySmall, maxLines = 2)
+    LinearProgressIndicator(progress = { running.percent / 100f }, modifier = Modifier.fillMaxWidth())
+    OutlinedButton(onClick = vm.slicing::cancelSlice, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+}
+
 @Composable
 private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
     val running = state.slicing.slice as? SliceStatus.Running
     if (running != null && !running.background) {
         Surface(modifier.width(260.dp), shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${running.text} · ${running.percent} %", style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                LinearProgressIndicator(progress = { running.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = vm.slicing::cancelSlice, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+                SliceRunning(running, vm)
             }
         }
     } else {

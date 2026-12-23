@@ -429,8 +429,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** Deletes the plates as one undo step (their objects move off the grid); the active plate stays the same plate. */
     fun deletePlates(plates: Collection<Int>) = store.launch {
-        val active = store.state.value.workspace.activePlate
         val scene = engine.deletePlates(plates.toList())
+        // After the call: it waits behind a running slice, and the user may switch plates meanwhile.
+        val active = store.state.value.workspace.activePlate
         store.applyScene(scene)
         store.update { it.copy(workspace = it.workspace.copy(activePlate = (active - plates.count { p -> p < active }).coerceIn(0, scene.plates.lastIndex))) }
         lastDelete = scene.plates.size to active

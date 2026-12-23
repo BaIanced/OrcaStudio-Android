@@ -21,7 +21,7 @@ object MeshReport {
             val sharp = p.optInt("sharpEdges")
             val volume = p.optDouble("volumeMm3")
             out.appendLine("$name: ${p.optInt("faces")} faces, $shells shell${if (shells == 1) "" else "s"}, volume ${"%.0f".format(volume)} mm3")
-            if (open > 0) { problems++; out.appendLine("  - $open open edges (the mesh has holes; Repair may help)") }
+            if (open > 0) { problems++; out.appendLine("  - $open open edges (holes; Repair helps only where duplicate points cause them)") }
             if (degenerate > 0) { problems++; out.appendLine("  - $degenerate zero-area faces (Repair removes them)") }
             if (volume < 0) { problems++; out.appendLine("  - negative volume (faces point inward)") }
             if (crossing > 0) { problems++; out.appendLine("  - $crossing pairs of faces cut through each other (self-intersections)") }

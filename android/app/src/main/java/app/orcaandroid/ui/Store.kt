@@ -21,6 +21,16 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
+/**
+ * The slicing state for a changed scene that has [plates] plates instead of [before]: no result fits it any more, the preview
+ * shows a plate that exists, and with a plate gone the last error's plate number may mean another plate.
+ */
+internal fun SliceState.forScene(plates: Int, before: Int): SliceState = copy(
+    results = emptyMap(),
+    previewPlate = previewPlate.coerceIn(0, (plates - 1).coerceAtLeast(0)),
+    sliceError = sliceError.takeIf { plates >= before },
+)
+
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
 class SliceStillStopping : CancellationException("Slicing is still stopping")
 
@@ -241,7 +251,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
         val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
             workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
-            slicing = s.slicing.copy(results = emptyMap()),
+            slicing = s.slicing.forScene(scene.plates.size, s.workspace.scene.plates.size),
         )
     }
 

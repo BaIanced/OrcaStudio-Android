@@ -673,7 +673,7 @@ private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?) {
         val warning = MaterialTheme.colorScheme.tertiary
         Column(
             Modifier.fillMaxWidth().heightIn(max = 160.dp).background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                .verticalFocusScroll().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             SelectionContainer {
                 Column {

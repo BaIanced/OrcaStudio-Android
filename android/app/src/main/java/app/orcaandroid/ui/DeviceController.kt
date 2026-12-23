@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import android.os.SystemClock
 import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrintHistoryEntry
@@ -9,6 +10,7 @@ import app.orcaandroid.net.BambuReport
 import app.orcaandroid.net.Discovery
 import app.orcaandroid.net.HmsCatalog
 import app.orcaandroid.net.HostType
+import app.orcaandroid.net.HttpStatusException
 import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterAlert
@@ -49,6 +51,7 @@ class DeviceController(private val store: Store) {
     private fun leaveConnection(next: PrinterConnection?) {
         if (store.value.device.connection == next) return
         store.container.printerStatus.value = null
+        answeredAt = null
         val asked = store.value.device.amsPrompt != null
         pendingPrint = null
         sendAnyway = null
@@ -134,7 +137,10 @@ class DeviceController(private val store: Store) {
         val connection = out.target.connection
         val used = if (startPrint && bambu) withContext(Dispatchers.IO) { AmsMapping.usedFilaments(out.file) } else emptyList()
         if (used.isNotEmpty()) {
-            val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) { throw PrinterFailure(e) }
+            val status = try { withHost(connection) { it.fullStatus() } } catch (e: IOException) {
+                if (sendCancelled) return sendEnded()
+                throw PrinterFailure(e)
+            }
             if (sendCancelled) return sendEnded()
             when (stepAfterReport(status, connection, store.value.device.connection)) {
                 TrayStep.SEND -> {}
@@ -284,17 +290,18 @@ class DeviceController(private val store: Store) {
     /** Sends a manual control (temperature, speed, fan, light, jog); the status poll shows the printer's report of it. */
     fun sendControl(control: PrinterControl) = store.launch {
         val connection = store.value.device.connection ?: return@launch
-        val result = runCatching {
+        try {
             withHost(connection) { host ->
                 control.print?.let { print -> host.command(print) { BambuCommands.shows(print, it) } }
                 // The light's command gets no reply; the status shows it.
                 control.system?.let { host.systemCommand(it) }
             }
+        } catch (e: IOException) {
+            if (store.value.device.connection != connection) return@launch
+            if (e is NotConfirmedException) return@launch showUnconfirmed()
+            // As an error of its own: the status poll clears printerStatusError, and the panel shows that only without a status.
+            throw PrinterFailure(e)
         }
-        if (store.value.device.connection != connection) return@launch
-        // Not a lost connection, and the next status poll would clear it there.
-        if (result.exceptionOrNull() is NotConfirmedException) return@launch showUnconfirmed()
-        store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
     }
 
     /** Answers the printer's prompt for [alert] with one of its buttons, as the desktop's error dialog does. */
@@ -331,13 +338,21 @@ class DeviceController(private val store: Store) {
         }
     }
 
+    /** When the shown printer last answered a status poll ([SystemClock.elapsedRealtime]). */
+    private var answeredAt: Long? = null
+
     private suspend fun refreshNow() {
         val connection = store.value.device.connection ?: return
         val result = withHost(connection) { host -> runCatching { host.status()?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
         // A late answer of the printer shown before: its state and job buttons must not appear under this one.
         if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return
+        val now = SystemClock.elapsedRealtime()
+        val error = result.exceptionOrNull()
+        // Display only: a print reads its own full report (see dispatch).
+        if (error != null && store.container.printerStatus.value != null && keepsLastStatus(error, answeredAt?.let { now - it })) return
+        if (error == null) answeredAt = now
         store.container.printerStatus.value = result.getOrNull()
-        store.update { it.copy(device = it.device.copy(printerStatusError = result.exceptionOrNull()?.let { e -> e.message ?: e.toString() })) }
+        store.update { it.copy(device = it.device.copy(printerStatusError = error?.let { e -> e.message ?: e.toString() })) }
     }
 
     /** The filaments loaded in the connected printer (AMS slots, external spool), from a full report. */
@@ -356,6 +371,22 @@ class DeviceController(private val store: Store) {
         const val POLL_MS = 1_000L
     }
 }
+
+/**
+ * Whether the Device tab keeps the last status after a poll that failed with [error], [sinceAnswerMs] after the printer last
+ * answered (null: never): a short gap in the Wi-Fi must not empty the panel. A refused access shows at once.
+ */
+internal fun keepsLastStatus(error: Throwable, sinceAnswerMs: Long?): Boolean =
+    sinceAnswerMs != null && sinceAnswerMs < STATUS_KEPT_MS && !accessRefused(error)
+
+private const val STATUS_KEPT_MS = 15_000L
+
+/** Whether [e] says that the printer answered and refused the access code, password or API key. */
+internal fun accessRefused(e: Throwable): Boolean =
+    e is HttpStatusException && (e.code == 401 || e.code == 403) || ACCESS_REFUSED.containsMatchIn(e.message.orEmpty())
+
+// The last one is the MQTT code in the signed connection's event: 4 = bad user name or password, 5 = not authorized (the desktop reads 5 so too).
+private val ACCESS_REFUSED = Regex("access code|password|not authori[sz]ed|refused the connection: [45]\\b", RegexOption.IGNORE_CASE)
 
 /** [trayStep], but a complete report without trays prints whatever else it leaves out: some models never report progress, nozzle or bed. */
 internal fun stepAfterReport(status: PrinterStatus?, readFrom: PrinterConnection, shown: PrinterConnection?): TrayStep =

@@ -169,13 +169,16 @@ private fun BambuCameraCard(connection: PrinterConnection, camera: BambuCameraRe
             }
             return@LaunchedEffect
         }
-        BambuCamera.frames(host, connection.apiKey)
-            .catch { e ->
-                val kind = (e as? BambuCamera.CameraException)?.kind ?: BambuCamera.CameraException.Kind.BROKEN
-                failure = if (kind == BambuCamera.CameraException.Kind.UNREACHABLE) rtspFailure ?: kind else kind
-                live = false
-            }
-            .collect { frame = it }
+        // Not in the background, as the other streams.
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            BambuCamera.frames(host, connection.apiKey)
+                .catch { e ->
+                    val kind = (e as? BambuCamera.CameraException)?.kind ?: BambuCamera.CameraException.Kind.BROKEN
+                    failure = if (kind == BambuCamera.CameraException.Kind.UNREACHABLE) rtspFailure ?: kind else kind
+                    live = false
+                }
+                .collect { frame = it }
+        }
     }
 
     val message = failure?.let {

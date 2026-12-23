@@ -339,6 +339,8 @@ class MainActivity : ComponentActivity() {
         val any = s.workspace.selectedItems.isNotEmpty()
         val single = s.workspace.selection != null
         val step = if (event.isShiftPressed) 1f else 10f
+        // An arrow a focused panel or bar had no use for (its last row, its edge) must not move the objects unseen.
+        val nudges = any && (viewFocused || window.decorView.findFocus() == null)
         fun paint(kind: String, state: Int) = if (single) vm.scene.openPaint(kind, state) else null
         when (keyCode) {
             KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> if (any) vm.scene.deleteSelected() else return false
@@ -359,10 +361,10 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_S -> if (single) vm.scene.toggleResize() else return false
             KeyEvent.KEYCODE_R -> if (single) vm.scene.toggleRotate() else return false
             KeyEvent.KEYCODE_T -> vm.scene.openAddDialog("text")
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (any) vm.scene.nudge(-step, 0f) else return false
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (any) vm.scene.nudge(step, 0f) else return false
-            KeyEvent.KEYCODE_DPAD_UP -> if (any) vm.scene.nudge(0f, step) else return false
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (any) vm.scene.nudge(0f, -step) else return false
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (nudges) vm.scene.nudge(-step, 0f) else return false
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (nudges) vm.scene.nudge(step, 0f) else return false
+            KeyEvent.KEYCODE_DPAD_UP -> if (nudges) vm.scene.nudge(0f, step) else return false
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (nudges) vm.scene.nudge(0f, -step) else return false
             KeyEvent.KEYCODE_PAGE_UP -> if (single) vm.scene.rotateSelected(45f) else return false
             KeyEvent.KEYCODE_PAGE_DOWN -> if (single) vm.scene.rotateSelected(-45f) else return false
             KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> if (any) vm.scene.duplicate(1) else return false

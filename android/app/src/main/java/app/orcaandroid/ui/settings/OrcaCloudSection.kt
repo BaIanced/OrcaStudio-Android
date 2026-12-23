@@ -4,13 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import app.orcaandroid.plugins.webUri
-import android.os.Message
+import app.orcaandroid.ui.components.NewWindowLinks
 import android.util.Log
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +56,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Orca Cloud account (More screen): sign in / out, and the plugins the account subscribed to. [showPlugins] (the PYTHON_PLUGINS
@@ -261,8 +258,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
 
     fun openExternal(url: String) = runCatching { webUri(url)?.let { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } }
 
-    /** The hidden window of a target=_blank link, until its address is known. */
-    val popup = remember { AtomicReference<WebView?>(null) }
+    val newWindows = remember { NewWindowLinks { openExternal(it) } }
 
     // One per dialog: an iframe never learns it.
     val key = remember { java.util.UUID.randomUUID().toString() }
@@ -336,31 +332,9 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
                                         return target != SignInLink.STAY
                                     }
                                 }
-                                // The policy links ask for a new window (target=_blank), which only this callback sees.
+                                // The policy links ask for a new window (target=_blank).
                                 settings.setSupportMultipleWindows(true)
-                                webChromeClient = object : WebChromeClient() {
-                                    override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                                        val transport = resultMsg.obj as? WebView.WebViewTransport
-                                        if (!isUserGesture || transport == null) return false
-                                        popup.getAndSet(null)?.destroy()
-                                        // Never shown: it only learns the address the window would open.
-                                        val window = WebView(view.context)
-                                        window.webViewClient = object : WebViewClient() {
-                                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                                if (popup.compareAndSet(window, null)) {
-                                                    openExternal(request.url.toString())
-                                                    // Not from inside its own callback; its own post() would wait until it is attached.
-                                                    android.os.Handler(android.os.Looper.getMainLooper()).post { window.destroy() }
-                                                }
-                                                return true
-                                            }
-                                        }
-                                        popup.set(window)
-                                        transport.webView = window
-                                        resultMsg.sendToTarget()
-                                        return true
-                                    }
-                                }
+                                webChromeClient = newWindows
                                 web = this
                                 loadUrl(OrcaCloud.loginUrl())
                             }
@@ -371,7 +345,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { popup.getAndSet(null)?.destroy(); web?.destroy() } }
+    DisposableEffect(Unit) { onDispose { newWindows.close(); web?.destroy() } }
 }
 
 /** Where a link of the sign-in page goes. */

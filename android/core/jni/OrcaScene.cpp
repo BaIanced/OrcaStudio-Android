@@ -1707,13 +1707,20 @@ json OrcaEngine::repair(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
-    push_undo();
     int fixed = 0;
-    for (ModelVolume *vol : obj.volumes) {
-        indexed_triangle_set its = vol->mesh().its;
+    std::vector<indexed_triangle_set> meshes;
+    for (const ModelVolume *vol : obj.volumes) {
+        indexed_triangle_set &its = meshes.emplace_back(vol->mesh().its);
         fixed += its_merge_vertices(its);
         fixed += its_remove_degenerate_faces(its);
         fixed += its_compactify_vertices(its);
+    }
+    if (fixed == 0) // before push_undo: no undo step for nothing
+        throw std::runtime_error("Nothing to repair. Repair joins duplicate points and removes zero-area faces; it does not close holes.");
+    push_undo();
+    for (size_t i = 0; i < meshes.size(); ++i) {
+        ModelVolume *vol = obj.volumes[i];
+        indexed_triangle_set &its = meshes[i];
         if (its.indices.size() != vol->mesh().its.indices.size())
             set_mesh_keep_painting(*vol, std::move(its));
         else // same faces in the same order: the painting stays as it is

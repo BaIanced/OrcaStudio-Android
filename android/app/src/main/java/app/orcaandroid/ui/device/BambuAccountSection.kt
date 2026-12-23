@@ -43,6 +43,8 @@ import app.orcaandroid.net.BambuAccount
 import app.orcaandroid.net.BambuLoopback
 import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.net.bambuReturnPage
+import app.orcaandroid.plugins.webUri
+import app.orcaandroid.ui.components.NewWindowLinks
 import app.orcaandroid.ui.models.PageChannel
 import app.orcaandroid.ui.models.PageKey
 import app.orcaandroid.ui.models.PageMessage
@@ -161,6 +163,8 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
     var done by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val loopback = remember { arrayOfNulls<BambuLoopback>(1) }
+    // The page's links that ask for a new window go to the browser, web addresses only.
+    val newWindows = remember { NewWindowLinks { url -> webUri(url)?.let { openInBrowser(context, it.toString()) } } }
 
     fun close(error: String?) {
         if (done) return
@@ -241,6 +245,8 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
                                         pages.loaded(url)
                                     }
                                 }
+                                settings.setSupportMultipleWindows(true)
+                                webChromeClient = newWindows
                                 channel = pages
                                 web = this
                             }
@@ -260,7 +266,7 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
             w.loadUrl(url)
         }, { close(it.message ?: it.toString()) })
     }
-    DisposableEffect(Unit) { onDispose { loopback[0]?.close(); channel?.close(); web?.destroy() } }
+    DisposableEffect(Unit) { onDispose { loopback[0]?.close(); channel?.close(); newWindows.close(); web?.destroy() } }
 }
 
 /** Only Bambu's own sign-in sites (https) get a port and may complete a sign-in. */
