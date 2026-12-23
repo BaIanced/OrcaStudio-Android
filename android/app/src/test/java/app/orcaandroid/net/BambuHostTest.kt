@@ -1,5 +1,6 @@
 package app.orcaandroid.net
 
+import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,25 @@ class BambuHostTest {
             assertThrows(IOException::class.java) { host.status() }
             assertEquals(1, printer.connects.get())
         }
+    }
+
+    @Test
+    fun aRefusedPrintIsAnError() {
+        val file = File.createTempFile("orca", ".gcode.3mf").apply { writeText("abc") }
+        var result = "FAIL"
+        FakeBambuPrinter {
+            it.optJSONObject("print")?.let { p ->
+                report("""{"print":{"command":"project_file","sequence_id":"${p.getString("sequence_id")}","result":"$result","reason":"no card"}}""")
+            }
+        }.use { printer ->
+            val host = printer.host()
+            val e = assertThrows(IOException::class.java) { host.startPrint(file, "a.gcode.3mf", null) }
+            assertTrue(e.message, e.message!!.contains("no card"))
+            result = "SUCCESS"
+            host.startPrint(file, "a.gcode.3mf", null)
+            host.close()
+        }
+        file.delete()
     }
 
     @Test

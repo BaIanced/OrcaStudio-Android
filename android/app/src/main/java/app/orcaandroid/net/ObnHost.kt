@@ -202,7 +202,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         val report = Session.report
         var reply: JSONObject? = null
         report.await(REPLY_TIMEOUT_MS, ::drain) { report.reply(seq)?.also { reply = it } != null }
-        reply?.takeIf { it.optString("result").equals("fail", ignoreCase = true) }?.let { r ->
+        reply?.takeIf { BambuReport.refused(it) }?.let { r ->
             val reason = r.optString("reason").ifBlank { r.optString("err_code") }
             throw IOException("The printer refused \"${print.optString("command")}\"" + if (reason.isNotBlank()) ": $reason" else "")
         }

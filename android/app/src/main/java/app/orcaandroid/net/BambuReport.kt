@@ -191,6 +191,9 @@ internal class BambuReport {
 
         private val sequence = AtomicLong(20_000)
 
+        /** Whether the printer refused the command it answers with [reply] ("fail", "FAIL" or "failed"). */
+        fun refused(reply: JSONObject) = reply.optString("result").startsWith("fail", ignoreCase = true)
+
         /** A fresh sequence_id, so a command's reply can be told apart. */
         fun nextSequence(): String = sequence.incrementAndGet().toString()
 

@@ -55,10 +55,14 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         FtpsClient(host, "bblp", c.apiKey).upload(file, remoteName, onProgress)
-        if (!startPrint) return
+        if (startPrint) startPrint(file, remoteName, ams)
+    }
+
+    /** Prints the uploaded [file]; throws when the printer refuses. */
+    internal fun startPrint(file: File, remoteName: String, ams: AmsMapping?) {
         val md5 = MessageDigest.getInstance("MD5").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        request(JSONObject().put("print", JSONObject()
-            .put("sequence_id", "0")
+        // Through command(), so a refused print ("result": "FAIL") is an error and not "print started".
+        command(JSONObject()
             .put("command", "project_file")
             .put("param", "Metadata/plate_1.gcode")
             .put("url", "file:///sdcard/$remoteName")
@@ -72,7 +76,7 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
             .put("use_ams", ams?.useAms ?: false)
             .put("ams_mapping", JSONArray(ams?.v0() ?: "[]"))
             .put("ams_mapping2", JSONArray(ams?.v1() ?: "[]"))
-            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0")))
+            .put("profile_id", "0").put("project_id", "0").put("subtask_id", "0").put("task_id", "0"))
     }
 
     override fun status(): PrinterStatus {
@@ -98,7 +102,7 @@ internal class BambuHost(private val c: PrinterConnection, private val mqttPort:
         request(JSONObject().put("print", JSONObject(print.toString()).put("sequence_id", seq)))
         var reply: JSONObject? = null
         report.await(5_000) { report.reply(seq)?.also { reply = it } != null }
-        reply?.takeIf { it.optString("result").equals("fail", ignoreCase = true) }?.let { r ->
+        reply?.takeIf { BambuReport.refused(it) }?.let { r ->
             val reason = r.optString("reason").ifBlank { r.optString("err_code") }
             throw IOException("The printer refused \"${print.optString("command")}\"" + if (reason.isNotBlank()) ": $reason" else "")
         }
