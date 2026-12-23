@@ -47,7 +47,9 @@ object CrashReport {
     private fun unseenCrash(context: Context): ApplicationExitInfo? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val am = context.getSystemService(ActivityManager::class.java) ?: return null
-        val exit = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() ?: return null
+        // The records cover the helper processes (:scad, :restart) as well: theirs must neither be reported as a crash of the app nor hide one.
+        val exit = am.getHistoricalProcessExitReasons(context.packageName, 0, 0)
+            .firstOrNull { it.processName == context.applicationInfo.processName } ?: return null
         if (exit.reason != ApplicationExitInfo.REASON_CRASH_NATIVE && exit.reason != ApplicationExitInfo.REASON_CRASH) return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(SEEN, 0L) >= exit.timestamp) return null
