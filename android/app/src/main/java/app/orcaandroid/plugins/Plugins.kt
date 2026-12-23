@@ -9,11 +9,13 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -124,7 +126,10 @@ object Plugins {
         r.get("config").toString()
     }
 
-    suspend fun closePage(pluginKey: String, capability: String) = withContext(thread) { PluginNative.pageClose(pluginKey, capability) }
+    /** Does not wait: the caller is a dialog on its way out, whose own scope is cancelled with it. */
+    fun closePage(pluginKey: String, capability: String) {
+        CoroutineScope(thread).launch { runCatching { PluginNative.pageClose(pluginKey, capability) } }
+    }
 
     /**
      * Runs the slicing-pipeline plugins the sliced config selects on an exported G-code file, in

@@ -60,7 +60,7 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
         }
     }
     DisposableEffect(Unit) {
-        onDispose { scope.launch { Plugins.closePage(pluginKey, capability) } }
+        onDispose { Plugins.closePage(pluginKey, capability) }
     }
 
     // One per dialog: an iframe never learns it.
