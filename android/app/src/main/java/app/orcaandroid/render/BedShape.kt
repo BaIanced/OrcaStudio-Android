@@ -27,6 +27,19 @@ object BedShape {
         return FloatArray(m * 2) { k -> outline[(k / 2) * n / m * 2 + k % 2] }
     }
 
+    /** Whether (x, y) is on the bed [outline]: its box for a rectangle (edges included), else the real shape (a round bed has no corners). */
+    fun onBed(outline: FloatArray, x: Float, y: Float): Boolean {
+        val n = outline.size / 2
+        if (n < 2) return false
+        if (n >= 3 && !isRect(outline)) return contains(outline, x, y)
+        var x0 = outline[0]; var x1 = x0; var y0 = outline[1]; var y1 = y0
+        for (i in 1 until n) {
+            x0 = minOf(x0, outline[2 * i]); x1 = maxOf(x1, outline[2 * i])
+            y0 = minOf(y0, outline[2 * i + 1]); y1 = maxOf(y1, outline[2 * i + 1])
+        }
+        return x in x0..x1 && y in y0..y1
+    }
+
     /** Even-odd point-in-polygon. */
     fun contains(poly: FloatArray, x: Float, y: Float): Boolean {
         val n = poly.size / 2

@@ -489,9 +489,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (buildSolo) return null
         if (bedOutline.size < 4) return null
         val p = camera.rayOnPlane(x, y) ?: return null
-        val xs = bedOutline.filterIndexed { i, _ -> i % 2 == 0 }
-        val ys = bedOutline.filterIndexed { i, _ -> i % 2 == 1 }
-        return plateOrigins.indexOfFirst { (ox, oy) -> p.x in xs.min() + ox..xs.max() + ox && p.y in ys.min() + oy..ys.max() + oy }
+        return plateOrigins.indexOfFirst { (ox, oy) -> BedShape.onBed(bedOutline, p.x - ox, p.y - oy) }
             .takeIf { it >= 0 }
     }
 
