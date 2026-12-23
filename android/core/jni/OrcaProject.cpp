@@ -151,6 +151,22 @@ void match_filament_indices(DynamicPrintConfig &config)
         variants.resize(n, variants.empty() ? std::string("Direct Drive Standard") : variants.front());
 }
 
+// Model::mesh() with every triangle wound outward: that one leaves mirrored copies and parts inside-out.
+TriangleMesh outward_mesh(const Model &model)
+{
+    TriangleMesh mesh;
+    for (const ModelObject *obj : model.objects)
+        for (const ModelInstance *inst : obj->instances)
+            for (const ModelVolume *vol : obj->volumes) {
+                if (!vol->is_model_part())
+                    continue;
+                TriangleMesh part = vol->mesh();
+                part.transform(inst->get_matrix() * vol->get_matrix(), true);
+                mesh.merge(part);
+            }
+    return mesh;
+}
+
 } // namespace
 
 json OrcaEngine::save_project(const std::string &path)
@@ -350,9 +366,9 @@ json OrcaEngine::export_stl(const std::string &path, int plate)
     if (plate >= 0) {
         if (plate >= int(m_plates.size()))
             throw std::runtime_error("Invalid plate");
-        mesh = plate_model(plate)->mesh();
+        mesh = outward_mesh(*plate_model(plate));
     } else {
-        mesh = m_model->mesh();
+        mesh = outward_mesh(*m_model);
     }
     if (mesh.empty())
         throw std::runtime_error("Nothing to export");
