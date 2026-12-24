@@ -21,15 +21,51 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
+/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. */
+private fun Scene.printOn(index: Int): List<Any?>? {
+    val plate = plates.getOrNull(index) ?: return null
+    // The tower is an array, which equals only itself.
+    return listOf(plate.copy(tower = null), plate.tower?.toList()) + objectsOn(index).map { o ->
+        o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null) })
+    }
+}
+
+/** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
+private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }
+
 /**
- * The slicing state for a changed scene that has [plates] plates instead of [before]: no result fits it any more, the preview
- * shows a plate that exists, and with a plate gone the last error's plate number may mean another plate.
+ * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
+ * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
+ * happened between the two scenes: every commit counts the mesh version up by one, and changed paint the paint version.
  */
-internal fun SliceState.forScene(plates: Int, before: Int): SliceState = copy(
-    results = emptyMap(),
-    previewPlate = previewPlate.coerceIn(0, (plates - 1).coerceAtLeast(0)),
-    sliceError = sliceError.takeIf { plates >= before },
+private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = commits > 0 && (after === before ||
+    after.meshVersion == before.meshVersion + commits && after.paintVersion == before.paintVersion &&
+    after.plates.size == before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
+    !after.calibrationActive && !before.calibrationActive)
+
+/**
+ * The slicing state for the scene [after] an edit of [before]. A result stays only when [commits] says that the scene shows
+ * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists. The last
+ * error goes when its plate number may mean another plate: with a plate gone, or one more (an undone delete puts it back in
+ * its old place) and other work on that number.
+ */
+internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0): SliceState = copy(
+    results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> before.printOn(p).let { it != null && it == after.printOn(p) } }
+        else emptyMap(),
+    previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
+    sliceError = sliceError?.takeIf { (p) -> after.plates.size == before.plates.size || after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p) },
 )
+
+/**
+ * This state after a change of [old], without the results made with another default plate type (of plates that follow the
+ * default) or another answer to mixed nozzle temperatures: both go into the G-code, and neither is part of the scene.
+ */
+internal fun UiState.withoutOutdatedResults(old: UiState): UiState {
+    if (slicing.results.isEmpty() || device === old.device) return this
+    if (device.allowMixedTemps != old.device.allowMixedTemps) return copy(slicing = slicing.copy(results = emptyMap()))
+    if (device.setup?.defaultBedType == old.device.setup?.defaultBedType) return this
+    return copy(slicing = slicing.copy(results = slicing.results.filterKeys { !workspace.scene.plates.getOrNull(it)?.bedType.isNullOrEmpty() }))
+}
 
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
 class SliceStillStopping : CancellationException("Slicing is still stopping")
@@ -134,6 +170,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun update(transform: (UiState) -> UiState) = state.update { s ->
         transform(s).let { if (it.workspace.resizeFor != null && !it.workspace.resizing) it.copy(workspace = it.workspace.copy(resizeFor = null)) else it }
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
+            .withoutOutdatedResults(s)
     }
 
     /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */
@@ -241,20 +278,28 @@ class Store(val app: Application, val scope: CoroutineScope) {
     /** The plate the shape builder added by itself, while undo and redo have to treat it with the placement. */
     internal var addedPlate: AddedPlate? = null
 
-    /** Adopts a scene from the engine; any slice result is stale afterwards. */
-    fun applyScene(scene: Scene, dirty: Boolean = true) {
+    /**
+     * Adopts a scene from the engine. Every slice result is stale afterwards, unless [commits] is set: the number of engine
+     * commits of an edit that changed nothing the scene doesn't show; plates it left alone then keep theirs ([forScene]).
+     */
+    fun applyScene(scene: Scene, dirty: Boolean = true, commits: Int = 0) {
         if (addedPlate?.lives(scene) == false) addedPlate = null
-        adoptScene(scene, dirty)
+        adoptScene(scene, dirty, commits)
     }
 
-    private fun adoptScene(scene: Scene, dirty: Boolean) = update { s ->
+    /** For a change of the model that no scene tells of (yet): a sculpt or mesh edit step under way. */
+    fun dropResults() = update { if (it.slicing.results.isEmpty()) it else it.copy(slicing = it.slicing.copy(results = emptyMap())) }
+
+    private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { s ->
         val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
             workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
-            slicing = s.slicing.forScene(scene.plates.size, s.workspace.scene.plates.size),
+            // With these tools open the engine may hold mesh changes it has not committed: the edit's commit would take them along.
+            slicing = s.slicing.forScene(s.workspace.scene, scene, if (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit) 0 else commits),
         )
     }
 
-    /** Runs an engine operation that returns the new scene. */
-    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, block: suspend () -> Scene) = launch(busy, cancel) { applyScene(block()) }
+    /** Runs an engine operation that returns the new scene; [commits] as in [applyScene]. */
+    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, block: suspend () -> Scene) =
+        launch(busy, cancel) { applyScene(block(), commits = commits) }
 }

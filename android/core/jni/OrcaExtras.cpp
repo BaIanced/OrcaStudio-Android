@@ -606,14 +606,21 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
 
 json OrcaEngine::view_gcode(const std::string &gcode, const std::string &preview_dir, const ProgressFn &progress)
 {
+    const unsigned cancels = m_cancels; // before the wait for the lock, as slice()
     std::lock_guard<std::mutex> lock(m_mutex);
+    m_interrupt = false;
+    if (m_cancels != cancels)
+        throw std::runtime_error("Slicing cancelled");
     progress(10, "Reading G-code");
     GCodeProcessor processor;
-    processor.process_file(gcode);
+    processor.process_file(gcode, [this] {
+        if (m_interrupt)
+            throw std::runtime_error("Slicing cancelled");
+    });
     // extract_result() hands out the processor's own result; bind it instead of copying.
     GCodeProcessorResult &&result = processor.extract_result();
     progress(90, "Preparing preview");
-    json out = write_preview(result, preview_dir);
+    json out = write_preview(result, preview_dir, &m_interrupt);
     const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
     double filament_m = 0., filament_g = 0.;
     for (const auto &[role, used] : result.print_statistics.used_filaments_per_role) {

@@ -1,22 +1,127 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.core.Instance
+import app.orcaandroid.core.LayerGcode
+import app.orcaandroid.core.LayerRange
+import app.orcaandroid.core.Plate
+import app.orcaandroid.core.PrinterSetup
+import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SceneObject
+import app.orcaandroid.core.SliceResult
+import app.orcaandroid.core.Vec3
+import app.orcaandroid.core.Volume
+import app.orcaandroid.core.VolumeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SliceStateForSceneTest {
-    private val state = SliceState(previewPlate = 2, sliceError = 2 to "failed")
+    private val v = Vec3(0f, 0f, 0f)
+    private fun copy(index: Int, plate: Int) = Instance(index, plate, Vec3(200f * plate + index, 50f, 5f), v, v, v, v, v)
+    private fun obj(index: Int, name: String, vararg plates: Int) = SceneObject(
+        index, name, 12, emptyMap(), listOf(Volume(0, "part", VolumeType.PART, emptyMap(), v, v)),
+        plates.mapIndexed { i, p -> copy(i, p) }, emptyList(), false,
+    )
+    private fun plates(count: Int) = List(count) { Plate(it, 200f * it, 0f, "", 1, emptyList(), null, floatArrayOf(150f, 150f, 30f, 30f, 10f)) }
 
-    @Test fun thePreviewLeavesADeletedPlate() {
-        assertEquals(1, state.forScene(plates = 2, before = 3).previewPlate)
-        assertEquals(0, state.forScene(plates = 0, before = 3).previewPlate)
+    /** Plate 1: a and a copy of c; plate 2: b and a copy of c; plate 3: d. */
+    private val before = Scene(meshVersion = 7, paintVersion = 3, plates = plates(3),
+        objects = listOf(obj(0, "a", 0), obj(1, "b", 1), obj(2, "c", 0, 1), obj(3, "d", 2)))
+    private fun result(plate: Int) = SliceResult("plate_${plate + 1}.gcode", "", 60.0, 1.0, 2.0, 3.0, emptyList(), 0f, 0f, emptyList(), emptyList(), 0f, emptyMap(), emptyList())
+    private val sliced = SliceState(results = (0..2).associateWith(::result), previewPlate = 2, sliceError = 2 to "failed")
+
+    /** [before] after one edit, read anew from the engine: no array or list is the same instance. */
+    private fun edited(commits: Int = 1, change: (Scene) -> Scene = { it }) =
+        change(before.copy(meshVersion = before.meshVersion + commits, plates = plates(3), objects = before.objects.map { it.copy() }))
+    private fun Scene.withObject(index: Int, change: (SceneObject) -> SceneObject) = copy(objects = objects.map { if (it.index == index) change(it) else it })
+    private fun Scene.withPlate(index: Int, change: (Plate) -> Plate) = copy(plates = plates.map { if (it.index == index) change(it) else it })
+    private fun kept(after: Scene, commits: Int = 1) = sliced.forScene(before, after, commits).results.keys
+
+    @Test fun aMoveDropsOnlyItsPlate() {
+        val next = sliced.forScene(before, edited { s -> s.withObject(0) { o -> o.copy(instances = o.instances.map { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) }) } }, 1)
+        assertEquals(setOf(1, 2), next.results.keys)
+        assertEquals("plate_2.gcode", next.results.getValue(1).gcodeFile)
     }
 
-    @Test fun theErrorGoesWithADeletedPlate() = assertNull(state.forScene(plates = 2, before = 3).sliceError)
+    @Test fun aMoveToAnotherPlateDropsBoth() = assertEquals(setOf(1), kept(edited { s -> s.withObject(0) { it.copy(instances = listOf(copy(0, 2))) } }))
+
+    @Test fun aSettingDropsEveryPlateWithACopy() {
+        assertEquals(setOf(2), kept(edited { s -> s.withObject(2) { it.copy(settings = mapOf("wall_loops" to "4")) } }))
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withObject(1) { o -> o.copy(volumes = o.volumes.map { it.copy(settings = mapOf("extruder" to "2")) }) } }))
+        assertEquals(setOf(0, 1), kept(edited { s -> s.withObject(3) { it.copy(layerRanges = listOf(LayerRange(0f, 2f, mapOf("layer_height" to "0.1")))) } }))
+    }
+
+    @Test fun oneMovedCopyDropsOnlyItsPlate() =
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withObject(2) { it.copy(instances = listOf(it.instances[0], it.instances[1].copy(rotation = Vec3(0f, 0f, 45f)))) } }))
+
+    @Test fun aDeletedObjectOnlyRenumbersTheOthers() =
+        assertEquals(setOf(1, 2), kept(edited { s -> s.copy(objects = s.objects.drop(1).mapIndexed { i, o -> o.copy(index = i) }) }))
+
+    @Test fun aDeletedCopyOnlyRenumbersTheOthers() =
+        assertEquals(setOf(1, 2), kept(edited { s -> s.withObject(2) { it.copy(instances = listOf(it.instances[1].copy(index = 0))) } }))
+
+    @Test fun anotherPrintOrderDrops() =
+        assertEquals(setOf(2), kept(edited { s -> s.copy(objects = listOf(2, 1, 0, 3).mapIndexed { i, o -> s.objects[o].copy(index = i) }) }))
+
+    @Test fun plateSettingsDropTheirPlate() {
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withPlate(1) { it.copy(bedType = "Textured PEI Plate") } }))
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withPlate(1) { it.copy(layerGcodes = listOf(LayerGcode(2f, "pause"))) } }))
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withPlate(1) { it.copy(wipeTower = 10f to 10f) } }))
+        assertEquals(setOf(0, 2), kept(edited { s -> s.withPlate(1) { it.copy(tower = floatArrayOf(150f, 150f, 30f, 30f, 12f)) } }))
+    }
+
+    @Test fun anEditTheSceneDoesNotShowDropsAll() {
+        // No word of what it did: a mesh edit, undo, a loaded project.
+        assertEquals(emptySet<Int>(), kept(edited(), commits = 0))
+        // Another commit came between, whose scene never arrived.
+        assertEquals(emptySet<Int>(), kept(edited(commits = 2)))
+        assertEquals(emptySet<Int>(), kept(edited(commits = 0)))
+        assertEquals(emptySet<Int>(), kept(edited { it.copy(paintVersion = 4) }))
+        assertEquals(emptySet<Int>(), kept(edited { it.copy(calibrationActive = true) }))
+        assertEquals(emptySet<Int>(), kept(edited { it.copy(plateWidth = 300f) }))
+    }
+
+    @Test fun severalCommitsCount() = assertEquals(setOf(0, 1, 2), kept(edited(commits = 3), commits = 3))
+
+    @Test fun theSameSceneAgainKeepsAll() {
+        assertEquals(setOf(0, 1, 2), kept(before))
+        assertEquals(emptySet<Int>(), kept(before, commits = 0))
+    }
+
+    private val setup = PrinterSetup(emptyList(), emptyList(), FloatArray(0), 200f, "", "", emptyList(), "Cool Plate")
+    private fun state(scene: Scene) = UiState().let { it.copy(workspace = it.workspace.copy(scene = scene), slicing = sliced, device = it.device.copy(setup = setup)) }
+
+    @Test fun anotherDefaultPlateTypeDropsThePlatesThatFollowIt() {
+        val old = state(before.withPlate(1) { it.copy(bedType = "Textured PEI Plate") })
+        val new = old.copy(device = old.device.copy(setup = setup.copy(defaultBedType = "Smooth PEI Plate")))
+        assertEquals(setOf(1), new.withoutOutdatedResults(old).slicing.results.keys)
+    }
+
+    @Test fun mixedTemperaturesDropAll() {
+        val old = state(before)
+        assertEquals(emptySet<Int>(), old.copy(device = old.device.copy(allowMixedTemps = true)).withoutOutdatedResults(old).slicing.results.keys)
+        assertEquals(setOf(0, 1, 2), old.copy(device = old.device.copy(preferMyFilaments = !old.device.preferMyFilaments)).withoutOutdatedResults(old).slicing.results.keys)
+    }
+
+    @Test fun anotherPlateCountDropsAll() {
+        for (count in listOf(2, 4)) assertEquals(emptySet<Int>(), kept(edited { it.copy(plates = plates(count)) }))
+    }
+
+    @Test fun thePreviewLeavesADeletedPlate() {
+        assertEquals(1, sliced.forScene(before, edited { it.copy(plates = plates(2)) }).previewPlate)
+        assertEquals(0, sliced.forScene(before, Scene()).previewPlate)
+    }
+
+    @Test fun theErrorGoesWithADeletedPlate() = assertNull(sliced.forScene(before, edited { it.copy(plates = plates(2)) }).sliceError)
+
+    @Test fun theErrorGoesWhenAnUndoneDeleteMovesItsPlate() {
+        val undone = edited { s -> s.copy(plates = plates(4), objects = listOf(obj(0, "x", 0)) + s.objects.map { o -> o.copy(index = o.index + 1, instances = o.instances.map { it.copy(plate = it.plate + 1) }) }) }
+        assertNull(sliced.forScene(before, undone).sliceError)
+    }
 
     @Test fun anEditOrANewPlateKeepsBoth() {
-        for (plates in 3..4) {
-            val next = state.forScene(plates, before = 3)
+        for (count in 3..4) {
+            val next = sliced.forScene(before, edited { it.copy(plates = plates(count)) })
             assertEquals(2, next.previewPlate)
             assertEquals(2 to "failed", next.sliceError)
         }

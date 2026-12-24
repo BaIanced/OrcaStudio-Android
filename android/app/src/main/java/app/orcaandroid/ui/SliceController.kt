@@ -116,7 +116,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         parseJobs.remove(plate)?.cancel()
         if (!background && !batch) userCancelled = false
         val preparing = store.str(R.string.preparing)
-        store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(plate, 0, preparing, background), sliceError = if (background) it.slicing.sliceError else null,
+        // The plate's old result goes: this slice writes over its files, also when it fails or is cancelled.
+        store.update { it.copy(slicing = it.slicing.copy(results = it.slicing.results - plate, slice = SliceStatus.Running(plate, 0, preparing, background), sliceError = if (background) it.slicing.sliceError else null,
             fitIssue = if (background) it.slicing.fitIssue else null)) }
         if (!background) {
             progress.value = SliceProgress(0, preparing)
@@ -258,7 +259,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
         const val CANCELLED = "Slicing cancelled"
     }
 
-    /** Slices every non-empty plate one after the other, stopping at the first error. */
+    /** Slices every non-empty plate that has no current result, one after the other, stopping at the first error. With nothing left to slice it shows the Preview. */
     fun sliceAll() = store.launch {
         if (batch) return@launch
         batch = true
@@ -269,10 +270,19 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 if (userCancelled) return@launch
             }
             userCancelled = false
+            var sliced = false
             for (p in store.value.workspace.scene.plates.indices) {
                 if (store.value.workspace.scene.objectsOn(p).isEmpty()) continue
+                // Asked per plate: an edit made meanwhile drops the results it touches. The system may have cleared the cache.
+                if (store.value.slicing.results[p]?.let { File(it.gcodeFile).exists() } == true) continue
+                sliced = true
                 slice(p).join()
                 if (store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
+            }
+            if (!sliced) {
+                val s = store.value
+                val plate = if (s.chrome.screen == Screen.PREVIEW) s.slicing.previewPlate else s.workspace.activePlate
+                (if (plate in s.slicing.results) plate else s.slicing.results.keys.minOrNull())?.let(::showPreview)
             }
         } finally {
             // Cancelled between two plates: the background slice stays off too, as after a cancel during one.
@@ -306,6 +316,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
         try {
             val result = engine.viewGcode(file.path) { p, t -> store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(-1, p, t))) } }
             store.update { it.copy(slicing = it.slicing.copy(external = result, preview = it.slicing.preview.showingAll(result.layers.lastIndex)), chrome = it.chrome.copy(screen = Screen.PREVIEW)) }
+        } catch (e: Exception) {
+            if (e.message != CANCELLED) throw e
         } finally {
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle)) }
         }

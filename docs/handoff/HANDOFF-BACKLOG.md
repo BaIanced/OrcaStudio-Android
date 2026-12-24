@@ -75,7 +75,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - The Device tab and the print monitor follow one printer at a time.
 - Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
 - MCP: batch requests of 2025-03-26 clients are not supported.
-- A 180 mm cube at 0.1 mm with 40 % gyroid still needs about 16 GB: `GCodeProcessorResult::moves` is 96 B per move. Only a smaller or streamed `moves` (src-orca patch) changes that.
+- A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. Patches 0011-0014 cut a move from 96 to 68 B (peak 6.6 GB on a 120 mm cube at 0.08 mm, about a third less); more needs streamed `moves`.
 - ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
@@ -85,8 +85,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Fixed, needs a real send or print: G-code save during a send, a slice ending during a send, a window reopened during a print.
 - Fixed, needs a printer: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
 - Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
-- Undoing a plate delete keeps an error raised after it (rare).
-- Connection dialog: Save is disabled while the IP is empty, also for cloud use.
+- Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
-- A reopened window also waits while a large G-code file is being read (only slices are cancelled on close).
-- Idea: keep the slices of plates a scene change did not touch (now any change clears all).

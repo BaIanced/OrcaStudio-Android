@@ -1,0 +1,114 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 6ac0e98a00325ae9fa956613ec46f7dae79d3533..6bfc3a3529e9de8ab3b34da2ade9c4ac75fd24f3 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -856,20 +856,19 @@ template<typename T>
+ }
+ 
+ namespace {
+-// Writes G-code to a file in blocks and records in lines_ends the file offset after every '\n'
++// Writes G-code to a file in blocks.
++// Android (OrcaStudio patch 0014): lines_ends (the file offset after every line, 8 bytes each) stays empty, as only the
++// desktop G-code window reads it. The line map below holds 32-bit line ids, like MoveVertex::gcode_id.
+ class GCodeFileWriter
+ {
+ public:
+-    GCodeFileWriter(FilePtr& out, const std::string& out_path, std::vector<size_t>& lines_ends, const char* error_message)
+-        : m_out(out), m_out_path(out_path), m_lines_ends(lines_ends), m_error_message(error_message)
++    GCodeFileWriter(FilePtr& out, const std::string& out_path, const char* error_message)
++        : m_out(out), m_out_path(out_path), m_error_message(error_message)
+     {}
+     ~GCodeFileWriter() { assert(m_buffer.empty() || std::uncaught_exceptions() > 0); }
+ 
+     void append(std::string_view text)
+     {
+-        const size_t text_pos = m_file_pos + m_buffer.size();
+-        for (size_t i = text.find('\n'); i != std::string_view::npos; i = text.find('\n', i + 1))
+-            m_lines_ends.emplace_back(text_pos + i + 1);
+         m_buffer += text;
+         if (m_buffer.size() >= GCodeProcessor::Output_Block_Size)
+             flush();
+@@ -891,17 +890,14 @@ public:
+             boost::nowide::remove(m_out_path.c_str());
+             throw Slic3r::RuntimeError(message);
+         }
+-        m_file_pos += m_buffer.size();
+         m_buffer.clear();
+     }
+ 
+ private:
+     FilePtr&             m_out;
+     const std::string&   m_out_path;
+-    std::vector<size_t>& m_lines_ends;
+     const char*          m_error_message;
+     std::string          m_buffer;
+-    size_t               m_file_pos{0};
+ };
+ } // namespace
+ 
+@@ -970,7 +966,7 @@ private:
+     size_t               m_added_lines_counter{0};
+     // map of gcode line ids from original to final
+     // used to update m_result.moves[].gcode_id
+-    std::vector<std::pair<size_t, size_t>> m_gcode_lines_map;
++    std::vector<std::pair<unsigned int, unsigned int>> m_gcode_lines_map;
+ 
+     size_t m_times_cache_id{0};
+ 
+@@ -990,7 +986,7 @@ public:
+         unsigned int update(const std::string& line, size_t lines_counter, size_t g1_lines_counter)
+     {
+         unsigned int ret = 0;
+-        m_gcode_lines_map.push_back({lines_counter, 0});
++        m_gcode_lines_map.push_back({static_cast<unsigned int>(lines_counter), 0u});
+ 
+         if (GCodeReader::GCodeLine::cmd_is(line, "G0") || GCodeReader::GCodeLine::cmd_is(line, "G1") ||
+             GCodeReader::GCodeLine::cmd_is(line, "G2") || GCodeReader::GCodeLine::cmd_is(line, "G3") ||
+@@ -1047,7 +1043,7 @@ public:
+         ++m_added_lines_counter;
+         if (!ignore_from_move) {
+             assert(!m_gcode_lines_map.empty());
+-            m_gcode_lines_map.back().second = m_added_lines_counter;
++            m_gcode_lines_map.back().second = static_cast<unsigned int>(m_added_lines_counter);
+         }
+     }
+ 
+@@ -1162,7 +1158,7 @@ public:
+         if (gcode_id == static_cast<unsigned int>(-1))
+             return gcode_id;
+         auto it = std::lower_bound(m_gcode_lines_map.begin(), m_gcode_lines_map.end(), static_cast<size_t>(gcode_id),
+-            [](const std::pair<size_t, size_t>& e, size_t v) { return e.first < v; });
++            [](const std::pair<unsigned int, unsigned int>& e, size_t v) { return e.first < v; });
+         if (it != m_gcode_lines_map.end() && it->first == static_cast<size_t>(gcode_id))
+             return static_cast<unsigned int>(it->second);
+         return gcode_id;
+@@ -1268,7 +1264,7 @@ void GCodeProcessor::run_post_process()
+ 
+     m_result.lines_ends.clear();
+     // m_result.lines_ends.emplace_back(std::vector<size_t>());
+-    GCodeFileWriter writer(out, out_path, m_result.lines_ends, "GCode processor post process export failed.\nIs the disk full?");
++    GCodeFileWriter writer(out, out_path, "GCode processor post process export failed.\nIs the disk full?");
+     ExportLines export_line(m_result.backtrace_enabled ? ExportLines::EWriteType::ByTime : ExportLines::EWriteType::BySize,
+         m_time_processor.machines, writer);
+     // The line map holds an entry for each line of the file, and the first pass counted them
+@@ -2062,10 +2058,7 @@ void GCodeProcessor::run_second_pass_injection()
+     if (out.f == nullptr)
+         throw Slic3r::RuntimeError(_u8L("G-code processor pre-heat injection pass failed.\nCannot open file for writing.\n"));
+ 
+-    // The rewrite may shift byte positions (once the injector inserts lines), so rebuild lines_ends from scratch.
+-    // With an empty map the scanned '\n' offsets reproduce the current lines_ends exactly.
+-    m_result.lines_ends.clear();
+-    GCodeFileWriter writer(out, out_path, m_result.lines_ends, "GCode processor pre-heat injection pass failed.\nIs the disk full?\n");
++    GCodeFileWriter writer(out, out_path, "GCode processor pre-heat injection pass failed.\nIs the disk full?\n");
+ 
+     // Orca: read/split lines with EOL-preserving semantics (keep the original \r and \n bytes, and
+     // synthesize no trailing newline). This is required for the empty-map identity: normalizing every
+@@ -3944,7 +3937,7 @@ void GCodeProcessor::process_file(const std::string& filename, std::function<voi
+                 cancel_callback();
+         }
+         this->process_gcode_line(line, true);
+-    }, m_result.lines_ends);
++    });
+ 
+     // Don't post-process the G-code to update time stamps.
+     this->finalize(false);

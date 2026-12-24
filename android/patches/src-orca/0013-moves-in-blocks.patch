@@ -1,0 +1,85 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 8ffdb4b39bcb90909b18a3482e231fa8b19ba554..6ac0e98a00325ae9fa956613ec46f7dae79d3533 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -2271,10 +2271,10 @@ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProc
+         return 0;
+     };
+ 
+-    auto adjust_iter = [&](std::vector<GCodeProcessorResult::MoveVertex>::const_iterator iter,
+-                           const std::vector<GCodeProcessorResult::MoveVertex>::const_iterator& begin,
+-                           const std::vector<GCodeProcessorResult::MoveVertex>::const_iterator& end,
+-                           bool forward) -> std::vector<GCodeProcessorResult::MoveVertex>::const_iterator {
++    auto adjust_iter = [&](GCodeProcessorResult::MoveVertices::const_iterator iter,
++                           const GCodeProcessorResult::MoveVertices::const_iterator& begin,
++                           const GCodeProcessorResult::MoveVertices::const_iterator& end,
++                           bool forward) -> GCodeProcessorResult::MoveVertices::const_iterator {
+         if (forward) {
+             while (iter != end) {
+                 unsigned current_id = iter->gcode_id;
+@@ -2688,7 +2688,7 @@ void GCodeProcessorResult::reset() {
+     lock();
+ 
+     // moves and lines_ends grow with the print: free them, as no reset result reuses the capacity.
+-    clear_and_shrink(moves);
++    MoveVertices().swap(moves);
+     plate_mass = {};
+     object_masses.clear();
+     body_masses.clear();
+@@ -8150,7 +8150,7 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+ 
+     // actual_speed_moves holds, per block in move order, the moves to insert before the block's move and then an
+     // entry without a position for that move; positioned entries after the last such entry are dropped.
+-    std::vector<GCodeProcessorResult::MoveVertex>& moves = result.moves;
++    GCodeProcessorResult::MoveVertices& moves = result.moves;
+     size_t inserted_actual_speed_moves_count = 0;
+     size_t kept                              = 0;
+     size_t group_start                       = 0;
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index 03ed1ae8b384055ed335a4a63e6baa803962ef60..72cac3731e77bcd8c0152dcf50e46a53ca4a773a 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -33,6 +33,7 @@
+ #include <string>
+ #include <string_view>
+ #include <optional>
++#include <boost/container/deque.hpp>
+ 
+ namespace Slic3r {
+ 
+@@ -321,9 +322,16 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             void transform(const Transform3d &trafo);
+         };
+ 
++        // Android (OrcaStudio patch 0013): blocks of 65536 moves (4.25 MB) instead of one array. A vector that grows
++        // holds the old and the new array at once, up to twice the moves. The blocks are this large on purpose:
++        // the allocator maps each one by itself and returns it to the system when it is freed, and even 200 million
++        // moves need only about 3000 mappings.
++        using MoveVertices = boost::container::deque<MoveVertex, void,
++            boost::container::deque_options<boost::container::block_size<65536u>>::type>;
++
+         std::string filename;
+         unsigned int id;
+-        std::vector<MoveVertex> moves;
++        MoveVertices moves;
+         ObjectMass plate_mass;
+         // One per object instance, and one per connected body of the instances of several, when the sliced objects were at hand.
+         std::vector<ObjectMass> object_masses;
+@@ -994,7 +1002,7 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             void build_extruder_free_blocks(const std::vector<ExtruderPreHeating::FilamentUsageBlock>& filament_usage_blocks, const std::vector<ExtruderPreHeating::ExtruderUsageBlcok>& extruder_usage_blocks);
+ 
+             PreCoolingInjector(
+-                const std::vector<GCodeProcessorResult::MoveVertex>& moves_,
++                const GCodeProcessorResult::MoveVertices& moves_,
+                 const std::vector<std::string>& filament_types_,
+                 const MultiNozzleUtils::LayeredNozzleGroupResult& nozzle_group_result_,
+                 const std::vector<int>& filament_nozzle_temps_,
+@@ -1042,7 +1050,7 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+ 
+         private:
+             std::vector<ExtruderFreeBlock> m_extruder_free_blocks;
+-            const std::vector<GCodeProcessorResult::MoveVertex>& moves;
++            const GCodeProcessorResult::MoveVertices& moves;
+             const std::vector<std::string>& filament_types;
+             const MultiNozzleUtils::LayeredNozzleGroupResult& nozzle_group_result;
+             const std::vector<int>& filament_nozzle_temps;
