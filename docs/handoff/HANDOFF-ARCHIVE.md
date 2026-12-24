@@ -5157,3 +5157,5 @@ Tab reaches the message bar's action and a second Tab returns to the 3D view; D-
 
 ## 2026-12-23 blitz 19 (r642-r649)
 - About 30 fixes, three waves (plan PLAN-BLITZ-19.md): cancelled slices stay cancelled, Slice all and Cancel, plate delete with Preview open, progress and Cancel in Preview, a reopened window keeps unsaved edits and no longer waits for a slice, own file for each send, save and share, memory released before the G-code export, printer status and camera polling, Connection dialog address and access code, D-pad, Repair mesh. r649: unit tests pass, smoke 8/8 and device checks PASS on WSA. Printer changes: not tried on a printer.
+## 2026-12-23 blitz 20
+- An edit drops only the slices of the plates it touches, and Slice all skips plates with a current result; reading a G-code file can be cancelled; the moves of a sliced G-code take 68 instead of 96 B (patches 0011-0014), about a third less peak memory on a dense 120 mm cube with identical G-code. Plan PLAN-BLITZ-20.md, notes NOTES-b20-moves.md. 1076 unit tests, smoke 8/8, device checks on WSA.

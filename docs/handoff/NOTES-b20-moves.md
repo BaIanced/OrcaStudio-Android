@@ -61,3 +61,8 @@ Not checked: `OrcaExtras.cpp` and `bbs_3mf.cpp` (headers missing; read only), th
 2. Compare the print time, the time per layer and per feature, the filament use, and the preview in each colour mode.
 3. Open a saved G-code file (`view_gcode`): same preview and statistics.
 4. Peak memory (`VmHWM` in `/proc/<pid>/status`) for the 120 mm cube at 0.08 mm: about 9.5 GB before; 5.3 to 5.9 GB if the same 38 to 44 % holds there.
+## Measured (WSA, 2026-12-23)
+
+- Slab, multicolour with a prime tower, and a two-nozzle printer with pre-heating: G-code identical to the build before the
+  patches except for the date and object ids; preview files, print time and filament use identical.
+- 120 mm cube, 0.08 mm, 30 % gyroid: `VmHWM` 6.6 GB; about 9.7 GB (sampled RSS) before. Slice time unchanged (250 s).
