@@ -620,7 +620,7 @@ json OrcaEngine::view_gcode(const std::string &gcode, const std::string &preview
     // extract_result() hands out the processor's own result; bind it instead of copying.
     GCodeProcessorResult &&result = processor.extract_result();
     progress(90, "Preparing preview");
-    json out = write_preview(result, preview_dir);
+    json out = write_preview(result, preview_dir, &m_interrupt);
     const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
     double filament_m = 0., filament_g = 0.;
     for (const auto &[role, used] : result.print_statistics.used_filaments_per_role) {
