@@ -4677,6 +4677,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 - 2026-12-23: PR #103 merged as b2fbd35d (r631): on a TV, number fields open the on-screen keyboard on OK only.
 - 2026-12-23: PR #104 merged as 0617982f (r640): blitz 17 and 18, see "2026-12-23 blitz 17 and 18".
 - 2026-12-23: PR #105 merged as 72646b44 (r649): blitz 19 and the Repair mesh fix, see "2026-12-23 blitz 19".
+- 2026-12-23: PR #106 merged as e3d4310f (app r653): blitz 20, kept slices of untouched plates and less memory for big slices, see "2026-12-23 blitz 20".
 - Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
 
 ## 2026-12-14 Blitz 5 D1 + FX1
