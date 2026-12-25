@@ -20,12 +20,13 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [ ] CRASH sonnet/medium: crash reports with app build, device and Android version, the native trace from the exit info, "app not responding" exits, and a button to the issue form. Files owned: K/CrashReport.kt, K/ui/AppScaffold.kt, a new test. Done when: compile and tests green, no private data in the report.
 - [ ] HOSTS opus/high: sending to Creality printers, then Elegoo if time is left, against a fake server, marked beta. Files owned: new files in K/net/, K/net/PrintHost.kt, K/net/Discovery.kt, the host factory in HttpHosts.kt only, new tests. Done when: the fake-server tests pass for info, upload, start, busy, wrong address and cancel.
 - [ ] ENGTEST sonnet/high: make android/app/src/androidTest compile and runnable with one command. Files owned: android/app/src/androidTest/**, .github/workflows/pr-check.yml, android/scripts/emulator_test.sh. Done when: the test APK compiles locally and the command for the WSA run is written down. The run itself comes after DEV.
-- [ ] DOCS sonnet/low: wrong facts in the public docs, and a tester checklist. Files owned: README.md, CHANGELOG.md, CONTRIBUTING.md, docs/porting-notes.md, new docs/TESTING.md. Done when: every version, count, commit and command was checked against the repo.
+- [x] DOCS sonnet/low: wrong facts in the public docs, and a tester checklist. Files owned: README.md, CHANGELOG.md, CONTRIBUTING.md, docs/porting-notes.md, new docs/TESTING.md. Done when: every version, count, commit and command was checked against the repo.
 - [ ] DEV sonnet/medium: owns WSA. The open device checks in the backlog that need no sign-in, print, phone or TV, on r654. Output NOTES-b22-dev.md. Done when: each check is PASS, FAIL with steps, or NOT RUN with the reason.
 
 ## Wave 2
-- [ ] RACES opus/medium: the two findings in NOTES-b21-rev.md.
+- [ ] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
 - [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find.
+- [ ] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
 
 ## Run log
 2026-12-24 19:01 start: 5h 12 % (resets 23:40), weekly 2 %. Wave 1 launched, all in the background:
@@ -36,3 +37,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - DOCS acd9adf1c31403160, b22-docs
 - DEV adb7cbe790095d4a1, WSA, NOTES-b22-dev.md
 - Coordinator: FOCUS part 2 committed (f906491b), part 3 applied on b21-focus, compile and unit tests running. Read in the Compose 1.12.1 classes: a mouse click on a button takes no focus, so the arrows go on moving the shape.
+19:04 DOCS done and merged into the work branch (2 commits, plus the notices and the bug form). RACES launched: a5ea84426330fc598, b22-races.
