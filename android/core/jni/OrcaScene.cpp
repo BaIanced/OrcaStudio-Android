@@ -1528,12 +1528,20 @@ json OrcaEngine::assemble(const Items &items)
             assembly->printable = assembly->instances[0]->printable = false;
         for (const auto &range : object.layer_config_ranges)
             assembly->layer_config_ranges.emplace(range);
+        // Brim ears: to bed coordinates here, to the new object's own below.
+        for (BrimPoint ear : object.brim_points) {
+            ear.set_transform(trafo);
+            assembly->brim_points.push_back(ear);
+        }
     }
     assembly->sort_volumes(true);
     assembly->ensure_on_bed();
     assembly->center_around_origin();
     assembly->translate_instances(-assembly->origin_translation);
     assembly->origin_translation = Vec3d::Zero();
+    const Transform3d to_object = assembly->instances[0]->get_transformation().get_matrix().inverse();
+    for (BrimPoint &ear : assembly->brim_points)
+        ear.set_transform(to_object);
     assembly->instances[0]->set_assemble_transformation(assembly->instances[0]->get_transformation());
     assembly->invalidate_bounding_box();
 
