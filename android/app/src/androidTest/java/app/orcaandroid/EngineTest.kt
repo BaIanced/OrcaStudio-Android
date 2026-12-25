@@ -30,7 +30,8 @@ import org.junit.runners.MethodSorters
 /**
  * End-to-end tests of the native slicing engine on a device/emulator: printers of several
  * vendors, the option matrix of the process settings, scene tools, multi-material, calibration,
- * projects and presets. Run with `./gradlew connectedDebugAndroidTest`.
+ * projects and presets. Run with `android/scripts/engine_test.sh <serial> <CI apk>`, which installs
+ * a separate test app: these tests change presets and the installed vendors of the app they run in.
  *
  * The option matrix tests collect all failures and report them together, so one run shows every
  * broken combination instead of stopping at the first.
@@ -309,8 +310,11 @@ class EngineTest {
         val tris = s.objects[0].triangles
         s = engine.simplify(0, 0.5f)
         assertTrue("simplify", s.objects[0].triangles < tris)
-        s = engine.repair(0)
-        s = engine.undo(); s = engine.undo()
+        // A clean mesh has nothing to repair: the engine says so and adds no undo step.
+        val repair = runCatching { engine.repair(0) }
+        repair.exceptionOrNull()?.let { assertTrue("repair: ${it.message}", it.message.orEmpty().startsWith("Nothing to repair")) }
+        if (repair.isSuccess) s = engine.undo()
+        s = engine.undo()
         assertEquals("undo simplify/repair", tris, s.objects[0].triangles)
         s = engine.redo()
         // Cut the first instance through its middle.
@@ -407,10 +411,10 @@ class EngineTest {
         val c = s.objects[0].instances[0].let { it.min + it.size * 0.5f }
         // Paint support under the sphere from below, a seam and fuzzy skin from the side.
         val below = engine.pick(Vec3(c.x, c.y, -50f), Vec3(0f, 0f, 1f))!!
-        s = engine.paint(below, Vec3(c.x, c.y, -50f), 6f, "support", 1, true)
+        s = engine.paint(listOf(below), Vec3(c.x, c.y, -50f), 6f, "support", 1, true)
         val side = engine.pick(Vec3(c.x - 50f, c.y, c.z), Vec3(1f, 0f, 0f))!!
-        s = engine.paint(side, Vec3(c.x - 50f, c.y, c.z), 3f, "seam", 1, true)
-        s = engine.paint(side, Vec3(c.x - 50f, c.y, c.z), 5f, "fuzzy", 1, true)
+        s = engine.paint(listOf(side), Vec3(c.x - 50f, c.y, c.z), 3f, "seam", 1, true)
+        s = engine.paint(listOf(side), Vec3(c.x - 50f, c.y, c.z), 5f, "fuzzy", 1, true)
         assertTrue("paint mesh written", File(s.paintFile).length() > 0)
         assertTrue("manual support painted", slice().second.contains(";TYPE:Support"))
         s = engine.paintClear(0, "support")
@@ -450,7 +454,7 @@ class EngineTest {
         s = engine.addPrimitive("sphere", Vec3(25f, 25f, 25f), 0)
         val c = s.objects[0].instances[0].let { it.min + it.size * 0.5f }
         val hit = engine.pick(Vec3(c.x, c.y, 100f), Vec3(0f, 0f, -1f))!!
-        engine.paint(hit, Vec3(c.x, c.y, 100f), 10f, "color", 2, true)
+        engine.paint(listOf(hit), Vec3(c.x, c.y, 100f), 10f, "color", 2, true)
         assertTrue("painted colour not printed", slice().second.contains("T1"))
     }
 
@@ -604,7 +608,7 @@ class EngineTest {
         engine.loadModels(listOf(File(models, "3DBenchy.drc").path), false, 0)
         val job = async { runCatching { engine.slice(0) { _, _ -> } } }
         delay(1500)
-        engine.cancelSlicing()
+        engine.cancel()
         val result = job.await()
         assertTrue("slicing was not cancelled", result.isFailure)
         // The engine is usable afterwards.
