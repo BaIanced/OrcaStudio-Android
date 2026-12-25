@@ -81,3 +81,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 21:48 r658 (run 51724569263) green, installed on the phone. RUN658 sonnet/medium, sole WSA owner, agent ae1d3e5052f1b57c1, launched 21:46: EngineTest in full, smoke, split with ears; output NOTES-b22-r658.md.
 21:48 ENGINE: r657 (run 51720620550) green on the first try, 52 min with the deps rebuild. Nothing run on a device yet.
 21:50 Work branch merged into claude/engine-update (split fix, notes), pushed as ae175aa6, r659 (run 51727239336) started. Next: EngineTest, then slice time, peak memory and cancel time against r658, after RUN658 hands WSA back.
+22:12 RUN658 done, all passed: EngineTest 26 of 26, smoke 8 of 8, split with ears in the app (NOTES-b22-r658.md). r659 (engine update + this work) green. ENG659 = the same agent goes on with r659: EngineTest, slice time / memory / cancel against r658; output NOTES-b22-engine-run.md.
