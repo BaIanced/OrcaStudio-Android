@@ -63,6 +63,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. Patches 0011-0014 cut a move from 96 to 68 B (peak 6.6 GB on a 120 mm cube at 0.08 mm, about a third less); more needs streamed `moves`.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
+- Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
 - Engine update (r659, claude/engine-update), before its merge: UI checks (start, load, slice, Preview, settings pages, 3MF both ways, r658 3MF), and why a large slice is about 8 % slower and cancel slower (Claude, 2026-12-24). WSA probably needs a restart first.
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
 ## Blitz 19 (2026-12-23) leftovers
