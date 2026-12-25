@@ -681,5 +681,25 @@ class EngineTest {
         s = engine.brimEarRemove(0, 0)
         assertTrue("ears after removing", engine.brimEars(0, 0).ears.isEmpty())
         assertEquals("the object keeps the painted brim", null, s.objects[0].settings["brim_type"])
+
+        // Assembling keeps the ear, splitting gives it back to the cube it touches; the other cube has the process brim again.
+        clear()
+        cube(20f)
+        s = cube(20f)
+        val own = s.objects[1].instances[0].min
+        engine.brimEarAdd(1, 0, own.x, own.y, 5f)
+        engine.assemble(listOf(0 to 0, 1 to 0))
+        assertEquals("ears after assembling", 1, engine.brimEars(0, 0).ears.size)
+        s = engine.split(0, toParts = false)
+        assertEquals(2, s.objects.size)
+        val ears = s.objects.indices.map { engine.brimEars(it, 0).ears }
+        assertEquals("ears after splitting", 1, ears.sumOf { it.size })
+        val with = ears.indexOfFirst { it.isNotEmpty() }
+        val kept = ears[with].single()
+        assertTrue("the ear does not touch its cube", kept.valid)
+        assertEquals(own.x, kept.x, 0.05f)
+        assertEquals(own.y, kept.y, 0.05f)
+        assertEquals("painted", s.objects[with].settings["brim_type"])
+        assertEquals("a cube without ears keeps the painted brim", null, s.objects[1 - with].settings["brim_type"])
     }
 }

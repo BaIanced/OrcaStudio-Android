@@ -21,6 +21,7 @@
 
 #include <boost/log/trivial.hpp>
 
+#include "libslic3r/AABBTreeIndirect.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
 #include "libslic3r/GCode/WipeTower.hpp"
@@ -1482,6 +1483,45 @@ json OrcaEngine::fit_to_printer(int object)
     return commit();
 }
 
+// ModelObject::split() leaves the brim ears behind but copies the "painted" brim type, which means no brim without ears.
+// Each ear goes to the piece nearest to it; a piece that gets none goes back to the process setting.
+static void split_brim_ears(const ModelObject &from, const ModelObjectPtrs &pieces)
+{
+    if (from.brim_points.empty() || from.instances.empty())
+        return;
+    const Transform3d placed = from.instances.front()->get_matrix();
+    std::vector<std::pair<size_t, double>> nearest(from.brim_points.size(), {0, std::numeric_limits<double>::max()});
+    for (size_t n = 0; n < pieces.size(); ++n) {
+        const Transform3d piece = pieces[n]->instances.front()->get_matrix();
+        for (const ModelVolume *vol : pieces[n]->volumes) {
+            if (!vol->is_model_part() || vol->mesh().its.indices.empty())
+                continue;
+            indexed_triangle_set its = vol->mesh().its;
+            its_transform(its, Transform3d(piece * vol->get_matrix()));
+            const auto tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(its.vertices, its.indices);
+            for (size_t i = 0; i < nearest.size(); ++i) {
+                const Vec3d at = placed * from.brim_points[i].pos.cast<double>();
+                size_t hit = 0;
+                Vec3d  closest;
+                const double d2 = AABBTreeIndirect::squared_distance_to_indexed_triangle_set(its.vertices, its.indices, tree, at, hit, closest);
+                if (d2 >= 0. && d2 < nearest[i].second)
+                    nearest[i] = {n, d2};
+            }
+        }
+    }
+    for (size_t i = 0; i < nearest.size(); ++i) {
+        BrimPoint ear = from.brim_points[i];
+        ModelObject &to = *pieces[nearest[i].first];
+        ear.set_transform(Transform3d(to.instances.front()->get_matrix().inverse() * placed));
+        to.brim_points.push_back(ear);
+    }
+    for (ModelObject *piece : pieces) {
+        const ConfigOption *opt = piece->config.option("brim_type");
+        if (piece->brim_points.empty() && opt != nullptr && opt->getInt() == int(btPainted))
+            piece->config.erase("brim_type");
+    }
+}
+
 json OrcaEngine::split(int object, bool to_parts)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1507,6 +1547,7 @@ json OrcaEngine::split(int object, bool to_parts)
             m_undo.pop_back();
             throw std::runtime_error("The object consists of a single part and cannot be split");
         }
+        split_brim_ears(obj, new_objects);
         m_model->delete_object(size_t(object));
         for (ModelObject *o : new_objects)
             drop_to_bed(*o);
