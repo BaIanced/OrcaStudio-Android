@@ -637,4 +637,49 @@ class EngineTest {
         step("layer range") { engine.setLayerRanges(0, listOf(LayerRange(5f, 10f, mapOf("sparse_infill_density" to "40%")))) }
         step("slice layer range") { slice() }
     }
+
+    /** Hand-placed brim ears: added on a cube's corner, printed as brim, kept by a 3MF, undone and removed. */
+    @Test
+    fun f04_brimEars() = runBlocking<Unit> {
+        use(QIDI)
+        clear()
+        var s = cube(20f)
+        assertTrue("ears on a new cube", engine.brimEars(0, 0).ears.isEmpty())
+        val corner = s.objects[0].instances[0].min
+        s = engine.brimEarAdd(0, 0, corner.x, corner.y, 5f)
+        assertEquals("painted", s.objects[0].settings["brim_type"])
+        val placed = engine.brimEars(0, 0)
+        assertTrue("brim type", placed.painted)
+        val ear = placed.ears.single()
+        assertTrue("the ear does not touch the cube", ear.valid)
+        assertEquals(corner.x, ear.x, 0.01f)
+        assertEquals(corner.y, ear.y, 0.01f)
+        assertEquals(5f, ear.radius, 0.001f)
+        assertTrue("no brim from the ear", slice().second.contains(";TYPE:Brim"))
+
+        val project = File(app.cacheDir, "ears.3mf")
+        engine.saveProject(project.path)
+        clear()
+        s = engine.loadProject(project.path).first
+        assertEquals("painted", s.objects[0].settings["brim_type"])
+        val again = engine.brimEars(0, 0)
+        assertEquals(1, again.ears.size)
+        assertTrue("the loaded ear does not touch the cube", again.ears[0].valid)
+        assertEquals(5f, again.ears[0].radius, 0.001f)
+        val min = s.objects[0].instances[0].min
+        assertEquals(min.x, again.ears[0].x, 0.05f)
+        assertEquals(min.y, again.ears[0].y, 0.05f)
+        assertTrue("no brim after loading", slice().second.contains(";TYPE:Brim"))
+
+        // All four corners: the one with an ear already takes the new size.
+        engine.brimEarsAuto(0, 0, 4f, 125f, 1f)
+        val auto = engine.brimEars(0, 0).ears
+        assertEquals(4, auto.size)
+        assertTrue("an automatic ear does not touch the cube", auto.all { it.valid })
+        engine.undo()
+        assertEquals(1, engine.brimEars(0, 0).ears.size)
+        s = engine.brimEarRemove(0, 0)
+        assertTrue("ears after removing", engine.brimEars(0, 0).ears.isEmpty())
+        assertEquals("the object keeps the painted brim", null, s.objects[0].settings["brim_type"])
+    }
 }
