@@ -73,3 +73,5 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:52 CI run 51719699634 (r656, bdd2092c) attempt 1 failed: Gradle could not download the Kotlin Compose plugin (version unchanged, servers fine again). Rerun started.
 20:56 ENGINE reported: branch b22-engine, rebased on bdd2092c, pushed as claude/engine-update (de37c922), CI run 51720620550 (r657; the dependencies rebuild, so it can take hours). Pin 4dc0120bb (2026-12-23), all 14 patches apply (0010, 0012, 0013 reworked). Parts compiled locally, nothing linked or run. Next: CI green, EngineTest, speed and memory against r656. Not to be merged without the user.
   Not carried over: rack AMS (ids up to 64), H3C hotend sync, lane feeds read from the printer, asset packs for bed textures, Overhang preview, bed temperature 0 warning, range spiral auto-adjust, retraction overrides at zero retraction. Open choice: the desktop hides the Multimaterial page with one filament on non-Bambu printers (Tab.cpp:7735), the app shows it.
+21:09 CI run 51719699634 attempt 2 green = build r656 (bdd2092c).
+21:13 r656 installed on the phone, starts without a crash (screen off, nothing else tested).
