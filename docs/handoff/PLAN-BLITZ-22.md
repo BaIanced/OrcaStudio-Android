@@ -24,9 +24,13 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [ ] DEV sonnet/medium: owns WSA. The open device checks in the backlog that need no sign-in, print, phone or TV, on r654. Output NOTES-b22-dev.md. Done when: each check is PASS, FAIL with steps, or NOT RUN with the reason.
 
 ## Wave 2
-- [ ] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
+- [x] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
 - [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
 - [ ] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
+- [ ] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
+- [ ] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
+- [ ] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
+- [ ] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
 
 ## Run log
 2026-12-24 19:01 start: 5h 12 % (resets 23:40), weekly 2 %. Wave 1 launched, all in the background:
@@ -42,3 +46,5 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:21 CRASH done and merged (9decd19f, 340f70c3), plus bac63707: release builds shrink without renaming, so traces from strangers are readable. 9 tests green in its worktree; the merged tree is not compiled yet. Device check open: am crash, kill -11, a forced ANR; its steps are in the wave 2 device item. Open the GitHub form, never submit it.
 19:23 CONNECT done and merged (ff3ec7fd ed411b75 9f51ba82 d5010a1e ). Unit tests green in its worktree. Device check open: (1) slice with no connection, tap Connect: the dialog opens on Device and searches without a tap; (2) an MK4 0.4 preset shows PrusaLink, a generic Klipper one Moonraker; (3) cancel and reopen searches again, Search returns after 20 s, a saved type is kept; (4) save, back to Preview: Print and Send show, also after a rotation with the dialog open. Needs a printer: the queued message on Moonraker with a job queue. Possible follow-up: return to Preview after Save.
 19:35 ENGTEST done and merged (f81b1973 41499462 a52802c0 b41978d6 e068bfe8). The test APK compiles and builds; nothing run on a device yet. Run, after DEV: `gh run download <run-id> -n OrcaStudio-Android-apk -D <new empty dir>`, then `bash android/scripts/engine_test.sh <serial> <apk>` with JAVA_HOME and ANDROID_HOME set; android/core of the APK must match the checkout. f03_cancelSlicing can fail if the slice ends within 1.5 s; look into any other FAIL.
+19:42 RACES done and merged (32b98e7f, 61ad80d0). 1077 unit tests green in its worktree; the C++ is uncompiled. Device check open: (1) two filaments, slice, start Save .gcode.3mf and change filament colour/type and plate type while it saves: slice_info.config, project_settings.config and the thumbnail show the sliced values, also with two plates; slice again during an export: message, no file; (2) large project, close the window and reopen at once: no hang at Starting, name, plate and unsaved mark right; force-stop and start: restores; Try again on a bad session.
+19:42 Launched NREV, BACKLOG, SCRIPTS (b22-scripts), EARS (b22-ears). The merged tree compiles and tests in the detached b21-focus worktree.
