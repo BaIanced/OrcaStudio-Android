@@ -32,7 +32,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
 - [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
-- [ ] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
+- [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
 
 ## Run log
 2026-12-24 19:01 start: 5h 12 % (resets 23:40), weekly 2 %. Wave 1 launched, all in the background:
@@ -58,3 +58,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:45 Merged tree up to 61ad80d0 compiles, unit tests green. DEV done, NOTES-b22-dev.md: 4 passes, no app failure, smoke 7/8 (step 8 is the script), most UI items not run. WSA agent launched on b22-wsa.
 19:49 ELEGOO done and merged (fb296dc7): Centauri / Centauri Carbon upload and start, Centauri 2 upload only (as on the desktop), Neptune / OrangeStorm through the OctoPrint host. 1113 unit tests green in its worktree, fake printer only. Needs a real printer: the protocol probe on each model, piece uploads, the start.
 19:49 REPETIER done and merged (4a5fbd64 61e89e9f febfc5ec 5f086134 801188e0). Finding: the app read the printer list in the wrong shape, so test, upload and status would have failed on a real server. 1121 unit tests green in its worktree, no real server. Resume may need a second tap once heaters are off.
+19:55 EARS done and merged (3b380037 4ee5b7cb d5e204e9 25749110 06e11f5f), plus Assemble keeping ears as on the desktop. 52 JVM tests green in its worktree; the C++ is uncompiled. Device check open: EngineTest f04_brimEars; on a cube: tap near a corner (blue disc), tap it (gone), Place on corners (4), slice and look for the discs, undo, move and rotate, save and reopen the 3MF, Remove all; the taps with a mouse too; another brim type on the object shows the notice; assemble two objects with ears.
