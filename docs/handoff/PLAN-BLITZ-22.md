@@ -27,12 +27,13 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
 - [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
 - [x] ELEGOO (the second half of HOSTS) opus/high: send to Elegoo printers, on b22-hosts.
-- [ ] WSA sonnet/high, sole WSA owner, b22-wsa: EngineTest against r654 as the baseline, then smoke.sh step 8, then the UI checks DEV did not reach.
+- [x] WSA sonnet/high, sole WSA owner, b22-wsa: EngineTest against r654 as the baseline, then smoke.sh step 8, then the UI checks DEV did not reach.
 - [x] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
 - [x] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
 - [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
 - [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
+- [ ] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
 - [ ] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
 
 ## Run log
@@ -62,3 +63,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:55 EARS done and merged (3b380037 4ee5b7cb d5e204e9 25749110 06e11f5f), plus Assemble keeping ears as on the desktop. 52 JVM tests green in its worktree; the C++ is uncompiled. Device check open: EngineTest f04_brimEars; on a cube: tap near a corner (blue disc), tap it (gone), Place on corners (4), slice and look for the discs, undo, move and rotate, save and reopen the 3MF, Remove all; the taps with a mouse too; another brim type on the object shows the notice; assemble two objects with ears.
 20:04 Merged tree with Elegoo, Repetier and brim ears compiles, unit tests green; brim ear review: no defects (reading only). Pushed 551b86ab, CI run 51713995604. Extra device check: split an object that has ears. Worktrees b22-hosts and b22-repetier removed.
 20:05 Launched ENGINE a09c4b1cb12ffbf98, worktree b22-engine from 551b86ab, 60 min box; upstream copy in D:/build/b22/orca-up. WSA a6180b823a94f343f still running.
+20:18 WSA done and merged (NOTES-b22-wsa.md): EngineTest on r654 24 of 25 (c05: prime tower in the excluded bed area), smoke.sh 8 of 8, 9 UI checks pass, 2 not run. Two app bugs -> TOWER.
