@@ -41,10 +41,11 @@
 1. Download the newest APK from the [releases](https://github.com/BaIanced/OrcaStudio-Android/releases) and open it. Allow
    installing from this source when asked.
 2. Needs **Android 10 or newer on an arm64 device**.
-3. On first start pick your printer. To send prints, open the **Device** tab and add the printer.
+3. On first start pick your printer. To send prints, open the **Device** tab and add the printer
+   (Android 17 asks for local network access).
 
-Updates: add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) (turn on "include pre-releases") to be told
-about new builds.
+Updates: the app can check GitHub for a new build (**More > Updates**). You can also add this repository to
+[Obtainium](https://github.com/ImranR98/Obtainium) (turn on "include pre-releases").
 
 ## Status
 
@@ -52,12 +53,13 @@ A hobby project, made in spare time and shared as is: updates come when there is
 
 - Tested by the developer on a phone, a Chromebook and other Android devices, mostly with scripted checks. Newer features have
   not been tested by anyone else yet.
-- Signed Bambu Lab printing has been used on a real printer. Moonraker and MKS hosts were tested against mock hosts only. Other
-  hosts are untested on real hardware.
-- **Testers wanted:** if you try it, an issue saying what worked on which device helps more than anything else.
+- Signed Bambu Lab printing has been used on a real printer. The other printer connections have not been tested on real
+  hardware: most were tested against fake servers only, Repetier-Server not at all.
+- **Testers wanted:** if you try it, an issue saying what worked on which device helps more than anything else. For printers,
+  follow [docs/TESTING.md](docs/TESTING.md).
 
 > Built on [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) by SoftFever and the OrcaSlicer contributors (AGPL-3.0). The
-> slicing engine, the profiles and the settings model are their work, used with five small patches (see
+> slicing engine, the profiles and the settings model are their work, used with 14 patches (see
 > `android/patches/src-orca/`). This app is not affiliated with OrcaSlicer or any printer maker: report problems with this app
 > here, not upstream. The exact upstream commit is in [android/UPSTREAM.md](android/UPSTREAM.md).
 
@@ -122,42 +124,36 @@ A hobby project, made in spare time and shared as is: updates come when there is
 - Tablet layout with side panel, phone layout with bottom sheet; keyboard, mouse, touch and pen
   input; a first-run coach strip and launcher shortcuts.
 - The plate, presets and setting changes survive closing the app.
-- Light and dark theme, optional Material You colours. The app's own interface is English; option
-  names and tooltips use OrcaSlicer's translations.
+- Light and dark theme, optional Material You colours. The app is English only, including option
+  names and tooltips.
 
 ### Not included
 SLA printing, the desktop's CAD tab and anything that needs the desktop's network plugin.
 
-## Installation
-
-Download the APK from the [releases](https://github.com/BaIanced/OrcaStudio-Android/releases)
-(currently pre-releases) and open it; allow installing apps from this source when asked. Requires
-**Android 10 or newer on an arm64 device**.
-
-On first start choose your printers. To send prints, open the **Device** tab and add the printer
-(Android 17 asks for local network access).
-
-Updates: add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) (turn on "include pre-releases") to be told
-about new builds.
-
 ## Building
 
-Releases are built by CI; there is no local native build.
+Releases are built by CI. A local native build is possible on Linux.
 
 - **CI:** `.github/workflows/android-apk.yml` cross-compiles the native libraries with the NDK
-  (cached after the first run), compiles the app, signs it and publishes a pre-release. It runs on
-  pushes to `main` and on manual dispatch. Release signing keys live in a protected GitHub
-  environment; without them the APK is signed with a debug key.
+  (cached after the first run), compiles the app and signs it. It runs on manual dispatch and on
+  pushes to `main` that touch the app or the engine; only builds of `main` are published, as
+  pre-releases. Release signing keys live in a protected GitHub environment; builds of `main` need
+  them, other branches fall back to a debug key.
 - **OrcaSlicer stays unmodified.** `src-orca/` is a git submodule. Native changes are kept as
   patches in `android/patches/src-orca/*.patch` and applied by a CI step before the build; a patch
-  that stops applying after an upstream bump fails the build. The same applies to
-  `android/obn/` (open-bamboo-networking) and `android/openscad/`.
-- **Kotlin only (fast loop):** with a debug build of the native libraries available,
-  `cd android && ./gradlew assembleDebug`. A full local native build needs Linux, the Android
-  SDK with NDK 28, CMake, Ninja, JDK 17+, Python 3, autotools and perl
-  (`android/scripts/build.sh`; first run about an hour).
+  that stops applying after an upstream bump fails the build. `android/obn/` (open-bamboo-networking)
+  and `android/openscad/` patch their upstream sources during their own builds.
+- **Kotlin only:** with JDK 17+ and the Android SDK, and no native libraries or submodule,
+  `cd android && ./gradlew :app:compileReleaseKotlin :app:testDebugUnitTest` checks your changes.
+  It does not give you an APK that can slice.
+- **Full local build:** needs Linux, the Android SDK with NDK 28.2.13676358, CMake, Ninja, JDK 17+,
+  Python 3, autotools and perl. Get the submodule (`git submodule update --init`), apply the patches from the repository root
+  (`for p in android/patches/src-orca/*.patch; do git -C src-orca apply --ignore-space-change "$PWD/$p"; done`),
+  then run `android/scripts/build.sh` (debug APK; `release` as argument for a release APK). The first
+  run takes long, as it builds all dependencies. The script does not build OpenSCAD (that is
+  `.github/workflows/android-openscad.yml`), so the shape builder does not work in such a build.
 - **Tests:** `cd android && ./gradlew testDebugUnitTest` (JVM) and
-  `./gradlew connectedDebugAndroidTest` (device).
+  `./gradlew connectedDebugAndroidTest` (arm64 device, needs the native libraries).
 
 Further reading: [docs/porting-notes.md](docs/porting-notes.md) (how the port works),
 [android/UPSTREAM.md](android/UPSTREAM.md) (updating OrcaSlicer),
@@ -220,7 +216,7 @@ the desktop version.
 ## License
 
 Licensed under the [GNU Affero General Public License v3.0](LICENSE), like OrcaSlicer. This
-program contains OrcaSlicer 2.5.0-dev, used with the patches in `android/patches/src-orca`, combined
+program contains OrcaSlicer 2.6.0-dev, used with the patches in `android/patches/src-orca`, combined
 with an Android user interface and build system. The bundled components and their licenses are
 listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

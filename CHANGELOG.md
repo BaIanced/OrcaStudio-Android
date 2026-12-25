@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- OrcaSlicer base updated to 2.6.0-dev (commit `2aeb148`).
+- The app is English only; the translation catalogs are no longer in the APK.
 - In-app updater: checks GitHub for a new version, verifies the download and opens the installer.
 - Plate: the vendor's bed texture, excluded areas (hatched) and round or odd-shaped beds are drawn;
   arrange keeps objects out of the excluded areas.
