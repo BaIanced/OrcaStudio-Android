@@ -64,7 +64,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
-- Engine update (r659, claude/engine-update), before its merge: UI checks (start, load, slice, Preview, settings pages, 3MF both ways, r658 3MF), and why a large slice is about 8 % slower and cancel slower (Claude, 2026-12-24). WSA probably needs a restart first.
+- Engine update (claude/engine-update, r662 with all fixes): r659 UI checks and speed PASS (NOTES-b23-ui.md, NOTES-b23-perf.md); left: device check of r662, then the merge (user).
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
