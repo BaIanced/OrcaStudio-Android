@@ -21,15 +21,15 @@ internal class WebSocketClient(private val host: String, private val port: Int, 
     private lateinit var input: InputStream
     private var closeSent = false
 
-    /** Opens the connection; the TCP connect and the handshake get [timeoutMs] each. */
-    fun connect(timeoutMs: Int) {
+    /** Opens the connection to [path]; the TCP connect and the handshake get [timeoutMs] each. */
+    fun connect(timeoutMs: Int, path: String = "/") {
         try {
             socket.connect(InetSocketAddress(host, port), timeoutMs)
             socket.tcpNoDelay = true
             input = socket.getInputStream().buffered()
             val key = Base64.getEncoder().encodeToString(ByteArray(16).also(random::nextBytes))
             socket.getOutputStream().write(
-                ("GET / HTTP/1.1\r\nHost: $host:$port\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                ("GET $path HTTP/1.1\r\nHost: $host:$port\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
                     "Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
             val lines = readHead(deadline(timeoutMs)).split("\r\n")
             if (lines[0].split(' ').getOrNull(1) != "101") throw IOException("No WebSocket at this address (${lines[0].take(80)})")
