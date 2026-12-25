@@ -371,26 +371,28 @@ private fun CodeEditor(
         )
         // No soft wrap: the horizontally scrolling box gives the field unbounded width.
         Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            BasicTextField(
-                value = value,
-                onValueChange = ::change,
-                readOnly = readOnly,
-                textStyle = CODE_STYLE.copy(color = textColor),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = highlight,
-                modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
-                    .focusRequester(focus)
-                    .onPreviewKeyEvent { e ->
-                        // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
-                        if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
-                            if (e.type == KeyEventType.KeyDown) {
-                                val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
-                                change(TextFieldValue(t, TextRange(value.selection.min + 4)))
-                            }
-                            true
-                        } else false
-                    },
-            )
+            KeyboardOnOk { tv, _ ->
+                BasicTextField(
+                    value = value,
+                    onValueChange = ::change,
+                    readOnly = readOnly,
+                    textStyle = CODE_STYLE.copy(color = textColor),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    visualTransformation = highlight,
+                    modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
+                        .focusRequester(focus).then(tv)
+                        .onPreviewKeyEvent { e ->
+                            // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
+                            if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
+                                if (e.type == KeyEventType.KeyDown) {
+                                    val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
+                                    change(TextFieldValue(t, TextRange(value.selection.min + 4)))
+                                }
+                                true
+                            } else false
+                        },
+                )
+            }
         }
     }
 }

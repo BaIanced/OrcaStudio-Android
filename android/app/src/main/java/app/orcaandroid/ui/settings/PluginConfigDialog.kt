@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.orcaandroid.R
 import app.orcaandroid.plugins.Plugins
+import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.appIsDark
 import app.orcaandroid.ui.components.themedWebView
 import kotlinx.coroutines.launch
@@ -115,11 +116,13 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
                         }
                         else -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val valid = isJson(text)
-                            OutlinedTextField(
-                                text, { text = it }, Modifier.fillMaxWidth().weight(1f),
-                                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                isError = !valid,
-                            )
+                            KeyboardOnOk { tv, _ ->
+                                OutlinedTextField(
+                                    text, { text = it }, Modifier.fillMaxWidth().weight(1f).then(tv),
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    isError = !valid,
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { store(text) }, enabled = valid) { Text(stringResource(R.string.plugin_config_save)) }
                                 TextButton(onClick = { store(null) }) { Text(stringResource(R.string.plugin_config_restore)) }
