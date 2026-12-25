@@ -1130,6 +1130,7 @@
     <string name="shape_add">Add a shape</string>
     <string name="shape_start">Add a shape from the shape list to start building on the plate.</string>
     <string name="shape_empty">Add a shape from the list above to start.</string>
+    <string name="shape_remote_hint">Arrows move the shape. OK goes to the buttons, Back returns to the shape.</string>
     <string name="shape_preview_help">Tap a shape to pick it · drag it to move · drag empty space to turn</string>
     <string name="shape_multi">%1$d shapes selected: move them with the arrow keys, group or align them.</string>
     <string name="shape_box">Box</string>
