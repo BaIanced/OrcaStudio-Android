@@ -5188,3 +5188,13 @@ Moved or merged:
 - Plan 21 FOCUS (a2ff1a96 a94cbc2b 15f1e1c1), CRASH (9decd19f 340f70c3 bac63707), CONNECT (ff3ec7fd ed411b75 9f51ba82 d5010a1e), ENGTEST (f81b1973..e068bfe8), RACES (32b98e7f 61ad80d0 08123c8e), device scripts (fee71755).
 - Creality K1/K2 sending 32d9abf6, Elegoo fb296dc7: fake printers only. Repetier 4a5fbd64 61e89e9f: the printer list was read as a bare array, the server sends `{"data":[...]}`; pause is `@pause`, resume `continueJob`.
 - Brim ears by hand 3b380037..06e11f5f, kept by Assemble f9cd994b. "Painted" was offered before, but nothing in the app could set an ear.
+
+## 2026-12-24 WSA round on r654 (NOTES-b22-wsa.md, NOTES-b22-dev.md): backlog lines closed
+EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update on plate" and the mid-origin wrap passed on 2026-12-14 (r601) already.
+- smoke.sh step 8 failed once of 3 on 5bcef51 (first run after a fresh debug install: no MCP reply after the restart, 193 s); watch for a repeat (Claude, 2026-11-12). Closes when the test scripts are in the repo.
+- smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build. Closes when the test scripts are in the repo.
+- Unchecked on a device: A4b wrap of a mid-origin raw mesh (no "below the bed"), T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
+- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
+- Tools repo commits 1074a33..fb76c30 not pushed. Closes when the test scripts are in the repo.
+- Not run on a device: share a 3MF with "Don't keep activities" on; ACTION_SEND_MULTIPLE; rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
+- Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.

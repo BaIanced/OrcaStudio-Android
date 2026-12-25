@@ -41,24 +41,21 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## Known limits
 - Real keyboard Ctrl+1 = system hotkey; inactive-plate double tap re-frames (fine); badges ~23 dp at plate zoom; HMS texts fetched at runtime; Flatpak, upstream bump, obn follow-ups: archive.
 - Audit-phase items (no action here): Handy/MakerWorld study, Chromebook Play listing, colour icon set, mobilecad takeaways, Draco decoder (not started), VR/Quest input (VR agent backlog).
-- smoke.sh step 8 failed once of 3 on 5bcef51 (first run after a fresh debug install: no MCP reply after the restart, 193 s); watch for a repeat (Claude, 2026-11-12). Closes when the test scripts are in the repo.
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
-- smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build. Closes when the test scripts are in the repo.
 
 ## Blitz 2026-12-03 leftovers
-- Unchecked on a device: A4b wrap of a mid-origin raw mesh (no "below the bed"), T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
+- Unchecked on a device: T-005 Cancel during a huge slice's preview.
 
 ## Blitz 3/4 (2026-12-10) leftovers
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
-- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
-- Tools repo commits 1074a33..fb76c30 not pushed. Closes when the test scripts are in the repo.
+- D8 not run: the close() flush dialog (needs a shape design with a slow render).
 
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 - Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test. Round-bed tower checked on a substitute round bed only.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Not run on a device: share a 3MF with "Don't keep activities" on; ACTION_SEND_MULTIPLE; rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
+- Not run on a device: rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
 - Not run from blitz 17: Home during the update install prompt, relaunch from Recents, crash record filter; touch checks for the render fixes; plugin page.
 - The Device tab and the print monitor follow one printer at a time.
 - Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
@@ -69,7 +66,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - ShapeBuilder with a D-pad: OK goes to the panel, Back returns to the shapes: fixed 15f1e1c1, unverified.
 - Details opened by a touch long press take the key focus from the 3D view: fixed a94cbc2b, unverified.
 ## Blitz 19 (2026-12-23) leftovers
-- Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
 - A very large slice shows 100 % for minutes while the preview files are written; say what it is doing (2026-12-24, r654, NOTES-b22-dev.md).
