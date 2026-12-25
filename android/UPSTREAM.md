@@ -8,8 +8,8 @@ This Android port builds the OrcaSlicer sources in `../src-orca` (the submodule 
 | | |
 |---|---|
 | Repository | https://github.com/SoftFever/OrcaSlicer |
-| Commit | `2aeb1488bdeb945a970c207009a85175e2d02718` |
-| Commit date | 2026-11-30 |
+| Commit | `4dc0120bb59e1c38afa74cbd604cfc3a7ebab072` |
+| Commit date | 2026-12-23 |
 | Version | OrcaSlicer 2.6.0-dev (`SLIC3R_VERSION` 02.08.01.55) |
 
 ## Updating to a newer upstream
@@ -25,7 +25,9 @@ commit message. Merging the branch into main, after the build and the tests pass
    - `src/libslic3r/CMakeLists.txt` – link list mirrored by `android/core/CMakeLists.txt`.
    - Top-level `CMakeLists.txt` – compile flags/defines replicated in `android/core`.
    - `src/slic3r/GUI/Tab.cpp` – source of the settings layout (`scripts/extract_settings_layout.py`).
-   - `src/OrcaSlicer.cpp` (CLI slicing flow) – reference for `android/core/jni/OrcaEngine.cpp`.
+   - `src/OrcaSlicer.cpp` (CLI slicing flow) – reference for `android/core/jni/OrcaEngine.cpp`
+     (including `Print::set_machine` and the belt printers' open bed edge).
+   - `src/libslic3r/Print.cpp` (`object_skirt_offset`) – mirrored by the arrange code in `core/jni/OrcaScene.cpp`.
    - `src/slic3r/GUI/ConfigManipulation.cpp` – `toggle_print_fff_options` is extracted at build time
      (`scripts/extract_option_toggles.py`) for the greyed-out/hidden option rules.
    - `src/slic3r/Utils/ColorSpaceConvert.cpp` – wx-free part extracted by `scripts/extract_color_space.py`
@@ -42,7 +44,11 @@ commit message. Merging the branch into main, after the build and the tests pass
    - `src/slic3r/plugin/*` – the plugin host `core/plugins.cmake` compiles. Upstream moves GUI includes into it
      now and then (`slic3r/GUI/I18N.hpp`, `format.hpp`: stand-ins in `core/plugin/gui_stub`); the wx-bound files
      (`PluginManager`, `PluginAuditManager`, `PluginConfig` tail, `PluginHost{App,Ui,Presets,Tools}`) have Android
-     versions in `core/plugin/` that must keep the upstream headers' declarations.
+     versions in `core/plugin/` that must keep the upstream headers' declarations. A new source that the compiled
+     ones call (as `host/PluginPrinterAssets.cpp`) has to be added to `core/plugins.cmake`, or the link fails.
+   - `patches/src-orca/*.patch` – apply them in order on the new commit. Patches that follow upstream internals
+     closely: 0010 (cancel checks in the bundled Clipper2, now 3.0.0), 0012 (smaller `MoveVertex`: every new field
+     upstream adds costs memory per move) and 0013 (`GCodeProcessor`).
    - `resources/profiles`, `localization/i18n` – packed into the app by `scripts/pack_resources.py`.
 3. Rebuild with `android/scripts/build.sh` (a changed dependency recipe requires deleting
    `~/build/orca-android/deps`).
