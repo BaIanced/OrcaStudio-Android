@@ -9,3 +9,6 @@
 # looks up by name.
 -keep class app.orcaandroid.plugins.PluginNative { *; }
 -keep interface app.orcaandroid.plugins.PluginNative$Listener { *; }
+# The source is public, so shrink without renaming: crash reports then show real names and lines.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

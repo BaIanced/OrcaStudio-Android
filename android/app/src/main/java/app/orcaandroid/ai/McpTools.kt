@@ -609,7 +609,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             appendLine("guide: " + guide.report(s))
             appendLine("3D view: " + (app.orcaandroid.render.PlateView.active?.get()?.let { viewState(it) } ?: "none on screen."))
             val crash = java.io.File(ctx.filesDir, "crash_report.txt")
-            append(memory() + "; " + if (crash.isFile) "crash report waiting: " + crash.readLines().firstOrNull().orEmpty().take(200)
+            append(memory() + "; " + if (crash.isFile) "crash report waiting: " + crash.readText().substringAfter("\n\n").trimStart().lineSequence().first().take(200)
                 else "no crash report waiting")
         }
     }
