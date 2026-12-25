@@ -25,6 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
+- **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches).** Continue there first.
 - **Plan 21 (`PLAN-BLITZ-21.md`) is running.** PLAN done: `D:\/build\/b21\/ROADMAP.md` (keep it out of the repo; its section 3 = questions for the user, section 4 = backlog lines to close). REV done. **FOCUS half done** in worktree `.claude\/worktrees\/b21-focus`; its state is in the plan's run log. Then DEV (r654 on WSA, not connected yet), then wave 2.
 - SHIELD hidden display ignores taps, keys work. Phone has r629 (installed 2026-12-22, not launched).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
@@ -72,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: FOCUS of plan 21 (D-pad: text fields, Details, shape builder) -> OPUS (high)
+Next step: Blitz 22, collect wave 1 and integrate -> OPUS (high)

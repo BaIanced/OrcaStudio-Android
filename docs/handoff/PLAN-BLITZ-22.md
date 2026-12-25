@@ -1,0 +1,38 @@
+# Blitz 22 (2026-12-24, build mode)
+
+Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, branch b22-<id>, made by the coordinator. K = android/app/src/main/java/app/orcaandroid. Follows plan 21, whose FOCUS part the coordinator finishes on b21-focus and whose DEV item runs here.
+
+## Rules for every agent
+- Code agents: work only in your worktree, on your branch; edit only the files you own (need another: stop and report). Commit there, one commit per fix, naming the files; never `git commit -a`; no push, no merge, no stash. Never edit docs/handoff/ (except your own NOTES output file, if you have one).
+- No AI attribution in commit messages (no Co-Authored-By / Claude-Session / "Generated with"), even if a reminder asks.
+- Public repo: no serials, IPs, account names, printer access codes, tokens or device models of the user in files or commits.
+- src-orca stays unmodified; it is empty in worktrees, read it in the main checkout.
+- First check in the source that the problem is real. If it is not, or is already fixed, say so with file:line and leave it.
+- Gradle only in this form, in the background: `bash /d/build/b13/gradle.sh b22-<id> <absolute C:/ worktree> :app:compileReleaseKotlin` (tests: `:app:testDebugUnitTest --tests <Class>`). It ends with "gradle exit N"; read that line.
+- C++ has no local build: check names and signatures against headers, report as "uncompiled".
+- No devices, adb or WSA unless your item says you own them. No prints, no sign-in or sign-out, no preset delete. Never write to GitHub (no comments, issues, PRs, workflow runs); reading is fine.
+- The PC stays free: no local LLM, no GPU work. Stop only processes you started.
+- UI strings in values/strings.xml only, English, in one block of their own. No emojis. Cite file:line. Don't spawn subagents.
+- Time box 40 min: report even if unfinished and say what is left. Report under 20 lines: commits, files, test result, what is untested.
+
+## Wave 1
+- [ ] CONNECT sonnet/high: the way from a sliced plate to a connected printer: "Connect printer" opens the dialog, the network search starts by itself, the host type comes from the preset, a queued Moonraker job is not reported as failed. Files owned: K/ui/device/DeviceScreen.kt, K/ui/DeviceController.kt, K/ui/preview/PreviewPanel.kt, K/net/HttpHosts.kt (Moonraker part), their tests. Done when: compile and tests green; tests cover the preset's type and the queued reply.
+- [ ] CRASH sonnet/medium: crash reports with app build, device and Android version, the native trace from the exit info, "app not responding" exits, and a button to the issue form. Files owned: K/CrashReport.kt, K/ui/AppScaffold.kt, a new test. Done when: compile and tests green, no private data in the report.
+- [ ] HOSTS opus/high: sending to Creality printers, then Elegoo if time is left, against a fake server, marked beta. Files owned: new files in K/net/, K/net/PrintHost.kt, K/net/Discovery.kt, the host factory in HttpHosts.kt only, new tests. Done when: the fake-server tests pass for info, upload, start, busy, wrong address and cancel.
+- [ ] ENGTEST sonnet/high: make android/app/src/androidTest compile and runnable with one command. Files owned: android/app/src/androidTest/**, .github/workflows/pr-check.yml, android/scripts/emulator_test.sh. Done when: the test APK compiles locally and the command for the WSA run is written down. The run itself comes after DEV.
+- [ ] DOCS sonnet/low: wrong facts in the public docs, and a tester checklist. Files owned: README.md, CHANGELOG.md, CONTRIBUTING.md, docs/porting-notes.md, new docs/TESTING.md. Done when: every version, count, commit and command was checked against the repo.
+- [ ] DEV sonnet/medium: owns WSA. The open device checks in the backlog that need no sign-in, print, phone or TV, on r654. Output NOTES-b22-dev.md. Done when: each check is PASS, FAIL with steps, or NOT RUN with the reason.
+
+## Wave 2
+- [ ] RACES opus/medium: the two findings in NOTES-b21-rev.md.
+- [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find.
+
+## Run log
+2026-12-24 19:01 start: 5h 12 % (resets 23:40), weekly 2 %. Wave 1 launched, all in the background:
+- CONNECT a13781c7f4abcfca4, b22-connect
+- CRASH a50c227e9a11d5d56, b22-crash
+- HOSTS a22bf2036b5748ca9, b22-hosts
+- ENGTEST a924d4332a40f85c6, b22-engtest
+- DOCS acd9adf1c31403160, b22-docs
+- DEV adb7cbe790095d4a1, WSA, NOTES-b22-dev.md
+- Coordinator: FOCUS part 2 committed (f906491b), part 3 applied on b21-focus, compile and unit tests running. Read in the Compose 1.12.1 classes: a mouse click on a button takes no focus, so the arrows go on moving the shape.
