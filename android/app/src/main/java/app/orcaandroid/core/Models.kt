@@ -196,6 +196,11 @@ data class Scene(
     val plateDepth: Float = 200f,
     val plates: List<Plate> = emptyList(),
     val objects: List<SceneObject> = emptyList(),
+    /**
+     * Per nozzle, the bed parts it can't reach: rings of x0,y0,x1,y1,... in bed coordinates, even-odd. Empty when every
+     * nozzle reaches the whole bed. Lists, not arrays, so that an unchanged scene compares equal.
+     */
+    val nozzleUnreached: List<List<List<Float>>> = emptyList(),
 ) {
     val isEmpty get() = objects.isEmpty()
     fun objectsOn(plate: Int) = objects.filter { o -> o.instances.any { it.plate == plate } }

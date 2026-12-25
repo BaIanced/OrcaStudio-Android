@@ -463,6 +463,7 @@ class Engine(private val cacheDir: File) {
             calibrationActive = o.optBoolean("calibration_active"),
             plateWidth = size[0],
             plateDepth = size[1],
+            nozzleUnreached = o.optJSONArray("nozzle_unreached")?.map { rings -> (rings as JSONArray).map { (it as JSONArray).floats().toList() } }.orEmpty(),
             plates = o.getJSONArray("plates").let { a -> List(a.length()) { i ->
                 val p = a.getJSONObject(i)
                 val origin = p.getJSONArray("origin").floats()

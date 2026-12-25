@@ -57,28 +57,34 @@ object BedShape {
      * 45 degree hatch lines filling [poly] (even-odd, so bridged inner rings stay empty), as x0,y0,x1,y1 per segment.
      * Uses the half-open crossing rule, so repeated or touching points do not leave stray segments.
      */
-    fun hatch(poly: FloatArray, spacing: Float = 4f): FloatArray {
-        val n = poly.size / 2
-        if (n < 3) return FloatArray(0)
+    fun hatch(poly: FloatArray, spacing: Float = 4f): FloatArray = hatch(listOf(poly), spacing)
+
+    /** [hatch] over several [rings] at once: a ring inside another one is a hole. */
+    fun hatch(rings: List<FloatArray>, spacing: Float): FloatArray {
+        val polys = rings.filter { it.size >= 6 }
+        if (polys.isEmpty()) return FloatArray(0)
         // Lines x - y = c; walk along u = x + y: an edge crosses the line where (x - y) - c changes sign.
         var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
-        for (i in 0 until n) { val d = poly[2 * i] - poly[2 * i + 1]; lo = minOf(lo, d); hi = maxOf(hi, d) }
+        for (poly in polys) for (i in 0 until poly.size / 2) { val d = poly[2 * i] - poly[2 * i + 1]; lo = minOf(lo, d); hi = maxOf(hi, d) }
         val out = ArrayList<Float>()
         var c = Math.floor((lo / spacing).toDouble()).toFloat() * spacing + spacing / 2
         val hits = ArrayList<Float>()
         while (c < hi) {
             hits.clear()
-            var j = n - 1
-            for (i in 0 until n) {
-                val di = poly[2 * i] - poly[2 * i + 1] - c; val dj = poly[2 * j] - poly[2 * j + 1] - c
-                if ((di > 0) != (dj > 0)) {
-                    val t = di / (di - dj)
-                    // t runs from point i to point j; keep x + y as the position along the line.
-                    val x = poly[2 * i] + (poly[2 * j] - poly[2 * i]) * t
-                    val y = poly[2 * i + 1] + (poly[2 * j + 1] - poly[2 * i + 1]) * t
-                    hits += x + y
+            for (poly in polys) {
+                val n = poly.size / 2
+                var j = n - 1
+                for (i in 0 until n) {
+                    val di = poly[2 * i] - poly[2 * i + 1] - c; val dj = poly[2 * j] - poly[2 * j + 1] - c
+                    if ((di > 0) != (dj > 0)) {
+                        val t = di / (di - dj)
+                        // t runs from point i to point j; keep x + y as the position along the line.
+                        val x = poly[2 * i] + (poly[2 * j] - poly[2 * i]) * t
+                        val y = poly[2 * i + 1] + (poly[2 * j + 1] - poly[2 * i + 1]) * t
+                        hits += x + y
+                    }
+                    j = i
                 }
-                j = i
             }
             hits.sort()
             var k = 0
@@ -104,4 +110,57 @@ object BedShape {
         }
         return out.toFloatArray()
     }
+
+    /** Line segments (x0,y0,x1,y1) that mark the bed parts some nozzle can't reach. */
+    class NozzleMarks(val hatch: FloatArray, val letters: FloatArray)
+
+    /**
+     * Marks for [unreached] (per nozzle, rings of x,y pairs): an outline with a hatch half as dense as a no-go area's,
+     * mirrored for every second nozzle, so a part that two nozzles miss is crossed. With two nozzles a strip also carries
+     * the letter of the one that does reach it, L (the first) or R, as the desktop's "left / right nozzle only" texts.
+     */
+    fun nozzleMarks(unreached: List<List<List<Float>>>): NozzleMarks {
+        val lines = ArrayList<Float>(); val letters = ArrayList<Float>()
+        val all = unreached.map { rings -> rings.filter { it.size >= 6 }.map { it.toFloatArray() } }
+        all.forEachIndexed { nozzle, rings ->
+            val area = ArrayList(rings)
+            for (ring in rings) {
+                lines += outlineSegments(ring).asList()
+                if (all.size != 2) continue
+                val box = letterBox(ring) ?: continue
+                // Not where the other nozzle doesn't reach either, nor in a hole.
+                val cx = (box[0] + box[4]) / 2; val cy = (box[1] + box[5]) / 2
+                if (all[1 - nozzle].count { contains(it, cx, cy) } % 2 == 1 || rings.count { contains(it, cx, cy) } % 2 == 0) continue
+                area += box // a gap in the hatch, so the letter can be read
+                val h = (box[5] - box[1]) / LETTER_BOX_H
+                val x = cx - LETTER_W / 2 * h; val y = cy - h / 2
+                (if (nozzle == 0) LETTER_R else LETTER_L).forEachIndexed { i, p -> letters += if (i % 2 == 0) x + p * h else y + p * h }
+            }
+            if (nozzle % 2 == 0) lines += hatch(area, NOZZLE_HATCH).asList()
+            else hatch(area.map(::mirrorX), NOZZLE_HATCH).let { lines += mirrorX(it).asList() }
+        }
+        return NozzleMarks(lines.toFloatArray(), letters.toFloatArray())
+    }
+
+    private fun mirrorX(p: FloatArray) = FloatArray(p.size) { i -> if (i % 2 == 0) -p[i] else p[i] }
+
+    /** The free box for a letter in the middle of [ring], or null where it is too narrow for a readable one. */
+    private fun letterBox(ring: FloatArray): FloatArray? {
+        val xs = ring.filterIndexed { i, _ -> i % 2 == 0 }; val ys = ring.filterIndexed { i, _ -> i % 2 == 1 }
+        val side = minOf(xs.max() - xs.min(), ys.max() - ys.min())
+        if (side < 12f) return null
+        val h = minOf(side * 0.5f, 20f)
+        val cx = (xs.min() + xs.max()) / 2; val cy = (ys.min() + ys.max()) / 2
+        val dx = (LETTER_W + LETTER_BOX_H - 1f) / 2 * h; val dy = LETTER_BOX_H / 2 * h
+        val box = floatArrayOf(cx - dx, cy - dy, cx + dx, cy - dy, cx + dx, cy + dy, cx - dx, cy + dy)
+        return box.takeIf { (0 until 4).all { contains(ring, box[2 * it], box[2 * it + 1]) } }
+    }
+
+    private const val NOZZLE_HATCH = 8f
+    /** Letter width and the height of its box, in letter heights. */
+    private const val LETTER_W = 0.6f
+    private const val LETTER_BOX_H = 1.4f
+    private val LETTER_L = floatArrayOf(0f, 1f, 0f, 0f, 0f, 0f, 0.6f, 0f)
+    private val LETTER_R = floatArrayOf(0f, 0f, 0f, 1f, 0f, 1f, 0.45f, 1f, 0.45f, 1f, 0.6f, 0.85f, 0.6f, 0.85f, 0.6f, 0.65f,
+        0.6f, 0.65f, 0.45f, 0.5f, 0.45f, 0.5f, 0f, 0.5f, 0.3f, 0.5f, 0.6f, 0f)
 }

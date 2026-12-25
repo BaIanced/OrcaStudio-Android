@@ -828,7 +828,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val badges = if (showPreview) emptyList()
         else listOfNotNull(PlateBadge.DELETE.takeIf { scene.plates.size > 1 }, PlateBadge.ARRANGE, PlateBadge.MENU)
     LaunchedEffect(v, atlas, badges) { v.onGl { setBadges(atlas, badges) } }
-    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.plates.map { it.originX to it.originY }) {
+    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.nozzleUnreached, scene.plates.map { it.originX to it.originY }) {
         val bed = setup?.bed ?: return@LaunchedEffect
         val origins = scene.plates.map { it.originX to it.originY }
         // A camera kept from before the printer changed on another tab aims at the old bed: frame the new one.
@@ -836,7 +836,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         savedBed = bed
         v.onGl {
             val first = plateOriginsCount == 0
-            setBed(bed, origins, setup.bedExclude)
+            setBed(bed, origins, setup.bedExclude, scene.nozzleUnreached)
             plateOriginsCount = origins.size
             if (first && (!restored || otherBed)) frame(state.workspace.activePlate)
         }
