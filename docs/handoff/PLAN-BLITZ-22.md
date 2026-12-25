@@ -64,3 +64,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:04 Merged tree with Elegoo, Repetier and brim ears compiles, unit tests green; brim ear review: no defects (reading only). Pushed 551b86ab, CI run 51713995604. Extra device check: split an object that has ears. Worktrees b22-hosts and b22-repetier removed.
 20:05 Launched ENGINE a09c4b1cb12ffbf98, worktree b22-engine from 551b86ab, 60 min box; upstream copy in D:/build/b22/orca-up. WSA a6180b823a94f343f still running.
 20:18 WSA done and merged (NOTES-b22-wsa.md): EngineTest on r654 24 of 25 (c05: prime tower in the excluded bed area), smoke.sh 8 of 8, 9 UI checks pass, 2 not run. Two app bugs -> TOWER.
+20:19 Launched TOWER a41a7c4ff01c3edad, worktree b22-tower.
