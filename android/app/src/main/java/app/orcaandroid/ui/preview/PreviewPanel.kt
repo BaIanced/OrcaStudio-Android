@@ -183,7 +183,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
         // A "web UI only" connection cannot receive files; say so instead of asking to connect.
         val label = if (connection?.isConfigured == true) stringResource(R.string.connection_cannot_upload, connection.type.label)
         else stringResource(R.string.connect_printer)
-        OutlinedButton(onClick = { vm.setScreen(Screen.DEVICE) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        OutlinedButton(onClick = { vm.device.connectionDialogRequested = true; vm.setScreen(Screen.DEVICE) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
     }
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
     state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }

@@ -1,6 +1,9 @@
 package app.orcaandroid.ui
 
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrintHistoryEntry
@@ -39,6 +42,9 @@ class DeviceController(private val store: Store) {
 
     /** Set by the view model; builds the file name and the .gcode.3mf for uploads. */
     lateinit var files: FileController
+
+    /** "Connect a printer" was tapped outside the Device tab: that tab opens the connection dialog and clears this. */
+    var connectionDialogRequested by mutableStateOf(false)
 
     fun setConnection(connection: PrinterConnection?) {
         val printer = store.value.device.printer ?: return

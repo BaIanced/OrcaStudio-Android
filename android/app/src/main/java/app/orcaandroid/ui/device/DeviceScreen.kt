@@ -95,6 +95,12 @@ import app.orcaandroid.ui.preview.MismatchDialog
 @Composable
 fun DeviceScreen(state: UiState, vm: AppViewModel) {
     var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.device.connectionDialogRequested) {
+        if (vm.device.connectionDialogRequested) {
+            vm.device.connectionDialogRequested = false
+            editing = true
+        }
+    }
     val connection = state.device.connection
     val owner = LocalLifecycleOwner.current
     if (connection == null || !connection.isConfigured) {
