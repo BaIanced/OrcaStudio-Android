@@ -5210,3 +5210,10 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 - Crash report 9decd19f: `am crash`, `kill -11` and a forced ANR all give the dialog. The forced ANR has no main-thread stack (a stopped process cannot dump one).
 - Text field focus a2ff1a96, ShapeBuilder with a D-pad 15f1e1c1, Details opened by long press a94cbc2b, Connect printer 1-4, Creality / Elegoo host fields, close and reopen, "Try again": PASS.
 - Found: "To objects" on an object with brim ears lost the ears and left "Painted", so no brim. Fixed dde0b9e5, first built in r658, not run on a device yet.
+
+## 2026-12-24 22:20 Blitz 22: r658 passes on WSA (NOTES-b22-r658.md)
+- EngineTest 26 of 26 (engine library identical to the APK's), smoke.sh 8 of 8, split of an object with brim ears (dde0b9e5) checked in the app: ears on the right piece, discs in the preview. Not run: split "To parts" with ears, undo of the split, save and reopen of the split project.
+
+## 2026-12-24 22:57 Blitz 22 finished; engine update r659 first run (NOTES-b22-engine-run.md)
+- r659 (claude/engine-update, ae175aa6, pin 4dc0120bb): EngineTest 26 of 26, no expected value changed. Large sphere slice about 8 % slower than r658, cancel slower but under 0.6 s, memory and filament the same, estimated times slightly shorter. Causes not looked into.
+- WSA: a force-stop left processes stuck in virtio_gpu (r658 test app too). UI checks probably need a WSA restart.

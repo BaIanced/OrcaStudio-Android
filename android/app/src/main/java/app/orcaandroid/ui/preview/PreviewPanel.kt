@@ -112,8 +112,9 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
             else Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
             // G4: the background slice of this plate shows up here by itself; Slice makes it a normal one.
             running?.takeIf { it.background && it.plate == state.slicing.previewPlate }?.let {
-                Text("${stringResource(R.string.auto_slicing)} ${it.percent} %", style = MaterialTheme.typography.bodySmall)
-                LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                Text(if (it.busy) it.text else "${stringResource(R.string.auto_slicing)} ${it.percent} %", style = MaterialTheme.typography.bodySmall)
+                if (it.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
             }
             if (!state.workspace.scene.isEmpty && !state.slicing.isSlicing) Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }) {
                 Text(stringResource(R.string.slice_plate_n, state.slicing.previewPlate + 1))

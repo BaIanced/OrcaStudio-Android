@@ -25,9 +25,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches, open device checks).** Merged: text field focus, crash report, printer search on connect, export races, Creality / Elegoo / Repetier sending, brim ears, prime tower zones, second save name. r655 and r656 checked on WSA (NOTES-b22-dev2.md). r658 (run 51724569263) adds the split fix for brim ears: run EngineTest in full and smoke.sh on it. Engine update: `claude/engine-update` (run 51720620550), merge = user. Then offer the main merge.
+- **Blitz 22 finished: `PLAN-BLITZ-22.md`.** Contents: archive 2026-12-24. r658 (split fix for brim ears) passes EngineTest 26 of 26 and smoke 8 of 8 (NOTES-b22-r658.md): ready for main, needs the user. Engine update: `claude/engine-update`, r659 passes EngineTest, not slower (the 8 % did not repeat, NOTES-b23-perf.md). UI checks: phone try stopped, phone in use; running on WSA after its restart (OK by the user 2026-12-25), result in NOTES-b23-ui.md. Merge = user.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, not tested).
+- SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: Blitz 22, EngineTest and smoke on r658 -> OPUS (high)
+Next step: engine update r659, read NOTES-b23-ui.md, fix what failed, then offer the merge -> OPUS (high)

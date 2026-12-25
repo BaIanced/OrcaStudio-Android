@@ -531,6 +531,7 @@
     <string name="slice_large_model">Large model: tap Slice to start</string>
     <string name="preparing">Preparing…</string>
     <string name="preparing_calibration">Preparing calibration…</string>
+    <string name="writing_preview">Writing preview…</string>
     <string name="preset_exported">Preset exported</string>
     <plurals name="presets_imported">
         <item quantity="one">%d file imported</item>
