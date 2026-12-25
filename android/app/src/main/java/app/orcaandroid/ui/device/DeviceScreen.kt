@@ -495,7 +495,11 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
     // A printer list that loads for a while must not pick with the search results of its start.
     val discovered by rememberUpdatedState(state.device.discovered)
 
-    DisposableEffect(Unit) { onDispose { vm.device.stopDiscovery() } }
+    // The search runs from the moment the dialog opens (it ends by itself after a while) and never without it.
+    DisposableEffect(Unit) {
+        vm.device.startDiscovery()
+        onDispose { vm.device.stopDiscovery() }
+    }
     LaunchedEffect(state.device.discovered, awaited) {
         val found = addressOf(awaited, state.device.discovered) ?: return@LaunchedEffect
         if (!urlTyped && serial.trim() == awaited) url = found
