@@ -664,10 +664,13 @@ class FileController(
         // Before the copy, which takes a moment: another plate may be shown after it.
         val plate = store.value.slicing.previewPlate
         val sliced = store.value.slicing.shownResult?.gcodeFile
+        // The engine describes the file as last sliced. Slicing the plate again replaces it, maybe while the copy is made.
+        val slicedAt = sliced?.let { withContext(Dispatchers.IO) { File(it).lastModified() } }
         val gcode = writeGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
         val archive = if (host == "File") exports.create(".gcode.3mf") else File(outDir, "upload.gcode.3mf")
         try {
             engine.exportGcode3mf(plate, gcode.path, archive.path, sliced ?: gcode.path)
+            check(sliced == null || withContext(Dispatchers.IO) { File(sliced).lastModified() } == slicedAt) { store.str(R.string.gcode_3mf_resliced) }
         } catch (e: Exception) {
             exports.delete(archive)
             throw e

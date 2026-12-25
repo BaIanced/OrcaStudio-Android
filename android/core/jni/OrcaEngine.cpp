@@ -734,11 +734,35 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         throw;
     }
     set_running(nullptr);
+
+    // The file is replaced from here on, also when the preview below is cancelled, so what describes it is too.
+    const auto sliced_config = std::make_shared<const DynamicPrintConfig>(config);
+    m_slice_configs[plate]   = sliced_config;
+    const PrintStatistics &stats = print.print_statistics();
+    const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
+    // What PartPlateList::store_to_3mf_structure records for a sliced plate.
+    auto info = std::make_shared<PlateData>();
+    info->gcode_prediction        = std::to_string(int(normal.time));
+    info->first_layer_time        = std::to_string(result.initial_layer_time);
+    if (stats.total_weight != 0.) {
+        char weight[32];
+        std::snprintf(weight, sizeof(weight), "%.2f", stats.total_weight);
+        info->gcode_weight = weight;
+    }
+    info->toolpath_outside        = result.toolpath_outside;
+    info->is_label_object_enabled = result.label_object_enabled;
+    info->is_support_used         = print.is_support_used();
+    info->parse_filament_info(&result);
+    // Set above from the same two; a printer without plate types has none to name.
+    if (!m_plates[plate].bed_type.empty() || !default_bed_type().empty())
+        info->config.set_deserialize_strict("curr_bed_type", config.opt_serialize("curr_bed_type"));
+    describe_slice(*info, *model, config, colors);
+    m_slice_info[gcode_path] = {info, sliced_config};
+
     // Print::cancel() is a no-op once process() returned, so Cancel during the preview is seen through m_interrupt.
     if (m_interrupt)
         throw std::runtime_error("Slicing cancelled");
     progress(100, "Done");
-    m_slice_configs[plate] = std::make_shared<const DynamicPrintConfig>(config);
 
     // The G-code is written: free the layers and toolpaths (GBs on a dense plate) before the preview files are made.
     // clear() keeps what is still read below, print_statistics() and is_support_used().
@@ -751,8 +775,6 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     for (const auto &w : validate_warnings)
         warnings.push_back(w.string);
 
-    const PrintStatistics &stats = print.print_statistics();
-    const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
     json roles = json::array();
     for (auto &r : out["roles"]) {
         const auto role = ExtrusionRole(r["role"].get<int>());
@@ -781,21 +803,6 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     out["filament_g"]   = stats.total_weight;
     out["cost"]         = stats.total_cost;
     out["warnings"]     = warnings;
-
-    // What PartPlateList::store_to_3mf_structure records for a sliced plate.
-    auto info = std::make_shared<PlateData>();
-    info->gcode_prediction        = std::to_string(int(normal.time));
-    info->first_layer_time        = std::to_string(result.initial_layer_time);
-    if (stats.total_weight != 0.) {
-        char weight[32];
-        std::snprintf(weight, sizeof(weight), "%.2f", stats.total_weight);
-        info->gcode_weight = weight;
-    }
-    info->toolpath_outside        = result.toolpath_outside;
-    info->is_label_object_enabled = result.label_object_enabled;
-    info->is_support_used         = print.is_support_used();
-    info->parse_filament_info(&result);
-    m_slice_info[gcode_path] = info;
 
     const std::array<double, 2> origin = plate_origin(plate);
     out["origin"]       = {origin[0], origin[1]};
