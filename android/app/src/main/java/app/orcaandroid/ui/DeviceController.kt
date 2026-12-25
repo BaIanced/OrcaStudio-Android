@@ -69,14 +69,7 @@ class DeviceController(private val store: Store) {
     fun refreshConnection() {
         val connection = store.value.device.printer?.let(settings::connection)
         leaveConnection(connection)
-        val values = store.value.device.presetValues[PresetType.PRINTER].orEmpty()
-        val host = values["print_host"].orEmpty().trim('"')
-        val suggested = if (host.isBlank()) null else PrinterConnection(
-            type = HostType.fromId(values["host_type"]),
-            url = host,
-            apiKey = values["printhost_apikey"].orEmpty().trim('"'),
-            webUrl = values["print_host_webui"].orEmpty().trim('"'),
-        )
+        val suggested = presetConnection(store.value.device.presetValues[PresetType.PRINTER].orEmpty())
         store.update { it.copy(device = it.device.copy(connection = connection, suggestedConnection = suggested)) }
     }
 
@@ -376,6 +369,25 @@ class DeviceController(private val store: Store) {
         const val DISCOVERY_MS = 20_000L
         const val POLL_MS = 1_000L
     }
+}
+
+/**
+ * What a printer preset with [values] says about its connection, for a printer without a saved one (a saved one, and so the
+ * type the user picked, goes first). Without a print_host only the host type, which the connection dialog then starts with;
+ * null: the preset says nothing. "octoprint" is the slicer's default, which every preset without a host type has, so without
+ * a host it names no protocol. A type the app does not know is left alone there too (some of those printers answer as Moonraker).
+ */
+internal fun presetConnection(values: Map<String, String>): PrinterConnection? {
+    val host = values["print_host"].orEmpty().trim('"')
+    val id = values["host_type"]
+    val type = HostType.fromId(id)
+    if (host.isBlank()) return if (id == HostType.OCTOPRINT.id || type == HostType.OTHER) null else PrinterConnection(type)
+    return PrinterConnection(
+        type = type,
+        url = host,
+        apiKey = values["printhost_apikey"].orEmpty().trim('"'),
+        webUrl = values["print_host_webui"].orEmpty().trim('"'),
+    )
 }
 
 /**

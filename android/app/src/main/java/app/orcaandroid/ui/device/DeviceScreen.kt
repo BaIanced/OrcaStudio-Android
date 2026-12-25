@@ -132,7 +132,8 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.no_connection_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.no_connection_text, state.device.printer.orEmpty()), style = MaterialTheme.typography.bodyMedium)
-        state.device.suggestedConnection?.let { s ->
+        // Without a host the suggestion only carries the preset's host type, for the dialog.
+        state.device.suggestedConnection?.takeIf { it.isConfigured }?.let { s ->
             Button(onClick = { vm.device.setConnection(s) }) { Text(stringResource(R.string.use_preset_host, s.url)) }
         }
         OutlinedButton(onClick = onSetup) { Text(stringResource(R.string.set_up_connection)) }
