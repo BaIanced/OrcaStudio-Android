@@ -29,7 +29,7 @@ For the next run: the app's display comes up rotated, so use `WSA_GEO=1280x1280/
 
 ## Earlier phone attempt
 
-No checks ran (the phone came into use). Still useful there: a data backup is on the phone in `/data/local/tmp/b23-phone` (holds app secrets, root only, delete after use); with the shared target on WSA, give `mcpao.sh` `MCP_DEV=<phone serial>` and its own `MCP_PORT`; MCP `new_project` waits for Allow in the app; charge the phone first (it was at 19 %).
+No checks ran (the phone came into use). Still useful there: the data backup made on the phone was deleted again; with the shared target on WSA, give `mcpao.sh` `MCP_DEV=<phone serial>` and its own `MCP_PORT`; MCP `new_project` waits for Allow in the app; charge the phone first (it was at 19 %).
 
 ## State left
 
@@ -37,3 +37,11 @@ No checks ran (the phone came into use). Still useful there: a data backup is on
 - Session (plate) and app settings restored from the r658 backup, checksums equal.
 - Differences left by the update and first start: bundled system profiles re-extracted (`files/data/system`, 413 changed, 101 added), the resources version in `orca.xml` now 659, one resources info file, Android's profile files and a plugin sync log.
 - The r658 data backup is on the PC, outside the repo (holds app secrets).
+
+## Follow-up (2026-12-25)
+
+Both problems are fixed in code, unit tests pass, not yet checked on a device:
+- Problem 1 (992de9cd): File > Open project of a file without project settings opens like an import.
+- Problem 2 (a1146ccb): options without a desktop name or place show only in Expert settings (or when changed); a row's label stands in for an empty one.
+
+To check on r662 (engine update + fixes): "Writing preview" on a large slice, Open project with a plain STL into an empty and a filled project, a 3MF project still opens, no raw keys outside Expert settings.
