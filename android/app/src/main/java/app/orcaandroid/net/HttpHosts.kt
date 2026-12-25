@@ -738,8 +738,13 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
-        if (action != PrintHost.JobAction.CANCEL) return false
-        checked(http.get("$base/printer/api/${slug()}?a=stopJob&${key()}"))
+        // The API has no pause action: pausing is the server command @pause, sent like G-code (Repetier-Server manual).
+        val query = when (action) {
+            PrintHost.JobAction.PAUSE -> "a=send&data=${Http.enc("""{"cmd":"@pause"}""")}"
+            PrintHost.JobAction.RESUME -> "a=continueJob"
+            PrintHost.JobAction.CANCEL -> "a=stopJob"
+        }
+        checked(http.get("$base/printer/api/${slug()}?$query&${key()}"))
         return true
     }
 }

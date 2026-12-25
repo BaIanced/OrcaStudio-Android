@@ -124,6 +124,25 @@ class RepetierHostTest {
     }
 
     @Test
+    fun pausesWithTheServerCommand() {
+        assertTrue(host().control(PrintHost.JobAction.PAUSE))
+        // The fake server's query is decoded.
+        assertEquals("/printer/api/mk3?a=send&data={\"cmd\":\"@pause\"}&apikey=secret", requests.last())
+    }
+
+    @Test
+    fun resumesTheJob() {
+        assertTrue(host().control(PrintHost.JobAction.RESUME))
+        assertEquals("/printer/api/mk3?a=continueJob&apikey=secret", requests.last())
+    }
+
+    @Test
+    fun refusedControlIsAnError() {
+        answer = """{"ok":false,"error":"Permission denied."}"""
+        PrintHost.JobAction.entries.forEach { a -> assertTrue(refused { host().control(a) }.contains("Permission denied")) }
+    }
+
+    @Test
     fun cancelStopsTheJob() {
         assertTrue(host().control(PrintHost.JobAction.CANCEL))
         assertEquals("/printer/api/mk3?a=stopJob&apikey=secret", requests.last())
