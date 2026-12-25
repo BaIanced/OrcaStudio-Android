@@ -31,6 +31,7 @@
 #include "libslic3r/CustomGCode.hpp"
 #include "libslic3r/ExPolygon.hpp"
 #include "libslic3r/FlushVolCalc.hpp"
+#include "libslic3r/MachineTopology.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Point.hpp"
 #include "libslic3r/Polygon.hpp"
@@ -1879,6 +1880,11 @@ json OrcaEngine::option_states(const json &object)
     else
         for (const char *key : bbl_only)
             hidden.push_back(key);
+    // TabPrinter::toggle_options: a lane list only means something with several toolheads (or nozzle positions).
+    PrintConfig printer_config;
+    printer_config.apply(config, true);
+    if (!reads_lane_feeds(printer_config, nullptr))
+        hidden.push_back("lane_feeds");
     return {{"disabled", disabled}, {"hidden", hidden}};
 }
 
