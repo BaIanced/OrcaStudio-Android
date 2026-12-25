@@ -1,31 +1,39 @@
-# Blitz 23: UI checks of the engine update build r659 on the phone (2026-12-25)
+# Blitz 23: UI checks of the engine update build r659 on WSA (2026-12-25)
 
-r659: commit ae175aa6, CI run 51727239336. **The checks were not run.** The phone came into use during setup, so input stopped before r659 was installed. The phone still has r658.
+r659: commit ae175aa6, CI run 51727239336. Release app updated in place from r658 on WSA, hidden display. All seven checks pass.
 
 | Check | Result | Evidence |
 |---|---|---|
-| 1. App starts, version r659, no native error | NOT RUN | r659 not installed |
-| 2. Load an STL | NOT RUN | |
-| 3. Slice, Preview, layer slider | NOT RUN | |
-| 4. Print, filament and printer settings, search | NOT RUN | |
-| 5. Save as 3MF and reopen | NOT RUN | |
-| 6. Open a 3MF saved by r658 | NOT RUN | The r658 test 3MF was not created |
+| 1. App starts, version r659, no native error | PASS | More shows 0.2.0-r659; no fatal signal or exception in logcat, no crash entry in dropbox, no new tombstone |
+| 2. Load an STL | PASS | Sphere (9,440 faces) and T shape load and show in the 3D view. Add > Import centres them; see problem 1 for File > Open |
+| 3. Slice, Preview, layer slider | PASS | 23 min 59 s, 5.7 g, 187 layers; dragging the slider goes to layer 121, 19.40 mm |
+| 4. Print, filament, printer settings, search | PASS | Every category of the three pages read from layout dumps (Advanced mode); new labels present (surface expansion, side scrape, idle travel cooling, overhang metadata); search for "expansion" lists the new rows with values. See problem 2 |
+| 5. Save as 3MF and reopen | PASS | Two plates; positions, rotation, scale and process preset equal after reopening |
+| 6. Open a 3MF saved by r658 | PASS | No error, same objects, positions and preset; both plates slice. r658 against r659: 2.062 / 2.064 g, 4.763 / 4.764 g, both 150 layers |
+| 7. Model with supports | PASS | T shape: 21 min 40 s, 2.77 g, support 0.67 g and interface; tree supports visible in Preview |
 
-## Done before stopping
+## Problems found (neither looks new in r659)
 
-- The r659 APK is downloaded to `~/orca-android-tools/builds/run-51727239336`.
-- r658 files and shared_prefs backed up on the phone in `/data/local/tmp/b23-phone` (tar and SHA-256 list). The folder holds app secrets, is readable by root only, and can be deleted after the checks.
-- r658 starts on the hidden display while the phone is locked, and MCP answers there.
+1. File > Open of a plain STL into an empty project puts it at the plate corner (centre 0, 0), mostly off the plate. r658 does the same (checked with the same file).
+2. Some rows show the raw key as their label: `prime_tower_flat_ironing` (process, Others), the `filament_dev_*` drying keys (filament, Others), `support_cooling_filter`, `support_object_skip_flush`, `nozzle_flush_dataset`, `enable_pre_heating`, `hotend_heating_rate`, `hotend_cooling_rate` (printer, Others), and `fan_speedup_time` inside one printer label. The keys without a label have none in either engine pin; r658's screens were not inspected.
 
-## Notes for the next run
+## Not tested
 
-- `mcpao.sh` follows the shared target file. With the target on WSA, set `MCP_DEV=<phone serial>` and a separate `MCP_PORT`, or the calls and the port forward go to WSA.
-- Do not export `MSYS_NO_PATHCONV=1` around `mcpao.sh`.
-- MCP `new_project` waits for Allow in a dialog in the app.
-- Battery was 19 %, not charging. Charge the phone first.
+Printing or sending to a printer, the Device and Models tabs, sign-in, several filaments, saving or deleting presets, G-code export. Search was tried on the process page only. Settings that only appear under certain options were not forced to show (for example the range spiral and wave bridge rows).
+
+## WSA
+
+A restart of WSA cleared the zombie processes. No hang or zombie with r659, including after the final force-stop.
+
+For the next run: the app's display comes up rotated, so use `WSA_GEO=1280x1280/160`; `mcpao.sh` fails when `MSYS_NO_PATHCONV=1` is exported around it; `vdgrab.sh` can return an old frame while the screen is static, so prefer layout dumps.
+
+## Earlier phone attempt
+
+No checks ran (the phone came into use). Still useful there: a data backup is on the phone in `/data/local/tmp/b23-phone` (holds app secrets, root only, delete after use); with the shared target on WSA, give `mcpao.sh` `MCP_DEV=<phone serial>` and its own `MCP_PORT`; MCP `new_project` waits for Allow in the app; charge the phone first (it was at 19 %).
 
 ## State left
 
-- Release app r658, force-stopped. Session restored from the backup (checksum equal). `files/profileInstalled` differs; Android writes it at app start. All other files and shared_prefs are unchanged.
-- Hidden display stopped, no scrcpy process left, test STL and port forward removed.
-- The screen was not put to sleep because the phone was in use.
+- WSA: r659 installed, app force-stopped, hidden display stopped, test files and port forward removed, WSA running.
+- Session (plate) and app settings restored from the r658 backup, checksums equal.
+- Differences left by the update and first start: bundled system profiles re-extracted (`files/data/system`, 413 changed, 101 added), the resources version in `orca.xml` now 659, one resources info file, Android's profile files and a plugin sync log.
+- The r658 data backup is on the PC, outside the repo (holds app secrets).
