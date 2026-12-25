@@ -1,8 +1,8 @@
 diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
-index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8b19ba554 100644
+index 5bce587e204e7bf874656c6116a2adf71b714e6d..cdb70ccf137002d52837e8145f6da4bd25ab74fc 100644
 --- a/src/libslic3r/GCode/GCodeProcessor.cpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.cpp
-@@ -670,15 +670,8 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
+@@ -687,15 +687,8 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
                  curr_move.type != EMoveType::Wipe)
                continue;
  
@@ -18,7 +18,88 @@ index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8
  
              if (EPSILON < block.trapezoid.accelerate_until && block.trapezoid.accelerate_until < block.distance - EPSILON) {
                  const float t = block.trapezoid.accelerate_until / block.distance;
-@@ -7598,37 +7591,6 @@ void GCodeProcessor::process_filament_change(int id)
+@@ -5425,11 +5418,8 @@ void GCodeProcessor::update_position_known_from_move(const GCodeReader::GCodeLin
+ 
+ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::optional<unsigned int>& remaining_internal_g1_lines)
+ {
+-    const bool new_profile = m_overhang_profile_samples != 0;
+-    GCodeProcessorResult::OverhangRuns profile = take_overhang_profile(line, ETags::Overhang_Line);
+-    Vec3f start = Vec3f::Zero();
+-    if (!profile.empty() && !m_result.moves.empty())
+-        start = m_result.moves.back().position;
++    // Android (OrcaStudio patch 0012): the moves carry no overhang profile, so a pending one is only consumed.
++    take_overhang_profile(line, ETags::Overhang_Line);
+     std::array<std::optional<double>, 4> g1_axes = { std::nullopt, std::nullopt, std::nullopt, std::nullopt };
+     if (line.has_x()) g1_axes[X] = (double)line.x();
+     if (line.has_y()) g1_axes[Y] = (double)line.y();
+@@ -5446,39 +5436,6 @@ void GCodeProcessor::process_G1(const GCodeReader::GCodeLine& line, const std::o
+             g1_feedrate = line.precise_value(F);
+     }
+     process_G1(g1_axes, g1_feedrate);
+-    if (!new_profile && m_open_overhang_line_profile == 0)
+-        return;
+-    // Feedrate-only G1 commands may sit between the pieces of a split line.
+-    if (!new_profile && !line.has_x() && !line.has_y() && !line.has_z() && !line.has_e())
+-        return;
+-    // A piece in a role the metadata does not measure ends the split line instead of extending it.
+-    GCodeProcessorResult::MoveVertex *move = !m_result.moves.empty() && line.cmd() == "G1" && m_result.moves.back().gcode_id == m_line_id &&
+-        m_result.moves.back().type == EMoveType::Extrude && measures_overhang(m_extrusion_role) ? &m_result.moves.back() : nullptr;
+-    const unsigned int open_profile = std::exchange(m_open_overhang_line_profile, 0);
+-    if (move == nullptr)
+-        return;
+-    // The planner processes the original G1 once. Only the renderer will subdivide its profile,
+-    // including any actual-speed vertices inserted later by the time processor.
+-    if (!profile.empty()) {
+-        m_result.overhang_line_profiles.push_back({start, move->position, std::move(profile)});
+-        move->overhang_profile_id = m_open_overhang_line_profile = static_cast<unsigned int>(m_result.overhang_line_profiles.size());
+-        m_result.has_overhang_metadata = true;
+-        return;
+-    }
+-    // The pressure equalizer and the fan mover split a G1 after the profile was written, keeping its marker on
+-    // every piece. Extend the profile over the collinear pieces that follow, so each renders its own cells.
+-    if (new_profile || open_profile == 0 || !has_inline_tag(line.comment(), ETags::Overhang_Line_Apply))
+-        return;
+-    GCodeProcessorResult::OverhangLineProfile &open = m_result.overhang_line_profiles[open_profile - 1];
+-    const Vec3f chain = move->position - open.start;
+-    const Vec3f covered = open.end - open.start;
+-    const float chain_length_squared = chain.squaredNorm();
+-    // Positions carry three decimals, so the previous end may sit a few microns off the extended line.
+-    if (chain_length_squared <= covered.squaredNorm() || covered.dot(chain) <= 0.0f ||
+-        (covered - chain * (covered.dot(chain) / chain_length_squared)).norm() > 0.01f)
+-        return;
+-    open.end = move->position;
+-    move->overhang_profile_id = m_open_overhang_line_profile = open_profile;
+ }
+ 
+ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes, const std::optional<double>& feedrate,
+@@ -5613,7 +5570,6 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
+             m_used_filaments.increase_model_caches(accounted_volume);
+     }
+ 
+-    float overhang_width_ratio = 0.f;
+     if (type == EMoveType::Extrude) {
+         float area_toolpath_cross_section = static_cast<float>(volume_extruded_filament) / delta_xyz;
+         // volume extruded filament / tool displacement = area toolpath cross section
+@@ -5659,10 +5615,6 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
+         if (m_width == 0.0f)
+             m_width = DEFAULT_TOOLPATH_WIDTH;
+ 
+-        // Orca: The overhang angle uses the full width, whether tagged or derived from extrusion. Legacy G-code has
+-        // no slice-plane spacing, which differs from the extrusion height when layers have different thicknesses.
+-        if (measures_overhang(m_extrusion_role))
+-            overhang_width_ratio = m_width / (m_overhang_z_distance > 0.0f ? m_overhang_z_distance : m_height);
+         // clamp width to avoid artifacts which may arise from wrong values of m_height
+         m_width = std::min(m_width, std::max(2.0f, 4.0f * m_height));
+     }
+@@ -6037,7 +5989,6 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
+ 
+     // store move
+     store_move_vertex(type);
+-    m_result.moves.back().overhang_width_ratio = overhang_width_ratio;
+ }
+ 
+ void GCodeProcessor::process_VG1(const GCodeReader::GCodeLine& line)
+@@ -8016,37 +7967,6 @@ void GCodeProcessor::process_filament_change(int id)
  void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type, bool internal_only)
  {
      int filament_id = get_filament_id();
@@ -56,7 +137,7 @@ index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8
      m_last_line_id = (type == EMoveType::Color_change || type == EMoveType::Pause_Print || type == EMoveType::Custom_GCode) ?
          m_line_id + 1 :
          ((type == EMoveType::Seam) ? m_last_line_id : m_line_id);
-@@ -7659,28 +7621,18 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type,
+@@ -8077,32 +7997,20 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type,
          type,
          m_extrusion_role,
          static_cast<unsigned char>(filament_id),
@@ -84,9 +165,14 @@ index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8
          std::max<unsigned int>(1, m_layer_id) - 1,
 -        internal_only,
          m_object_label_id,
-         m_print_z
+-        m_print_z,
+-        // Orca: Snapshot the active percentage on every move so libvgcode can split color spans.
+-        measures_overhang(m_extrusion_role) ? m_overhang_percentage : NO_OVERHANG_PERCENTAGE
++        m_print_z
      });
-@@ -8209,10 +8161,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+ 
+     if (type == EMoveType::Seam) {
+@@ -8631,10 +8539,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
          // A VG1 block has no move of its own, so its id can fall behind the previous block's or point past the list.
          if (move_id < moves.size() && (kept == 0 || move_id > actual_speed_moves[kept - 1].move_id)) {
              inserted_actual_speed_moves_count += i - group_start;
@@ -97,7 +183,7 @@ index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8
              for (size_t j = group_start; j <= i; ++j, ++kept)
                  if (kept != j)
                      actual_speed_moves[kept] = std::move(actual_speed_moves[j]);
-@@ -8240,7 +8188,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+@@ -8662,7 +8566,6 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
              GCodeProcessorResult::MoveVertex new_move = block_move;
              new_move.time = { 0.0f, 0.0f };
              new_move.position = *it.position;
@@ -106,16 +192,17 @@ index c385e36fb9018e91d7d2b45a0c1bf6a63a3171fd..8ffdb4b39bcb90909b18a3482e231fa8
              new_move.feedrate = *it.feedrate;
              new_move.width = *it.width;
 diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
-index e24fb61a82b714391309ef5be92c7e19a8ab1a45..03ed1ae8b384055ed335a4a63e6baa803962ef60 100644
+index 86711fc8395b0d7a55a5090b7b5297fe9dac3c4c..eb240f18b9ce6e794a3ee5891b471b36a96530e9 100644
 --- a/src/libslic3r/GCode/GCodeProcessor.hpp
 +++ b/src/libslic3r/GCode/GCodeProcessor.hpp
-@@ -233,41 +233,34 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+@@ -243,49 +243,35 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
              }
          };
  
 +        // Android (OrcaStudio patch 0012): one of these per move sets the memory peak of a large slice, so the fields
 +        // that only the desktop viewer reads (color print id, actual feedrate, travel distance, pressure advance,
-+        // acceleration, jerk, layer duration) are left out and internal_only fills the free byte: 68 instead of 96 bytes.
++        // acceleration, jerk, layer duration, overhang percentage, width ratio and profile) are left out and internal_only
++        // fills the free byte: 68 instead of 108 bytes.
          struct MoveVertex
          {
              unsigned int gcode_id{ 0 };
@@ -148,6 +235,14 @@ index e24fb61a82b714391309ef5be92c7e19a8ab1a45..03ed1ae8b384055ed335a4a63e6baa80
              //BBS
              int  object_label_id{-1};
              float print_z{0.0f};
+-            // Orca: Unsupported extrusion width in percent of the line width, copied from the active G-code tag.
+-            // Walls may exceed 100, up to MAX_OVERHANG_PERCENTAGE; NO_OVERHANG_PERCENTAGE where the role is not measured.
+-            float overhang_percentage{ 0.0f };
+-            // Orca: The line's width over the distance between the contours' slicing planes, which turns the percentage
+-            // into an angle; zero where the role is not measured.
+-            float overhang_width_ratio{ 0.0f };
+-            // One-based index; actual-speed vertices retain the source line's profile when copied.
+-            unsigned int overhang_profile_id{ 0 };
  
              float volumetric_rate() const { return feedrate * mm3_per_mm; }
 -            float actual_volumetric_rate() const { return actual_feedrate * mm3_per_mm; }
@@ -156,3 +251,68 @@ index e24fb61a82b714391309ef5be92c7e19a8ab1a45..03ed1ae8b384055ed335a4a63e6baa80
  
          struct SliceWarning {
              int         level;                  // 0: normal tips, 1: warning; 2: error
+@@ -372,64 +358,6 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+         };
+         std::vector<OverhangLineProfile> overhang_line_profiles;
+ 
+-        // Split only the rendered representation. Keeping processor moves intact preserves planner
+-        // blocks, actual-speed insertion, statistics and G-code line mapping. Both renderer passes
+-        // use this visitor so their vertex counts and color boundaries agree.
+-        template<class Visitor> void for_each_preview_move(Visitor &&visitor) const
+-        {
+-            if (moves.empty())
+-                return;
+-            if (overhang_line_profiles.empty()) {
+-                for (size_t i = 1; i < moves.size(); ++i)
+-                    visitor(moves[i - 1], moves[i], i == 1);
+-                return;
+-            }
+-            MoveVertex previous = moves.front();
+-            bool first = true;
+-            for (size_t i = 1; i < moves.size(); ++i) {
+-                const MoveVertex &source = moves[i];
+-                if (source.type == EMoveType::Extrude && source.overhang_profile_id > 0 &&
+-                    source.overhang_profile_id <= overhang_line_profiles.size()) {
+-                    const auto &profile = overhang_line_profiles[source.overhang_profile_id - 1];
+-                    const Vec3f direction = profile.end - profile.start;
+-                    const float length_squared = direction.squaredNorm();
+-                    if (!profile.runs.empty() && length_squared > EPSILON * EPSILON) {
+-                        const MoveVertex &start = moves[i - 1];
+-                        const float begin = std::clamp((start.position - profile.start).dot(direction) / length_squared, 0.0f, 1.0f);
+-                        const float end = std::clamp((source.position - profile.start).dot(direction) / length_squared, 0.0f, 1.0f);
+-                        if (end > begin) {
+-                            float last_fraction = 0.0f;
+-                            const auto emit = [&](float fraction, float percentage) {
+-                                MoveVertex current = source;
+-                                if (fraction < 1.0f) {
+-                                    current.position = start.position + (source.position - start.position) * fraction;
+-                                    current.actual_feedrate = start.actual_feedrate + (source.actual_feedrate - start.actual_feedrate) * fraction;
+-                                    current.internal_only = true;
+-                                }
+-                                current.overhang_percentage = percentage;
+-                                current.delta_extruder *= fraction - last_fraction;
+-                                for (float &time : current.time)
+-                                    time *= fraction - last_fraction;
+-                                visitor(previous, current, first);
+-                                previous = current;
+-                                first = false;
+-                                last_fraction = fraction;
+-                            };
+-                            const size_t count = overhang_cells(profile.runs);
+-                            auto run = overhang_run(profile.runs, std::min(size_t(begin * count), count - 1));
+-                            // A new span starts at each later run that begins before `end`.
+-                            for (auto next = run + 1; next != profile.runs.end() && float(run->end_cell) / count < end; run = next++)
+-                                emit((float(run->end_cell) / count - begin) / (end - begin), run->percentage);
+-                            emit(1.0f, run->percentage);
+-                            continue;
+-                        }
+-                    }
+-                }
+-                visitor(previous, source, first);
+-                previous = source;
+-                first = false;
+-            }
+-        }
+         ObjectMass plate_mass;
+         // One per object instance, and one per connected body of the instances of several, when the sliced objects were at hand.
+         std::vector<ObjectMass> object_masses;

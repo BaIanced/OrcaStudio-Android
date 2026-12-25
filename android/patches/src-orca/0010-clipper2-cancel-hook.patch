@@ -1,6 +1,6 @@
 diff --git a/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h b/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h
 new file mode 100644
-index 0000000000..7e46eaad2d
+index 0000000000000000000000000000000000000000..7e46eaad2d48b71f53ba06d4f5cd9d441167422f
 --- /dev/null
 +++ b/deps_src/clipper2/Clipper2Lib/include/clipper2/clipper.cancel.h
 @@ -0,0 +1,31 @@
@@ -36,7 +36,7 @@ index 0000000000..7e46eaad2d
 +
 +#endif // CLIPPER_CANCEL_H
 diff --git a/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp b/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
-index 0666b23fb4..fa3c0f874c 100644
+index 303f135086ea459915c13143ed645cd1fc89f3ca..8496cf055b541247e400bfd210a5c8c13379bf3a 100644
 --- a/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
 +++ b/deps_src/clipper2/Clipper2Lib/src/clipper.engine.cpp
 @@ -9,6 +9,7 @@
@@ -44,22 +44,22 @@ index 0666b23fb4..fa3c0f874c 100644
  #include "clipper2/clipper.engine.h"
  #include "clipper2/clipper.h"
 +#include "clipper2/clipper.cancel.h"
- #include <limits>
+ #include <cassert>
  #include <stdexcept>
- #include <new>
-@@ -24,6 +25,11 @@
- #define nearbyint(a) _mm_cvtsd_si64(_mm_set_sd(a)) /* Note: expression type is (int64_t) */
- #endif
+ #include <cmath>
+@@ -16,6 +17,11 @@
+ 
+ CLIPPER2_NO_FP_CONTRACT
  
 +#ifndef USINGZ
 +// Android: defined once, in the plain build (clipper2_z.cpp includes this file again with USINGZ).
 +thread_local const std::function<void()>* Clipper2Cancel::poll = nullptr;
 +#endif
 +
- #ifdef USINGZ
- namespace Clipper2Lib_Z {
- #else
-@@ -2178,8 +2184,10 @@ namespace Clipper2Lib {
+ namespace Clipper2Lib {
+ 
+   static const Rect64 invalid_rect = Rect64(false);
+@@ -2743,8 +2749,10 @@ namespace Clipper2Lib {
      int64_t y;
      if (ct == ClipType::NoClip || !PopScanline(y)) return true;
  
@@ -70,16 +70,16 @@ index 0666b23fb4..fa3c0f874c 100644
        InsertLocalMinimaIntoAEL(y);
        Active* e;
        while (PopHorz(e)) DoHorizontal(*e);
-@@ -2464,6 +2472,8 @@ namespace Clipper2Lib {
-             for (; ; )
-             {
-               AddNewIntersectNode(*tmp, *right, top_y);
-+              // Android: patch 0010. One scanbeam of a dense layer can hold millions of crossings.
-+              if ((intersect_nodes_.size() & 4095) == 0) Clipper2Cancel::Poll();
-               if (tmp == left) break;
-               tmp = tmp->prev_in_sel;
-             }
-@@ -2506,6 +2516,8 @@ namespace Clipper2Lib {
+@@ -3018,6 +3026,8 @@ namespace Clipper2Lib {
+         for (size_t i = mid; i > lo; --i)
+         {
+           AddNewIntersectNode(*sel[i - 1], *right, top_y);
++          // Android: patch 0010. One scanbeam of a dense layer can hold millions of crossings.
++          if ((intersect_nodes_.size() & 4095) == 0) Clipper2Cancel::Poll();
+           sel[i] = sel[i - 1];
+         }
+ 
+@@ -3098,6 +3108,8 @@ namespace Clipper2Lib {
      for (node_iter = intersect_nodes_.begin();
        node_iter != intersect_nodes_.end();  ++node_iter)
      {
@@ -88,7 +88,7 @@ index 0666b23fb4..fa3c0f874c 100644
        if (!EdgesAdjacentInAEL(*node_iter))
        {
          node_iter2 = node_iter + 1;
-@@ -3057,6 +3069,7 @@ namespace Clipper2Lib {
+@@ -3843,6 +3855,7 @@ namespace Clipper2Lib {
      // calls to CleanCollinear which calls FixSelfIntersects
      for (size_t i = 0; i < outrec_list_.size(); ++i)
      {
@@ -96,7 +96,7 @@ index 0666b23fb4..fa3c0f874c 100644
        OutRec* outrec = outrec_list_[i];
        if (outrec->pts == nullptr) continue;
  
-@@ -3089,6 +3102,7 @@ namespace Clipper2Lib {
+@@ -3875,6 +3888,7 @@ namespace Clipper2Lib {
      // OutRec (via FixOutRecPts & CleanCollinear)
      for (size_t i = 0; i < outrec_list_.size(); ++i)
      {
@@ -104,7 +104,15 @@ index 0666b23fb4..fa3c0f874c 100644
        OutRec* outrec = outrec_list_[i];
        if (!outrec || !outrec->pts) continue;
  
-@@ -3196,6 +3210,7 @@ namespace Clipper2Lib {
+@@ -3955,6 +3969,7 @@ namespace Clipper2Lib {
+     // OutRec (via FixOutRecPts)
+     for (std::size_t i = 0; i < outrec_list_.size(); ++i)
+     {
++      if ((i & 255) == 255) Clipper2Cancel::Poll();  // Android: patch 0010 (owner checks are O(n) each)
+       OutRec* outrec = outrec_list_[i];
+       if (outrec->pts == nullptr) continue;
+ 
+@@ -3985,6 +4000,7 @@ namespace Clipper2Lib {
      // BuildPathD below can indirectly add additional OutRec //#607
      for (size_t i = 0; i < outrec_list_.size(); ++i)
      {
@@ -113,7 +121,7 @@ index 0666b23fb4..fa3c0f874c 100644
        if (!outrec || !outrec->pts) continue;
        if (outrec->is_open)
 diff --git a/src/libslic3r/TriangleMeshSlicer.cpp b/src/libslic3r/TriangleMeshSlicer.cpp
-index d1520fb008..44c943e998 100644
+index 38621c3f8376a6c1f5a5b17723da10c3d6c0f7e3..569b57df32e152eca93b343bc93f3407f5a06872 100644
 --- a/src/libslic3r/TriangleMeshSlicer.cpp
 +++ b/src/libslic3r/TriangleMeshSlicer.cpp
 @@ -27,6 +27,7 @@
