@@ -67,3 +67,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:18 WSA done and merged (NOTES-b22-wsa.md): EngineTest on r654 24 of 25 (c05: prime tower in the excluded bed area), smoke.sh 8 of 8, 9 UI checks pass, 2 not run. Two app bugs -> TOWER.
 20:19 Launched TOWER a41a7c4ff01c3edad, worktree b22-tower.
 20:24 CI run 51713995604 green: r655 = 551b86ab. The C++ of RACES and EARS compiles.
+20:24 Launched DEV2 a04a86cf2fa08d40c, WSA, branch b22-dev2 in worktree b22-ears.
