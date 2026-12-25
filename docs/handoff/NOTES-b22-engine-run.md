@@ -28,7 +28,7 @@ Models: small = sphere of 20 mm radius (39,600 faces); large = sphere of 120 mm 
 | Large: estimated print time, total | 20h 41m 38s | 20h 34m 46s |
 | Cancel 20 s into the large slice, ms until stopped | 165, 156, 155 | 314, 535, 282 |
 
-- The large model slices about 8 % slower on r659 (mean 55.7 s against 51.3 s). Cancel takes longer too, but still under 0.6 s. The cause of neither was looked into.
+- In this run the large model sliced about 8 % slower on r659 (mean 55.7 s against 51.3 s). **Corrected 2026-12-25: not reproduced.** Over 12 and 15 alternated runs r659 is about 6-9 % faster, and the cancel time depends on the step the slice is in, not on the engine (NOTES-b23-perf.md).
 - The 4533 ms for r658 was the first run after a fresh install.
 - Settings written into the G-code of the large model: one value present in both versions differs, `filament_dev_ams_drying_ams_limitations` (1;0 to 1;0;2). r659 writes 48 more keys and none is gone.
 
