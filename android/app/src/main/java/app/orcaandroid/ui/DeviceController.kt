@@ -47,6 +47,9 @@ class DeviceController(private val store: Store) {
     /** "Connect a printer" was tapped outside the Device tab: that tab opens the connection dialog and clears this. */
     var connectionDialogRequested by mutableStateOf(false)
 
+    /** The Device tab shows the Bambuddy page instead of the printer. Kept here, as the tab forgets its state when another one opens. */
+    var bambuddyTab by mutableStateOf(false)
+
     fun setConnection(connection: PrinterConnection?) {
         val printer = store.value.device.printer ?: return
         settings.setConnection(printer, connection)

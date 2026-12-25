@@ -122,10 +122,10 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
             // These hosts show their web UI, so their camera sits above it.
             if (connection.type == HostType.MOONRAKER || connection.type == HostType.PRUSALINK) CameraCard(connection)
             // A page (and its load error) per address: another printer must not keep the page of the one before.
-            var bambuddyTab by rememberSaveable { mutableStateOf(false) }
+            val bambuddyTab = vm.device.bambuddyTab
             if (connection.hasBambuddy) TabRow(selectedTabIndex = if (bambuddyTab) 1 else 0) {
-                Tab(!bambuddyTab, { bambuddyTab = false }, text = { Text(stringResource(R.string.printer)) })
-                Tab(bambuddyTab, { bambuddyTab = true }, text = { Text(stringResource(R.string.bambuddy)) })
+                Tab(!bambuddyTab, { vm.device.bambuddyTab = false }, text = { Text(stringResource(R.string.printer)) })
+                Tab(bambuddyTab, { vm.device.bambuddyTab = true }, text = { Text(stringResource(R.string.bambuddy)) })
             }
             if (connection.type.hasWebUi || connection.hasBambuddy && bambuddyTab)
                 key(connection.webUiUrl()) { WebUi(connection, Modifier.weight(1f).fillMaxWidth()) }
@@ -438,6 +438,9 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
     val url = connection.webUiUrl()
     var web by remember { mutableStateOf<WebView?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    // Android's back button goes back in the page history first, as in the Models tab.
+    var canGoBack by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = canGoBack) { web?.goBack() }
     // The page's file question, which must be answered (also with "nothing") before it can ask again.
     val chooser = remember { AtomicReference<ValueCallback<Array<Uri>>?>(null) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -474,6 +477,9 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                                 super.onPageFinished(view, pageUrl)
                                 if (loadError != null && view.progress == 100 && view.title?.isNotBlank() == true) loadError = null
                             }
+                            override fun doUpdateVisitedHistory(view: WebView, pageUrl: String?, isReload: Boolean) {
+                                canGoBack = view.canGoBack()
+                            }
                         }
                         loadUrl(url)
                         web = this
@@ -481,12 +487,15 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            // Its own surface: it covers the web view's error page.
             loadError?.let { err ->
-                Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.web_ui_error, url), style = MaterialTheme.typography.titleMedium)
-                    Text(err, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { loadError = null; web?.loadUrl(url) }) { Text(stringResource(R.string.retry)) }
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.web_ui_error, url), style = MaterialTheme.typography.titleMedium)
+                        Text(err, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { loadError = null; web?.loadUrl(url) }) { Text(stringResource(R.string.retry)) }
+                    }
                 }
             }
         }

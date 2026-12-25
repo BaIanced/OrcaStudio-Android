@@ -60,3 +60,18 @@ To check on r662 (engine update + fixes): "Writing preview" on a large slice, Op
 - "Writing preview" lasted about 5.5 minutes on that slab.
 - Before it, the status stayed at "Generating G-code: layer 1, 80 %" for at least 28 s (cause not checked, r659 not compared).
 - Not tested: the background ring of the auto slice while writing; Expert on beyond the three "Others" pages and printer "Basic information".
+
+## r663: faster "Writing preview" (2026-12-25, WSA, 51358c79 against r662, same slab)
+
+| | r662 | r663 |
+|---|---|---|
+| Writing preview | 270 s | 31 s (34 s in a second run) |
+| Busy cores meanwhile | 1.3 | 3.6 |
+| Status at "layer 1, 80 %" before it | 45 s, 1.65 cores | 57 s, 1.70 cores |
+| Peak app memory | 5.10 GB | 5.06 GB |
+
+- PC load at the start differed (43 % and 93 %), so the ratio is rough.
+- EngineTest 26 of 26, no crash; preview, layer slider and gyroid look right at 50 % scale.
+- `markers.bin` and `travels.bin` are identical. `extrusions.bin` differs in the depth label of 91 of 36.3 M beads (first and top layers, same pattern in each). Traced on the first one (record 5572): the old code counted a bead on the same straight line, 0.5 mm away, as crossing (float noise in `side()` when all four are 0); the new box check in `label_layer` skips it. Its real neighbours have labels 3, 0 and 1, so the new label 2 is right. No fix needed.
+- The full slab cannot be shown on any build: `extrusions.bin` is over the 2 GB limit of one file mapping (`Buffers.kt`, message `preview_not_loaded`).
+- The 80 % status probably covers the G-code export (not traced).
