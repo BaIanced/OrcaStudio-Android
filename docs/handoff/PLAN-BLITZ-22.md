@@ -26,9 +26,9 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 ## Wave 2
 - [x] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
 - [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
-- [ ] ELEGOO (the second half of HOSTS) opus/high: send to Elegoo printers, on b22-hosts.
+- [x] ELEGOO (the second half of HOSTS) opus/high: send to Elegoo printers, on b22-hosts.
 - [ ] WSA sonnet/high, sole WSA owner, b22-wsa: EngineTest against r654 as the baseline, then smoke.sh step 8, then the UI checks DEV did not reach.
-- [ ] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
+- [x] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
 - [x] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
 - [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
@@ -56,3 +56,5 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:32 Launched ELEGOO (a22bf2036b5748ca9 again, b22-hosts) and REPETIER (a792c0b5f7193ac8c, b22-repetier).
 19:32 NREV: no compile error or lock defect found by reading; one small race in the .gcode.3mf export (plate changed at the start of the export), fixed by the coordinator.
 19:45 Merged tree up to 61ad80d0 compiles, unit tests green. DEV done, NOTES-b22-dev.md: 4 passes, no app failure, smoke 7/8 (step 8 is the script), most UI items not run. WSA agent launched on b22-wsa.
+19:49 ELEGOO done and merged (fb296dc7): Centauri / Centauri Carbon upload and start, Centauri 2 upload only (as on the desktop), Neptune / OrangeStorm through the OctoPrint host. 1113 unit tests green in its worktree, fake printer only. Needs a real printer: the protocol probe on each model, piece uploads, the start.
+19:49 REPETIER done and merged (4a5fbd64 61e89e9f febfc5ec 5f086134 801188e0). Finding: the app read the printer list in the wrong shape, so test, upload and status would have failed on a real server. 1121 unit tests green in its worktree, no real server. Resume may need a second tap once heaters are off.

@@ -13,6 +13,7 @@ even when everything works.
 | Bambu Lab (LAN) | a fake printer in the unit tests only |
 | Klipper (Moonraker), OctoPrint, PrusaLink, Duet / RepRapFirmware, Repetier-Server, ESP3D, MKS WiFi | a fake server only |
 | Creality K1 / K2 (beta) | a fake printer in the unit tests only |
+| Elegoo Centauri / Neptune (beta) | a fake printer in the unit tests only |
 
 "Web UI only" shows the printer's web page. The app cannot send files to it.
 
@@ -52,6 +53,7 @@ The pause and cancel buttons show only while the app sees a print running or pau
 | Duet / RepRapFirmware | Password, if set. | No camera card. |
 | Repetier-Server | API key. | Uses the first printer of the server. Pause sends the server command `@pause`. No temperatures and no time left. |
 | Creality K1 / K2 (beta, not tried on a real printer) | Address. The search can find it. | No job status, so no pause or cancel in the app. A print uses the spool holder, not the CFS. Do steps 8 to 11 at the printer. |
+| Elegoo Centauri / Neptune (beta, not tried on a real printer) | Address. No search. Centauri 2: the access code, if you changed it. | Centauri: no job status, so no pause or cancel in the app. Centauri 2: the app uploads the file, you start it at the printer. Do steps 8 to 11 at the printer. |
 | ESP3D | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | MKS WiFi | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | Bambu Lab (LAN) | IP address, access code, serial number. Turn on LAN mode on the printer. The search can find it. | Camera card. |

@@ -54,7 +54,7 @@ A hobby project, made in spare time and shared as is: updates come when there is
 - Tested by the developer on a phone, a Chromebook and other Android devices, mostly with scripted checks. Newer features have
   not been tested by anyone else yet.
 - Signed Bambu Lab printing has been used on a real printer. The other printer connections have not been tested on real
-  hardware: most were tested against fake servers only, Repetier-Server not at all.
+  hardware: they were tested against fake servers only.
 - **Testers wanted:** if you try it, an issue saying what worked on which device helps more than anything else. For printers,
   follow [docs/TESTING.md](docs/TESTING.md).
 
@@ -108,7 +108,7 @@ A hobby project, made in spare time and shared as is: updates come when there is
   filament finishes and a section view.
 - **Print doctor**: checks the plate and settings for common causes of failed prints.
 - Upload and start prints on **Klipper/Moonraker, OctoPrint, PrusaLink, Duet, Repetier, ESP3D,
-  MKS and Bambu Lab**; discovers printers on the network; the printer's own web interface (Mainsail,
+  MKS, Creality K1/K2 (beta), Elegoo Centauri/Neptune (beta) and Bambu Lab**; discovers printers on the network; the printer's own web interface (Mainsail,
   Fluidd, OctoPrint, …) in the Device tab; progress notification, a home-screen widget and print
   history.
 - **Bambu Lab, including printers with LAN mode and Developer Mode off:** signed printing through
