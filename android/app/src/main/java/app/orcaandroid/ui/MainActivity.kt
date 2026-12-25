@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.DragEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -42,11 +45,14 @@ import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.components.framePlate
 import java.io.File
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private val messageBar = MessageBar()
+    /** Files are being dragged over the window (see [fileDropView]). */
+    private var fileDragOver by mutableStateOf(false)
 
     /** The launcher shortcut "Import": the system picker opened on Downloads. */
     private val importFromDownloads = registerForActivityResult(object : ActivityResultContracts.OpenMultipleDocuments() {
@@ -68,7 +74,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermission()
         PlateView.onKey = ::viewKey
         // FocusGuardLayout: rotating crashed in Compose's focus code (see the class).
-        setContentView(FocusGuardLayout(this).apply { addView(androidx.compose.ui.platform.ComposeView(context).apply { setContent {
+        val content = FocusGuardLayout(this).apply { addView(androidx.compose.ui.platform.ComposeView(context).apply { setContent {
             val state by vm.state.collectAsStateWithLifecycle()
             app.orcaandroid.ui.theme.OrcaTheme(state.chrome.themeMode, state.chrome.dynamicColor, state.chrome.themeSpec) {
                 Immersive(state.chrome.fullscreenPortrait)
@@ -79,10 +85,12 @@ class MainActivity : ComponentActivity() {
                     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                         android.content.res.Configuration.ORIENTATION_LANDSCAPE
                     Box(if (landscape || state.chrome.fullscreenPortrait) Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
-                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm, messageBar); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
+                        else Modifier.safeDrawingPadding()) { AppScaffold(state, vm, messageBar, fileDragOver); app.orcaandroid.ui.settings.UpdateLaunchCard { vm.setScreen(Screen.MORE) } }
                 }
             }
-        } }) })
+        } }) }
+        content.addView(fileDropView(this, over = { fileDragOver = it }, drop = ::openDropped))
+        setContentView(content)
     }
 
     // High refresh while the user interacts: some systems (ColorOS) hold unlisted apps at 60 Hz. The 3D view renders
@@ -165,6 +173,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens files another app handed over (open with, share, drag and drop); null when none of [uris] may be opened. */
+    private fun openIncoming(uris: List<Uri>): Job? {
+        // Only content:// URIs are opened: a file:// or other scheme from another app could point at private files.
+        val allowed = uris.filter { it.scheme == "content" }
+        if (allowed.size < uris.size) android.widget.Toast.makeText(this, R.string.import_cannot_open, android.widget.Toast.LENGTH_LONG).show()
+        return if (allowed.isEmpty()) null else vm.openShared(PendingFiles.Batch(allowed.map { it.toString() }))
+    }
+
+    /** Files dragged in from another window. */
+    private fun openDropped(event: DragEvent): Boolean {
+        val clip = event.clipData ?: return false
+        val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        if (uris.isEmpty()) return false
+        // Read access to the other app's files. Held until the import is done: it copies them only after startup and
+        // after any question that is up.
+        val permissions = requestDragAndDropPermissions(event)
+        val job = openIncoming(uris)
+        if (job == null) permissions?.release() else job.invokeOnCompletion { permissions?.release() }
+        return job != null
+    }
+
     /** Models / projects / G-code handed to the app via "open with" or "share". */
     private fun handleIntent(intent: Intent?) {
         intent ?: return
@@ -175,10 +204,7 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
         }
-        // Only content:// URIs are opened: a file:// or other scheme from another app could point at private files.
-        val allowed = uris.filter { it.scheme == "content" }
-        if (allowed.size < uris.size) android.widget.Toast.makeText(this, R.string.import_cannot_open, android.widget.Toast.LENGTH_LONG).show()
-        if (allowed.isNotEmpty()) vm.openShared(PendingFiles.Batch(allowed.map { it.toString() }))
+        openIncoming(uris)
         when (intent.action) {
             // Some devices have no document picker.
             ACTION_IMPORT_DOWNLOADS -> try {

@@ -1604,4 +1604,6 @@
     <string name="brim_ears_not_used">These ears are not printed: the brim type of this object is not Painted.</string>
     <string name="brim_ears_use">Print the ears</string>
     <string name="brim_ears_type_note">Ears set the brim type of this object to Painted. Without ears it follows the process setting again.</string>
+
+    <string name="drop_files_hint">Drop files to open them</string>
 </resources>
