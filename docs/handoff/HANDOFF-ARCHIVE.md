@@ -5198,3 +5198,9 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 - Tools repo commits 1074a33..fb76c30 not pushed. Closes when the test scripts are in the repo.
 - Not run on a device: share a 3MF with "Don't keep activities" on; ACTION_SEND_MULTIPLE; rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
 - Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
+
+## 2026-12-24 20:35 Blitz 22: prime tower and second save (merged, not run on a device)
+- b14f3230: the automatic prime tower place avoids the printer's exclusion zones (cause of EngineTest c05, "Prime tower is too close to an exclusion area"). A tower placed by hand is not moved.
+- 2d46b15c: the MIME type for "create document" comes from the file name, so a second save becomes x (1).gcode. A second x.gcode.3mf becomes x.gcode (1).3mf.
+- Limit: projects still store 15/220 for an automatic tower, so the desktop may show the exclusion error for such a 3MF.
+- 1148 unit tests green. The C++ part is compiled by CI only.
