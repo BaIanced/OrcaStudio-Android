@@ -45,3 +45,18 @@ Both problems are fixed in code, unit tests pass, not yet checked on a device:
 - Problem 2 (a1146ccb): options without a desktop name or place show only in Expert settings (or when changed); a row's label stands in for an empty one.
 
 To check on r662 (engine update + fixes): "Writing preview" on a large slice, Open project with a plain STL into an empty and a filled project, a 3MF project still opens, no raw keys outside Expert settings.
+
+## r662 device check (2026-12-25, WSA, updated in place from r659): 6 of 6 PASS
+
+| Check | Result |
+|---|---|
+| Start, version | PASS, no crash or tombstone |
+| Open project: plain STL, empty project | PASS, centred at [128, 128] |
+| Same, filled project | PASS, no discard question, new object on plate 2 |
+| Open project: 3MF | PASS, discard question; Cancel keeps, Discard replaces scene and preset |
+| Raw keys | PASS, 15 raw keys gone outside Expert settings, back with Expert on; label "Fan speed-up time" |
+| "Writing preview" | PASS on a 140 x 140 x 40 slab (0.08 mm, 40 % gyroid, 499 layers): panel, moving bar, Cancel, notification also with the app in the background |
+
+- "Writing preview" lasted about 5.5 minutes on that slab.
+- Before it, the status stayed at "Generating G-code: layer 1, 80 %" for at least 28 s (cause not checked, r659 not compared).
+- Not tested: the background ring of the auto slice while writing; Expert on beyond the three "Others" pages and printer "Basic information".
