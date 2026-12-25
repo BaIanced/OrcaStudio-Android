@@ -257,7 +257,15 @@ class FileController(
     }.getOrDefault(false)
 
     fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) {
-        imports.hold { if (!openingProject && confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+        val project = imports.hold {
+            if (openingProject || discardAnswer != null) return@hold true
+            val file = resources.importFile(uri)
+            if (!isProject(file)) return@hold false
+            if (confirmDiscard()) openProjectFile(file, uri)
+            true
+        }
+        // A plain model has no plate layout: loaded as a project it would sit at the bed's corner. It opens like an import.
+        if (!project) openModels(listOf(uri))
     }
 
     private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
