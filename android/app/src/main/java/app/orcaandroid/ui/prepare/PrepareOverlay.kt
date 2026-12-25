@@ -142,6 +142,7 @@ import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.core.VolumeType
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.SliceStatus
 import app.orcaandroid.ui.SliceDelta
 import app.orcaandroid.ui.components.formatDuration
@@ -694,8 +695,8 @@ internal fun PlateMenu(state: UiState, vm: AppViewModel, plate: Int, onDismiss: 
 @Composable
 internal fun ProjectMenu(state: UiState, vm: AppViewModel, open: Boolean, onDismiss: () -> Unit) {
     val openProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm.files::openProject) }
-    val saveProject = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf")) { it?.let(vm.files::saveProject) }
-    val exportStl = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/stl")) { it?.let { u -> vm.files.exportStl(u, state.workspace.activePlate) } }
+    val saveProject = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveProject) }
+    val exportStl = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let { u -> vm.files.exportStl(u, state.workspace.activePlate) } }
     // Like the desktop: an unsaved project is named after its first object.
     val base = state.workspace.projectName ?: state.workspace.scene.objects.firstOrNull()?.name?.substringBeforeLast('.') ?: "project"
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {

@@ -65,6 +65,7 @@ import app.orcaandroid.core.AppBackup
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.ThemeMode
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.EditorTarget
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.UiState
@@ -84,7 +85,7 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
     var backupPassphrase by remember { mutableStateOf<CharArray?>(null) }
     var restoreFrom by remember { mutableStateOf<Uri?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val saveBackup = rememberLauncherForActivityResult(CreateNamedDocument()) { uri ->
         val pass = backupPassphrase
         backupPassphrase = null
         when {

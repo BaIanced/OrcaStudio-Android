@@ -1,7 +1,6 @@
 package app.orcaandroid.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,6 +89,7 @@ import app.orcaandroid.core.SettingsPage
 import app.orcaandroid.core.Translator
 import app.orcaandroid.plugins.Plugins
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.EditorTarget
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.WIDE_LAYOUT
@@ -161,7 +161,7 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
     var confirmDelete by remember { mutableStateOf(false) }
     var comparePick by remember { mutableStateOf(pickCompare) }
     var menu by remember { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { u -> vm.presets.exportPreset(type, u) } }
+    val export = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let { u -> vm.presets.exportPreset(type, u) } }
     val source = EditSource(
         type,
         value = { k -> state.device.value(type, k) },

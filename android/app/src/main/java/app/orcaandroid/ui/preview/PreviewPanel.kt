@@ -2,7 +2,6 @@ package app.orcaandroid.ui.preview
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,6 +65,7 @@ import app.orcaandroid.core.SliceResult
 import app.orcaandroid.render.PreviewData
 import app.orcaandroid.render.Shaders
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.Screen
@@ -164,8 +164,8 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
-    val saveGcode = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x.gcode")) { it?.let(vm.files::saveGcode) }
-    val save3mf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf")) { it?.let(vm.files::saveGcode3mf) }
+    val saveGcode = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode) }
+    val save3mf = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode3mf) }
     var menu by remember { mutableStateOf(false) }
     val connection = state.device.connection
     val upload = state.device.upload

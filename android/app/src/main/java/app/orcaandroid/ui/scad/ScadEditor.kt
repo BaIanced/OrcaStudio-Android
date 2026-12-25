@@ -105,6 +105,7 @@ import app.orcaandroid.scad.ScadHints
 import app.orcaandroid.scad.ScadParam
 import app.orcaandroid.scad.ScadSnippets
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
 import app.orcaandroid.ui.components.KeyboardOnOk
@@ -152,7 +153,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     val tabs = scadTabs(builder, code = level >= Feature.SCAD_CODE.level, customizer = level >= Feature.SCAD_CUSTOMIZER.level)
     val current = tabs.getOrElse(tab) { tabs[0] }
     val codeTab = tabs.indexOf("code")
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-openscad")) { it?.let(vm.scad::save) }
+    val save = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.scad::save) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm.scad::openUri) }
     // Android adds no extension for an OpenSCAD MIME type, so a shape design ("Shape design") gets one here.
     val saveName = if (s.name.endsWith(".scad", ignoreCase = true)) s.name else s.name + ".scad"
