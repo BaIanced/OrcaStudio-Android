@@ -5204,3 +5204,9 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 - 2d46b15c: the MIME type for "create document" comes from the file name, so a second save becomes x (1).gcode. A second x.gcode.3mf becomes x.gcode (1).3mf.
 - Limit: projects still store 15/220 for an automatic tower, so the desktop may show the exclusion error for such a 3MF.
 - 1148 unit tests green. The C++ part is compiled by CI only.
+
+## 2026-12-24 21:22 Blitz 22 device checks on WSA (r655, r656; NOTES-b22-dev2.md): backlog lines closed
+- EngineTest r655 25 of 26; c05 (prime tower, b14f3230) passes on r656, only c05 was run there. smoke.sh 8 of 8 on r655. Second save (2d46b15c) PASS for G-code, 3MF and STL on r656.
+- Crash report 9decd19f: `am crash`, `kill -11` and a forced ANR all give the dialog. The forced ANR has no main-thread stack (a stopped process cannot dump one).
+- Text field focus a2ff1a96, ShapeBuilder with a D-pad 15f1e1c1, Details opened by long press a94cbc2b, Connect printer 1-4, Creality / Elegoo host fields, close and reopen, "Try again": PASS.
+- Found: "To objects" on an object with brim ears lost the ears and left "Painted", so no brim. Fixed dde0b9e5, first built in r658, not run on a device yet.

@@ -25,7 +25,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 
 ## Wave 2
 - [x] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
-- [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
+- [x] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
 - [x] ELEGOO (the second half of HOSTS) opus/high: send to Elegoo printers, on b22-hosts.
 - [x] WSA sonnet/high, sole WSA owner, b22-wsa: EngineTest against r654 as the baseline, then smoke.sh step 8, then the UI checks DEV did not reach.
 - [x] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
@@ -33,7 +33,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
 - [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
-- [ ] DEV2 sonnet/high, sole WSA owner, b22-dev2 (worktree b22-ears): the open device checks of this Run log on r655. Output NOTES-b22-dev2.md. Done when: each is PASS, FAIL with steps, or NOT RUN with the reason.
+- [x] DEV2 sonnet/high, sole WSA owner, b22-dev2 (worktree b22-ears): the open device checks of this Run log on r655. Output NOTES-b22-dev2.md. Done when: each is PASS, FAIL with steps, or NOT RUN with the reason.
 - [x] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
 - [ ] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
 
@@ -70,3 +70,12 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:24 Launched DEV2 a04a86cf2fa08d40c, WSA, branch b22-dev2 in worktree b22-ears.
 20:34 TOWER done and merged: the automatic prime tower stays clear of the printer's exclusion zones (a tower placed by hand is not moved, as on the desktop); a second save under one name keeps the extension. 1148 unit tests green. Device check open: c05; G-code, 3MF and STL saved twice each.
 20:48 Merged tree at 45fcb5b1: compile and unit tests green (gradle exit 0). Pushed, CI build started for the C++ of the tower fix.
+20:52 CI run 51719699634 (r656, bdd2092c) attempt 1 failed: Gradle could not download the Kotlin Compose plugin (version unchanged, servers fine again). Rerun started.
+20:56 ENGINE reported: branch b22-engine, rebased on bdd2092c, pushed as claude/engine-update (de37c922), CI run 51720620550 (r657; the dependencies rebuild, so it can take hours). Pin 4dc0120bb (2026-12-23), all 14 patches apply (0010, 0012, 0013 reworked). Parts compiled locally, nothing linked or run. Next: CI green, EngineTest, speed and memory against r656. Not to be merged without the user.
+  Not carried over: rack AMS (ids up to 64), H3C hotend sync, lane feeds read from the printer, asset packs for bed textures, Overhang preview, bed temperature 0 warning, range spiral auto-adjust, retraction overrides at zero retraction. Open choice: the desktop hides the Multimaterial page with one filament on non-Bambu printers (Tab.cpp:7735), the app shows it.
+21:09 CI run 51719699634 attempt 2 green = build r656 (bdd2092c).
+21:13 r656 installed on the phone, starts without a crash (screen off, nothing else tested).
+21:22 DEV2 done: NOTES-b22-dev2.md. EngineTest on r655 25 of 26 (c05, passes on r656), smoke 8 of 8, second save passes on r656, brim ears / crash report / connect / text field focus checks pass. One bug: splitting an object with ears left the pieces with no brim at all.
+21:28 Split fixed (dde0b9e5): an ear goes to the piece it touches, pieces without ears get the process brim back; EngineTest f04 covers it. Kotlin compiles, the C++ passes a local syntax check against both engine pins. Device run open (f04 on the next build).
+  Not run: GitHub form, changes during a save, export with two filaments or plates, reopen with a large project, queued Moonraker job.
+21:48 r658 (run 51724569263) green, installed on the phone. RUN658 sonnet/medium, sole WSA owner, agent ae1d3e5052f1b57c1, launched 21:46: EngineTest in full, smoke, split with ears; output NOTES-b22-r658.md.
