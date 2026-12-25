@@ -144,6 +144,9 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
 internal fun keptDismissal(dismissed: String?, status: PrinterStatus?): String? =
     if (status == null || status.alerts.firstOrNull { it.isPrintError }?.code == dismissed) dismissed else null
 
+/** Whether [PrintHost.status] can tell anything about this host type: without it there is nothing to refresh. */
+internal val HostType.reportsStatus get() = this != HostType.ESP3D && this != HostType.MKS && this != HostType.CREALITY && this != HostType.OTHER
+
 /** Printer, state, temperatures and progress in one line; job controls and settings on the right. */
 @Composable
 private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConnection, onEdit: () -> Unit) {
@@ -184,7 +187,8 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
                     Tip(stringResource(R.string.cancel_print)) { IconButton(onClick = { confirmCancel = true }) { Icon(Icons.Default.Cancel, stringResource(R.string.cancel_print)) } }
                     Tip(stringResource(R.string.notify_progress)) { IconButton(onClick = vm.device::monitorPrinter) { Icon(Icons.Default.Notifications, stringResource(R.string.notify_progress)) } }
                 }
-                Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
+                if (connection.type.reportsStatus)
+                    Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
                 Tip(stringResource(R.string.connection)) { IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, stringResource(R.string.connection)) } }
             }
             status?.progress?.takeIf { status.isActive }?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
@@ -519,7 +523,8 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     OutlinedTextField(url, { url = it; urlTyped = it.isNotBlank() }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
                 }
-                if (type != HostType.OTHER && type != HostType.MKS) {
+                // These three send no key or password.
+                if (type != HostType.OTHER && type != HostType.MKS && type != HostType.ESP3D) {
                     KeyboardOnOk { tv, _ ->
                         OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(if (bambu) R.string.access_code else R.string.api_key)) },
                             supportingText = { if (!bambu) Text(stringResource(R.string.api_key_hint)) },
