@@ -57,7 +57,7 @@ class MenuTreeTest {
 
     // ToolButtons with one selection (buttons + Split + the More menu) and ViewContextMenu on one object.
     private val oneObject = arrange + setOf(
-        "scene.duplicate", "scene.delete", "tool.lay_on_face", "tool.cut", "tool.reshape", "tool.paint", "tool.layer_height",
+        "scene.duplicate", "scene.delete", "tool.lay_on_face", "tool.cut", "tool.reshape", "tool.paint", "tool.layer_height", "tool.brim_ears",
         "scene.split_objects", "scene.split_parts", "tool.measure",
         "scene.center", "scene.resize", "scene.rotate", "presets.object_settings",
     ) + volumes + meshTools

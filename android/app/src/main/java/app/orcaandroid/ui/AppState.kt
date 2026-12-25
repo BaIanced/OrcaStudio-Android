@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.core.BrimEars
 import app.orcaandroid.core.Calibration
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.PrintHistoryEntry
@@ -83,6 +84,11 @@ sealed interface Tool {
      */
     data class Cut(val z: Float, val rot: Vec3 = Vec3(0f, 0f, 0f), val placing: Boolean = false, val dx: Float = 0f, val dy: Float = 0f) : Tool
     data object LayerHeight : Tool
+    /**
+     * Hand-placed brim ears: a tap on the object adds one, a tap on an ear removes it. [radius] mm of a new ear (0: the usual size,
+     * [app.orcaandroid.core.BrimEars.radius]). [angle] (degrees) and [detection] (mm) belong to the automatic placement.
+     */
+    data class BrimEars(val radius: Float = 0f, val angle: Float = 125f, val detection: Float = 1f) : Tool
 }
 
 /**
@@ -238,6 +244,8 @@ data class SceneState(
     /** Measure: the placed point a tap selected (index in [measure]): a drag from it moves it, a tap elsewhere sets it. */
     val measureActive: Int? = null,
     val layerProfile: LayerProfile? = null,
+    /** Brim ears tool: the ears of the selected copy; null until read. */
+    val brimEars: BrimEars? = null,
     val calibration: Calibration? = null,
     val projectName: String? = null,
     /** The project name before a calibration replaced it, restored when Undo leaves the calibration. */

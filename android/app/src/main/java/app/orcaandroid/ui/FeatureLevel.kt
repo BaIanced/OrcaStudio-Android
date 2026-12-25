@@ -55,6 +55,7 @@ enum class Feature(val level: FeatureLevel, @StringRes val summary: Int) {
     SPLIT(FeatureLevel.STANDARD, R.string.fl_split),
     ASSEMBLE(FeatureLevel.STANDARD, R.string.fl_assemble),
     LAYER_HEIGHT(FeatureLevel.STANDARD, R.string.fl_layer_height),
+    BRIM_EARS(FeatureLevel.STANDARD, R.string.fl_brim_ears),
     CALIBRATION(FeatureLevel.STANDARD, R.string.fl_calibration),
     MESH_REPAIR(FeatureLevel.STANDARD, R.string.fl_mesh_repair),
     AI_TOOLS(FeatureLevel.STANDARD, R.string.fl_ai_tools),
@@ -110,6 +111,7 @@ fun Tool.feature(): Feature? = when (this) {
     Tool.Measure -> Feature.MEASURE
     is Tool.Cut -> Feature.CUT
     Tool.LayerHeight -> Feature.LAYER_HEIGHT
+    is Tool.BrimEars -> Feature.BRIM_EARS
 }
 
 fun RoomTool.feature(): Feature = when (this) {
@@ -128,6 +130,7 @@ private val MENU_EXACT: Map<String, Feature> = mapOf(
     "object.cut" to Feature.CUT,
     "object.paint" to Feature.PAINT_COLOR,
     "object.layer_height" to Feature.LAYER_HEIGHT,
+    "object.brim_ears" to Feature.BRIM_EARS,
     "object.settings" to Feature.OBJECT_SETTINGS,
     "selection.assemble" to Feature.ASSEMBLE,
     "plate.edit.reshape" to Feature.SCULPT,

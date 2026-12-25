@@ -4,6 +4,9 @@ import android.net.Uri
 import app.orcaandroid.R
 import app.orcaandroid.core.AlignKind
 import app.orcaandroid.core.AlignMath
+import app.orcaandroid.core.BrimEarMath
+import app.orcaandroid.core.BrimEarTap
+import app.orcaandroid.core.BrimEars
 import app.orcaandroid.core.FitIssue
 import app.orcaandroid.core.Footprint
 import app.orcaandroid.core.Instance
@@ -23,6 +26,7 @@ import app.orcaandroid.ui.prepare.PaintMode
 import app.orcaandroid.core.VolumeType
 import app.orcaandroid.core.plateBox
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,6 +43,8 @@ import kotlinx.coroutines.sync.withLock
 const val SNAP_PX = 14f
 /** A caught corner or edge lets go only past this many times the capture distance (no flicker at the rim). */
 const val SNAP_RELEASE = 1.6f
+/** Brim ears tool: a tap this close (screen pixels) to the middle of a small ear counts as on it. */
+const val BRIM_EAR_TOUCH_PX = 24f
 const val SCULPT_MIN_MM = 0.5f
 const val SCULPT_MAX_MM = 150f
 /** The live label stays this long after the finger lifts (design spec, "Live label"). */
@@ -588,7 +594,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
         measureGrabbed = false; measureGrabPoint = null; measureMoved = false
-        store.update { it.copy(workspace = it.workspace.withTool(tool)) }
+        store.update { it.copy(workspace = it.workspace.withTool(tool).run { if (tool is Tool.BrimEars) this else copy(brimEars = null) }) }
         if (tool !is Tool.Paint || tool.shape != "regions" || tool.kind != old?.kind) regionPick.value = null
         if (tool is Tool.Paint && old != null && tool.kind == old.kind && tool.shape == old.shape && (tool.shape == "fill" || tool.shape == "regions")
             && (tool.edgeAngle != old.edgeAngle || tool.overColours != old.overColours)) refillLast()
@@ -622,6 +628,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
             // Cut: a tap on the cut copy moves the plane through the snapped spot (a hole's rim: its centre), keeping its tilt.
             is Tool.Cut -> if (hit != null && !additive && !part && hit.obj == selection?.obj && hit.instance == selection?.instance) cutThrough(hit, false)
                 else store.update { st -> if (hit == null) st else st.withSelected(listOf(Selection(hit.obj, hit.instance))) }
+            is Tool.BrimEars -> if (hit != null && (hit.obj != selection?.obj || hit.instance != selection?.instance))
+                store.update { st -> st.withSelected(listOf(Selection(hit.obj, hit.instance))) }
+                else brimEarTap(hit?.point, bed, (hit?.point ?: bed)?.let { at -> pxSize?.invoke(at) }?.times(BRIM_EAR_TOUCH_PX) ?: 0f)
             else -> store.update { st ->
                 when {
                     // Alt+click: the part under the pointer, as on the desktop.
@@ -1325,6 +1334,57 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun layerSmooth(radius: Int, keepMin: Boolean) = store.launch { loadLayerProfile { engine.layerSmooth(it, radius, keepMin) } }
     fun layerAdjust(z: Float, delta: Float, band: Float) = store.launch { loadLayerProfile { engine.layerAdjust(it, z, delta, band) } }
     fun layerReset() = store.launch { loadLayerProfile { engine.layerReset(it) } }
+
+    // --- Brim ears --------------------------------------------------------------------------------------
+
+    /** One edit at a time: a quick second tap must see the ears the first one left. */
+    private val brimEarLock = Mutex()
+
+    private suspend fun readBrimEars(sel: Selection): BrimEars {
+        presets.syncSelection()
+        return engine.brimEars(sel.obj, sel.instance)
+    }
+
+    /** Reads the selected copy's ears for the view and the panel (after every change of the plate while the tool is open). */
+    suspend fun refreshBrimEars() = brimEarLock.withLock {
+        val sel = selection
+        val ears = try {
+            sel?.let { readBrimEars(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // The object went meanwhile: the next change reads again.
+        }
+        store.update { st -> if (st.workspace.tool is Tool.BrimEars && st.workspace.selection == sel) st.copy(workspace = st.workspace.copy(brimEars = ears)) else st }
+    }
+
+    private suspend fun brimEarTap(onObject: Vec3?, onBed: Vec3?, touch: Float) = brimEarLock.withLock {
+        val sel = selection ?: return@withLock
+        val tool = store.value.workspace.tool as? Tool.BrimEars ?: return@withLock
+        val now = readBrimEars(sel)
+        when (val tap = BrimEarMath.tap(now.ears, onObject, onBed, touch)) {
+            is BrimEarTap.Add -> store.applyScene(engine.brimEarAdd(sel.obj, sel.instance, tap.x, tap.y, if (tool.radius > 0f) tool.radius else now.radius))
+            is BrimEarTap.Remove -> store.applyScene(engine.brimEarRemove(sel.obj, tap.index))
+            BrimEarTap.Nothing -> {}
+        }
+    }
+
+    fun brimEarsAuto() = store.launch {
+        brimEarLock.withLock {
+            val sel = selection ?: return@withLock
+            val tool = store.value.workspace.tool as? Tool.BrimEars ?: return@withLock
+            val radius = if (tool.radius > 0f) tool.radius else readBrimEars(sel).radius
+            presets.syncSelection()
+            store.applyScene(engine.brimEarsAuto(sel.obj, sel.instance, radius, tool.angle, tool.detection))
+        }
+    }
+
+    fun brimEarsClear() = store.launch {
+        brimEarLock.withLock { selection?.let { store.applyScene(engine.brimEarsClear(it.obj)) } }
+    }
+
+    /** Ears without the "painted" brim type (changed in the object's settings) are not printed: this sets it again. */
+    fun useBrimEars() = selection?.let { setObjectSetting(it.obj, -1, "brim_type", "painted") }
 
     // --- Calibration -------------------------------------------------------------------------------------
 

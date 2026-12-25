@@ -105,6 +105,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
@@ -200,6 +201,7 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
                     Tool.Measure -> MeasureOptions(state, vm)
                     Tool.LayOnFace -> Text(stringResource(R.string.lay_on_face_hint), style = MaterialTheme.typography.bodySmall)
                     Tool.LayerHeight -> LayerHeightOptions(state, vm)
+                    is Tool.BrimEars -> BrimEarOptions(state, vm, tool)
                     Tool.None -> {}
                 }
             }
@@ -219,6 +221,7 @@ private fun toolTitle(tool: Tool) = stringResource(
         Tool.Measure -> R.string.measure
         Tool.LayOnFace -> R.string.lay_on_face
         Tool.LayerHeight -> R.string.variable_layer_height
+        is Tool.BrimEars -> R.string.brim_ears
         Tool.None -> R.string.close
     }
 )
@@ -957,6 +960,40 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
         TextButton(onClick = vm.scene::layerReset) { Text(stringResource(R.string.reset)) }
     }
 }
+
+/** Hand-placed brim ears: the size of the next ear, automatic placement on the corners, and what keeps placed ears from printing. */
+@Composable
+private fun BrimEarOptions(state: UiState, vm: AppViewModel, tool: Tool.BrimEars) {
+    val small = MaterialTheme.typography.bodySmall
+    val ears = state.workspace.brimEars
+    if (state.workspace.selection == null || ears == null) {
+        Text(stringResource(if (state.workspace.selection == null) R.string.brim_ears_pick else R.string.loading), style = small)
+        return
+    }
+    Text(stringResource(R.string.brim_ears_hint), style = small)
+    val radius = if (tool.radius > 0f) tool.radius else ears.radius
+    Text(stringResource(R.string.brim_ears_radius, "%.1f".format(Locale.ROOT, radius)), style = small)
+    Slider(radius.coerceIn(BRIM_EAR_RADIUS), { vm.scene.setTool(tool.copy(radius = it)) }, valueRange = BRIM_EAR_RADIUS)
+    Text(stringResource(R.string.brim_ears_auto_hint), style = small)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        NumberField(tool.angle, { vm.scene.setTool(tool.copy(angle = it.coerceIn(0f, 180f))) }, Modifier.weight(1f),
+            stringResource(R.string.brim_ears_angle), "°", 0)
+        NumberField(tool.detection, { vm.scene.setTool(tool.copy(detection = it.coerceIn(0f, 100f))) }, Modifier.weight(1f),
+            stringResource(R.string.brim_ears_detection), "mm", 1)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilledTonalButton(onClick = { vm.scene.brimEarsAuto() }) { Text(stringResource(R.string.brim_ears_auto)) }
+        TextButton(onClick = { vm.scene.brimEarsClear() }, enabled = ears.ears.isNotEmpty()) { Text(stringResource(R.string.brim_ears_clear)) }
+    }
+    val loose = ears.ears.count { !it.valid }
+    if (loose > 0) Text(pluralStringResource(R.plurals.brim_ears_loose, loose, loose), style = small, color = MaterialTheme.colorScheme.error)
+    if (ears.ears.isNotEmpty() && !ears.painted) {
+        Text(stringResource(R.string.brim_ears_not_used), style = small, color = MaterialTheme.colorScheme.error)
+        OutlinedButton(onClick = { vm.scene.useBrimEars() }) { Text(stringResource(R.string.brim_ears_use)) }
+    } else Text(stringResource(R.string.brim_ears_type_note), style = MaterialTheme.typography.labelSmall)
+}
+
+private val BRIM_EAR_RADIUS = 1f..20f
 
 /** Scale by reference: "Make this ... mm" for the selected copy when both measured points lie on it. */
 @Composable

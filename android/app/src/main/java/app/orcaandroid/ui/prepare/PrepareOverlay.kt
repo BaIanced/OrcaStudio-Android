@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material.icons.filled.Interests
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.CallMerge
@@ -789,6 +790,10 @@ private fun ToolButtons(
             if (state.shows(Feature.LAYER_HEIGHT))
                 ToolButton(Icons.Default.Layers, stringResource(R.string.variable_layer_height), active = state.workspace.tool == Tool.LayerHeight) {
                     vm.scene.setTool(if (state.workspace.tool == Tool.LayerHeight) Tool.None else Tool.LayerHeight)
+                }
+            if (state.shows(Feature.BRIM_EARS))
+                ToolButton(Icons.Default.Adjust, stringResource(R.string.brim_ears), active = state.workspace.tool is Tool.BrimEars) {
+                    vm.scene.setTool(if (state.workspace.tool is Tool.BrimEars) Tool.None else Tool.BrimEars())
                 }
             ToolButton(Icons.Default.ContentCopy, stringResource(R.string.duplicate)) { vm.scene.duplicate(1) }
             ToolButton(Icons.Default.Delete, stringResource(R.string.delete)) { vm.scene.deleteSelected() }

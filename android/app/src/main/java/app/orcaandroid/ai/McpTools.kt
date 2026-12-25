@@ -681,6 +681,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 } ?: "")
                 is app.orcaandroid.ui.Tool.Cut -> "cut at Z ${n(tool.z.toDouble())} mm, tilt ${n(app.orcaandroid.render.CutPlane.tilt(tool.rot).toDouble())} deg"
                 app.orcaandroid.ui.Tool.LayerHeight -> "variable layer height"
+                is app.orcaandroid.ui.Tool.BrimEars -> "brim ears" + (s.workspace.brimEars?.let { " (${it.ears.size} on the object)" } ?: "")
             })
             if (s.workspace.selectMode) append("; select mode on")
             s.workspace.contextMenu?.let { (x, y) -> append("; context menu open at ${px(x, y)}") }

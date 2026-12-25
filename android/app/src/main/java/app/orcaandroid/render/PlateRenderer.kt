@@ -188,6 +188,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     var meshMarkerShift = floatArrayOf(0f, 0f, 0f)
     /** Cut tool: the plane as a disc (centre xyz, in-plane radius vectors u xyz and v xyz), drawn depth-tested; null = none. */
     var cutDisc: FloatArray? = null
+    /** Brim ears tool: centre x, y, radius and 1 (holds) or 0 (touches nothing) per ear; null = none. */
+    var brimEars: FloatArray? = null
     /** Cut tool: the plane (nx, ny, nz, d) the selected object shows as a red line on its surface; null = off. */
     var cutBand: FloatArray? = null
     /** Cut tool: tilt rings (X and Y only) round this centre xyz, radius of the plane disc; null = none. */
@@ -1418,6 +1420,52 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glDepthFunc(GL_LESS)
     }
 
+    /** Brim ears: flat discs just above the bed, faintly seen through the object; red when they touch nothing. */
+    private fun drawBrimEars() {
+        val ears = brimEars ?: return
+        val n = 32
+        val count = ears.size / 4
+        val pts = FloatArray(count * (n + 2) * 3)
+        var at = 0
+        for (e in 0 until count) {
+            val x = ears[e * 4]; val y = ears[e * 4 + 1]; val r = ears[e * 4 + 2]
+            pts[at++] = x; pts[at++] = y; pts[at++] = 0.3f
+            for (i in 0..n) {
+                val a = i * 2.0 * Math.PI / n
+                pts[at++] = x + r * Math.cos(a).toFloat(); pts[at++] = y + r * Math.sin(a).toFloat(); pts[at++] = 0.3f
+            }
+        }
+        glUseProgram(lineProgram)
+        glUniformMatrix4fv(loc(lineProgram, "uMvp"), 1, false, mvp, 0)
+        glUniform3f(loc(lineProgram, "uOffset"), 0f, 0f, 0f)
+        setSection(lineProgram, on = false)
+        glBindBuffer(GL_ARRAY_BUFFER, scratchVbo)
+        glBufferData(GL_ARRAY_BUFFER, pts.size * 4, floats(pts), GL_STREAM_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0)
+        glEnable(GL_DEPTH_TEST)
+        glDepthMask(false)
+        glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
+        glLineWidth(3f * pxScale)
+        for (e in 0 until count) {
+            val first = e * (n + 2)
+            if (ears[e * 4 + 3] > 0.5f) glUniform3f(loc(lineProgram, "uColor"), 0.2f, 0.7f, 1f)
+            else glUniform3f(loc(lineProgram, "uColor"), 1f, 0.3f, 0.3f)
+            glEnable(GL_BLEND)
+            glBlendColor(0f, 0f, 0f, 0.55f)
+            glDrawArrays(GL_TRIANGLE_FAN, first, n + 2)
+            glDepthFunc(GL_GREATER)
+            glBlendColor(0f, 0f, 0f, 0.25f)
+            glDrawArrays(GL_TRIANGLE_FAN, first, n + 2)
+            glDepthFunc(GL_LESS)
+            glDisable(GL_BLEND)
+            glDrawArrays(GL_LINE_STRIP, first + 1, n + 1)
+        }
+        glLineWidth(1f)
+        glDepthMask(true)
+        glDisableVertexAttribArray(0)
+    }
+
     /** The cut plane: a translucent disc and its rim, depth-tested so the object hides the part inside it (x-ray: faintly seen through). */
     private fun drawCutDisc() {
         val d = cutDisc ?: return
@@ -1975,6 +2023,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private fun drawOverlays() {
         drawBrushCursor()
         drawCutDisc()
+        drawBrimEars()
         if (cutRings != null) drawCutRings()
         drawMeasureLine()
         val lines = ArrayList<Float>()
