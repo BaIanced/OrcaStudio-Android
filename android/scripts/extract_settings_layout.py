@@ -24,7 +24,9 @@ FUNCTIONS = {
 FUNC_RE = re.compile(r"^\S[^;]*?\b(Tab\w+::\w+)\s*\(", re.M)
 PAGE_RE = re.compile(r'add_options_page\(\s*(?:L\("([^"]+)"\))?')
 GROUP_RE = re.compile(r'new_optgroup\(\s*L\("([^"]+)"\)')
-OPTION_RE = re.compile(r'(?:append_single_option_line|get_option)\(\s*"([a-z0-9_]+)"')
+# The last alternative: the one dialog-button row whose value the app edits as text.
+OPTION_RE = re.compile(r'(?:append_single_option_line\(\s*|get_option\(\s*|'
+                       r'create_line_with_widget\([^"]*(?="small_area_infill_flow_compensation_model"))"([a-z0-9_]+)"')
 # A multi-option row: `line = { L("Cool Plate"), ... }` then line.append_option(...) per option. The row label is
 # what tells e.g. the six plates' "First layer" / "Other layers" apart, so it is kept per option ("lines").
 LINE_RE = re.compile(r'\b(?:Line\s+)?\w*line\s*=\s*(?:Line\s*)?\{\s*(?:L\("([^"]*)"\))?')
