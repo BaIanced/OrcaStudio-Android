@@ -153,7 +153,8 @@ Releases are built by CI. A local native build is possible on Linux.
   run takes long, as it builds all dependencies. The script does not build OpenSCAD (that is
   `.github/workflows/android-openscad.yml`), so the shape builder does not work in such a build.
 - **Tests:** `cd android && ./gradlew testDebugUnitTest` (JVM) and
-  `./gradlew connectedDebugAndroidTest` (arm64 device, needs the native libraries).
+  `android/scripts/engine_test.sh <serial> <CI apk>` (engine tests on an arm64 device, with the engine of a CI build;
+  installs its own test app next to yours).
 
 Further reading: [docs/porting-notes.md](docs/porting-notes.md) (how the port works),
 [android/UPSTREAM.md](android/UPSTREAM.md) (updating OrcaSlicer),

@@ -46,7 +46,7 @@ commit message. Merging the branch into main, after the build and the tests pass
    - `resources/profiles`, `localization/i18n` – packed into the app by `scripts/pack_resources.py`.
 3. Rebuild with `android/scripts/build.sh` (a changed dependency recipe requires deleting
    `~/build/orca-android/deps`).
-4. Run the test suite on a device or emulator (`./gradlew connectedDebugAndroidTest`); it slices
+4. Run the test suite on a device or emulator (`android/scripts/engine_test.sh <serial> <CI apk>`); it slices
    the option matrix, the calibration tests and the scene tools against the new core.
 
 Workarounds that exist because of upstream structure (re-check them on every update):
