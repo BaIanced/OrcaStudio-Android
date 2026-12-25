@@ -14,6 +14,7 @@ enum class HostType(val id: String, val label: String, val canUpload: Boolean, v
     MKS("mks", "MKS WiFi", true, false),
     BAMBU("bambu", "Bambu Lab (LAN)", true, false),
     BAMBU_SIGNED("bambu_signed", "Bambu Lab (signed, no LAN mode)", true, false),
+    CREALITY("crealityprint", "Creality K1 / K2 (beta, not tried on a real printer)", true, true),
     OTHER("other", "Web UI only", false, true);
 
     companion object {
@@ -162,6 +163,7 @@ interface PrintHost {
             HostType.MKS -> MksHost(c)
             HostType.BAMBU -> BambuHost(c)
             HostType.BAMBU_SIGNED -> ObnHost(c)
+            HostType.CREALITY -> CrealityHost(c)
             HostType.OTHER -> WebOnlyHost(c)
         }
     }
