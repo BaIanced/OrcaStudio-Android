@@ -225,6 +225,12 @@ class SnapFeature(val kind: String, val lines: FloatArray, val diameter: Float?)
 
 data class LayerProfile(val profile: FloatArray, val min: Float, val max: Float, val height: Float)
 
+/** A hand-placed brim ear: a disc of [radius] mm on the bed (world mm). [valid]: on the bed and touching the object's outline or an ear that does. */
+data class BrimEar(val x: Float, val y: Float, val z: Float, val radius: Float, val valid: Boolean)
+
+/** One copy's ears. [painted]: its brim type is "painted", the only one that prints them; [radius]: the usual size of a new ear. */
+data class BrimEars(val ears: List<BrimEar>, val painted: Boolean, val radius: Float)
+
 data class ProjectInfo(
     val printer: String,
     val print: String,

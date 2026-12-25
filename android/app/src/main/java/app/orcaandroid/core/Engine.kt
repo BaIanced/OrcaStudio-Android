@@ -292,6 +292,24 @@ class Engine(private val cacheDir: File) {
     suspend fun layerAdjust(obj: Int, z: Float, delta: Float, band: Float) = parseProfile(call("layerAdjust", args("object" to obj, "z" to z, "delta" to delta, "band" to band)))
     suspend fun layerReset(obj: Int) = parseProfile(call("layerReset", args("object" to obj)))
 
+    /** The hand-placed brim ears of [obj], where they are for the copy [instance]. */
+    suspend fun brimEars(obj: Int, instance: Int): BrimEars {
+        val o = call("brimEars", args("object" to obj, "instance" to instance))
+        val list = o.getJSONArray("ears")
+        return BrimEars(List(list.length()) { i ->
+            val e = list.getJSONObject(i)
+            BrimEar(e.getDouble("x").toFloat(), e.getDouble("y").toFloat(), e.getDouble("z").toFloat(), e.getDouble("radius").toFloat(), e.getBoolean("valid"))
+        }, o.getBoolean("painted"), o.getDouble("radius").toFloat())
+    }
+    /** An ear on the bed at ([x], [y]) world mm; the object's brim type becomes "painted". */
+    suspend fun brimEarAdd(obj: Int, instance: Int, x: Float, y: Float, radius: Float) =
+        parseScene(call("brimEarAdd", args("object" to obj, "instance" to instance, "x" to x, "y" to y, "radius" to radius)))
+    suspend fun brimEarRemove(obj: Int, index: Int) = parseScene(call("brimEarRemove", args("object" to obj, "index" to index)))
+    /** Ears on the outline's corners up to [angle] degrees; [detection] mm: smaller details of the outline are left out. */
+    suspend fun brimEarsAuto(obj: Int, instance: Int, radius: Float, angle: Float, detection: Float) = parseScene(call("brimEarsAuto",
+        args("object" to obj, "instance" to instance, "radius" to radius, "angle" to angle, "detection" to detection)))
+    suspend fun brimEarsClear(obj: Int) = parseScene(call("brimEarsClear", args("object" to obj)))
+
     suspend fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = parseScene(call("setLayerGcodes", args("plate" to plate,
         "items" to items.map { mapOf("z" to it.z, "type" to it.type, "extra" to it.extra, "color" to it.color, "extruder" to it.extruder) })))
     suspend fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) =
