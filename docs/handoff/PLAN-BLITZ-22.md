@@ -51,6 +51,6 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:28 Launched NREV, BACKLOG, SCRIPTS (b22-scripts), EARS (b22-ears). The merged tree compiles and tests in the detached b21-focus worktree.
 - NREV a6d5d41821893b62f; BACKLOG a6d7a48225c84dd1a; SCRIPTS a3f87810282338f4d, b22-scripts; EARS afd68e4080e1982af, b22-ears; HOSTS a22bf2036b5748ca9 and DEV adb7cbe790095d4a1 still running
 19:30 Creality K1/K2 sending done and merged (32d9abf6), 1095 unit tests green in its worktree, tested only against a fake printer. Needs a real printer: upload and web page on port 80, start accepted, start while printing, the search over Wi-Fi. No job status; prints use the spool holder.
-19:35 SCRIPTS done and merged (fee71755). First WSA run: `WSA_SER=<serial> SMOKE_EXPECTED=<old expected.json> bash android/scripts/device/smoke.sh`. BACKLOG done.
-19:35 Launched ELEGOO (a22bf2036b5748ca9 again, b22-hosts) and REPETIER (a792c0b5f7193ac8c, b22-repetier).
-19:38 NREV: no compile error or lock defect found by reading; one small race in the .gcode.3mf export (plate changed at the start of the export), fixed by the coordinator.
+19:32 SCRIPTS done and merged (fee71755). First WSA run: `WSA_SER=<serial> SMOKE_EXPECTED=<old expected.json> bash android/scripts/device/smoke.sh`. BACKLOG done.
+19:32 Launched ELEGOO (a22bf2036b5748ca9 again, b22-hosts) and REPETIER (a792c0b5f7193ac8c, b22-repetier).
+19:32 NREV: no compile error or lock defect found by reading; one small race in the .gcode.3mf export (plate changed at the start of the export), fixed by the coordinator.
