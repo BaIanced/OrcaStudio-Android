@@ -1723,13 +1723,14 @@ json OrcaEngine::brim_ears_auto(int object, int instance, double radius, double 
             append(found, make_brim_ear_points(hole, length, angle, false));
     }
 
-    // An ear that is on a found spot already takes the new size instead of getting a twin.
+    // An ear that is on a found spot already takes the new size instead of getting a twin (the outline is 0.05 mm larger than
+    // the object).
     BrimPoints ears    = obj.brim_points;
     bool       changed = false;
     for (const Point &p : found) {
         const Vec3d world(p.x() * SCALING_FACTOR, p.y() * SCALING_FACTOR, -0.0001);
         auto same = std::find_if(ears.begin(), ears.end(), [&placed, &world](const BrimPoint &e) {
-            return (placed * e.pos.cast<double>() - world).norm() < 0.01;
+            return (placed * e.pos.cast<double>() - world).norm() < 0.2;
         });
         if (same == ears.end()) {
             ears.emplace_back(Vec3f((inv * world).cast<float>()), size);
