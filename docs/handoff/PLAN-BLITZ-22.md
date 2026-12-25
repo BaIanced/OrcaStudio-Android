@@ -38,3 +38,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - DEV adb7cbe790095d4a1, WSA, NOTES-b22-dev.md
 - Coordinator: FOCUS part 2 committed (f906491b), part 3 applied on b21-focus, compile and unit tests running. Read in the Compose 1.12.1 classes: a mouse click on a button takes no focus, so the arrows go on moving the shape.
 19:04 DOCS done and merged into the work branch (2 commits, plus the notices and the bug form). RACES launched: a5ea84426330fc598, b22-races.
+19:13 FOCUS (plan 21) done and merged into the work branch: a2ff1a96 text fields, a94cbc2b Details, 15f1e1c1 shape builder. Compile and unit tests green, no device run yet.

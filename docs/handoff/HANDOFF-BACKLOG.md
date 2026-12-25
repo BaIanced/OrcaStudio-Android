@@ -64,7 +64,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Tools repo commits 1074a33..fb76c30 not pushed.
 
 ## Blitz 16 (2026-12-22) leftovers
-- TV number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Left: its Done key closing the keyboard needs the TV screen on (ask first). Other text fields still open it on focus.
+- TV number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Left: its Done key closing the keyboard needs the TV screen on (ask first). Other text fields: fixed a2ff1a96, unverified on a device.
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 - Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test. Round-bed tower checked on a substitute round bed only.
 
@@ -79,8 +79,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - ObnBridge cancel flag: not reachable today.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
-- ShapeBuilder: the D-pad moves shapes, so it cannot reach the panel. Decide whether it should.
-- Multi-select Details opened by a touch long press: the 3D view keeps focus, so D-pad arrows still move the objects.
+- ShapeBuilder with a D-pad: OK goes to the panel, Back returns to the shapes: fixed 15f1e1c1, unverified.
+- Details opened by a touch long press take the key focus from the 3D view: fixed a94cbc2b, unverified.
 ## Blitz 19 (2026-12-23) leftovers
 - Fixed, needs a real send or print: G-code save during a send, a slice ending during a send, a window reopened during a print.
 - Fixed, needs a printer: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
