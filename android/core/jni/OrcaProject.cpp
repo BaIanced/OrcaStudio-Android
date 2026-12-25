@@ -110,8 +110,8 @@ json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &b
 {
     json out = json::object();
     for (const std::string &key : keys) {
-        // "plugins" is derived from the plugin pickers (OrcaEngine::selection_config), never an edit.
-        if (key == "plugins" || !project.has(key) || !base.has(key))
+        // "plugins" and "printer_plugins" are derived from the plugin pickers (OrcaEngine::selection_config), never edits.
+        if (key == "plugins" || key == "printer_plugins" || !project.has(key) || !base.has(key))
             continue;
         const std::string a = value_at(project, key, index), b = value_at(base, key, 0);
         if (a != b)
@@ -231,6 +231,7 @@ json OrcaEngine::save_project(const std::string &path)
     params.model          = m_model.get();
     params.plate_data_list = plates;
     params.config         = &config;
+    params.machine        = Machine::from_bambu_flag(m_bundle->is_bbl_vendor());
     params.thumbnail_data = thumb_ptrs;
     params.strategy       = SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;
     const bool ok = store_bbs_3mf(params);
@@ -378,12 +379,14 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     pd->is_label_object_enabled = info->is_label_object_enabled;
     pd->is_support_used         = info->is_support_used;
     pd->slice_filaments_info    = info->slice_filaments_info;
+    pd->pause_count             = info->pause_count;
 
     StoreParams params;
     params.path            = path;
     params.model           = model.get();
     params.plate_data_list = plates;
     params.config          = &config;
+    params.machine         = Machine::from_bambu_flag(m_bundle->is_bbl_vendor());
     params.thumbnail_data  = {&info->plate_thumbnail};
     params.export_plate_idx = 0;
     params.strategy = SaveStrategy::Silence | SaveStrategy::WithGcode | SaveStrategy::SkipModel | SaveStrategy::WithSliceInfo |

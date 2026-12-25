@@ -19,6 +19,7 @@
 #include <boost/make_shared.hpp>
 
 #include "libslic3r/AppConfig.hpp"
+#include "libslic3r/BeltTransform.hpp"
 #include "libslic3r/BuildVolume.hpp"
 #include "libslic3r/Exception.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
@@ -669,6 +670,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
 
     const auto &area = config.option<ConfigOptionPoints>("printable_area")->values;
     BuildVolume build_volume(area, config.opt_float("printable_height"), {}, {});
+    // A belt printer's endless axis carries parts past the bed edge (PartPlate::belt_open_edge()).
+    build_volume.set_open_edge(BeltTransformPipeline::infinite_axis_edge(config));
     if (model->update_print_volume_state(build_volume) == 0)
         throw std::runtime_error("No object lies completely inside the print volume");
 
@@ -677,8 +680,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         if (s.percent >= 0)
             progress(s.percent, s.text);
     });
+    print.set_machine(Machine::from_bambu_flag(m_bundle->is_bbl_vendor()));
     print.apply(*model, config);
-    print.is_BBL_printer() = m_bundle->is_bbl_vendor();
     print.set_check_multi_filaments_compatibility(!m_allow_mixed_temp);
     if (m_calib)
         print.set_calib_params(*m_calib);

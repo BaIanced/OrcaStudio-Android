@@ -435,8 +435,9 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
     }
 }
 
-// Print::object_skirt_offset() without a Print (Print.cpp:6089): how far each object's own skirt reaches past the room
-// that by-object printing keeps anyway. [all_short]: Print::is_all_objects_are_short() for the plate. 0 without one.
+// Print::object_skirt_offset() without a Print or an object's outline, as init_arrange_params() calls it (Print.cpp:6372):
+// the room each object's own skirt needs besides what by-object printing keeps anyway.
+// [all_short]: Print::is_all_objects_are_short() for the plate. 0 without such a skirt.
 static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
 {
     PrintConfig pc;
@@ -453,12 +454,14 @@ static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
             width = *line;
     const Flow   flow  = Flow::new_from_config_width(frPerimeter, width, float(max_nozzle), float(pc.initial_layer_print_height.value));
     const double reach = pc.skirt_distance.value + flow.width() + (pc.skirt_loops.value - 1) * flow.spacing();
+    // Short objects can't be hit, so only the skirts of two neighbours must not overlap.
     if (all_short)
-        return float(reach);
+        return float(reach * 2);
     // A skirt taller than the nozzle keeps the whole toolhead away.
     if (pc.draft_shield.value == dsEnabled || pc.skirt_height.value * max_layer > pc.nozzle_height.value)
-        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle));
-    return float(std::max(0., reach - pc.extruder_clearance_radius.value / 2));
+        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle) * 0.75);
+    // Half the skirt keeps the skirts apart, the rest keeps the toolhead off them.
+    return float(std::max(reach / 2, reach - pc.extruder_clearance_radius.value / 2));
 }
 
 void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObject *, size_t>> *movable)
