@@ -42,5 +42,10 @@ jobs:
         working-directory: android
         run: ./gradlew --console=plain -q :app:testDebugUnitTest
 
+      # The on-device engine tests only run by hand (android/scripts/engine_test.sh); keep them compiling.
+      - name: Engine test compile check
+        working-directory: android
+        run: ./gradlew --console=plain -q :app:compileDebugAndroidTestKotlin
+
       - name: Script tests
         run: python3 android/scripts/test_check_3mf.py
