@@ -18,6 +18,15 @@ class SettingGuardsTest {
         assertNull(noticeFix("Something unrelated happened"))
     }
 
+    @Test fun rowLabels() {
+        val same = { s: String -> s }
+        assertEquals("Cool Plate · First layer", withRow("Cool Plate", "First layer", "k", same))
+        assertEquals("Walls", withRow("Walls", "Walls", "k", same))
+        assertEquals("Walls", withRow(null, "Walls", "k", same))
+        assertEquals("Fan speed-up time", withRow("Fan speed-up time", "", "fan_speedup_time", same))
+        assertEquals("hotend_heating_rate", withRow(null, "", "hotend_heating_rate", same))
+    }
+
     @Test fun dangerRules() {
         assertEquals(DangerRule.NOZZLE_TEMP, dangerRule(PresetType.FILAMENT, "nozzle_temperature", "220,320"))
         assertNull(dangerRule(PresetType.FILAMENT, "nozzle_temperature", "300"))

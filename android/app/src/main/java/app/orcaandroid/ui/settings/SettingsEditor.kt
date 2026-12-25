@@ -270,7 +270,8 @@ private fun EditorFrame(
     val expert = state.device.expertSettings
     val vendorPrinter = type == PresetType.PRINTER && !objectMode &&
         state.device.printers.firstOrNull { it.name == state.device.printer }?.let { it.system || it.base.isNotEmpty() } == true
-    fun allowed(def: OptionDef) = expert || shownWithoutExpert(type, def.key, def.mode, vendorPrinter) || source.isModified(def.key) || def.key == focus
+    val placed = remember(type) { vm.presets.settingsLayout(type).flatMap { p -> p.groups.flatMap { it.options } }.toSet() }
+    fun allowed(def: OptionDef) = expert || (shownWithoutExpert(type, def.key, def.mode, vendorPrinter) && hasDesktopName(def, def.key in placed)) || source.isModified(def.key) || def.key == focus
     val shownMode = if (expert) mode else mode.coerceAtMost(1)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -443,8 +444,11 @@ private fun buildPages(layout: List<SettingsPage>, defs: Map<String, OptionDef>)
 /** Option key -> label of the desktop row it shares (see [SettingsGroup.rows]). */
 private fun List<SettingsPage>.rowLabels(): Map<String, String> = flatMap { p -> p.groups.flatMap { it.rows.entries } }.associate { it.key to it.value }
 
-/** "Cool Plate · First layer" for an option on a shared row, else the option's own label. */
-private fun withRow(row: String?, own: String, tr: Translator): String = row?.let { tr.tr(it) }?.takeIf { it != own }?.let { "$it · $own" } ?: own
+/** "Cool Plate · First layer" for an option on a shared row, else the option's own label. An option without one ([own] is empty) has the row's, or its key. */
+internal fun withRow(row: String?, own: String, key: String, tr: (String) -> String): String {
+    val shared = row?.let(tr).orEmpty()
+    return if (shared == own) own.ifEmpty { key } else listOf(shared, own).filter { it.isNotEmpty() }.joinToString(" · ")
+}
 
 private fun suggestUserName(base: String): String = base.substringBefore(" @").trim().ifEmpty { base } + " - Custom"
 
@@ -465,7 +469,7 @@ private fun OptionRow(
 ) {
     var showTooltip by remember { mutableStateOf(false) }
     // Options sharing a desktop row carry its label: six plates each have a "First layer" / "Other layers".
-    val text = withRow(row, tr.tr(def.label.ifEmpty { def.fullLabel.ifEmpty { def.key } }), tr)
+    val text = withRow(row, tr.tr(def.label.ifEmpty { def.fullLabel }), def.key, tr::tr)
     val label: @Composable (Modifier) -> Unit = { m ->
         Row(m, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(if (modified) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surface, CircleShape))
@@ -504,7 +508,7 @@ private fun OptionRow(
     if (showTooltip) {
         AlertDialog(
             onDismissRequest = { showTooltip = false },
-            title = { Text(if (row != null) text else tr.tr(def.fullLabel.ifEmpty { def.label })) },
+            title = { Text(if (row != null) text else tr.tr(def.fullLabel.ifEmpty { def.label }).ifEmpty { def.key }) },
             text = {
                 Column {
                     if (def.tooltip.isNotEmpty()) Text(tr.tr(def.tooltip), style = MaterialTheme.typography.bodyMedium)
@@ -788,7 +792,7 @@ private fun CompareView(vm: AppViewModel, target: EditorTarget.Compare) {
             items(diff, key = { it }) { key ->
                 val d = defs[key]
                 Column(Modifier.padding(vertical = 6.dp)) {
-                    Text(withRow(rows[key], tr.tr(d?.let { it.label.ifEmpty { it.fullLabel } } ?: key), tr), style = MaterialTheme.typography.bodyMedium)
+                    Text(withRow(rows[key], tr.tr(d?.let { it.label.ifEmpty { it.fullLabel } }.orEmpty()), key, tr::tr), style = MaterialTheme.typography.bodyMedium)
                     Row {
                         Text(unescape(left[key] ?: "—").take(200), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         Text(unescape(right[key] ?: "—").take(200), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)

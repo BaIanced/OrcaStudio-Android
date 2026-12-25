@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.settings
 
+import app.orcaandroid.core.OptionDef
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.ui.Screen
 
@@ -45,6 +46,12 @@ fun isVendorFixed(type: PresetType, key: String) = type == PresetType.PRINTER &&
  */
 fun shownWithoutExpert(type: PresetType, key: String, mode: Int, vendorPrinter: Boolean) =
     mode <= 1 && !(vendorPrinter && isVendorFixed(type, key))
+
+/**
+ * Whether the desktop gives the option a place or a name. The rest are internal keys (drying data of the AMS, hotend
+ * heating rates): only Expert settings lists them, by key. [placed]: the desktop's settings pages have it.
+ */
+fun hasDesktopName(def: OptionDef, placed: Boolean) = placed || def.label.isNotEmpty() || def.fullLabel.isNotEmpty()
 
 /** The rule [value] for [key] breaks, or null. Temperatures look at every number in a vector value. */
 fun dangerRule(type: PresetType, key: String, value: String): DangerRule? {
