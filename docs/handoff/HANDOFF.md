@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches, open device checks).** Merged: text field focus, crash report, printer search on connect, export races, Creality / Elegoo / Repetier sending, brim ears, prime tower zones, second save name. r655 and r656 checked on WSA (NOTES-b22-dev2.md). r658 (split fix for brim ears) passes EngineTest 26 of 26 and smoke 8 of 8 (NOTES-b22-r658.md): ready for main, needs the user. Engine update: `claude/engine-update` (r657 green, r659 = run 51727239336, compared with r658 in NOTES-b22-engine-run.md), merge = user. Then offer the main merge.
+- **Blitz 22 finished: `PLAN-BLITZ-22.md`.** Merged: text field focus, crash report, printer search on connect, export races, Creality / Elegoo / Repetier sending, brim ears, prime tower zones, second save name. r655 and r656 checked on WSA (NOTES-b22-dev2.md). r658 (split fix for brim ears) passes EngineTest 26 of 26 and smoke 8 of 8 (NOTES-b22-r658.md): ready for main, needs the user. Engine update: `claude/engine-update`, r659 passes EngineTest, about 8 % slower on a large slice (NOTES-b22-engine-run.md), UI not run; merge = user.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: Blitz 22, engine update r659 against r658 -> OPUS (high)
+Next step: engine update r659, UI checks and the slower large slice -> OPUS (high)

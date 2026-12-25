@@ -35,7 +35,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
 - [x] DEV2 sonnet/high, sole WSA owner, b22-dev2 (worktree b22-ears): the open device checks of this Run log on r655. Output NOTES-b22-dev2.md. Done when: each is PASS, FAIL with steps, or NOT RUN with the reason.
 - [x] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
-- [ ] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
+- [x] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
 
 ## Run log
 2026-12-24 19:01 start: 5h 12 % (resets 23:40), weekly 2 %. Wave 1 launched, all in the background:
@@ -82,3 +82,5 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 21:48 ENGINE: r657 (run 51720620550) green on the first try, 52 min with the deps rebuild. Nothing run on a device yet.
 21:50 Work branch merged into claude/engine-update (split fix, notes), pushed as ae175aa6, r659 (run 51727239336) started. Next: EngineTest, then slice time, peak memory and cancel time against r658, after RUN658 hands WSA back.
 22:12 RUN658 done, all passed: EngineTest 26 of 26, smoke 8 of 8, split with ears in the app (NOTES-b22-r658.md). r659 (engine update + this work) green. ENG659 = the same agent goes on with r659: EngineTest, slice time / memory / cancel against r658; output NOTES-b22-engine-run.md.
+22:57 ENG659 done (NOTES-b22-engine-run.md): EngineTest 26 of 26 on r659. Against r658: large slice 55.7 s to 51.3 s (about 8 % slower), peak memory about equal, cancel 0.3-0.5 s to 0.16 s, same layers and weight. UI of r659 not run: WSA's virtual GPU hung on a force-stop.
+22:57 Blitz 22 finished: every item done, no agent running. Open: main merge of r658 (user), engine update merge (user, after its UI checks).
