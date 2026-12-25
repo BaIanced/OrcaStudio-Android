@@ -16,6 +16,7 @@ import app.orcaandroid.net.HostType
 import app.orcaandroid.net.HttpStatusException
 import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
+import app.orcaandroid.net.PrintQueuedException
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterControl
@@ -249,6 +250,7 @@ class DeviceController(private val store: Store) {
 
     private suspend fun send(out: Outgoing, startPrint: Boolean, ams: AmsMapping?) {
         var unconfirmed: String? = null
+        var queued = false
         try {
             if (sendCancelled) throw UploadCancelledException()
             liveHost.upload(out.target.connection) { host ->
@@ -259,14 +261,20 @@ class DeviceController(private val store: Store) {
         } catch (e: NotConfirmedException) {
             // The file is there and the print may be running: logged and watched like a confirmed one.
             unconfirmed = e.message
+        } catch (_: PrintQueuedException) {
+            // Sent, but no print to watch yet.
+            queued = true
         } catch (e: IOException) {
             throw PrinterFailure(e)
         }
         logSent(out)
         if (!store.value.chrome.guideDone) { store.settings.guideDone = true; store.update { it.copy(chrome = it.chrome.copy(guideDone = true)) } }
         if (unconfirmed != null) store.update { it.copy(device = it.device.copy(upload = null), chrome = it.chrome.copy(error = unconfirmed)) }
-        else store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
-        if (startPrint) monitor(out.target.printer)
+        else {
+            val message = if (queued) R.string.print_queued else if (startPrint) R.string.print_started else R.string.sent_to_printer
+            store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(message)))) }
+        }
+        if (startPrint && !queued) monitor(out.target.printer)
     }
 
     /** The user cancelled the send. */

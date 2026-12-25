@@ -87,10 +87,25 @@ class HttpHostsTest {
     }
 
     @Test
+    fun moonrakerQueuedPrintIsNotAFailedOne() {
+        val s = server("/server/files/upload" to { ex ->
+            ex.requestBody.readBytes()
+            ex.reply(201, """{"item":{"path":"x.gcode"},"print_started":false,"print_queued":true}""")
+        })
+        try {
+            moonraker(s).upload(tempGcode(), "x.gcode", true) {}
+            fail("expected PrintQueuedException")
+        } catch (_: PrintQueuedException) {
+        }
+        // An upload that was not asked to print has nothing to report.
+        moonraker(s).upload(tempGcode(), "x.gcode", false) {}
+    }
+
+    @Test
     fun moonrakerPrintNotStartedIsAnError() {
         val s = server("/server/files/upload" to { ex ->
             ex.requestBody.readBytes()
-            ex.reply(201, """{"print_started":false}""")
+            ex.reply(201, """{"print_started":false,"print_queued":false}""")
         })
         try {
             moonraker(s).upload(tempGcode(), "x.gcode", true) {}

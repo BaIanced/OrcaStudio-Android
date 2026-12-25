@@ -269,6 +269,9 @@ private fun keyHeaders(c: PrinterConnection) = if (c.apiKey.isBlank()) emptyMap(
 
 // --- Klipper / Moonraker -------------------------------------------------------------------------------
 
+/** The upload asked to print, and Moonraker has the job in its queue instead of starting it (print_queued). */
+internal class PrintQueuedException : IOException("The printer queued the job; it has not started yet")
+
 internal class MoonrakerHost(
     private val c: PrinterConnection,
     /** The request that tells whether Moonraker is at an address. */
@@ -371,7 +374,10 @@ internal class MoonrakerHost(
         val fields = linkedMapOf("root" to "gcodes", "print" to startPrint.toString(), "checksum" to sha256(file))
         if (dir.isNotEmpty()) fields["path"] = dir
         val body = authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
-        val started = runCatching { JSONObject(body).opt("print_started") }.getOrNull()
+        val reply = runCatching { JSONObject(body) }.getOrNull()
+        val started = reply?.opt("print_started")
+        // As the desktop reads it: a queued job is Moonraker's to start (busy, or the printer is still being switched on).
+        if (startPrint && started != true && reply?.opt("print_queued") == true) throw PrintQueuedException()
         if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or Klippy not ready)")
     }
 

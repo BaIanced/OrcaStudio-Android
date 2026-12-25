@@ -769,6 +769,8 @@
     <string name="undo">Undo</string>
     <string name="updating_vendor">Updating %1$s (%2$d/%3$d)…</string>
     <string name="use_preset_host">Use %s from the printer preset</string>
+    <!-- Connect a printer -->
+    <string name="print_queued">Added to the printer\'s queue; the print has not started yet</string>
     <string name="variable_layer_height">Variable layer height</string>
     <string name="view">View</string>
     <string name="view_fit">Fit plate</string>
