@@ -5,7 +5,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
-- MCP token-efficiency build rule (NOTES-mcp-token-efficiency.md): adopt (docs/audit/ANSWERS.md item 26, 2026-11-11).
+- Blitz 24, fixed 8e696488, unverified: MCP token rule (CONTRIBUTING.md, McpListSizeTest). Check on a device with an MCP client: tools/list size; replies of shape_merge (only the changed shapes), undo and redo (changed plate lines), a mesh edit on a shape-builder object (says it is a plain mesh now).
+- MCP replies that still break the token rule: settings_edit returns all unsaved edits and does not name the reset ones; tuning_set returns every knob; preset_select omits presets that follow a printer switch and the cleared slice results; filament_slots omits the cleared results and the new slot's preset; plate diffs don't track the prime tower.
 - Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
 - Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): tab underline after restoring a code design.
@@ -65,6 +66,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
+- Blitz 24, fixed 7ddd6146, unverified: files dragged in from another window (split screen, Chromebook). Try over the 3D view, over a web page and with several files; a drop onto an open dialog is refused (known limit).
+- Blitz 24, fixed d538a39b, unverified (C++ uncompiled): bed strips one nozzle can't reach are hatched, with L or R. Check with 0.4 nozzle presets: H2D x 0-25 L and 325-350 R; X2D only x 0-20.5 L; H2C x 0-25 L and 325-330 without a letter; SeeMeCNC Artemis (round) no marks and no plate picked by a tap beside the disc; a single-nozzle printer unchanged. Left open: an imported preset that changes the areas shows them only after the next scene update; native `plate_at` gives a part in the corner beside a round bed to that plate; the drop shadow shows in that corner.
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.

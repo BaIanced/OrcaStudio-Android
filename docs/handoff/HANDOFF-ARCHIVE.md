@@ -5222,3 +5222,15 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 - 2ef17e69 = claude/engine-update 99abfe83: OrcaSlicer main 4dc0120bb of 2026-12-23, blitz 22, "Writing preview" status, Open project of a plain STL, raw setting keys hidden. Device check 6 of 6 PASS, r659 EngineTest 26 of 26 (NOTES-b23-ui.md, NOTES-b23-perf.md).
 - Issue #99 (X2D camera) closed, the reporter confirmed the fix. Issue #100 (Google, Apple, Facebook sign-in): asked the reporter to try r654 or newer.
 - Issue #96: both reported Moonraker problems (print not started counted as success, cancelled shown as idle) are fixed in r654.
+
+## 2026-12-25 16:09 Blitz 24: review of 2ef17e69..9127daa6 (NOTES-b24-rev.md)
+- By reading only: no defect found in the faster preview, the status thread, the Bambuddy tab and the view colours. Slicing time and the device check are separate (NOTES-b24-wsa.md).
+
+## 2026-12-25 16:12 Blitz 24: files dragged in from another window (7ddd6146, not run on a device)
+- A see-through view over the window (ui/FileDrop.kt) takes file drags and hands them to the same import as share and open with. Read access is held until the import is done. Text drags are left alone. A drop onto an open dialog is refused (dialogs are windows of their own).
+
+## 2026-12-25 16:19 Blitz 24: areas each nozzle can reach (d538a39b, not run on a device)
+- scene_json sends `nozzle_unreached` (bed minus each `extruder_printable_area`, slivers under 1 mm dropped); BedShape.nozzleMarks hatches them, with L or R on two-nozzle printers. The marks are uploaded once per bed change instead of every frame. Desktop: PartPlate.cpp:9035 calc_extruder_only_area, shown there as text.
+
+## 2026-12-25 16:25 Blitz 24: MCP token rule (8e696488, not run on a device)
+- Tool list 39,636 -> 35,026 bytes (60 tools), held at 35 KB and 1 KB per tool by McpListSizeTest, rule in CONTRIBUTING.md. shape_merge, undo and redo reply with what changed; mesh edits say when a design became a plain mesh.
