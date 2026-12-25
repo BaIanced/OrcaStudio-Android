@@ -3,6 +3,7 @@ package app.orcaandroid.core
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.sync.Mutex
 
 /** What a session save does with the saved session: write a new one, delete it, or leave it as it is. */
 enum class SessionSaveStep { WRITE, CLEAR, KEEP }
@@ -41,6 +42,14 @@ class FailureStreak {
  * No Android or engine types, so it runs in JVM tests.
  */
 class SessionFiles(private val dir: File) {
+    companion object {
+        /**
+         * Held while the session's files are written, moved or restored. One for the process: a closed window's last save
+         * may still run when the next window starts, and both use the same temporary files. Not reentrant.
+         */
+        val lock = Mutex()
+    }
+
     val project get() = File(dir, "session.3mf")
     val info get() = File(dir, "session.json")
     val tmpProject get() = File(dir, "session.tmp.3mf")

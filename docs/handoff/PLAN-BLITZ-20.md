@@ -12,4 +12,4 @@ Start usage 5h 40 %, weekly 83 %; the window resets about 18:00.
 16:35 blitz 19 merged as 72646b44 (PR #105). Launched KEEP and MOVES.
 MOVES: patches 0011-0014 (c2a1922d, cc9341fa, 1e8f7513, 950b55ae), 96 to 68 B per move. KEEP: 40ac960d, 620ef6b4, d918597c, 43750bd5. The G-code read cancel by the coordinator: 1c953a3e, 6ad65011. Connection dialog Save left as it is (reason in the backlog).
 WSA: G-code and preview files of three projects identical to r649 except date and ids (slab, multicolour with prime tower, two nozzles with pre-heating); peak 6.6 GB on the 120 mm cube (about 9.7 GB before), same slice time; smoke 8/8; kept slices, Slice all, undo and default plate type PASS.
-Closing the window while a G-code file is parsed: the engine is idle within a second. While its preview was being written the close did not stop it; fixed in 6ad65011.
+Closing the window while a G-code file is parsed: the engine is idle within a second. While its preview was being written the close did not stop it; fixed in 6ad65011; checked on WSA, closes at 21 s and 27 s both idle within 2 s, smoke 8/8. Merged as e3d4310f (PR #106).

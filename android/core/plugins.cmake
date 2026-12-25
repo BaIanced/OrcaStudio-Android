@@ -48,8 +48,10 @@ add_library(orca_plugins STATIC
     ${_plugin}/host/PluginHostMesh.cpp
     ${_plugin}/host/PluginHostModel.cpp
     ${_plugin}/host/PluginHostSlicing.cpp
+    ${_plugin}/host/PluginPrinterAssets.cpp
     ${_plugin}/pluginTypes/pages/PagesPluginCapability.cpp
     ${_plugin}/pluginTypes/printerAgent/PrinterAgentPluginCapability.cpp
+    ${_plugin}/pluginTypes/resourcePrinterAsset/ResourcePrinterAssetPluginCapability.cpp
     ${_plugin}/pluginTypes/resourceTexture/ResourceTexturePluginCapability.cpp
     ${_plugin}/pluginTypes/script/ScriptPluginCapability.cpp
     ${_plugin}/pluginTypes/slicingPipeline/SlicingPipelinePluginCapability.cpp

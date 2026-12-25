@@ -2,6 +2,11 @@ package app.orcaandroid.core
 
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,6 +157,24 @@ class SessionFilesTest {
         assertTrue(files.project.exists())
         files.clear()
         assertEquals(0, dir.list()!!.size)
+    }
+
+    /** Two windows of one process: each has its own SessionFiles on the same folder and saves in steps, like the app. */
+    @Test fun savesOfTwoWindowsNeverMix() {
+        runBlocking(Dispatchers.Default) {
+            for (window in listOf("a", "b")) launch {
+                val own = SessionFiles(dir)
+                repeat(20) { i ->
+                    SessionFiles.lock.withLock {
+                        own.tmpProject.writeText("$window$i")
+                        delay(1)
+                        assertTrue(own.commit("$window$i"))
+                        assertEquals("$window$i", own.project.readText())
+                        assertEquals("$window$i", own.info.readText())
+                    }
+                }
+            }
+        }
     }
 
     @Test fun onlyTheFirstFailureInARowIsTold() {

@@ -12,7 +12,7 @@ class FeatureLevelTest {
 
     private val allTools: List<Tool> = listOf(
         Tool.None, Tool.Paint("color", 2, 1f), Tool.Paint("support", 2, 1f), Tool.Paint("seam", 2, 1f), Tool.Paint("fuzzy", 2, 1f),
-        Tool.Sculpt(), Tool.MeshEdit(), Tool.LayOnFace, Tool.Measure, Tool.Cut(1f), Tool.LayerHeight,
+        Tool.Sculpt(), Tool.MeshEdit(), Tool.LayOnFace, Tool.Measure, Tool.Cut(1f), Tool.LayerHeight, Tool.BrimEars(),
     )
 
     @Test fun levelsAreOrderedSimpleStandardEverything() {
@@ -23,7 +23,7 @@ class FeatureLevelTest {
 
     @Test fun theRegistryHasTheSpecifiedCounts() {
         assertEquals(14, Feature.entries.count { it.level == FeatureLevel.SIMPLE })
-        assertEquals(25, Feature.entries.count { it.level == FeatureLevel.STANDARD })
+        assertEquals(26, Feature.entries.count { it.level == FeatureLevel.STANDARD })
         assertEquals(18, Feature.entries.count { it.level == FeatureLevel.EVERYTHING })
     }
 
@@ -72,6 +72,7 @@ class FeatureLevelTest {
         assertEquals(Feature.MEASURE, Tool.Measure.feature())
         assertEquals(Feature.CUT, Tool.Cut(1f).feature())
         assertEquals(Feature.LAYER_HEIGHT, Tool.LayerHeight.feature())
+        assertEquals(Feature.BRIM_EARS, Tool.BrimEars().feature())
     }
 
     @Test fun toolsShowByTheirFeature() {
@@ -97,7 +98,7 @@ class FeatureLevelTest {
         "plate.add.svg" to Feature.ADD_SVG, "plate.add.part" to Feature.SHAPE_BUILDER, "plate.add.calibration" to Feature.CALIBRATION,
         "object" to null,
         "object.edit_shape" to Feature.SHAPE_BUILDER, "object.lay_on_face" to Feature.LAY_ON_FACE, "object.cut" to Feature.CUT,
-        "object.paint" to Feature.PAINT_COLOR, "object.layer_height" to Feature.LAYER_HEIGHT, "object.settings" to Feature.OBJECT_SETTINGS,
+        "object.paint" to Feature.PAINT_COLOR, "object.layer_height" to Feature.LAYER_HEIGHT, "object.brim_ears" to Feature.BRIM_EARS, "object.settings" to Feature.OBJECT_SETTINGS,
         "object.resize" to null, "object.rotate" to null, "object.center" to null,
         "selection" to null, "selection.duplicate" to null, "selection.delete" to null, "selection.center" to null,
         "selection.align" to Feature.ALIGN, "selection.align.left" to Feature.ALIGN, "selection.align.center_x" to Feature.ALIGN,
@@ -164,7 +165,7 @@ class FeatureLevelTest {
         val opens = mapOf(
             "object.cut" to Tool.Cut(1f), "object.paint" to Tool.Paint("color", 2, 1f), "plate.edit.reshape" to Tool.Sculpt(),
             "plate.edit.push_pull" to Tool.MeshEdit(), "plate.measure" to Tool.Measure, "object.layer_height" to Tool.LayerHeight,
-            "object.lay_on_face" to Tool.LayOnFace,
+            "object.lay_on_face" to Tool.LayOnFace, "object.brim_ears" to Tool.BrimEars(),
         )
         for ((id, tool) in opens) assertEquals(id, tool.feature(), featureOfMenuId(id))
     }

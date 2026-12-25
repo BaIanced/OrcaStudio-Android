@@ -3,9 +3,11 @@
 Thanks for looking. This is a personal project, so reviews can be slow. Forks are just as welcome.
 
 ## Reporting a bug
-Use the bug report form. The three things that make a report usable: the build (About shows it, for example `0.1.2-r522`), the
+Use the bug report form. The three things that make a report usable: the build (About shows it, for example `0.2.0-r654`), the
 device and Android version, and the steps. If the app crashed, paste the crash text the app offers to copy on the next start.
 Remove printer serial numbers, IP addresses and access codes from anything you paste.
+
+To test the app with your own printer, follow [docs/TESTING.md](docs/TESTING.md).
 
 Wrong toolpaths or profile problems that also happen in desktop OrcaSlicer belong upstream:
 <https://github.com/OrcaSlicer/OrcaSlicer/issues>.

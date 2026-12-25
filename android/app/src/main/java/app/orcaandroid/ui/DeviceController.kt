@@ -1,6 +1,9 @@
 package app.orcaandroid.ui
 
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrintHistoryEntry
@@ -13,6 +16,7 @@ import app.orcaandroid.net.HostType
 import app.orcaandroid.net.HttpStatusException
 import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
+import app.orcaandroid.net.PrintQueuedException
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterControl
@@ -40,6 +44,9 @@ class DeviceController(private val store: Store) {
     /** Set by the view model; builds the file name and the .gcode.3mf for uploads. */
     lateinit var files: FileController
 
+    /** "Connect a printer" was tapped outside the Device tab: that tab opens the connection dialog and clears this. */
+    var connectionDialogRequested by mutableStateOf(false)
+
     fun setConnection(connection: PrinterConnection?) {
         val printer = store.value.device.printer ?: return
         settings.setConnection(printer, connection)
@@ -63,14 +70,7 @@ class DeviceController(private val store: Store) {
     fun refreshConnection() {
         val connection = store.value.device.printer?.let(settings::connection)
         leaveConnection(connection)
-        val values = store.value.device.presetValues[PresetType.PRINTER].orEmpty()
-        val host = values["print_host"].orEmpty().trim('"')
-        val suggested = if (host.isBlank()) null else PrinterConnection(
-            type = HostType.fromId(values["host_type"]),
-            url = host,
-            apiKey = values["printhost_apikey"].orEmpty().trim('"'),
-            webUrl = values["print_host_webui"].orEmpty().trim('"'),
-        )
+        val suggested = presetConnection(store.value.device.presetValues[PresetType.PRINTER].orEmpty())
         store.update { it.copy(device = it.device.copy(connection = connection, suggestedConnection = suggested)) }
     }
 
@@ -250,6 +250,7 @@ class DeviceController(private val store: Store) {
 
     private suspend fun send(out: Outgoing, startPrint: Boolean, ams: AmsMapping?) {
         var unconfirmed: String? = null
+        var queued = false
         try {
             if (sendCancelled) throw UploadCancelledException()
             liveHost.upload(out.target.connection) { host ->
@@ -260,14 +261,20 @@ class DeviceController(private val store: Store) {
         } catch (e: NotConfirmedException) {
             // The file is there and the print may be running: logged and watched like a confirmed one.
             unconfirmed = e.message
+        } catch (_: PrintQueuedException) {
+            // Sent, but no print to watch yet.
+            queued = true
         } catch (e: IOException) {
             throw PrinterFailure(e)
         }
         logSent(out)
         if (!store.value.chrome.guideDone) { store.settings.guideDone = true; store.update { it.copy(chrome = it.chrome.copy(guideDone = true)) } }
         if (unconfirmed != null) store.update { it.copy(device = it.device.copy(upload = null), chrome = it.chrome.copy(error = unconfirmed)) }
-        else store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(if (startPrint) R.string.print_started else R.string.sent_to_printer)))) }
-        if (startPrint) monitor(out.target.printer)
+        else {
+            val message = if (queued) R.string.print_queued else if (startPrint) R.string.print_started else R.string.sent_to_printer
+            store.update { it.copy(device = it.device.copy(upload = UploadState.Done(store.str(message)))) }
+        }
+        if (startPrint && !queued) monitor(out.target.printer)
     }
 
     /** The user cancelled the send. */
@@ -370,6 +377,25 @@ class DeviceController(private val store: Store) {
         const val DISCOVERY_MS = 20_000L
         const val POLL_MS = 1_000L
     }
+}
+
+/**
+ * What a printer preset with [values] says about its connection, for a printer without a saved one (a saved one, and so the
+ * type the user picked, goes first). Without a print_host only the host type, which the connection dialog then starts with;
+ * null: the preset says nothing. "octoprint" is the slicer's default, which every preset without a host type has, so without
+ * a host it names no protocol. A type the app does not know is left alone there too (some of those printers answer as Moonraker).
+ */
+internal fun presetConnection(values: Map<String, String>): PrinterConnection? {
+    val host = values["print_host"].orEmpty().trim('"')
+    val id = values["host_type"]
+    val type = HostType.fromId(id)
+    if (host.isBlank()) return if (id == HostType.OCTOPRINT.id || type == HostType.OTHER) null else PrinterConnection(type)
+    return PrinterConnection(
+        type = type,
+        url = host,
+        apiKey = values["printhost_apikey"].orEmpty().trim('"'),
+        webUrl = values["print_host_webui"].orEmpty().trim('"'),
+    )
 }
 
 /**

@@ -2,7 +2,8 @@
 
 How Orca-Android is put together, and the findings about OrcaSlicer's code that were expensive to
 discover. Each item was verified in this port (by the test suite or by debugging on a device);
-the file and function names refer to OrcaSlicer 2.5.0-dev, commit `2769b12`.
+the file and function names refer to OrcaSlicer. The pinned version is 2.6.0-dev, commit `2aeb148` (see
+[android/UPSTREAM.md](../android/UPSTREAM.md)); many findings were first made on 2.5.0-dev.
 
 ## Architecture
 
@@ -116,7 +117,7 @@ These are not stored in presets; the desktop's GUI supplies them, so a port has 
 - The nanosvg implementation is defined in the GUI sources; `nanosvg_impl.cpp` provides it.
 - `Hollowing.cpp` (SLA) needs OpenVDB even though SLA is not used, so OpenVDB, Blosc and OpenEXR
   are built.
-- OpenSSL 1.1.1 (upstream's version) is not compatible with the AGPL; the port uses OpenSSL 3.
+- The port builds OpenSSL 3; the licence of OpenSSL 1.1.1 is not compatible with the AGPL.
 - nlohmann::json: `for (auto &[k, v] : j.value("key", json::object()).items())` iterates a destroyed
   temporary (only the `items()` proxy has its lifetime extended) and fails with
   "invalid_iterator.214 cannot get value" or worse. Bind the value to a variable first.
@@ -133,7 +134,7 @@ These are not stored in presets; the desktop's GUI supplies them, so a port has 
   override (`ModelObject::config`), so counting an object's "changed settings" has to leave it out,
   as the desktop's object list does.
 - **Engine errors are translatable.** libslic3r throws messages wrapped in `_u8L`, which only mark
-  them for translation; the app looks the text up in OrcaSlicer's catalog before showing it.
+  them for translation. The app can look such a text up in a catalog, but the APK ships none.
 - **Android 17 requires `ACCESS_LOCAL_NETWORK`** to reach devices in the local network (printers);
   the app declares and requests it. The browser has it already, so "works in the browser, not in
   the app" points here.

@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.prepare
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -143,10 +145,12 @@ fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     androidx.activity.compose.BackHandler(enabled = page) { vm.scene.closeDetails() }
     val title = if (multi) stringResource(R.string.n_selected, ws.selectedItems.size) else obj?.name.orEmpty()
     val paneName = if (page) title else stringResource(R.string.tab_print_settings)
+    val landing = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (page) FocusFromView(landing)
     Column(Modifier.fillMaxSize()) {
         if (page) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Tip(stringResource(R.string.back)) { IconButton(onClick = vm.scene::closeDetails) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } }
-            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.weight(1f).focusRequester(landing).focusable(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
         // Keyed: the settings and the page don't share a scroll position.
         androidx.compose.runtime.key(page) {
@@ -154,6 +158,23 @@ fun PreparePanel(state: UiState, vm: AppViewModel, wide: Boolean) {
             Column(Modifier.fillMaxSize().semantics { paneTitle = paneName }.scrollingFocus(scroll).verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!page) PresetsTab(state, vm) else if (multi) MultiSelectionCard(state, vm) else ObjectDetails(state, vm, ws.selection!!.obj)
             }
+        }
+    }
+}
+
+/**
+ * While this is shown, keys belong to the panel: focus goes from the 3D view, whose arrows move the objects, to
+ * [landing], and back to the view afterwards. Focus that is somewhere else stays there.
+ */
+@Composable
+private fun FocusFromView(landing: androidx.compose.ui.focus.FocusRequester) {
+    val root = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        fun view() = app.orcaandroid.render.PlateView.active?.get()?.takeIf { it.isAttachedToWindow }
+        val took = view()?.hasFocus() == true && runCatching { landing.requestFocus() }.isSuccess
+        onDispose {
+            // Posted: moving the focus between views while Compose applies its changes is not safe.
+            if (took) root.post { if (root.rootView.findFocus()?.onCheckIsTextEditor() != true) view()?.requestFocus() }
         }
     }
 }

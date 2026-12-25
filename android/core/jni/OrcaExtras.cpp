@@ -463,10 +463,10 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
                      {"internal_bridge_density", "100%"}, {"sparse_infill_density", "35%"}, {"min_width_top_surface", "100%"},
                      {"bottom_shell_layers", "2"}, {"top_shell_layers", "5"}, {"top_shell_thickness", "0"},
                      {"bottom_shell_thickness", "0"}, {"detect_thin_wall", "1"}, {"filter_out_gap_fill", "0"},
-                     {"sparse_infill_pattern", "rectilinear"}, {"top_surface_line_width", num(nozzle * 1.2)},
+                     {"sparse_infill_pattern", "rectilinear"}, {"fill_multiline", "1"}, {"top_surface_line_width", num(nozzle * 1.2)},
                      {"internal_solid_infill_line_width", num(nozzle * 1.2)}, {"top_surface_pattern", params.value("pattern", "monotonic")},
                      {"infill_direction", "45"}, {"solid_infill_direction", "135"}, {"ironing_type", "no ironing"},
-                     {"seam_slope_type", "none"}, {"calib_flowrate_topinfill_special_order", "1"}}) {
+                     {"seam_slope_type", "none"}, {"calib_flowrate_topinfill_special_order", "1"}, {"top_surface_global_fill", "0"}}) {
                 try {
                     set_object(*o, k, v);
                 } catch (...) {

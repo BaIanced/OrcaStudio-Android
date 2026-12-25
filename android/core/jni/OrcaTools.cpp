@@ -25,14 +25,22 @@
 #include <CGAL/Surface_mesh/Surface_mesh.h>
 
 #include "libslic3r/AABBMesh.hpp"
+#include "libslic3r/Brim.hpp"
+#include "libslic3r/BrimEarsPoint.hpp"
+#include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
+#include "libslic3r/ExPolygon.hpp"
 #include "libslic3r/FlushVolCalc.hpp"
+#include "libslic3r/MachineTopology.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/Point.hpp"
+#include "libslic3r/Polygon.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/Print.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Slicing.hpp"
 #include "libslic3r/TriangleMesh.hpp"
+#include "libslic3r/TriangleMeshSlicer.hpp"
 #include "libslic3r/TriangleSelector.hpp"
 
 #include "OptionToggles.hpp"
@@ -1546,6 +1554,214 @@ json OrcaEngine::layer_reset(int object)
     return layer_result(obj);
 }
 
+// --- Brim ears -------------------------------------------------------------------------------------
+
+// The object's outline on the bed with the copy's turn, size and tilt, but not its place on the bed (coordinates stay small on
+// far plates). Same slice as the desktop's brim ear tool (GLGizmoBrimEars::first_layer_slicer).
+static ExPolygons ear_outline(const ModelObject &obj, const Transform3d &placed)
+{
+    MeshSlicingParamsEx params;
+    params.closing_radius = 0.1f;
+    params.extra_offset   = 0.05f;
+    params.resolution     = 0.01;
+    ExPolygons parts, negatives;
+    for (const ModelVolume *vol : obj.volumes) {
+        if (!vol->is_model_part() && !vol->is_negative_volume())
+            continue;
+        indexed_triangle_set its = vol->mesh().its;
+        if (its.indices.empty())
+            continue;
+        params.trafo = placed * vol->get_matrix();
+        if (has_reflection(params.trafo))
+            its_flip_triangles(its);
+        const std::vector<ExPolygons> layers = slice_mesh_ex(its, std::vector<float>{0.1f}, params);
+        if (layers.empty())
+            continue;
+        ExPolygons &out = vol->is_model_part() ? parts : negatives;
+        out = union_ex(out, layers.front());
+    }
+    return diff_ex(parts, negatives);
+}
+
+// The copy's matrix without its place on the bed; its height stays.
+static Transform3d ear_matrix(const ModelInstance &inst)
+{
+    Transform3d m = inst.get_matrix();
+    m.translation().x() = 0.;
+    m.translation().y() = 0.;
+    return m;
+}
+
+static const ModelInstance &ear_instance(const ModelObject &obj, int instance)
+{
+    if (instance < 0 || instance >= int(obj.instances.size()))
+        throw std::runtime_error("Invalid instance");
+    return *obj.instances[instance];
+}
+
+static float ear_radius(double radius)
+{
+    if (!std::isfinite(radius))
+        throw std::runtime_error("Invalid ear radius");
+    return float(std::clamp(radius, 0.1, 100.));
+}
+
+static bool brim_is_painted(const ModelObject &obj, const DynamicPrintConfig &config)
+{
+    const ConfigOption *opt = obj.config.option("brim_type");
+    if (opt == nullptr)
+        opt = config.option("brim_type");
+    return opt != nullptr && opt->getInt() == int(btPainted);
+}
+
+// The slicer uses the ears with the "painted" brim type only.
+static void use_painted_brim(ModelObject &obj, const DynamicPrintConfig &config)
+{
+    if (!brim_is_painted(obj, config))
+        obj.config.set_key_value("brim_type", new ConfigOptionEnum<BrimType>(btPainted));
+}
+
+// Without ears "painted" means no brim at all: the object goes back to the process setting.
+static void drop_painted_brim(ModelObject &obj)
+{
+    const ConfigOption *opt = obj.config.option("brim_type");
+    if (obj.brim_points.empty() && opt != nullptr && opt->getInt() == int(btPainted))
+        obj.config.erase("brim_type");
+}
+
+json OrcaEngine::brim_ears(int object, int instance)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const ModelObject   &obj    = object_at(object);
+    const ModelInstance &inst   = ear_instance(obj, instance);
+    const DynamicPrintConfig config = selection_config();
+    const Transform3d    placed = ear_matrix(inst);
+    const Vec3d          offset = inst.get_offset();
+
+    std::vector<Vec3d>      at;
+    std::vector<ExPolygons> discs;
+    for (const BrimPoint &p : obj.brim_points) {
+        at.emplace_back(placed * p.pos.cast<double>());
+        Polygon disc = make_circle_num_segments(scale_(double(p.head_front_radius)), 24);
+        disc.translate(scale_(at.back().x()), scale_(at.back().y()));
+        discs.push_back(ExPolygons{ExPolygon(disc)});
+    }
+    // An ear holds when it touches the object's outline or an ear that does; the slicer skips ears above the bed.
+    std::vector<bool> valid(at.size(), false);
+    if (!at.empty()) {
+        std::vector<ExPolygons> reached;
+        reached.push_back(ear_outline(obj, placed));
+        for (size_t r = 0; r < reached.size(); ++r)
+            for (size_t i = 0; i < discs.size(); ++i)
+                if (!valid[i] && at[i].z() <= 0. && overlaps(reached[r], discs[i])) {
+                    valid[i] = true;
+                    reached.push_back(discs[i]);
+                }
+    }
+
+    json ears = json::array();
+    for (size_t i = 0; i < at.size(); ++i)
+        ears.push_back({{"x", at[i].x() + offset.x()}, {"y", at[i].y() + offset.y()}, {"z", at[i].z()},
+                        {"radius", obj.brim_points[i].head_front_radius}, {"valid", bool(valid[i])}});
+    // The desktop's first head size: 8 first-layer lines.
+    const auto  *nozzles = config.option<ConfigOptionFloats>("nozzle_diameter");
+    const double nozzle  = nozzles != nullptr && !nozzles->values.empty() ? nozzles->values.front() : 0.4;
+    const double line    = config.get_abs_value("initial_layer_line_width", nozzle);
+    json out;
+    out["ears"]    = ears;
+    out["painted"] = brim_is_painted(obj, config);
+    out["radius"]  = std::clamp((line > 0. ? line : nozzle) * 8., 0.1, 100.);
+    return out;
+}
+
+json OrcaEngine::brim_ear_add(int object, int instance, double x, double y, double radius)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    ModelObject         &obj  = object_at(object);
+    const Transform3d    inv  = ear_instance(obj, instance).get_matrix().inverse();
+    const float          size = ear_radius(radius);
+    if (!std::isfinite(x) || !std::isfinite(y))
+        throw std::runtime_error("Invalid ear position");
+    const DynamicPrintConfig config = selection_config();
+    const Vec3d local = inv * Vec3d(x, y, -0.0001);
+    push_undo();
+    obj.brim_points.emplace_back(Vec3f(local.cast<float>()), size);
+    use_painted_brim(obj, config);
+    return commit();
+}
+
+json OrcaEngine::brim_ear_remove(int object, int index)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    ModelObject &obj = object_at(object);
+    if (index < 0 || index >= int(obj.brim_points.size()))
+        throw std::runtime_error("Invalid brim ear");
+    push_undo();
+    obj.brim_points.erase(obj.brim_points.begin() + index);
+    drop_painted_brim(obj);
+    return commit();
+}
+
+json OrcaEngine::brim_ears_auto(int object, int instance, double radius, double max_angle, double detection)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    ModelObject      &obj    = object_at(object);
+    const Transform3d placed = ear_matrix(ear_instance(obj, instance));
+    const Transform3d inv    = placed.inverse();
+    const float       size   = ear_radius(radius);
+    if (!std::isfinite(max_angle) || !std::isfinite(detection))
+        throw std::runtime_error("Invalid brim ear settings");
+    const DynamicPrintConfig config = selection_config();
+    const coord_t  length = coord_t(scale_(std::clamp(detection, 0., 100.)));
+    const coordf_t angle  = std::clamp(max_angle, 0., 180.);
+
+    Points found;
+    for (const ExPolygon &poly : ear_outline(obj, placed)) {
+        append(found, make_brim_ear_points(poly.contour, length, angle, true));
+        Polygons holes = poly.holes;
+        polygons_reverse(holes);
+        for (const Polygon &hole : holes)
+            append(found, make_brim_ear_points(hole, length, angle, false));
+    }
+
+    // An ear that is on a found spot already takes the new size instead of getting a twin (the outline is 0.05 mm larger than
+    // the object).
+    BrimPoints ears    = obj.brim_points;
+    bool       changed = false;
+    for (const Point &p : found) {
+        const Vec3d world(p.x() * SCALING_FACTOR, p.y() * SCALING_FACTOR, -0.0001);
+        auto same = std::find_if(ears.begin(), ears.end(), [&placed, &world](const BrimPoint &e) {
+            return (placed * e.pos.cast<double>() - world).norm() < 0.2;
+        });
+        if (same == ears.end()) {
+            ears.emplace_back(Vec3f((inv * world).cast<float>()), size);
+            changed = true;
+        } else if (same->head_front_radius != size) {
+            same->head_front_radius = size;
+            changed = true;
+        }
+    }
+    if (!changed)
+        throw std::runtime_error(found.empty() ? "No corner is sharp enough for an ear. Try a larger max angle." :
+                                                 "Every corner found has its ear already.");
+    push_undo();
+    obj.brim_points = std::move(ears);
+    use_painted_brim(obj, config);
+    return commit();
+}
+
+json OrcaEngine::brim_ears_clear(int object)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    ModelObject &obj = object_at(object);
+    if (obj.brim_points.empty())
+        return scene_json();
+    push_undo();
+    obj.brim_points.clear();
+    drop_painted_brim(obj);
+    return commit();
+}
+
 // --- Plate extras ----------------------------------------------------------------------------------
 
 json OrcaEngine::set_layer_gcodes(int plate, const json &items)
@@ -1664,6 +1880,11 @@ json OrcaEngine::option_states(const json &object)
     else
         for (const char *key : bbl_only)
             hidden.push_back(key);
+    // TabPrinter::toggle_options: a lane list only means something with several toolheads (or nozzle positions).
+    PrintConfig printer_config;
+    printer_config.apply(config, true);
+    if (!reads_lane_feeds(printer_config, nullptr))
+        hidden.push_back("lane_feeds");
     return {{"disabled", disabled}, {"hidden", hidden}};
 }
 

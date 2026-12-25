@@ -110,8 +110,8 @@ json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &b
 {
     json out = json::object();
     for (const std::string &key : keys) {
-        // "plugins" is derived from the plugin pickers (OrcaEngine::selection_config), never an edit.
-        if (key == "plugins" || !project.has(key) || !base.has(key))
+        // "plugins" and "printer_plugins" are derived from the plugin pickers (OrcaEngine::selection_config), never edits.
+        if (key == "plugins" || key == "printer_plugins" || !project.has(key) || !base.has(key))
             continue;
         const std::string a = value_at(project, key, index), b = value_at(base, key, 0);
         if (a != b)
@@ -231,6 +231,7 @@ json OrcaEngine::save_project(const std::string &path)
     params.model          = m_model.get();
     params.plate_data_list = plates;
     params.config         = &config;
+    params.machine        = Machine::from_bambu_flag(m_bundle->is_bbl_vendor());
     params.thumbnail_data = thumb_ptrs;
     params.strategy       = SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;
     const bool ok = store_bbs_3mf(params);
@@ -323,21 +324,41 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     return out;
 }
 
+void OrcaEngine::describe_slice(PlateData &info, const Model &model, DynamicPrintConfig config, const std::vector<std::array<float, 3>> &colors)
+{
+    match_filament_indices(config);
+    info.plate_thumbnail = render_thumbnail(model, 512, 512, colors);
+    // As Plater::export_3mf: the printer model's id and each used filament's type, colour and id.
+    const std::string &printer_model = config.opt_string("printer_model");
+    for (const auto &[name, vendor] : m_bundle->vendors)
+        for (const auto &m : vendor.models)
+            if (m.name == printer_model)
+                info.printer_model_id = m.model_id;
+    const auto *ids     = config.option<ConfigOptionStrings>("filament_ids");
+    const auto *colours = config.option<ConfigOptionStrings>("filament_colour");
+    for (FilamentInfo &f : info.slice_filaments_info) {
+        std::string displayed;
+        f.type        = config.get_filament_type(displayed, f.id);
+        f.filament_id = ids && !ids->values.empty() ? ids->get_at(f.id) : "";
+        if (m_bundle->is_bbl_vendor())
+            f.filament_id = bambu_filament_id(f.filament_id);
+        f.color = colours && !colours->values.empty() ? colours->get_at(f.id) : "#FFFFFF";
+    }
+}
+
 json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std::string &path, const std::string &sliced)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     if (plate < 0 || plate >= int(m_plates.size()))
         throw std::runtime_error("Invalid plate");
-    DynamicPrintConfig config = selection_config();
+    const auto it = m_slice_info.find(sliced.empty() ? gcode : sliced);
+    if (it == m_slice_info.end())
+        throw std::runtime_error("This G-code was not sliced here; slice the plate again");
+    const auto &[info, sliced_config] = it->second;
+    DynamicPrintConfig config = *sliced_config;
     match_filament_indices(config);
     std::unique_ptr<Model> model = plate_model(plate);
-
-    std::vector<std::array<float, 3>> colors;
-    if (const auto *opt = config.option<ConfigOptionStrings>("filament_colour"))
-        for (const std::string &c : opt->values)
-            colors.push_back(parse_color(c));
-    ThumbnailData thumb = render_thumbnail(*model, 512, 512, colors);
 
     PlateDataPtrs plates;
     const OnExit  free_plates{[&plates] { release_PlateData_list(plates); }};
@@ -349,41 +370,24 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     for (size_t oi = 0; oi < model->objects.size(); ++oi)
         for (size_t ii = 0; ii < model->objects[oi]->instances.size(); ++ii)
             pd->objects_and_instances.emplace_back(int(oi), int(ii));
-    if (const std::string bt = m_plates[plate].bed_type.empty() ? default_bed_type() : m_plates[plate].bed_type; !bt.empty())
-        pd->config.set_deserialize_strict("curr_bed_type", bt);
-    if (auto it = m_slice_info.find(sliced.empty() ? gcode : sliced); it != m_slice_info.end()) {
-        const PlateData &s = *it->second;
-        pd->gcode_prediction        = s.gcode_prediction;
-        pd->gcode_weight            = s.gcode_weight;
-        pd->first_layer_time        = s.first_layer_time;
-        pd->toolpath_outside        = s.toolpath_outside;
-        pd->is_label_object_enabled = s.is_label_object_enabled;
-        pd->is_support_used         = s.is_support_used;
-        pd->slice_filaments_info    = s.slice_filaments_info;
-    }
-    // As Plater::export_3mf: the printer model's id and each used filament's type, colour and id.
-    const std::string &printer_model = config.opt_string("printer_model");
-    for (const auto &[name, vendor] : m_bundle->vendors)
-        for (const auto &m : vendor.models)
-            if (m.name == printer_model)
-                pd->printer_model_id = m.model_id;
-    const auto *ids     = config.option<ConfigOptionStrings>("filament_ids");
-    const auto *colours = config.option<ConfigOptionStrings>("filament_colour");
-    for (FilamentInfo &f : pd->slice_filaments_info) {
-        std::string displayed;
-        f.type        = config.get_filament_type(displayed, f.id);
-        f.filament_id = ids && !ids->values.empty() ? ids->get_at(f.id) : "";
-        if (m_bundle->is_bbl_vendor())
-            f.filament_id = bambu_filament_id(f.filament_id);
-        f.color = colours && !colours->values.empty() ? colours->get_at(f.id) : "#FFFFFF";
-    }
+    pd->config                  = info->config;
+    pd->printer_model_id        = info->printer_model_id;
+    pd->gcode_prediction        = info->gcode_prediction;
+    pd->gcode_weight            = info->gcode_weight;
+    pd->first_layer_time        = info->first_layer_time;
+    pd->toolpath_outside        = info->toolpath_outside;
+    pd->is_label_object_enabled = info->is_label_object_enabled;
+    pd->is_support_used         = info->is_support_used;
+    pd->slice_filaments_info    = info->slice_filaments_info;
+    pd->pause_count             = info->pause_count;
 
     StoreParams params;
     params.path            = path;
     params.model           = model.get();
     params.plate_data_list = plates;
     params.config          = &config;
-    params.thumbnail_data  = {&thumb};
+    params.machine         = Machine::from_bambu_flag(m_bundle->is_bbl_vendor());
+    params.thumbnail_data  = {&info->plate_thumbnail};
     params.export_plate_idx = 0;
     params.strategy = SaveStrategy::Silence | SaveStrategy::WithGcode | SaveStrategy::SkipModel | SaveStrategy::WithSliceInfo |
                       SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;

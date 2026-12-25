@@ -30,7 +30,8 @@ import org.junit.runners.MethodSorters
 /**
  * End-to-end tests of the native slicing engine on a device/emulator: printers of several
  * vendors, the option matrix of the process settings, scene tools, multi-material, calibration,
- * projects and presets. Run with `./gradlew connectedDebugAndroidTest`.
+ * projects and presets. Run with `android/scripts/engine_test.sh <serial> <CI apk>`, which installs
+ * a separate test app: these tests change presets and the installed vendors of the app they run in.
  *
  * The option matrix tests collect all failures and report them together, so one run shows every
  * broken combination instead of stopping at the first.
@@ -309,8 +310,11 @@ class EngineTest {
         val tris = s.objects[0].triangles
         s = engine.simplify(0, 0.5f)
         assertTrue("simplify", s.objects[0].triangles < tris)
-        s = engine.repair(0)
-        s = engine.undo(); s = engine.undo()
+        // A clean mesh has nothing to repair: the engine says so and adds no undo step.
+        val repair = runCatching { engine.repair(0) }
+        repair.exceptionOrNull()?.let { assertTrue("repair: ${it.message}", it.message.orEmpty().startsWith("Nothing to repair")) }
+        if (repair.isSuccess) s = engine.undo()
+        s = engine.undo()
         assertEquals("undo simplify/repair", tris, s.objects[0].triangles)
         s = engine.redo()
         // Cut the first instance through its middle.
@@ -390,9 +394,9 @@ class EngineTest {
             assertEquals(before[i].x + 5f, inst.offset.x, 0.01f)
             assertEquals(before[i].y - 3f, inst.offset.y, 0.01f)
         }
-        // One filament for several objects.
+        // One filament for several objects; the others keep theirs (new objects come with filament 1, as on the desktop).
         s = engine.setObjectsSetting(listOf(0, 2, 4), "extruder", "2")
-        assertEquals(listOf("2", null, "2", null, "2"), s.objects.map { it.settings["extruder"] })
+        assertEquals(listOf("2", "1", "2", "1", "2"), s.objects.map { it.settings["extruder"] })
         // A copy of cube 3 and all of cubes 0 and 4: the others keep their order.
         s = engine.deleteItems(listOf(3 to 1, 0 to 0, 4 to 0))
         assertEquals(listOf(2, 1, 1), s.objects.map { it.instances.size })
@@ -407,10 +411,10 @@ class EngineTest {
         val c = s.objects[0].instances[0].let { it.min + it.size * 0.5f }
         // Paint support under the sphere from below, a seam and fuzzy skin from the side.
         val below = engine.pick(Vec3(c.x, c.y, -50f), Vec3(0f, 0f, 1f))!!
-        s = engine.paint(below, Vec3(c.x, c.y, -50f), 6f, "support", 1, true)
+        s = engine.paint(listOf(below), Vec3(c.x, c.y, -50f), 6f, "support", 1, true)
         val side = engine.pick(Vec3(c.x - 50f, c.y, c.z), Vec3(1f, 0f, 0f))!!
-        s = engine.paint(side, Vec3(c.x - 50f, c.y, c.z), 3f, "seam", 1, true)
-        s = engine.paint(side, Vec3(c.x - 50f, c.y, c.z), 5f, "fuzzy", 1, true)
+        s = engine.paint(listOf(side), Vec3(c.x - 50f, c.y, c.z), 3f, "seam", 1, true)
+        s = engine.paint(listOf(side), Vec3(c.x - 50f, c.y, c.z), 5f, "fuzzy", 1, true)
         assertTrue("paint mesh written", File(s.paintFile).length() > 0)
         assertTrue("manual support painted", slice().second.contains(";TYPE:Support"))
         s = engine.paintClear(0, "support")
@@ -450,7 +454,7 @@ class EngineTest {
         s = engine.addPrimitive("sphere", Vec3(25f, 25f, 25f), 0)
         val c = s.objects[0].instances[0].let { it.min + it.size * 0.5f }
         val hit = engine.pick(Vec3(c.x, c.y, 100f), Vec3(0f, 0f, -1f))!!
-        engine.paint(hit, Vec3(c.x, c.y, 100f), 10f, "color", 2, true)
+        engine.paint(listOf(hit), Vec3(c.x, c.y, 100f), 10f, "color", 2, true)
         assertTrue("painted colour not printed", slice().second.contains("T1"))
     }
 
@@ -604,7 +608,7 @@ class EngineTest {
         engine.loadModels(listOf(File(models, "3DBenchy.drc").path), false, 0)
         val job = async { runCatching { engine.slice(0) { _, _ -> } } }
         delay(1500)
-        engine.cancelSlicing()
+        engine.cancel()
         val result = job.await()
         assertTrue("slicing was not cancelled", result.isFailure)
         // The engine is usable afterwards.
@@ -632,5 +636,70 @@ class EngineTest {
         step("slice modifier setting") { slice() }
         step("layer range") { engine.setLayerRanges(0, listOf(LayerRange(5f, 10f, mapOf("sparse_infill_density" to "40%")))) }
         step("slice layer range") { slice() }
+    }
+
+    /** Hand-placed brim ears: added on a cube's corner, printed as brim, kept by a 3MF, undone and removed. */
+    @Test
+    fun f04_brimEars() = runBlocking<Unit> {
+        use(QIDI)
+        clear()
+        var s = cube(20f)
+        assertTrue("ears on a new cube", engine.brimEars(0, 0).ears.isEmpty())
+        val corner = s.objects[0].instances[0].min
+        s = engine.brimEarAdd(0, 0, corner.x, corner.y, 5f)
+        assertEquals("painted", s.objects[0].settings["brim_type"])
+        val placed = engine.brimEars(0, 0)
+        assertTrue("brim type", placed.painted)
+        val ear = placed.ears.single()
+        assertTrue("the ear does not touch the cube", ear.valid)
+        assertEquals(corner.x, ear.x, 0.01f)
+        assertEquals(corner.y, ear.y, 0.01f)
+        assertEquals(5f, ear.radius, 0.001f)
+        assertTrue("no brim from the ear", slice().second.contains(";TYPE:Brim"))
+
+        val project = File(app.cacheDir, "ears.3mf")
+        engine.saveProject(project.path)
+        clear()
+        s = engine.loadProject(project.path).first
+        assertEquals("painted", s.objects[0].settings["brim_type"])
+        val again = engine.brimEars(0, 0)
+        assertEquals(1, again.ears.size)
+        assertTrue("the loaded ear does not touch the cube", again.ears[0].valid)
+        assertEquals(5f, again.ears[0].radius, 0.001f)
+        val min = s.objects[0].instances[0].min
+        assertEquals(min.x, again.ears[0].x, 0.05f)
+        assertEquals(min.y, again.ears[0].y, 0.05f)
+        assertTrue("no brim after loading", slice().second.contains(";TYPE:Brim"))
+
+        // All four corners: the one with an ear already takes the new size.
+        engine.brimEarsAuto(0, 0, 4f, 125f, 1f)
+        val auto = engine.brimEars(0, 0).ears
+        assertEquals(4, auto.size)
+        assertTrue("an automatic ear does not touch the cube", auto.all { it.valid })
+        engine.undo()
+        assertEquals(1, engine.brimEars(0, 0).ears.size)
+        s = engine.brimEarRemove(0, 0)
+        assertTrue("ears after removing", engine.brimEars(0, 0).ears.isEmpty())
+        assertEquals("the object keeps the painted brim", null, s.objects[0].settings["brim_type"])
+
+        // Assembling keeps the ear, splitting gives it back to the cube it touches; the other cube has the process brim again.
+        clear()
+        cube(20f)
+        s = cube(20f)
+        val own = s.objects[1].instances[0].min
+        engine.brimEarAdd(1, 0, own.x, own.y, 5f)
+        engine.assemble(listOf(0 to 0, 1 to 0))
+        assertEquals("ears after assembling", 1, engine.brimEars(0, 0).ears.size)
+        s = engine.split(0, toParts = false)
+        assertEquals(2, s.objects.size)
+        val ears = s.objects.indices.map { engine.brimEars(it, 0).ears }
+        assertEquals("ears after splitting", 1, ears.sumOf { it.size })
+        val with = ears.indexOfFirst { it.isNotEmpty() }
+        val kept = ears[with].single()
+        assertTrue("the ear does not touch its cube", kept.valid)
+        assertEquals(own.x, kept.x, 0.05f)
+        assertEquals(own.y, kept.y, 0.05f)
+        assertEquals("painted", s.objects[with].settings["brim_type"])
+        assertEquals("a cube without ears keeps the painted brim", null, s.objects[1 - with].settings["brim_type"])
     }
 }

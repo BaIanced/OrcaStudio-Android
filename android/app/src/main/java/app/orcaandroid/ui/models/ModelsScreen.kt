@@ -24,7 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.Refresh
+import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.SplitAroundCutout
+import app.orcaandroid.ui.components.rowKeys
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -725,13 +727,17 @@ private fun AddSiteDialog(browser: ModelBrowser, onClose: () -> Unit) {
         title = { Text(stringResource(R.string.models_add_site)) },
         text = {
             Column {
-                OutlinedTextField(name, { name = it; bad = false }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+                KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(name, { name = it; bad = false }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = tv.rowKeys())
+                }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(address, { address = it; bad = false }, label = { Text(stringResource(R.string.models_site_address)) }, singleLine = true,
-                    isError = bad, supportingText = if (bad) ({ Text(stringResource(R.string.models_site_address_bad)) }) else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }))
+                KeyboardOnOk { tv, done ->
+                    OutlinedTextField(address, { address = it; bad = false }, label = { Text(stringResource(R.string.models_site_address)) }, singleLine = true,
+                        isError = bad, supportingText = if (bad) ({ Text(stringResource(R.string.models_site_address_bad)) }) else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { done(); submit() }), modifier = tv.rowKeys())
+                }
             }
         },
         confirmButton = { TextButton(onClick = ::submit, enabled = name.isNotBlank() && address.isNotBlank()) { Text(stringResource(R.string.add)) } },

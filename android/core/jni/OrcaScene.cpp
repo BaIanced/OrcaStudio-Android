@@ -21,6 +21,7 @@
 
 #include <boost/log/trivial.hpp>
 
+#include "libslic3r/AABBTreeIndirect.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
 #include "libslic3r/GCode/WipeTower.hpp"
@@ -338,21 +339,41 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 return true;
         return false;
     };
+    // The printer's exclusion zones, as Print::validate() and _make_wipe_tower() test them. The desktop's default place
+    // stays 15 mm inside the bed (WIPE_TOWER_AUTO_MARGIN), clear of the zones along its edge; ours is PrintConfig's
+    // 15/220, which lies in the Qidi Q1 Pro's rear zone. A tower placed by hand is not moved for a zone, as on the
+    // desktop: validation reports it. Only when it has to move off an object does it look for a spot clear of both.
+    Polygons excluded_polys;
+    for (const BedExcludeRegion &region : get_bed_excluded_regions(config))
+        if (!region.has_z_range || (region.z_min <= EPSILON && region.z_max > EPSILON))
+            excluded_polys.push_back(region.polygon);
+    auto excluded = [&](double x, double y) {
+        if (excluded_polys.empty())
+            return false;
+        const BoundingBox body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(scaled<coord_t>(margin));
+        return !intersection(excluded_polys, Polygons{body.polygon()}).empty();
+    };
     const bool clash0 = clashes(x0, y0);
-    if (!clash0 && on_bed(x0, y0))
+    if (!clash0 && on_bed(x0, y0) && (pi.has_wipe_tower_pos || !excluded(x0, y0)))
         return TowerBox{x0, y0, fp.width, fp.depth, height};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
     double best = 1e30, bx = x0, by = y0;
-    for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
-        for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
-            const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
-            if (d < best && !clashes(x, y) && on_bed(x, y)) {
-                best = d;
-                bx = x;
-                by = y;
+    auto search = [&](bool avoid_excluded) {
+        for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
+            for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
+                const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
+                if (d < best && !clashes(x, y) && on_bed(x, y) && !(avoid_excluded && excluded(x, y))) {
+                    best = d;
+                    bx = x;
+                    by = y;
+                }
             }
-        }
+    };
+    search(true);
+    // No spot clear of the zones: one clear of the objects, and validation reports the zone.
+    if (best >= 1e30 && !excluded_polys.empty() && (clash0 || !on_bed(x0, y0)))
+        search(false);
     TowerBox box{bx, by, fp.width, fp.depth, height};
     // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
     box.clash = clash0 && best >= 1e30;
@@ -415,8 +436,9 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
     }
 }
 
-// Print::object_skirt_offset() without a Print (Print.cpp:6089): how far each object's own skirt reaches past the room
-// that by-object printing keeps anyway. [all_short]: Print::is_all_objects_are_short() for the plate. 0 without one.
+// Print::object_skirt_offset() without a Print or an object's outline, as init_arrange_params() calls it (Print.cpp:6372):
+// the room each object's own skirt needs besides what by-object printing keeps anyway.
+// [all_short]: Print::is_all_objects_are_short() for the plate. 0 without such a skirt.
 static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
 {
     PrintConfig pc;
@@ -433,12 +455,14 @@ static float object_skirt_offset(const DynamicPrintConfig &cfg, bool all_short)
             width = *line;
     const Flow   flow  = Flow::new_from_config_width(frPerimeter, width, float(max_nozzle), float(pc.initial_layer_print_height.value));
     const double reach = pc.skirt_distance.value + flow.width() + (pc.skirt_loops.value - 1) * flow.spacing();
+    // Short objects can't be hit, so only the skirts of two neighbours must not overlap.
     if (all_short)
-        return float(reach);
+        return float(reach * 2);
     // A skirt taller than the nozzle keeps the whole toolhead away.
     if (pc.draft_shield.value == dsEnabled || pc.skirt_height.value * max_layer > pc.nozzle_height.value)
-        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle));
-    return float(std::max(0., reach - pc.extruder_clearance_radius.value / 2));
+        return float(pc.skirt_distance.value + pc.initial_layer_line_width.get_abs_value(max_nozzle) * 0.75);
+    // Half the skirt keeps the skirts apart, the rest keeps the toolhead off them.
+    return float(std::max(reach / 2, reach - pc.extruder_clearance_radius.value / 2));
 }
 
 void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObject *, size_t>> *movable)
@@ -1462,6 +1486,45 @@ json OrcaEngine::fit_to_printer(int object)
     return commit();
 }
 
+// ModelObject::split() leaves the brim ears behind but copies the "painted" brim type, which means no brim without ears.
+// Each ear goes to the piece nearest to it; a piece that gets none goes back to the process setting.
+static void split_brim_ears(const ModelObject &from, const ModelObjectPtrs &pieces)
+{
+    if (from.brim_points.empty() || from.instances.empty())
+        return;
+    const Transform3d placed = from.instances.front()->get_matrix();
+    std::vector<std::pair<size_t, double>> nearest(from.brim_points.size(), {0, std::numeric_limits<double>::max()});
+    for (size_t n = 0; n < pieces.size(); ++n) {
+        const Transform3d piece = pieces[n]->instances.front()->get_matrix();
+        for (const ModelVolume *vol : pieces[n]->volumes) {
+            if (!vol->is_model_part() || vol->mesh().its.indices.empty())
+                continue;
+            indexed_triangle_set its = vol->mesh().its;
+            its_transform(its, Transform3d(piece * vol->get_matrix()));
+            const auto tree = AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(its.vertices, its.indices);
+            for (size_t i = 0; i < nearest.size(); ++i) {
+                const Vec3d at = placed * from.brim_points[i].pos.cast<double>();
+                size_t hit = 0;
+                Vec3d  closest;
+                const double d2 = AABBTreeIndirect::squared_distance_to_indexed_triangle_set(its.vertices, its.indices, tree, at, hit, closest);
+                if (d2 >= 0. && d2 < nearest[i].second)
+                    nearest[i] = {n, d2};
+            }
+        }
+    }
+    for (size_t i = 0; i < nearest.size(); ++i) {
+        BrimPoint ear = from.brim_points[i];
+        ModelObject &to = *pieces[nearest[i].first];
+        ear.set_transform(Transform3d(to.instances.front()->get_matrix().inverse() * placed));
+        to.brim_points.push_back(ear);
+    }
+    for (ModelObject *piece : pieces) {
+        const ConfigOption *opt = piece->config.option("brim_type");
+        if (piece->brim_points.empty() && opt != nullptr && opt->getInt() == int(btPainted))
+            piece->config.erase("brim_type");
+    }
+}
+
 json OrcaEngine::split(int object, bool to_parts)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1487,6 +1550,7 @@ json OrcaEngine::split(int object, bool to_parts)
             m_undo.pop_back();
             throw std::runtime_error("The object consists of a single part and cannot be split");
         }
+        split_brim_ears(obj, new_objects);
         m_model->delete_object(size_t(object));
         for (ModelObject *o : new_objects)
             drop_to_bed(*o);
@@ -1528,12 +1592,20 @@ json OrcaEngine::assemble(const Items &items)
             assembly->printable = assembly->instances[0]->printable = false;
         for (const auto &range : object.layer_config_ranges)
             assembly->layer_config_ranges.emplace(range);
+        // Brim ears: to bed coordinates here, to the new object's own below.
+        for (BrimPoint ear : object.brim_points) {
+            ear.set_transform(trafo);
+            assembly->brim_points.push_back(ear);
+        }
     }
     assembly->sort_volumes(true);
     assembly->ensure_on_bed();
     assembly->center_around_origin();
     assembly->translate_instances(-assembly->origin_translation);
     assembly->origin_translation = Vec3d::Zero();
+    const Transform3d to_object = assembly->instances[0]->get_transformation().get_matrix().inverse();
+    for (BrimPoint &ear : assembly->brim_points)
+        ear.set_transform(to_object);
     assembly->instances[0]->set_assemble_transformation(assembly->instances[0]->get_transformation());
     assembly->invalidate_bounding_box();
 

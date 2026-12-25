@@ -67,10 +67,12 @@ import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.Vec3Fields
+import app.orcaandroid.ui.components.rowKeys
 import java.util.Locale
 
 /** The "+" menu: import, samples, primitives, text, SVG, calibration. */
@@ -248,7 +250,10 @@ private fun TextDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var depth by remember { mutableFloatStateOf(3f) }
     DialogFrame(stringResource(R.string.add_text), stringResource(R.string.add), enabled = text.isNotBlank() && sizeOk(height, depth),
         onConfirm = { vm.scad.addTextDesign(text, height, depth) }, onDismiss = onDismiss) {
-        OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.text)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        KeyboardOnOk { tv, _ ->
+            OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.text)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField(height, { height = it }, Modifier.weight(1f), stringResource(R.string.text_height), "mm", live = true)
             NumberField(depth, { depth = it }, Modifier.weight(1f), stringResource(R.string.depth), "mm", live = true)
@@ -476,8 +481,13 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
                             PickerField(stringResource(R.string.filament), extruder.toString(),
                                 state.device.filaments.mapIndexed { i, f -> PickerItem((i + 1).toString(), "${i + 1}: ${f.preset}", color = f.color.orEmpty()) }, { extruder = it.toInt() })
                         }
-                        "custom" -> OutlinedTextField(extra, { extra = it }, label = { Text("G-code") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                        else -> OutlinedTextField(extra, { extra = it }, label = { Text(stringResource(R.string.message)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        "custom" -> KeyboardOnOk { tv, _ ->
+                            OutlinedTextField(extra, { extra = it }, label = { Text("G-code") }, minLines = 3, modifier = Modifier.fillMaxWidth().then(tv))
+                        }
+                        else -> KeyboardOnOk { tv, _ ->
+                            OutlinedTextField(extra, { extra = it }, label = { Text(stringResource(R.string.message)) }, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                        }
                     }
                     TextButton(onClick = {
                         items.add(LayerGcode(z, type, extra, state.device.filaments.getOrNull(extruder - 1)?.color.orEmpty(), extruder))

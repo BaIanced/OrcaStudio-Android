@@ -95,6 +95,12 @@ import app.orcaandroid.ui.preview.MismatchDialog
 @Composable
 fun DeviceScreen(state: UiState, vm: AppViewModel) {
     var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.device.connectionDialogRequested) {
+        if (vm.device.connectionDialogRequested) {
+            vm.device.connectionDialogRequested = false
+            editing = true
+        }
+    }
     val connection = state.device.connection
     val owner = LocalLifecycleOwner.current
     if (connection == null || !connection.isConfigured) {
@@ -126,7 +132,8 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.no_connection_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.no_connection_text, state.device.printer.orEmpty()), style = MaterialTheme.typography.bodyMedium)
-        state.device.suggestedConnection?.let { s ->
+        // Without a host the suggestion only carries the preset's host type, for the dialog.
+        state.device.suggestedConnection?.takeIf { it.isConfigured }?.let { s ->
             Button(onClick = { vm.device.setConnection(s) }) { Text(stringResource(R.string.use_preset_host, s.url)) }
         }
         OutlinedButton(onClick = onSetup) { Text(stringResource(R.string.set_up_connection)) }
@@ -136,6 +143,9 @@ private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) 
 /** The closed prompt's code while the printer still shows it. A missed poll (no [status]) says nothing about it, so the prompt must not pop up again. */
 internal fun keptDismissal(dismissed: String?, status: PrinterStatus?): String? =
     if (status == null || status.alerts.firstOrNull { it.isPrintError }?.code == dismissed) dismissed else null
+
+/** Whether [PrintHost.status] can tell anything about this host type: without it there is nothing to refresh. */
+internal val HostType.reportsStatus get() = this != HostType.ESP3D && this != HostType.MKS && this != HostType.CREALITY && this != HostType.OTHER
 
 /** Printer, state, temperatures and progress in one line; job controls and settings on the right. */
 @Composable
@@ -177,7 +187,8 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
                     Tip(stringResource(R.string.cancel_print)) { IconButton(onClick = { confirmCancel = true }) { Icon(Icons.Default.Cancel, stringResource(R.string.cancel_print)) } }
                     Tip(stringResource(R.string.notify_progress)) { IconButton(onClick = vm.device::monitorPrinter) { Icon(Icons.Default.Notifications, stringResource(R.string.notify_progress)) } }
                 }
-                Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
+                if (connection.type.reportsStatus)
+                    Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
                 Tip(stringResource(R.string.connection)) { IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, stringResource(R.string.connection)) } }
             }
             status?.progress?.takeIf { status.isActive }?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
@@ -489,7 +500,11 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
     // A printer list that loads for a while must not pick with the search results of its start.
     val discovered by rememberUpdatedState(state.device.discovered)
 
-    DisposableEffect(Unit) { onDispose { vm.device.stopDiscovery() } }
+    // The search runs from the moment the dialog opens (it ends by itself after a while) and never without it.
+    DisposableEffect(Unit) {
+        vm.device.startDiscovery()
+        onDispose { vm.device.stopDiscovery() }
+    }
     LaunchedEffect(state.device.discovered, awaited) {
         val found = addressOf(awaited, state.device.discovered) ?: return@LaunchedEffect
         if (!urlTyped && serial.trim() == awaited) url = found
@@ -508,7 +523,8 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                     OutlinedTextField(url, { url = it; urlTyped = it.isNotBlank() }, label = { Text(stringResource(if (bambu) R.string.ip_address else R.string.host_url)) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
                 }
-                if (type != HostType.OTHER && type != HostType.MKS) {
+                // These three send no key or password.
+                if (type != HostType.OTHER && type != HostType.MKS && type != HostType.ESP3D) {
                     KeyboardOnOk { tv, _ ->
                         OutlinedTextField(apiKey, { apiKey = it }, label = { Text(stringResource(if (bambu) R.string.access_code else R.string.api_key)) },
                             supportingText = { if (!bambu) Text(stringResource(R.string.api_key_hint)) },

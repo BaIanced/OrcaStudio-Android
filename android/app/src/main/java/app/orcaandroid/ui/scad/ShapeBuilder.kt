@@ -1,5 +1,7 @@
 package app.orcaandroid.ui.scad
 
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -77,16 +79,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,6 +114,7 @@ import app.orcaandroid.scad.SketchPart
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
+import app.orcaandroid.ui.components.scrollingFocus
 import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.ShapeController
@@ -128,12 +137,23 @@ private val PALETTE = listOf(
  * The shape builder (no code): palette, tools, the list of shapes and the selected shape's
  * settings. Keys while nothing is typed in a field: Delete, Ctrl+D / G / Shift+G / Z / Y / A,
  * arrows (1 mm, Shift 10 mm), Page Up / Down (height), H hole, S solid, Esc deselect.
+ * The arrows move the selected shapes while the tab itself has focus. OK / Enter goes on to its buttons and fields,
+ * where the arrows move the focus; Back returns to the shapes. With nothing selected the arrows go there directly.
  */
 @Composable
 fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
     val d = s.shapes ?: return
     val sh = vm.shapes
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    // The tab itself has focus, or something in it.
+    var onShapes by remember { mutableStateOf(false) }
+    var inPanel by remember { mutableStateOf(false) }
+    val nudging = onShapes && s.selected.isNotEmpty()
+    val okDown = remember { booleanArrayOf(false) }
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    BackHandler(enabled = keys && inPanel && s.selected.isNotEmpty()) { runCatching { focus.requestFocus() } }
+    val scroll = rememberScrollState()
     val stl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(sh::importMesh) }
     // The open drawing lives in the controller (the Sketch chip and the focus room's Sketch tool open it there), so a
     // rebuilt panel shows it again.
@@ -155,7 +175,28 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
         }
     }
     Column(
-        Modifier.fillMaxSize().focusRequester(focus).focusable().onKeyEvent { e ->
+        Modifier.fillMaxSize().focusRequester(focus).onFocusChanged {
+            onShapes = it.isFocused
+            inPanel = it.hasFocus && !it.isFocused
+        }.focusable().onPreviewKeyEvent { e ->
+            // Before scrollingFocus, which takes up and down.
+            if (!nudging) return@onPreviewKeyEvent false
+            val down = e.type == KeyEventType.KeyDown
+            val step = if (e.isShiftPressed) 10.0 else 1.0
+            when (e.key) {
+                Key.DirectionLeft -> { if (down) sh.move(D3(-step, 0.0, 0.0)); true }
+                Key.DirectionRight -> { if (down) sh.move(D3(step, 0.0, 0.0)); true }
+                Key.DirectionUp -> { if (down) sh.move(D3(0.0, step, 0.0)); true }
+                Key.DirectionDown -> { if (down) sh.move(D3(0.0, -step, 0.0)); true }
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                    // On release: a button that gets the focus on the press would be clicked by the release.
+                    if (!down && okDown[0]) focusManager.moveFocus(FocusDirection.Enter)
+                    okDown[0] = down
+                    true
+                }
+                else -> false
+            }
+        }.onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
             val step = if (e.isShiftPressed) 10.0 else 1.0
             when {
@@ -166,10 +207,6 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
                 e.isCtrlPressed && (e.key == Key.Y || (e.key == Key.Z && e.isShiftPressed)) -> { sh.redo(); true }
                 e.isCtrlPressed && e.key == Key.Z -> { sh.undo(); true }
                 e.isCtrlPressed && e.key == Key.A -> { sh.selectAll(); true }
-                e.key == Key.DirectionLeft -> { sh.move(D3(-step, 0.0, 0.0)); true }
-                e.key == Key.DirectionRight -> { sh.move(D3(step, 0.0, 0.0)); true }
-                e.key == Key.DirectionUp -> { sh.move(D3(0.0, step, 0.0)); true }
-                e.key == Key.DirectionDown -> { sh.move(D3(0.0, -step, 0.0)); true }
                 e.key == Key.PageUp -> { sh.move(D3(0.0, 0.0, step)); true }
                 e.key == Key.PageDown -> { sh.move(D3(0.0, 0.0, -step)); true }
                 e.key == Key.H && !e.isCtrlPressed -> { sh.setHole(true); true }
@@ -177,9 +214,12 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
                 e.key == Key.Escape && s.selected.isNotEmpty() -> { sh.select(emptyList()); true }
                 else -> false
             }
-        }.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+        }.scrollingFocus(scroll).verticalScroll(scroll).padding(bottom = 16.dp),
     ) {
         val ui = vm.state.collectAsState().value
+        val tv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+        if (tv && nudging) Text(stringResource(R.string.shape_remote_hint), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val room = ui.workspace.focus
         room?.takeIf { it.wrapNote }?.let {
             Text(stringResource(R.string.room_wrap_note), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),

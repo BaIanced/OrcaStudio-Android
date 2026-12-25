@@ -295,6 +295,15 @@ public:
     json layer_adjust(int object, double z, double delta, double band);
     json layer_reset(int object);
 
+    // Brim ears (ModelObject::brim_points), used by the slicer with the brim type "painted". brim_ears: { "ears": [{ "x", "y",
+    // "z", "radius", "valid" }] in world coordinates of the copy, "painted": the brim type is right, "radius": the usual size }.
+    // The others return the scene. The first ear sets the object's brim type to painted; with the last one that setting goes.
+    json brim_ears(int object, int instance);
+    json brim_ear_add(int object, int instance, double x, double y, double radius);
+    json brim_ear_remove(int object, int index);
+    json brim_ears_auto(int object, int instance, double radius, double max_angle, double detection);
+    json brim_ears_clear(int object);
+
     // Per-plate G-code at a height: items [{ "z", "type": "pause"|"color"|"custom", "extra", "color", "extruder" }].
     json set_layer_gcodes(int plate, const json &items);
     // Wipe/prime tower position on a plate (plate coordinates); NaN restores the preset position.
@@ -601,9 +610,13 @@ private:
     // Counts cancel() calls. slice() and smooth_blend() read it before they wait for m_mutex, so a Cancel that comes
     // while they wait stops them, and one from before the call does not.
     std::atomic<unsigned>                 m_cancels{0};
-    // Slice statistics per G-code file (time, weight, filaments) for the .gcode.3mf's
-    // slice_info.config, which printers and Bambu Handy read. Filled by slice().
-    std::map<std::string, std::shared_ptr<Slic3r::PlateData>> m_slice_info;
+    // What each G-code file was sliced with, for its .gcode.3mf: time, weight, filaments, printer, plate type and
+    // thumbnail (slice_info.config, which printers and Bambu Handy read), and the full config. Filled by slice(); one
+    // file per plate. The selection may have changed since, so the export reads these and not the selection.
+    std::map<std::string, std::pair<std::shared_ptr<Slic3r::PlateData>, std::shared_ptr<const Slic3r::DynamicPrintConfig>>> m_slice_info;
+    // Adds the printer model, thumbnail and the used filaments' type, colour and id to a slice's info.
+    void describe_slice(Slic3r::PlateData &info, const Slic3r::Model &model, Slic3r::DynamicPrintConfig config,
+                        const std::vector<std::array<float, 3>> &colors);
 };
 
 } // namespace orca

@@ -23,7 +23,6 @@ import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -258,7 +257,15 @@ class FileController(
     }.getOrDefault(false)
 
     fun openProject(uri: Uri) = store.launch(store.str(R.string.opening_project)) {
-        imports.hold { if (!openingProject && confirmDiscard()) openProjectFile(resources.importFile(uri), uri) }
+        val project = imports.hold {
+            if (openingProject || discardAnswer != null) return@hold true
+            val file = resources.importFile(uri)
+            if (!isProject(file)) return@hold false
+            if (confirmDiscard()) openProjectFile(file, uri)
+            true
+        }
+        // A plain model has no plate layout: loaded as a project it would sit at the bed's corner. It opens like an import.
+        if (!project) openModels(listOf(uri))
     }
 
     private var discardAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
@@ -296,7 +303,7 @@ class FileController(
         openingProject = true
         try {
             // A session save already under way still belongs to the project before: it ends before the engine gets the new one.
-            sessionLock.withLock { }
+            SessionFiles.lock.withLock { }
             loadProjectFile(file, uri)
         } finally {
             openingProject = false
@@ -393,8 +400,6 @@ class FileController(
     // --- Session: the app comes back as it was left, even after Android ended the process ---------------
 
     private val session by lazy { SessionFiles(File(store.app.filesDir, "session").apply { mkdirs() }) }
-    /** Auto-save and the save on going to the background share the temporary file. */
-    private val sessionLock = Mutex()
     /**
      * True once the session restore has run to an end: it succeeded, found no session, or failed and quarantined the
      * bad pair (the current session is then absent and the pair is safe in `session.bad.*`). An empty plate deletes
@@ -404,13 +409,13 @@ class FileController(
     @Volatile private var sessionLoadedOrAbsent = false
 
     /** Saves the scene, presets and setting changes as a project (called when the app goes to the background). */
-    suspend fun saveSession() = sessionLock.withLock { saveSessionLocked() }
+    suspend fun saveSession() = SessionFiles.lock.withLock { saveSessionLocked() }
 
     /**
      * Saves the session, then runs [replace], which puts a calibration test in place of the project. No other save runs
      * in between, so the test never lands in the session. A failed save keeps the older session and does not stop the test.
      */
-    suspend fun saveSessionThen(replace: suspend () -> Unit) = sessionLock.withLock {
+    suspend fun saveSessionThen(replace: suspend () -> Unit) = SessionFiles.lock.withLock {
         try {
             saveSessionLocked()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -475,7 +480,9 @@ class FileController(
     }
 
     /** Restores the last session if the engine has no scene (a fresh start of the process). */
-    suspend fun restoreSession() {
+    suspend fun restoreSession() = SessionFiles.lock.withLock { restoreSessionLocked() }
+
+    private suspend fun restoreSessionLocked() {
         restoreRan = true
         val scene = store.value.workspace.scene
         // A calibration test is never the session: the project saved before it comes back, as after a restart.
@@ -521,7 +528,7 @@ class FileController(
      * the project, only what the last session save noted about it is missing.
      */
     private suspend fun adoptOpenProject() {
-        // No recoverInterrupted here: the closed window's last save may still be writing the files it removes.
+        // The lock was free, so the closed window's last save has ended and this is what it noted.
         val info = withContext(Dispatchers.IO) { runCatching { JSONObject(session.info.readText()) }.getOrNull() }
         openedShares.restore(info)
         sessionLoadedOrAbsent = true
@@ -538,10 +545,10 @@ class FileController(
                 return@hold
             }
             store.update { it.copy(chrome = it.chrome.copy(sessionBad = false)) }
-            sessionLock.withLock {
+            SessionFiles.lock.withLock {
                 if (!withContext(Dispatchers.IO) { session.restoreBad() }) return@hold
                 sessionLoadedOrAbsent = false
-                restoreSession()
+                restoreSessionLocked()
             }
         }
     }
@@ -549,7 +556,7 @@ class FileController(
     /** "Discard" on the notice: the kept session is deleted. */
     fun discardBadSession() {
         store.update { it.copy(chrome = it.chrome.copy(sessionBad = false)) }
-        store.launch { sessionLock.withLock { withContext(Dispatchers.IO) { session.discardBad() } } }
+        store.launch { SessionFiles.lock.withLock { withContext(Dispatchers.IO) { session.discardBad() } } }
     }
 
     /** Adds a line to the crash report file the app shows on the next start. */
@@ -619,8 +626,7 @@ class FileController(
         writeGcode(host, outputName)?.also(exports::handOut)
 
     /** [exportedGcode]; for "File" the caller ends its use of the file with [ExportFiles.delete]. */
-    private suspend fun writeGcode(host: String, outputName: String): File? {
-        val s = store.value
+    private suspend fun writeGcode(host: String, outputName: String, s: UiState = store.value): File? {
         pluginMessages = emptyList()
         val r = s.slicing.shownResult ?: return null
         if (r.external) return File(r.gcodeFile)
@@ -661,13 +667,18 @@ class FileController(
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
     suspend fun exportGcode3mf(host: String = "File"): File? {
-        // Before the copy, which takes a moment: another plate may be shown after it.
-        val plate = store.value.slicing.previewPlate
-        val sliced = store.value.slicing.shownResult?.gcodeFile
-        val gcode = writeGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
+        // One state for the whole export: another plate may be shown before the copy is made.
+        val s = store.value
+        val name = gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf"
+        val plate = s.slicing.previewPlate
+        val sliced = s.slicing.shownResult?.gcodeFile
+        // The engine describes the file as last sliced. Slicing the plate again replaces it, maybe while the copy is made.
+        val slicedAt = sliced?.let { withContext(Dispatchers.IO) { File(it).lastModified() } }
+        val gcode = writeGcode(host, name, s) ?: return null
         val archive = if (host == "File") exports.create(".gcode.3mf") else File(outDir, "upload.gcode.3mf")
         try {
             engine.exportGcode3mf(plate, gcode.path, archive.path, sliced ?: gcode.path)
+            check(sliced == null || withContext(Dispatchers.IO) { File(sliced).lastModified() } == slicedAt) { store.str(R.string.gcode_3mf_resliced) }
         } catch (e: Exception) {
             exports.delete(archive)
             throw e

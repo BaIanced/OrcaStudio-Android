@@ -75,8 +75,9 @@ android {
             signingConfig = signingConfigs.getByName(if (keystoreProperties.isEmpty) "debug" else "release")
         }
         debug {
-            // Installs next to a release build.
-            applicationIdSuffix = ".debug"
+            // Installs next to a release build. scripts/engine_test.sh uses its own suffix, so a test run
+            // never installs over an app with user data.
+            applicationIdSuffix = providers.gradleProperty("orca.debugIdSuffix").getOrElse(".debug")
         }
     }
 
@@ -149,6 +150,8 @@ abstract class PackOrcaAssets : DefaultTask() {
 }
 
 val packOrcaAssets = tasks.register<PackOrcaAssets>("packOrcaAssets") {
+    // scripts/engine_test.sh stages the assets of a CI APK instead of packing them.
+    enabled = !providers.gradleProperty("orca.prebuiltAssets").isPresent
     val res = File(orcaSrc, "resources")
     resourcesRoot.set(res.path)
     resources.from(fileTree(res) {

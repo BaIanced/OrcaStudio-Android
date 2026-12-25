@@ -531,6 +531,7 @@
     <string name="slice_large_model">Large model: tap Slice to start</string>
     <string name="preparing">Preparing…</string>
     <string name="preparing_calibration">Preparing calibration…</string>
+    <string name="writing_preview">Writing preview…</string>
     <string name="preset_exported">Preset exported</string>
     <plurals name="presets_imported">
         <item quantity="one">%d file imported</item>
@@ -769,6 +770,8 @@
     <string name="undo">Undo</string>
     <string name="updating_vendor">Updating %1$s (%2$d/%3$d)…</string>
     <string name="use_preset_host">Use %s from the printer preset</string>
+    <!-- Connect a printer -->
+    <string name="print_queued">Added to the printer\'s queue; the print has not started yet</string>
     <string name="variable_layer_height">Variable layer height</string>
     <string name="view">View</string>
     <string name="view_fit">Fit plate</string>
@@ -878,7 +881,8 @@
     </plurals>
     <!-- Crash report shown after the app closed unexpectedly -->
     <string name="crash_title">The app closed unexpectedly</string>
-    <string name="crash_text">This is the report of the last crash. Copy it and send it along; check it for your printer\'s serial number or IP address first and replace them.</string>
+    <string name="crash_text">This is the report of the last crash. Report on GitHub copies it and opens the bug form in your browser with app build, device and Android version filled in; paste the report into the crash text field. Nothing is sent until you submit it there. Check it for private data first.</string>
+    <string name="crash_report_github">Report on GitHub</string>
     <string name="copy">Copy</string>
     <!-- Opt-in use of the Bambu cloud (signed Bambu printers) -->
     <string name="bambu_cloud_hint">Optional, off by default. Through your Bambu account, status, printer messages and filament sync also work when the printer is not on this network. Cloud printing uploads the print file to Bambu. Turning the cloud off fully applies after restarting the app.</string>
@@ -1130,6 +1134,7 @@
     <string name="shape_add">Add a shape</string>
     <string name="shape_start">Add a shape from the shape list to start building on the plate.</string>
     <string name="shape_empty">Add a shape from the list above to start.</string>
+    <string name="shape_remote_hint">Arrows move the shape. OK goes to the buttons, Back returns to the shape.</string>
     <string name="shape_preview_help">Tap a shape to pick it · drag it to move · drag empty space to turn</string>
     <string name="shape_multi">%1$d shapes selected: move them with the arrow keys, group or align them.</string>
     <string name="shape_box">Box</string>
@@ -1574,4 +1579,26 @@
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_no_checksum">Release r%1$d has no SHA-256 checksum for its APK (SHA256SUMS.txt), so it can\'t be verified and was not installed. A later release is offered as usual.</string>
     <string name="update_dismiss">Skip</string>
+
+    <!-- Export of a sliced plate -->
+    <string name="gcode_3mf_resliced">The plate was sliced again while the file was being made. Try again.</string>
+
+    <!-- Brim ears -->
+    <string name="brim_ears">Brim ears</string>
+    <string name="fl_brim_ears">brim ears</string>
+    <string name="brim_ears_pick">Tap an object to place its ears.</string>
+    <string name="brim_ears_hint">Tap the object near the bed to add an ear. Tap an ear to remove it.</string>
+    <string name="brim_ears_radius">Radius of new ears: %1$s mm</string>
+    <string name="brim_ears_auto_hint">Or put ears on all sharp corners. Corners wider than the max angle and details smaller than the detection radius get none.</string>
+    <string name="brim_ears_angle">Max angle</string>
+    <string name="brim_ears_detection">Detection radius</string>
+    <string name="brim_ears_auto">Place on corners</string>
+    <string name="brim_ears_clear">Remove all</string>
+    <plurals name="brim_ears_loose">
+        <item quantity="one">%1$d ear (red) does not touch the object on the bed and holds nothing.</item>
+        <item quantity="other">%1$d ears (red) do not touch the object on the bed and hold nothing.</item>
+    </plurals>
+    <string name="brim_ears_not_used">These ears are not printed: the brim type of this object is not Painted.</string>
+    <string name="brim_ears_use">Print the ears</string>
+    <string name="brim_ears_type_note">Ears set the brim type of this object to Painted. Without ears it follows the process setting again.</string>
 </resources>

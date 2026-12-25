@@ -105,6 +105,7 @@ import app.orcaandroid.scad.ScadHints
 import app.orcaandroid.scad.ScadParam
 import app.orcaandroid.scad.ScadSnippets
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.ScadEditorState
 import app.orcaandroid.ui.components.KeyboardOnOk
@@ -152,7 +153,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     val tabs = scadTabs(builder, code = level >= Feature.SCAD_CODE.level, customizer = level >= Feature.SCAD_CUSTOMIZER.level)
     val current = tabs.getOrElse(tab) { tabs[0] }
     val codeTab = tabs.indexOf("code")
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-openscad")) { it?.let(vm.scad::save) }
+    val save = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.scad::save) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm.scad::openUri) }
     // Android adds no extension for an OpenSCAD MIME type, so a shape design ("Shape design") gets one here.
     val saveName = if (s.name.endsWith(".scad", ignoreCase = true)) s.name else s.name + ".scad"
@@ -371,26 +372,28 @@ private fun CodeEditor(
         )
         // No soft wrap: the horizontally scrolling box gives the field unbounded width.
         Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            BasicTextField(
-                value = value,
-                onValueChange = ::change,
-                readOnly = readOnly,
-                textStyle = CODE_STYLE.copy(color = textColor),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = highlight,
-                modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
-                    .focusRequester(focus)
-                    .onPreviewKeyEvent { e ->
-                        // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
-                        if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
-                            if (e.type == KeyEventType.KeyDown) {
-                                val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
-                                change(TextFieldValue(t, TextRange(value.selection.min + 4)))
-                            }
-                            true
-                        } else false
-                    },
-            )
+            KeyboardOnOk { tv, _ ->
+                BasicTextField(
+                    value = value,
+                    onValueChange = ::change,
+                    readOnly = readOnly,
+                    textStyle = CODE_STYLE.copy(color = textColor),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    visualTransformation = highlight,
+                    modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
+                        .focusRequester(focus).then(tv)
+                        .onPreviewKeyEvent { e ->
+                            // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
+                            if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
+                                if (e.type == KeyEventType.KeyDown) {
+                                    val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
+                                    change(TextFieldValue(t, TextRange(value.selection.min + 4)))
+                                }
+                                true
+                            } else false
+                        },
+                )
+            }
         }
     }
 }

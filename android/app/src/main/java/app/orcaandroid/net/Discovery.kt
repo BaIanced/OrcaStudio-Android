@@ -20,14 +20,14 @@ data class DiscoveredPrinter(val name: String, val type: HostType, val address: 
 
 /**
  * Finds printers on the LAN: Moonraker, OctoPrint and PrusaLink via mDNS/DNS-SD, Bambu Lab
- * printers via their SSDP announcements (UDP 2021). Emits each printer once while collected.
+ * printers via their SSDP announcements (UDP 2021), Creality printers via [CrealityMdns]. Emits each printer once while collected.
  */
 class Discovery(private val context: Context) {
 
     fun scan(): Flow<DiscoveredPrinter> = callbackFlow {
         // Each part may be missing or refused by the system (it throws then): the others still search, and nothing leaves the flow.
         val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
-        val seen = HashSet<String>()
+        val seen = java.util.Collections.synchronizedSet(HashSet<String>())
         fun emit(p: DiscoveredPrinter) {
             if (seen.add("${p.type}:${p.address}")) trySend(p)
         }
@@ -93,11 +93,16 @@ class Discovery(private val context: Context) {
             }
         }
 
+        val creality = thread(name = "creality-mdns", isDaemon = true) {
+            runCatching { CrealityMdns.scan(running::get) { name, address -> emit(DiscoveredPrinter(name, HostType.CREALITY, address)) } }
+        }
+
         awaitClose {
             running.set(false)
             listeners.forEach { runCatching { nsd?.stopServiceDiscovery(it) } }
             runCatching { multicast?.release() }
             ssdp.interrupt()
+            creality.interrupt()
         }
     }
 

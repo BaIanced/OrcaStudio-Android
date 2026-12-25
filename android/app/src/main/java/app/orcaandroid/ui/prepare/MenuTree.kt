@@ -1,6 +1,7 @@
 package app.orcaandroid.ui.prepare
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.AlignHorizontalCenter
 import androidx.compose.material.icons.filled.AlignHorizontalLeft
 import androidx.compose.material.icons.filled.AlignHorizontalRight
@@ -263,6 +264,8 @@ private val OBJECT = MenuNode(
             action = call("tool.paint") { it.vm.scene.openPaint("color", 2) }),
         MenuNode("object.layer_height", R.string.variable_layer_height, { Icons.Default.Layers },
             checked = { s, _ -> s.workspace.tool == Tool.LayerHeight }, action = call("tool.layer_height") { toggleTool(it, Tool.LayerHeight) }),
+        MenuNode("object.brim_ears", R.string.brim_ears, { Icons.Default.Adjust }, checked = { s, _ -> s.workspace.tool is Tool.BrimEars },
+            action = call("tool.brim_ears") { it.vm.scene.setTool(if (it.state.workspace.tool is Tool.BrimEars) Tool.None else Tool.BrimEars()) }),
         MenuNode("object.resize", R.string.resize, { Icons.Default.OpenInFull }, checked = { s, _ -> s.workspace.resizing },
             action = call("scene.resize") { it.vm.scene.toggleResize() }),
         MenuNode("object.rotate", R.string.rotate, { Icons.Default.Rotate90DegreesCcw }, checked = { s, _ -> s.workspace.rotating },

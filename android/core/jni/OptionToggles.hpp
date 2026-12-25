@@ -6,10 +6,12 @@
 // option instead of greying out wx widgets.
 
 #include <map>
+#include <set>
 #include <string>
 
 #include "libslic3r/BeltBrim.hpp"
 #include "libslic3r/Config.hpp"
+#include "libslic3r/MachineTopology.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"

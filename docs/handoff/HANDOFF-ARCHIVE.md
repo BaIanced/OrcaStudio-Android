@@ -4677,6 +4677,7 @@ Merged to main as PR #90 (54a93b0), user-approved (ANSWERS 59, Standard trial sk
 - 2026-12-23: PR #103 merged as b2fbd35d (r631): on a TV, number fields open the on-screen keyboard on OK only.
 - 2026-12-23: PR #104 merged as 0617982f (r640): blitz 17 and 18, see "2026-12-23 blitz 17 and 18".
 - 2026-12-23: PR #105 merged as 72646b44 (r649): blitz 19 and the Repair mesh fix, see "2026-12-23 blitz 19".
+- 2026-12-23: PR #106 merged as e3d4310f (app r653): blitz 20, kept slices of untouched plates and less memory for big slices, see "2026-12-23 blitz 20".
 - Before: 2b66bfc6 (PR #92 = edge short list + blitz 3 + 4 + Simple bbox default, merged 2026-12-10, user-approved; ANSWERS 61). Before: 4a0dfa3 (PR #91 = object list B2, r582, merged 2026-12-08, user-approved). Before: 54a93b0 (PR #90 = feature levels through r578, merged 2026-12-06, user-approved). Before: 92da59e (PR #89). Before: 566dc0c (PR #88 = batch 5 + push/pull fixes, merged 2026-11-15, user-approved; r564 phone-checked for push/pull). Before: 15da260 (PR #87 = batch 4: T-040..T-044; merged 2026-11-14 on the user's "/next-merge"; Claude-verified only, CI green). Before it: PR #86 batch 3, #85 batch 2, #84 r548 (batch 1).
 
 ## 2026-12-14 Blitz 5 D1 + FX1
@@ -5159,3 +5160,60 @@ Tab reaches the message bar's action and a second Tab returns to the 3D view; D-
 - About 30 fixes, three waves (plan PLAN-BLITZ-19.md): cancelled slices stay cancelled, Slice all and Cancel, plate delete with Preview open, progress and Cancel in Preview, a reopened window keeps unsaved edits and no longer waits for a slice, own file for each send, save and share, memory released before the G-code export, printer status and camera polling, Connection dialog address and access code, D-pad, Repair mesh. r649: unit tests pass, smoke 8/8 and device checks PASS on WSA. Printer changes: not tried on a printer.
 ## 2026-12-23 blitz 20
 - An edit drops only the slices of the plates it touches, and Slice all skips plates with a current result; reading a G-code file can be cancelled; the moves of a sliced G-code take 68 instead of 96 B (patches 0011-0014), about a third less peak memory on a dense 120 mm cube with identical G-code. Plan PLAN-BLITZ-20.md, notes NOTES-b20-moves.md. 1076 unit tests, smoke 8/8, device checks on WSA.
+
+## 2026-12-24 Moved from the hot file
+- **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md).
+- **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD ("Scale to mm" + Undo PASS by keys on r626-r628). SHIELD hidden display ignores taps, keys work. Phone has r629 (installed 2026-12-22, not launched).
+- #99 (X2D camera refused): the reporter confirmed on 2026-12-23 that the fix (3d2d29db, plan 17 CAMX) works. The issue is still open.
+
+## 2026-12-24 Backlog cleanup
+Closed:
+- PR #93: closed 2026-12-16 unmerged; its fix is in main (PR #95). The leftover 2-filament slice check is dropped with it.
+- Snapseed interaction plan steps 1-9: built; only the feel check is left, in SIGNOFF S-07 and S-10.
+- Build workspace (S-01): approved by the user on r565.
+- Mouse right-click fallback: the line said drop without an answer; none came.
+- Paint guard plane: no repro. The tool stays; reopen with a repro.
+- Device run of the T-044 review fix: passed in the 2026-12-14 device round (r601).
+- ObnBridge cancel flag: not reachable (ObnHost repeats a cancel from the progress calls).
+- `setFeatureLevel` drop branch: unreachable from the UI, kept as a guard, no action.
+- Patch 0011 extra Clipper2 polls: optional; cancel passes within 6 s.
+- ANR once on r620: not reproduced; the crash report (9decd19f) makes the next one readable.
+Moved or merged:
+- docs/handoff stays public, `pm clear` gotcha: now in HANDOFF-REFERENCE.md.
+- `object.details` route: merged into the Details focus line.
+- Duplicate `secure_settings` export line: merged into one.
+- Printer, TV, phone and pen device checks: one "For outside testers" list.
+
+## 2026-12-24 Blitz 22 wave 1-2: merged into the work branch, no device run yet
+- Plan 21 FOCUS (a2ff1a96 a94cbc2b 15f1e1c1), CRASH (9decd19f 340f70c3 bac63707), CONNECT (ff3ec7fd ed411b75 9f51ba82 d5010a1e), ENGTEST (f81b1973..e068bfe8), RACES (32b98e7f 61ad80d0 08123c8e), device scripts (fee71755).
+- Creality K1/K2 sending 32d9abf6, Elegoo fb296dc7: fake printers only. Repetier 4a5fbd64 61e89e9f: the printer list was read as a bare array, the server sends `{"data":[...]}`; pause is `@pause`, resume `continueJob`.
+- Brim ears by hand 3b380037..06e11f5f, kept by Assemble f9cd994b. "Painted" was offered before, but nothing in the app could set an ear.
+
+## 2026-12-24 WSA round on r654 (NOTES-b22-wsa.md, NOTES-b22-dev.md): backlog lines closed
+EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update on plate" and the mid-origin wrap passed on 2026-12-14 (r601) already.
+- smoke.sh step 8 failed once of 3 on 5bcef51 (first run after a fresh debug install: no MCP reply after the restart, 193 s); watch for a repeat (Claude, 2026-11-12). Closes when the test scripts are in the repo.
+- smoke.sh `plate_undo` flaked once in 4 runs on 2026-11-12 (2 objects, want 1; Ctrl+Z loop with 1.5 s sleeps); not seen by the coordinator. Check the step timing if it recurs. Claude, T-022 build. Closes when the test scripts are in the repo.
+- Unchecked on a device: A4b wrap of a mid-origin raw mesh (no "below the bed"), T-005 Cancel during a huge slice's preview, Assemble "Update on plate" button's own effect.
+- D8 not done: OpenSCAD code-field typing on the VD, Measure ring-to-ring (finger fix f5b98862 blitz 7 K, JVM-tested, device-untested; side effect: finger must tap a ring point before dragging it), bad-session bar (needs a corrupt file), close() flush dialog (needs a slow render).
+- Tools repo commits 1074a33..fb76c30 not pushed. Closes when the test scripts are in the repo.
+- Not run on a device: share a 3MF with "Don't keep activities" on; ACTION_SEND_MULTIPLE; rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
+- Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
+
+## 2026-12-24 20:35 Blitz 22: prime tower and second save (merged, not run on a device)
+- b14f3230: the automatic prime tower place avoids the printer's exclusion zones (cause of EngineTest c05, "Prime tower is too close to an exclusion area"). A tower placed by hand is not moved.
+- 2d46b15c: the MIME type for "create document" comes from the file name, so a second save becomes x (1).gcode. A second x.gcode.3mf becomes x.gcode (1).3mf.
+- Limit: projects still store 15/220 for an automatic tower, so the desktop may show the exclusion error for such a 3MF.
+- 1148 unit tests green. The C++ part is compiled by CI only.
+
+## 2026-12-24 21:22 Blitz 22 device checks on WSA (r655, r656; NOTES-b22-dev2.md): backlog lines closed
+- EngineTest r655 25 of 26; c05 (prime tower, b14f3230) passes on r656, only c05 was run there. smoke.sh 8 of 8 on r655. Second save (2d46b15c) PASS for G-code, 3MF and STL on r656.
+- Crash report 9decd19f: `am crash`, `kill -11` and a forced ANR all give the dialog. The forced ANR has no main-thread stack (a stopped process cannot dump one).
+- Text field focus a2ff1a96, ShapeBuilder with a D-pad 15f1e1c1, Details opened by long press a94cbc2b, Connect printer 1-4, Creality / Elegoo host fields, close and reopen, "Try again": PASS.
+- Found: "To objects" on an object with brim ears lost the ears and left "Painted", so no brim. Fixed dde0b9e5, first built in r658, not run on a device yet.
+
+## 2026-12-24 22:20 Blitz 22: r658 passes on WSA (NOTES-b22-r658.md)
+- EngineTest 26 of 26 (engine library identical to the APK's), smoke.sh 8 of 8, split of an object with brim ears (dde0b9e5) checked in the app: ears on the right piece, discs in the preview. Not run: split "To parts" with ears, undo of the split, save and reopen of the split project.
+
+## 2026-12-24 22:57 Blitz 22 finished; engine update r659 first run (NOTES-b22-engine-run.md)
+- r659 (claude/engine-update, ae175aa6, pin 4dc0120bb): EngineTest 26 of 26, no expected value changed. Large sphere slice about 8 % slower than r658, cancel slower but under 0.6 s, memory and filament the same, estimated times slightly shorter. Causes not looked into.
+- WSA: a force-stop left processes stuck in virtio_gpu (r658 test app too). UI checks probably need a WSA restart.

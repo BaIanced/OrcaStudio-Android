@@ -23,6 +23,15 @@ import kotlinx.coroutines.withContext
 internal fun sliceStep(percent: Int, text: String, platesLeft: Boolean, preparing: String): SliceProgress =
     if (platesLeft && percent >= 100) SliceProgress(0, preparing) else SliceProgress(percent, text)
 
+/**
+ * The engine's last step (OrcaEngine.cpp): the G-code is written, and freeing the slice and writing the preview files
+ * follow with no progress of their own.
+ */
+internal fun isSliceDone(percent: Int, text: String) = percent >= 100 && text == "Done"
+
+/** How long after [isSliceDone] the busy "Writing preview" shows, so a small slice does not flash it. */
+private const val WRITING_LABEL_DELAY_MS = 700L
+
 /** The presets and edits a slice depends on. An emptied edit list equals a missing one, and the AMS tray a slot came from does not matter. */
 internal fun DeviceState.sliceSettings(): List<Any?> =
     listOf(printer, print, overrides.filterValues { it.isNotEmpty() }, filaments.map { Triple(it.preset, it.color, it.overrides) })
@@ -135,12 +144,19 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 // Cancel tapped while preparing: the native slice clears a cancel from before its start, so it must not start.
                 if (userCancelled && store.value.slicing.isSlicing) return
                 // A repeated run is always one the user waits for.
-                result = engine.slice(plate, background && runs == 0) { percent, text ->
-                    if (userCancelled && store.value.slicing.isSlicing) engine.cancel()
-                    val (p, t) = step(plate, percent, text)
-                    // Keeps the flag a promote() may have cleared meanwhile.
-                    store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
-                    if (store.value.slicing.isSlicing) progress.value = SliceProgress(p, t)
+                var writing: Job? = null
+                try {
+                    result = engine.slice(plate, background && runs == 0) { percent, text ->
+                        if (userCancelled && store.value.slicing.isSlicing) engine.cancel()
+                        val (p, t) = step(plate, percent, text)
+                        // Keeps the flag a promote() may have cleared meanwhile.
+                        store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
+                        if (store.value.slicing.isSlicing) progress.value = SliceProgress(p, t)
+                        writing?.cancel()
+                        writing = if (isSliceDone(percent, text)) store.scope.launch { delay(WRITING_LABEL_DELAY_MS); showWritingPreview() } else null
+                    }
+                } finally {
+                    writing?.cancel()
                 }
                 runs++
                 when (sliceEnd(store.value.device.sliceSettings() != sliced, store.value.slicing.isSlicing, userCancelled, runs)) {
@@ -198,6 +214,16 @@ class SliceController(private val store: Store, private val presets: PresetContr
             if (!batch) progress.value = null
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Idle), chrome = it.chrome.copy(engineStuck = false)) }
         }
+    }
+
+    /** A busy bar, in the app and (percent 0) in the notification. */
+    private fun showWritingPreview() {
+        val text = store.str(R.string.writing_preview)
+        store.update { s ->
+            val r = s.slicing.slice as? SliceStatus.Running ?: return@update s
+            s.copy(slicing = s.slicing.copy(slice = r.copy(percent = 0, text = text, busy = true)))
+        }
+        if (store.value.slicing.isSlicing) progress.value = SliceProgress(0, text)
     }
 
     private fun step(plate: Int, percent: Int, text: String): SliceProgress {

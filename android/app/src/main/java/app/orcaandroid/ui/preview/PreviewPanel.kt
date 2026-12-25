@@ -2,7 +2,6 @@ package app.orcaandroid.ui.preview
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,6 +65,7 @@ import app.orcaandroid.core.SliceResult
 import app.orcaandroid.render.PreviewData
 import app.orcaandroid.render.Shaders
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.Screen
@@ -112,8 +112,9 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
             else Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
             // G4: the background slice of this plate shows up here by itself; Slice makes it a normal one.
             running?.takeIf { it.background && it.plate == state.slicing.previewPlate }?.let {
-                Text("${stringResource(R.string.auto_slicing)} ${it.percent} %", style = MaterialTheme.typography.bodySmall)
-                LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                Text(if (it.busy) it.text else "${stringResource(R.string.auto_slicing)} ${it.percent} %", style = MaterialTheme.typography.bodySmall)
+                if (it.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
             }
             if (!state.workspace.scene.isEmpty && !state.slicing.isSlicing) Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }) {
                 Text(stringResource(R.string.slice_plate_n, state.slicing.previewPlate + 1))
@@ -164,8 +165,8 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
-    val saveGcode = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x.gcode")) { it?.let(vm.files::saveGcode) }
-    val save3mf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/3mf")) { it?.let(vm.files::saveGcode3mf) }
+    val saveGcode = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode) }
+    val save3mf = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode3mf) }
     var menu by remember { mutableStateOf(false) }
     val connection = state.device.connection
     val upload = state.device.upload
@@ -183,7 +184,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
         // A "web UI only" connection cannot receive files; say so instead of asking to connect.
         val label = if (connection?.isConfigured == true) stringResource(R.string.connection_cannot_upload, connection.type.label)
         else stringResource(R.string.connect_printer)
-        OutlinedButton(onClick = { vm.setScreen(Screen.DEVICE) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        OutlinedButton(onClick = { vm.device.connectionDialogRequested = true; vm.setScreen(Screen.DEVICE) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
     }
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
     state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }

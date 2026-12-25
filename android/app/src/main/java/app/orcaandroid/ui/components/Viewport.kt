@@ -220,7 +220,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                         else if (vm.state.value.buildObject != null) vm.shapes.tapAt(o, d, additive || part || vm.state.value.workspace.selectMode)
                         else vm.scene.onViewTap(o, d, additive, part, v.section.current, emptyPlate, v.camera::pxSize,
                             vm.state.value.workspace.tool.let { t -> if (t == app.orcaandroid.ui.Tool.Measure || t is Tool.Cut) snapRing(v, x, y) else emptyList() },
-                            if (vm.state.value.workspace.tool == app.orcaandroid.ui.Tool.Measure) bedAt(v, x, y) else null)
+                            vm.state.value.workspace.tool.let { t -> if (t == app.orcaandroid.ui.Tool.Measure || t is Tool.BrimEars) bedAt(v, x, y) else null })
                     }
                     override fun onCopyAt(x: Float, y: Float, result: (Pair<Int, Int>?, Vec3, Vec3) -> Unit) {
                         val (o, d) = v.camera.ray(x, y)
@@ -1036,7 +1036,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             is Tool.Paint -> if (state.workspace.tool.shape == "gap") InteractionMode.VIEW else InteractionMode.PAINT
             is Tool.Sculpt -> InteractionMode.PAINT
             is Tool.MeshEdit -> InteractionMode.EDIT
-            Tool.LayOnFace -> InteractionMode.LAY_ON_FACE
+            // Brim ears: taps only, like lay on face.
+            Tool.LayOnFace, is Tool.BrimEars -> InteractionMode.LAY_ON_FACE
             Tool.Measure -> InteractionMode.MEASURE
             else -> InteractionMode.NAVIGATE
             }
@@ -1118,6 +1119,16 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val f = state.workspace.loupe?.feature?.takeIf { measuring }
         val c = snapColor(f?.kind)
         v.onGl { snapLines = f?.lines; snapColor = floatArrayOf(c.red, c.green, c.blue) }
+    }
+    // Brim ears: read again after every change of the plate, of the selected copy or of the brim setting.
+    val brimEarsOn = state.workspace.tool is Tool.BrimEars
+    LaunchedEffect(brimEarsOn, state.workspace.scene, state.workspace.selection, state.device.value(PresetType.PRINT, "brim_type")) {
+        if (brimEarsOn) vm.scene.refreshBrimEars()
+    }
+    LaunchedEffect(v, state.workspace.brimEars, brimEarsOn, showPreview) {
+        val ears = state.workspace.brimEars?.ears?.takeIf { brimEarsOn && !showPreview && it.isNotEmpty() }
+            ?.flatMap { listOf(it.x, it.y, it.radius, if (it.valid) 1f else 0f) }?.toFloatArray()
+        v.onGl { brimEars = ears }
     }
     val measureLine = state.workspace.measureLine
     LaunchedEffect(v, state.workspace.measure, state.workspace.loupe?.point, measureLine, measuring) {
