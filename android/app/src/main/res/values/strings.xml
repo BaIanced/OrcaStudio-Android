@@ -796,6 +796,9 @@
     <string name="vol_negative">Negative volume</string>
     <string name="vol_part">Part</string>
     <string name="web_ui_url">Web UI address (optional)</string>
+    <string name="bambuddy" translatable="false">Bambuddy</string>
+    <string name="bambuddy_url">Bambuddy address (optional)</string>
+    <string name="bambuddy_hint">If you run a Bambuddy server, its page opens in the Device tab.</string>
     <string name="width">Width</string>
     <string name="y_axis">Y axis</string>
     <string name="web_ui_error">Cannot load %s</string>

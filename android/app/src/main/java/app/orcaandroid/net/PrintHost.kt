@@ -35,11 +35,14 @@ data class PrinterConnection(
     val type: HostType = HostType.MOONRAKER,
     val url: String = "",
     val apiKey: String = "",
-    /** Web UI to show in the device tab; empty = [url]. */
+    /** Web UI to show in the device tab; empty = [url]. For Bambu printers a Bambuddy server's page, empty = none. */
     val webUrl: String = "",
     val serial: String = "",
 ) {
     val isConfigured get() = url.isNotBlank()
+
+    /** A Bambu printer has no page of its own, but the user can add their Bambuddy server's next to the printer's controls. */
+    val hasBambuddy get() = (type == HostType.BAMBU || type == HostType.BAMBU_SIGNED) && webUrl.isNotBlank()
 
     /** API address: the typed address without web UI fragment ("/#/"), query or trailing slash. */
     fun baseUrl(): String = normalizeUrl(url).substringBefore('#').substringBefore('?').trimEnd('/')
