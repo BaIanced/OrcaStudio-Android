@@ -338,21 +338,41 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                 return true;
         return false;
     };
+    // The printer's exclusion zones, as Print::validate() and _make_wipe_tower() test them. The desktop's default place
+    // stays 15 mm inside the bed (WIPE_TOWER_AUTO_MARGIN), clear of the zones along its edge; ours is PrintConfig's
+    // 15/220, which lies in the Qidi Q1 Pro's rear zone. A tower placed by hand is not moved for a zone, as on the
+    // desktop: validation reports it. Only when it has to move off an object does it look for a spot clear of both.
+    Polygons excluded_polys;
+    for (const BedExcludeRegion &region : get_bed_excluded_regions(config))
+        if (!region.has_z_range || (region.z_min <= EPSILON && region.z_max > EPSILON))
+            excluded_polys.push_back(region.polygon);
+    auto excluded = [&](double x, double y) {
+        if (excluded_polys.empty())
+            return false;
+        const BoundingBox body = BoundingBox(Point::new_scale(x, y), Point::new_scale(x + fp.width, y + fp.depth)).inflated(scaled<coord_t>(margin));
+        return !intersection(excluded_polys, Polygons{body.polygon()}).empty();
+    };
     const bool clash0 = clashes(x0, y0);
-    if (!clash0 && on_bed(x0, y0))
+    if (!clash0 && on_bed(x0, y0) && (pi.has_wipe_tower_pos || !excluded(x0, y0)))
         return TowerBox{x0, y0, fp.width, fp.depth, height};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
     double best = 1e30, bx = x0, by = y0;
-    for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
-        for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
-            const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
-            if (d < best && !clashes(x, y) && on_bed(x, y)) {
-                best = d;
-                bx = x;
-                by = y;
+    auto search = [&](bool avoid_excluded) {
+        for (double y = lo_y; y <= hi_y + 1e-6; y += 2.)
+            for (double x = lo_x; x <= hi_x + 1e-6; x += 2.) {
+                const double d = (x - x0) * (x - x0) + (y - y0) * (y - y0);
+                if (d < best && !clashes(x, y) && on_bed(x, y) && !(avoid_excluded && excluded(x, y))) {
+                    best = d;
+                    bx = x;
+                    by = y;
+                }
             }
-        }
+    };
+    search(true);
+    // No spot clear of the zones: one clear of the objects, and validation reports the zone.
+    if (best >= 1e30 && !excluded_polys.empty() && (clash0 || !on_bed(x0, y0)))
+        search(false);
     TowerBox box{bx, by, fp.width, fp.depth, height};
     // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
     box.clash = clash0 && best >= 1e30;
