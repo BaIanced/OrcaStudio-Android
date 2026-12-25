@@ -72,3 +72,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Fixed, not run on a device: Save and Share twice in a row (own files), the message for a preview over 2 GB.
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
+- A very large slice shows 100 % for minutes while the preview files are written; say what it is doing (2026-12-24, r654, NOTES-b22-dev.md).
