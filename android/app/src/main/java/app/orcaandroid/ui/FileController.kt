@@ -618,8 +618,7 @@ class FileController(
         writeGcode(host, outputName)?.also(exports::handOut)
 
     /** [exportedGcode]; for "File" the caller ends its use of the file with [ExportFiles.delete]. */
-    private suspend fun writeGcode(host: String, outputName: String): File? {
-        val s = store.value
+    private suspend fun writeGcode(host: String, outputName: String, s: UiState = store.value): File? {
         pluginMessages = emptyList()
         val r = s.slicing.shownResult ?: return null
         if (r.external) return File(r.gcodeFile)
@@ -660,12 +659,14 @@ class FileController(
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
     suspend fun exportGcode3mf(host: String = "File"): File? {
-        // Before the copy, which takes a moment: another plate may be shown after it.
-        val plate = store.value.slicing.previewPlate
-        val sliced = store.value.slicing.shownResult?.gcodeFile
+        // One state for the whole export: another plate may be shown before the copy is made.
+        val s = store.value
+        val name = gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf"
+        val plate = s.slicing.previewPlate
+        val sliced = s.slicing.shownResult?.gcodeFile
         // The engine describes the file as last sliced. Slicing the plate again replaces it, maybe while the copy is made.
         val slicedAt = sliced?.let { withContext(Dispatchers.IO) { File(it).lastModified() } }
-        val gcode = writeGcode(host, gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") ?: return null
+        val gcode = writeGcode(host, name, s) ?: return null
         val archive = if (host == "File") exports.create(".gcode.3mf") else File(outDir, "upload.gcode.3mf")
         try {
             engine.exportGcode3mf(plate, gcode.path, archive.path, sliced ?: gcode.path)
