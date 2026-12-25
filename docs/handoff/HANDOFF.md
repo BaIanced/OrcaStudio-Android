@@ -27,7 +27,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches, open device checks).** Merged: text field focus, crash report, printer search on connect, export races, Creality / Elegoo / Repetier sending, brim ears, prime tower zones, second save name. r655 and r656 checked on WSA (NOTES-b22-dev2.md). r658 (run 51724569263) adds the split fix for brim ears: run EngineTest in full and smoke.sh on it. Engine update: `claude/engine-update` (run 51720620550), merge = user. Then offer the main merge.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display ignores taps, keys work. Phone has r656 (2026-12-24, starts, not tested).
+- SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).

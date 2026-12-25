@@ -78,3 +78,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 21:22 DEV2 done: NOTES-b22-dev2.md. EngineTest on r655 25 of 26 (c05, passes on r656), smoke 8 of 8, second save passes on r656, brim ears / crash report / connect / text field focus checks pass. One bug: splitting an object with ears left the pieces with no brim at all.
 21:28 Split fixed (dde0b9e5): an ear goes to the piece it touches, pieces without ears get the process brim back; EngineTest f04 covers it. Kotlin compiles, the C++ passes a local syntax check against both engine pins. Device run open (f04 on the next build).
   Not run: GitHub form, changes during a save, export with two filaments or plates, reopen with a large project, queued Moonraker job.
+21:48 r658 (run 51724569263) green, installed on the phone. RUN658 sonnet/medium, sole WSA owner, agent ae1d3e5052f1b57c1, launched 21:46: EngineTest in full, smoke, split with ears; output NOTES-b22-r658.md.
