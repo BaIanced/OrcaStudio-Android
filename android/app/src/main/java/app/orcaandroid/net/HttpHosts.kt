@@ -690,8 +690,24 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
     private val base = c.baseUrl()
     private fun key() = if (c.apiKey.isBlank()) "" else "apikey=${Http.enc(c.apiKey)}"
 
+    /** The printers of this server. /printer/list answers {"data":[...]} (Repetier.cpp get_printers); a bare array is taken too. */
+    private fun printers(): JSONArray {
+        val url = "$base/printer/list"
+        val body = http.get("$url?${key()}")
+        return runCatching { JSONArray(body) }.getOrNull() ?: checked(body)?.optJSONArray("data")
+            ?: throw IOException("No printer API at $url (got no printer list)")
+    }
+
+    /** The reply as JSON, null if it is none; a refusal ({"error":...} or {"ok":false}) throws, with any HTTP status. */
+    private fun checked(body: String): JSONObject? {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val error = json.optString("error")
+        if (error.isNotEmpty() || !json.optBoolean("ok", true)) throw IOException("Repetier-Server: ${error.ifEmpty { "request refused" }}")
+        return json
+    }
+
     private fun slug(): String {
-        val list = JSONArray(http.get("$base/printer/list?${key()}"))
+        val list = printers()
         if (list.length() == 0) throw IOException("No printer configured in Repetier-Server")
         return list.getJSONObject(0).getString("slug")
     }
@@ -699,30 +715,31 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
     override fun test() = "Repetier-Server · ${slug()}"
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        // "job" uploads start printing, "model" uploads are stored only.
+        // "job" uploads go into the print queue, "model" uploads are stored only.
         val kind = if (startPrint) "job" else "model"
-        http.multipart("$base/printer/$kind/${slug()}?a=upload&${key()}", file, remoteName, mapOf("name" to remoteName.substringBeforeLast('.')),
-            fileField = "filename", onProgress = onProgress)
+        val fields = linkedMapOf("name" to remoteName.substringBeforeLast('.'))
+        // Without it newer servers only queue the job (Repetier.cpp upload).
+        if (startPrint) fields["autostart"] = "true"
+        checked(http.multipart("$base/printer/$kind/${slug()}?a=upload&${key()}", file, remoteName, fields, fileField = "filename", onProgress = onProgress))
     }
 
     override fun cancelUpload() = http.cancel.cancel()
 
     override fun status(): PrinterStatus {
-        val list = JSONArray(http.get("$base/printer/list?${key()}"))
-        val p = list.optJSONObject(0) ?: return PrinterStatus(PrinterStatus.State.OFFLINE)
-        val printing = p.optString("job").let { it.isNotBlank() && it != "none" }
+        val p = printers().optJSONObject(0) ?: return PrinterStatus(PrinterStatus.State.OFFLINE)
+        val job = p.optString("job").takeIf { it.isNotBlank() && it != "none" }
         val state = when {
             p.optInt("online", 1) == 0 -> PrinterStatus.State.OFFLINE
-            printing && p.optBoolean("paused") -> PrinterStatus.State.PAUSED
-            printing -> PrinterStatus.State.PRINTING
+            job != null && p.optBoolean("paused") -> PrinterStatus.State.PAUSED
+            job != null -> PrinterStatus.State.PRINTING
             else -> PrinterStatus.State.IDLE
         }
-        return PrinterStatus(state, p.optDouble("done", Double.NaN).takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, p.optString("job"))
+        return PrinterStatus(state, p.optDouble("done", Double.NaN).takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, job)
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
         if (action != PrintHost.JobAction.CANCEL) return false
-        http.get("$base/printer/api/${slug()}?a=stopJob&${key()}")
+        checked(http.get("$base/printer/api/${slug()}?a=stopJob&${key()}"))
         return true
     }
 }
