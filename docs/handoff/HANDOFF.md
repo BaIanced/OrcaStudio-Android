@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). Left: is r670 (9127daa6) as fast as r666 (r669 was slower)? Then the merge = user. New since then, unverified on a device: backlog lines "Blitz 24".
+- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). **Blocked: `slice()` hung in 2 of 5 calibration runs on r670** (backlog, top). Then r670 against r666 time, then the merge = user. New since then, unverified on a device: backlog lines "Blitz 24".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).

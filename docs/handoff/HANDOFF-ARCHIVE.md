@@ -5237,3 +5237,6 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 
 ## 2026-12-25 16:34 Blitz 24: bed look candidates (a700a465, not run on a device)
 - render/BedLook.kt: sheet colour by maker and Bambu plate type with a computed grain, three candidates behind the debug knob; release unchanged.
+
+## 2026-12-25 16:53 Blitz 24: WSA run of r670 (NOTES-b24-wsa.md)
+Layer status, cancel, redraw, layer slider, per-plate export, reopen and 25 engine tests PASS. e01_calibrations hung in `slice()` in 2 of 5 runs (cause open). Preview of a 2.18 GB toolpath file is empty without a message (over the 2 GB mapping limit, not new).

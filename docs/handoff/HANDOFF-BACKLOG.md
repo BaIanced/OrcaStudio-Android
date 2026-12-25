@@ -5,6 +5,9 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
+- Blitz 24, OPEN, blocks the merge: `slice()` never returned in 2 of 5 e01_calibrations runs on r670 (NOTES-b24-wsa.md, runs in D:/build/b24-hang).
+- Blitz 24: preview of a G-code whose extrusions.bin is over 2 GB (140 mm slab, 0.08 mm) stays empty without a message (render/Buffers.kt, PreviewData.load): say so, or map it in parts.
+- Blitz 24, not run: change filament or plate during a G-code save; queued Moonraker job (mock: D:/build/b24-wsa/mock/mock.py); crash dialog GitHub form; r670 against r666 G-code time on a quiet PC.
 - Blitz 24, a700a465, waits for the user's pick: bed look candidates (debug knob bedlook.txt = real, dim, black). Unverified: real GPUs (speed on old tablets and the TV box), shimmer while moving, badges, selection glow, plates of different types, view from below. After the pick: make it the default and drop the knob and the other candidates. 7-8 bed models without a sheet at z 0 colour only the printable area.
 - Blitz 24, fixed 8e696488, unverified: MCP token rule (CONTRIBUTING.md, McpListSizeTest). Check on a device with an MCP client: tools/list size; replies of shape_merge (only the changed shapes), undo and redo (changed plate lines), a mesh edit on a shape-builder object (says it is a plain mesh now).
 - MCP replies that still break the token rule: settings_edit returns all unsaved edits and does not name the reset ones; tuning_set returns every knob; preset_select omits presets that follow a printer switch and the cleared slice results; filament_slots omits the cleared results and the new slot's preset; plate diffs don't track the prime tower.
