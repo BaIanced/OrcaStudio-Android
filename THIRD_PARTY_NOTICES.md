@@ -15,7 +15,7 @@ mark were checked against the component's licence file (at the pinned tag or com
 
 | Component | Version / commit | License | Upstream |
 |---|---|---|---|
-| OrcaSlicer (libslic3r, profiles, translations) | commit `f8dd56053c52c729eab3acf871f1b75451eaeabb` (2.5.0-dev), used with `android/patches/src-orca/*.patch` | AGPL-3.0 (`src-orca/LICENSE.txt`) | https://github.com/OrcaSlicer/OrcaSlicer |
+| OrcaSlicer (libslic3r, profiles, translations) | commit `2aeb1488bdeb945a970c207009a85175e2d02718` (2.6.0-dev), used with `android/patches/src-orca/*.patch` | AGPL-3.0 (`src-orca/LICENSE.txt`) | https://github.com/OrcaSlicer/OrcaSlicer |
 | ... derived from Bambu Studio, PrusaSlicer, SuperSlicer and Slic3r | as in OrcaSlicer | AGPL-3.0 (`LICENSE` / `LICENSE.txt` of each upstream repository) | https://github.com/bambulab/BambuStudio |
 | open-bamboo-networking (Bambu LAN/cloud networking agent, linked into the native library, with 4 patches from `android/obn`) | v2.2.0, commit `5e6a359c71a0c07476f5d372bf7ad0f2b43efe94` | AGPL-3.0 (as stated in `android/obn/obn.cmake`; the licence file itself is fetched at build time) | https://github.com/ClusterM/open-bamboo-networking |
 | ... libcurl, vendored by open-bamboo-networking | `curl-8_11_1` (`OBN_CURL_GIT_TAG` in obn at the pinned commit) | curl (`COPYING`) | https://curl.se |
