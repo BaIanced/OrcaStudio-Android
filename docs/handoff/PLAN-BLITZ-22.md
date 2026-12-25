@@ -79,3 +79,5 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 21:28 Split fixed (dde0b9e5): an ear goes to the piece it touches, pieces without ears get the process brim back; EngineTest f04 covers it. Kotlin compiles, the C++ passes a local syntax check against both engine pins. Device run open (f04 on the next build).
   Not run: GitHub form, changes during a save, export with two filaments or plates, reopen with a large project, queued Moonraker job.
 21:48 r658 (run 51724569263) green, installed on the phone. RUN658 sonnet/medium, sole WSA owner, agent ae1d3e5052f1b57c1, launched 21:46: EngineTest in full, smoke, split with ears; output NOTES-b22-r658.md.
+21:48 ENGINE: r657 (run 51720620550) green on the first try, 52 min with the deps rebuild. Nothing run on a device yet.
+21:50 Work branch merged into claude/engine-update (split fix, notes), pushed as ae175aa6, r659 (run 51727239336) started. Next: EngineTest, then slice time, peak memory and cancel time against r658, after RUN658 hands WSA back.
