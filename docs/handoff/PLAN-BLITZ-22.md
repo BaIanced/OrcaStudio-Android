@@ -69,3 +69,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:24 CI run 51713995604 green: r655 = 551b86ab. The C++ of RACES and EARS compiles.
 20:24 Launched DEV2 a04a86cf2fa08d40c, WSA, branch b22-dev2 in worktree b22-ears.
 20:34 TOWER done and merged: the automatic prime tower stays clear of the printer's exclusion zones (a tower placed by hand is not moved, as on the desktop); a second save under one name keeps the extension. 1148 unit tests green. Device check open: c05; G-code, 3MF and STL saved twice each.
+20:48 Merged tree at 45fcb5b1: compile and unit tests green (gradle exit 0). Pushed, CI build started for the C++ of the tower fix.
