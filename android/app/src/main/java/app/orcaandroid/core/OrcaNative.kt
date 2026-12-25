@@ -1,6 +1,6 @@
 package app.orcaandroid.core
 
-/** Receives progress from the native core, on the thread that called the native function. */
+/** Receives progress from the native core, one call at a time, on the calling thread or one of the engine's worker threads. */
 fun interface ProgressListener {
     fun onProgress(percent: Int, text: String)
 }

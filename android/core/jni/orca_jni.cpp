@@ -6,8 +6,9 @@
 
 #include <jni.h>
 
+#include <memory>
+#include <mutex>
 #include <stdexcept>
-#include <thread>
 
 #include "EngineCalls.hpp"
 #include "OrcaEngine.hpp"
@@ -46,9 +47,26 @@ template<class Fn> jstring guarded(JNIEnv *env, Fn &&fn)
     }
 }
 
+// This thread's JNIEnv; null: it could not be attached. A native thread (a TBB worker) stays attached until it ends.
+JNIEnv *thread_env(JavaVM *vm)
+{
+    JNIEnv *env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK)
+        return env;
+    if (vm->AttachCurrentThreadAsDaemon(&env, nullptr) != JNI_OK)
+        return nullptr;
+    struct Detach
+    {
+        JavaVM *vm = nullptr;
+        ~Detach() { if (vm != nullptr) vm->DetachCurrentThread(); }
+    };
+    thread_local Detach detach;
+    detach.vm = vm;
+    return env;
+}
+
 // Forwards progress to a Kotlin ProgressListener. libslic3r also reports from TBB worker
-// threads, which are not attached to the JVM; only the calling thread may use `env`, so
-// updates from elsewhere are dropped.
+// threads (each layer of the G-code), so the listener is called one thread at a time.
 orca::ProgressFn progress_forwarder(JNIEnv *env, jobject listener)
 {
     jclass    cls         = env->GetObjectClass(listener);
@@ -59,12 +77,20 @@ orca::ProgressFn progress_forwarder(JNIEnv *env, jobject listener)
         env->ExceptionClear();
         throw std::runtime_error("ProgressListener.onProgress(Int, String) not found");
     }
-    const std::thread::id caller = std::this_thread::get_id();
-    return [env, listener, on_progress, caller](int percent, const std::string &text) {
-        if (std::this_thread::get_id() != caller)
+    JavaVM *vm = nullptr;
+    env->GetJavaVM(&vm);
+    // Global: a local reference only works on the calling thread.
+    const std::shared_ptr<_jobject> target(env->NewGlobalRef(listener), [vm](jobject ref) {
+        if (JNIEnv *env = thread_env(vm))
+            env->DeleteGlobalRef(ref);
+    });
+    return [vm, target, on_progress, mutex = std::make_shared<std::mutex>()](int percent, const std::string &text) {
+        JNIEnv *env = thread_env(vm);
+        if (env == nullptr)
             return;
+        std::lock_guard<std::mutex> lock(*mutex);
         jstring jtext = env->NewStringUTF(text.c_str());
-        env->CallVoidMethod(listener, on_progress, jint(percent), jtext);
+        env->CallVoidMethod(target.get(), on_progress, jint(percent), jtext);
         env->DeleteLocalRef(jtext);
         if (env->ExceptionCheck())
             env->ExceptionClear();
