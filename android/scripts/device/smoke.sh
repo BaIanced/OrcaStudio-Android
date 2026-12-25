@@ -105,11 +105,23 @@ read_token() {
     | "$PY" -I -c "import re,sys; m=re.search(r'name=\"ai_token\">([^<]*)<', sys.stdin.read()); open(sys.argv[1],'w').write(m.group(1) if m else '')" "$TF"
 }
 app_open() { SU "dumpsys activity activities" | grep -q "ActivityRecord.*$PKG/"; }
+quit_asked() {  # is the "Quit?" dialog up?
+  sh "$D/orca-vd.sh" ui "$SH_DIR/smoke-ui.xml" >/dev/null 2>&1 && grep -q 'text="Quit?"' "$SH_DIR/smoke-ui.xml"
+}
 back_close() {  # back_close [check]: Back until the app has left (editor closes first); its onStop writes the session file (an empty project removes it). With "check": fail if the file was not rewritten.
+  # Both settings of "Press Back twice to quit": off = a "Quit?" dialog (answered Yes), on = two presses within 2 s (sent in one input call).
   local t0 t1; t0=$(SU "date +%s" | tr -d '\r')
-  for _ in $(seq 1 10); do
+  for _ in $(seq 1 6); do
     app_open || break
-    SU "input -d $LOGICAL keyevent 4" >/dev/null 2>&1; sleep 1.5
+    if quit_asked; then
+      tap_label "Yes"
+    else
+      SU "input -d $LOGICAL keyevent 4" >/dev/null 2>&1; sleep 1
+      app_open || break
+      quit_asked && continue
+      SU "input -d $LOGICAL keyevent 4 4" >/dev/null 2>&1
+    fi
+    sleep 1.5
   done
   app_open && return 1
   t1=$(SU "stat -c %Y /data/data/$PKG/files/session/session.3mf" 2>/dev/null | tr -d '\r')
