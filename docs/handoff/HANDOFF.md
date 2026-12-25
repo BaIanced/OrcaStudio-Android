@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Plan 21 (`PLAN-BLITZ-21.md`), nothing started.** First: launch one planning subagent (opus, high, background) with the prompt in `D:/build/b21/planner-prompt.md`; it writes `D:/build/b21/ROADMAP.md` (keep it out of the repo). Meanwhile do DEV (r654 on WSA), REV and FOCUS from the plan; then work the roadmap's top items.
+- **Plan 21 (`PLAN-BLITZ-21.md`) is running.** PLAN was launched as a background agent; it writes `D:/build/b21/ROADMAP.md` (keep it out of the repo). If that file is missing, launch it again (opus, high, prompt `D:/build/b21/planner-prompt.md`). REV is done: `NOTES-b21-rev.md`, two small races, no blocker. Open: FOCUS, DEV (r654 on WSA, not connected yet), then the roadmap's top items.
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: planning subagent for the next steps, then REV of blitz 19/20 -> OPUS (high)
+Next step: FOCUS of plan 21 (D-pad: text fields, Details, shape builder) -> OPUS (high)
