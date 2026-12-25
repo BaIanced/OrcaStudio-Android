@@ -5165,3 +5165,21 @@ Tab reaches the message bar's action and a second Tab returns to the 3D view; D-
 - **Blitz 14** (r622): tower on round bed, kill-during-slice, discard questions, one-colour import PASS on SHIELD (NOTES-b15-dev.md).
 - **Blitz 15** (r624, d9cfc628, `PLAN-BLITZ-15.md`): all checks PASS on SHIELD ("Scale to mm" + Undo PASS by keys on r626-r628). SHIELD hidden display ignores taps, keys work. Phone has r629 (installed 2026-12-22, not launched).
 - #99 (X2D camera refused): the reporter confirmed on 2026-12-23 that the fix (3d2d29db, plan 17 CAMX) works. The issue is still open.
+
+## 2026-12-24 Backlog cleanup
+Closed:
+- PR #93: closed 2026-12-16 unmerged; its fix is in main (PR #95). The leftover 2-filament slice check is dropped with it.
+- Snapseed interaction plan steps 1-9: built; only the feel check is left, in SIGNOFF S-07 and S-10.
+- Build workspace (S-01): approved by the user on r565.
+- Mouse right-click fallback: the line said drop without an answer; none came.
+- Paint guard plane: no repro. The tool stays; reopen with a repro.
+- Device run of the T-044 review fix: passed in the 2026-12-14 device round (r601).
+- ObnBridge cancel flag: not reachable (ObnHost repeats a cancel from the progress calls).
+- `setFeatureLevel` drop branch: unreachable from the UI, kept as a guard, no action.
+- Patch 0011 extra Clipper2 polls: optional; cancel passes within 6 s.
+- ANR once on r620: not reproduced; the crash report (9decd19f) makes the next one readable.
+Moved or merged:
+- docs/handoff stays public, `pm clear` gotcha: now in HANDOFF-REFERENCE.md.
+- `object.details` route: merged into the Details focus line.
+- Duplicate `secure_settings` export line: merged into one.
+- Printer, TV, phone and pen device checks: one "For outside testers" list.

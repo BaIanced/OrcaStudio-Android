@@ -112,6 +112,10 @@ Run `vd-health.sh` first: it force-stops both app packages, starts the WSA virtu
 - Test with `ui.ps1` text dumps; screenshots only when the look matters. After launching the app, wait until `ui.ps1`
   lists the tabs before tapping (the first tap after start is often lost).
 
+## Repo and test rules
+- docs/handoff stays public (decided 2026-12-23): useful to contributors and their agents. Write notes for strangers: decision + reason, no personal quotes, no unannounced plans.
+- `pm clear` on the debug app revokes POST_NOTIFICATIONS; the permission dialog lands on the hidden VD and `orca-vd.sh start` fails "not resumed". `pm grant` first.
+
 ## Build and tools
 - WSA shader loop (2026-10-20): the debug app (`...debug`) holds the phone's session; `~/orca-android-tools/wsa-cycle.sh <prefix>`
   = build + install + slice + Preview + 3 sphere shots (`wsa-preview2.sh` alone skips the build). Black screencaps / MCP

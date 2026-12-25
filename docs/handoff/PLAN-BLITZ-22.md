@@ -18,7 +18,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 ## Wave 1
 - [x] CONNECT sonnet/high: the way from a sliced plate to a connected printer: "Connect printer" opens the dialog, the network search starts by itself, the host type comes from the preset, a queued Moonraker job is not reported as failed. Files owned: K/ui/device/DeviceScreen.kt, K/ui/DeviceController.kt, K/ui/preview/PreviewPanel.kt, K/net/HttpHosts.kt (Moonraker part), their tests. Done when: compile and tests green; tests cover the preset's type and the queued reply.
 - [x] CRASH sonnet/medium: crash reports with app build, device and Android version, the native trace from the exit info, "app not responding" exits, and a button to the issue form. Files owned: K/CrashReport.kt, K/ui/AppScaffold.kt, a new test. Done when: compile and tests green, no private data in the report.
-- [ ] HOSTS opus/high: sending to Creality printers, then Elegoo if time is left, against a fake server, marked beta. Files owned: new files in K/net/, K/net/PrintHost.kt, K/net/Discovery.kt, the host factory in HttpHosts.kt only, new tests. Done when: the fake-server tests pass for info, upload, start, busy, wrong address and cancel.
+- [x] HOSTS opus/high: sending to Creality printers, then Elegoo if time is left, against a fake server, marked beta. Files owned: new files in K/net/, K/net/PrintHost.kt, K/net/Discovery.kt, the host factory in HttpHosts.kt only, new tests. Done when: the fake-server tests pass for info, upload, start, busy, wrong address and cancel.
 - [x] ENGTEST sonnet/high: make android/app/src/androidTest compile and runnable with one command. Files owned: android/app/src/androidTest/**, .github/workflows/pr-check.yml, android/scripts/emulator_test.sh. Done when: the test APK compiles locally and the command for the WSA run is written down. The run itself comes after DEV.
 - [x] DOCS sonnet/low: wrong facts in the public docs, and a tester checklist. Files owned: README.md, CHANGELOG.md, CONTRIBUTING.md, docs/porting-notes.md, new docs/TESTING.md. Done when: every version, count, commit and command was checked against the repo.
 - [ ] DEV sonnet/medium: owns WSA. The open device checks in the backlog that need no sign-in, print, phone or TV, on r654. Output NOTES-b22-dev.md. Done when: each check is PASS, FAIL with steps, or NOT RUN with the reason.
@@ -26,10 +26,11 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 ## Wave 2
 - [x] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
 - [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
+- [ ] ELEGOO (the second half of HOSTS) opus/high: send to Elegoo printers, on b22-hosts.
 - [ ] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
-- [ ] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
-- [ ] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
-- [ ] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
+- [x] NREV opus/high: read-only review of the uncompiled C++ in 32b98e7f and the lock in 61ad80d0. Output: the report.
+- [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
+- [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
 - [ ] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
 
 ## Run log
@@ -49,3 +50,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 19:28 RACES done and merged (32b98e7f, 61ad80d0). 1077 unit tests green in its worktree; the C++ is uncompiled. Device check open: (1) two filaments, slice, start Save .gcode.3mf and change filament colour/type and plate type while it saves: slice_info.config, project_settings.config and the thumbnail show the sliced values, also with two plates; slice again during an export: message, no file; (2) large project, close the window and reopen at once: no hang at Starting, name, plate and unsaved mark right; force-stop and start: restores; Try again on a bad session.
 19:28 Launched NREV, BACKLOG, SCRIPTS (b22-scripts), EARS (b22-ears). The merged tree compiles and tests in the detached b21-focus worktree.
 - NREV a6d5d41821893b62f; BACKLOG a6d7a48225c84dd1a; SCRIPTS a3f87810282338f4d, b22-scripts; EARS afd68e4080e1982af, b22-ears; HOSTS a22bf2036b5748ca9 and DEV adb7cbe790095d4a1 still running
+19:30 Creality K1/K2 sending done and merged (32d9abf6), 1095 unit tests green in its worktree, tested only against a fake printer. Needs a real printer: upload and web page on port 80, start accepted, start while printing, the search over Wi-Fi. No job status; prints use the spool holder.
+19:35 SCRIPTS done and merged (fee71755). First WSA run: `WSA_SER=<serial> SMOKE_EXPECTED=<old expected.json> bash android/scripts/device/smoke.sh`. BACKLOG done.
+19:35 Launched ELEGOO (a22bf2036b5748ca9 again, b22-hosts) and REPETIER (a792c0b5f7193ac8c, b22-repetier).
+19:38 NREV: no compile error or lock defect found by reading; one small race in the .gcode.3mf export (plate changed at the start of the export), fixed by the coordinator.
