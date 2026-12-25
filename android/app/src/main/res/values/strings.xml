@@ -878,7 +878,8 @@
     </plurals>
     <!-- Crash report shown after the app closed unexpectedly -->
     <string name="crash_title">The app closed unexpectedly</string>
-    <string name="crash_text">This is the report of the last crash. Copy it and send it along; check it for your printer\'s serial number or IP address first and replace them.</string>
+    <string name="crash_text">This is the report of the last crash. Report on GitHub copies it and opens the bug form in your browser with app build, device and Android version filled in; paste the report into the crash text field. Nothing is sent until you submit it there. Check it for private data first.</string>
+    <string name="crash_report_github">Report on GitHub</string>
     <string name="copy">Copy</string>
     <!-- Opt-in use of the Bambu cloud (signed Bambu printers) -->
     <string name="bambu_cloud_hint">Optional, off by default. Through your Bambu account, status, printer messages and filament sync also work when the printer is not on this network. Cloud printing uploads the print file to Bambu. Turning the cloud off fully applies after restarting the app.</string>

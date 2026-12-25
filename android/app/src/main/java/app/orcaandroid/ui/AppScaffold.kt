@@ -757,10 +757,21 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
                     Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             },
-            confirmButton = { TextButton(onClick = {
-                context.getSystemService(android.content.ClipboardManager::class.java)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("Orca-Android crash", report))
-            }) { Text(stringResource(R.string.copy)) } },
+            confirmButton = {
+                val copy = {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Orca-Android crash", report))
+                }
+                TextButton(onClick = copy) { Text(stringResource(R.string.copy)) }
+                TextButton(onClick = {
+                    copy()
+                    // No browser: the report stays on the clipboard and the dialog stays open.
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(app.orcaandroid.CrashReport.issueUrl())))
+                    }
+                }) { Text(stringResource(R.string.crash_report_github)) }
+            },
             dismissButton = { TextButton(onClick = vm::dismissCrashReport) { Text(stringResource(R.string.close)) } },
         )
     }
