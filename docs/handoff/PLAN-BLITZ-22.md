@@ -17,7 +17,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 
 ## Wave 1
 - [ ] CONNECT sonnet/high: the way from a sliced plate to a connected printer: "Connect printer" opens the dialog, the network search starts by itself, the host type comes from the preset, a queued Moonraker job is not reported as failed. Files owned: K/ui/device/DeviceScreen.kt, K/ui/DeviceController.kt, K/ui/preview/PreviewPanel.kt, K/net/HttpHosts.kt (Moonraker part), their tests. Done when: compile and tests green; tests cover the preset's type and the queued reply.
-- [ ] CRASH sonnet/medium: crash reports with app build, device and Android version, the native trace from the exit info, "app not responding" exits, and a button to the issue form. Files owned: K/CrashReport.kt, K/ui/AppScaffold.kt, a new test. Done when: compile and tests green, no private data in the report.
+- [x] CRASH sonnet/medium: crash reports with app build, device and Android version, the native trace from the exit info, "app not responding" exits, and a button to the issue form. Files owned: K/CrashReport.kt, K/ui/AppScaffold.kt, a new test. Done when: compile and tests green, no private data in the report.
 - [ ] HOSTS opus/high: sending to Creality printers, then Elegoo if time is left, against a fake server, marked beta. Files owned: new files in K/net/, K/net/PrintHost.kt, K/net/Discovery.kt, the host factory in HttpHosts.kt only, new tests. Done when: the fake-server tests pass for info, upload, start, busy, wrong address and cancel.
 - [ ] ENGTEST sonnet/high: make android/app/src/androidTest compile and runnable with one command. Files owned: android/app/src/androidTest/**, .github/workflows/pr-check.yml, android/scripts/emulator_test.sh. Done when: the test APK compiles locally and the command for the WSA run is written down. The run itself comes after DEV.
 - [x] DOCS sonnet/low: wrong facts in the public docs, and a tester checklist. Files owned: README.md, CHANGELOG.md, CONTRIBUTING.md, docs/porting-notes.md, new docs/TESTING.md. Done when: every version, count, commit and command was checked against the repo.
@@ -25,7 +25,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 
 ## Wave 2
 - [ ] RACES opus/medium: the two findings in NOTES-b21-rev.md. Launched early, in the slot DOCS left.
-- [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find.
+- [ ] The EngineTest run on WSA, then the device check of wave 1 on a CI build, then what these find. Crash steps (debug build, P = its package): `am crash $P`; `run-as $P kill -11 <pid>`; ANR: `run-as $P kill -STOP <pid>`, a tap in the background, 7 s, `kill -CONT`.
 - [ ] REPETIER: from the docs work, by reading: the pause button does nothing on Repetier-Server, and no test covers that host. Check in HttpHosts.kt after CONNECT and HOSTS are in; fix or hide the button. TESTING.md then needs new host types, the search that starts by itself and the crash dialog.
 
 ## Run log
@@ -39,3 +39,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - Coordinator: FOCUS part 2 committed (f906491b), part 3 applied on b21-focus, compile and unit tests running. Read in the Compose 1.12.1 classes: a mouse click on a button takes no focus, so the arrows go on moving the shape.
 19:04 DOCS done and merged into the work branch (2 commits, plus the notices and the bug form). RACES launched: a5ea84426330fc598, b22-races.
 19:13 FOCUS (plan 21) done and merged into the work branch: a2ff1a96 text fields, a94cbc2b Details, 15f1e1c1 shape builder. Compile and unit tests green, no device run yet.
+19:21 CRASH done and merged (9decd19f, 340f70c3), plus bac63707: release builds shrink without renaming, so traces from strangers are readable. 9 tests green in its worktree; the merged tree is not compiled yet. Device check open: am crash, kill -11, a forced ANR; its steps are in the wave 2 device item. Open the GitHub form, never submit it.
