@@ -5183,3 +5183,8 @@ Moved or merged:
 - `object.details` route: merged into the Details focus line.
 - Duplicate `secure_settings` export line: merged into one.
 - Printer, TV, phone and pen device checks: one "For outside testers" list.
+
+## 2026-12-24 Blitz 22 wave 1-2: merged into the work branch, no device run yet
+- Plan 21 FOCUS (a2ff1a96 a94cbc2b 15f1e1c1), CRASH (9decd19f 340f70c3 bac63707), CONNECT (ff3ec7fd ed411b75 9f51ba82 d5010a1e), ENGTEST (f81b1973..e068bfe8), RACES (32b98e7f 61ad80d0 08123c8e), device scripts (fee71755).
+- Creality K1/K2 sending 32d9abf6, Elegoo fb296dc7: fake printers only. Repetier 4a5fbd64 61e89e9f: the printer list was read as a bare array, the server sends `{"data":[...]}`; pause is `@pause`, resume `continueJob`.
+- Brim ears by hand 3b380037..06e11f5f, kept by Assemble f9cd994b. "Painted" was offered before, but nothing in the app could set an ear.

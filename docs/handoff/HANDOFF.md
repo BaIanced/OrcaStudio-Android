@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = the blitz 20 merge (2026-12-23, 0.2.0; history: archive "2026-12-14 Main merge history"). Unmerged: nothing. Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = the blitz 20 merge (2026-12-23, 0.2.0; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 22. Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,8 +25,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches).** Continue there first.
-- **Plan 21 (`PLAN-BLITZ-21.md`) is running.** PLAN done: `D:\/build\/b21\/ROADMAP.md` (keep it out of the repo; its section 3 = questions for the user, section 4 = backlog lines to close). REV done. **FOCUS half done** in worktree `.claude\/worktrees\/b21-focus`; its state is in the plan's run log. Then DEV (r654 on WSA, not connected yet), then wave 2.
+- **Blitz 22 is running: `PLAN-BLITZ-22.md` (Run log: agents, branches, open device checks).** Merged into the work branch, unit tests only, no device run: text field focus, crash report, printer search on connect, EngineTest runner, export races, Creality / Elegoo / Repetier sending, brim ears. Next: green CI build, install on WSA, `engine_test.sh`, the device checks in the Run log, `smoke.sh`; then offer the main merge.
+- Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display ignores taps, keys work. Phone has r629 (installed 2026-12-22, not launched).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: Blitz 22, collect wave 1 and integrate -> OPUS (high)
+Next step: Blitz 22, device checks of the CI build -> OPUS (high)
