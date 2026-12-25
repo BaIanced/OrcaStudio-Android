@@ -33,6 +33,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] BACKLOG sonnet/medium: apply the clean-up list to HANDOFF-BACKLOG.md, HANDOFF-REFERENCE.md and HANDOFF-ARCHIVE.md. Done when: under 10 KB, nothing open lost.
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
 - [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
+- [ ] DEV2 sonnet/high, sole WSA owner, b22-dev2 (worktree b22-ears): the open device checks of this Run log on r655. Output NOTES-b22-dev2.md. Done when: each is PASS, FAIL with steps, or NOT RUN with the reason.
 - [ ] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
 - [ ] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
 
@@ -65,3 +66,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:05 Launched ENGINE a09c4b1cb12ffbf98, worktree b22-engine from 551b86ab, 60 min box; upstream copy in D:/build/b22/orca-up. WSA a6180b823a94f343f still running.
 20:18 WSA done and merged (NOTES-b22-wsa.md): EngineTest on r654 24 of 25 (c05: prime tower in the excluded bed area), smoke.sh 8 of 8, 9 UI checks pass, 2 not run. Two app bugs -> TOWER.
 20:19 Launched TOWER a41a7c4ff01c3edad, worktree b22-tower.
+20:24 CI run 51713995604 green: r655 = 551b86ab. The C++ of RACES and EARS compiles.
