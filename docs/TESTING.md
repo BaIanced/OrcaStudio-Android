@@ -11,8 +11,8 @@ even when everything works.
 |---|---|
 | Bambu Lab (signed, no LAN mode) | a real printer |
 | Bambu Lab (LAN) | a fake printer in the unit tests only |
-| Klipper (Moonraker), OctoPrint, PrusaLink, Duet / RepRapFirmware, ESP3D, MKS WiFi | a fake server only |
-| Repetier-Server | nothing, not even a fake server |
+| Klipper (Moonraker), OctoPrint, PrusaLink, Duet / RepRapFirmware, Repetier-Server, ESP3D, MKS WiFi | a fake server only |
+| Creality K1 / K2 (beta) | a fake printer in the unit tests only |
 
 "Web UI only" shows the printer's web page. The app cannot send files to it.
 
@@ -28,8 +28,9 @@ The phone or tablet and the printer must be on the same network.
 1. Pick your printer on first start. The connection is saved per printer.
 2. Open the **Device** tab and tap **Set up connection**. If the printer preset already names a host, the app also offers
    that. Allow local network access if Android asks.
-3. Choose the **Printer host**. Pick the printer from **Printers in the network** (tap **Search**) or type its address.
-   Add the key or password if the host needs one. Tap **Test**, then **Save**.
+3. Choose the **Printer host**. A search for printers starts by itself when the dialog opens and stops after 20 seconds;
+   **Search** starts it again. Pick the printer from **Printers in the network** or type its address. Add the key or
+   password if the host needs one. Tap **Test**, then **Save**.
 4. Load a small model, slice it, and check the layers in **Preview**.
 5. Tap **Send** (upload without printing). Check that the file is on the printer and that nothing started.
 6. Send again and tap **Cancel** during the upload, if it is slow enough. Note what is left on the printer.
@@ -49,11 +50,24 @@ The pause and cancel buttons show only while the app sees a print running or pau
 | OctoPrint | API key. The search can find it. | No camera card. Use the web interface below the status. |
 | PrusaLink | API key or `user:password`. The search can find it. | Camera card if the printer lists a camera. |
 | Duet / RepRapFirmware | Password, if set. | No camera card. |
-| Repetier-Server | API key. | Uses the first printer of the server. Only cancel works; the pause button does nothing. No temperatures. |
-| ESP3D | Address. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
+| Repetier-Server | API key. | Uses the first printer of the server. Pause sends the server command `@pause`. No temperatures and no time left. |
+| Creality K1 / K2 (beta, not tried on a real printer) | Address. The search can find it. | No job status, so no pause or cancel in the app. A print uses the spool holder, not the CFS. Do steps 8 to 11 at the printer. |
+| ESP3D | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | MKS WiFi | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | Bambu Lab (LAN) | IP address, access code, serial number. Turn on LAN mode on the printer. The search can find it. | Camera card. |
 | Bambu Lab (signed, no LAN mode) | The same, plus your own slicer credentials. This guide does not say how to get them. | Camera card. |
+
+## If the app closed unexpectedly
+
+The next start can show **The app closed unexpectedly** with a report of the crash, or of a time the app stopped
+responding.
+
+- **Report on GitHub** copies the report and opens the bug form in your browser, with app build, device and Android version
+  filled in. Paste the report into **Crash text or screenshot**. Nothing is sent until you submit the form.
+- **Copy** only copies the report.
+- **Close** deletes it, and so does tapping outside the dialog or going back. Copy it first.
+
+The app removes addresses, codes and file names it recognises, but read the report before you post it.
 
 ## What to report
 
@@ -62,7 +76,7 @@ Open a [bug report](https://github.com/BaIanced/OrcaStudio-Android/issues/new/ch
 - the app build (**More > About**), the device and the Android version;
 - the printer host you chose, the printer and its firmware version;
 - the result of each step, and the exact message the app showed if one failed;
-- the crash text, if the app offers it on the next start.
+- the crash report, if the app showed one (see above).
 
 Reports are public. **Leave out access codes, API keys, passwords, tokens, serial numbers and IP or web addresses.** Check
 screenshots too: the Device tab shows the printer's address.
