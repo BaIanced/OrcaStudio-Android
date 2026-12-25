@@ -5234,3 +5234,6 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 
 ## 2026-12-25 16:25 Blitz 24: MCP token rule (8e696488, not run on a device)
 - Tool list 39,636 -> 35,026 bytes (60 tools), held at 35 KB and 1 KB per tool by McpListSizeTest, rule in CONTRIBUTING.md. shape_merge, undo and redo reply with what changed; mesh edits say when a design became a plain mesh.
+
+## 2026-12-25 16:34 Blitz 24: bed look candidates (a700a465, not run on a device)
+- render/BedLook.kt: sheet colour by maker and Bambu plate type with a computed grain, three candidates behind the debug knob; release unchanged.

@@ -24,7 +24,7 @@ Base: 9127daa6 (r670, green, not in main). Worktrees .claude/worktrees/b24-<id>,
 
 ## Wave 2 (when slots free up)
 - [ ] Fixes for what REV and WSA find.
-- [ ] LOOK opus/high, after BED (same files): bed look round 2, like the real printer (ANSWERS 62), behind the debug knob, with shots for the user to rate.
+- [x] LOOK opus/high, after BED (same files): bed look round 2, like the real printer (ANSWERS 62), behind the debug knob, with shots for the user to rate.
 - [ ] Integrate, CI build, install, smoke on WSA, device check of wave 1 (beds: DeltaMaker 2, Kobra 3, P1P).
 
 ## Run log
@@ -42,3 +42,7 @@ Base: 9127daa6 (r670, green, not in main). Worktrees .claude/worktrees/b24-<id>,
 16:25 MCP done: 8540e328 + 0b136b81, diff read by the coordinator, squashed into 8e696488 (the first did not compile alone; not pushed). List 39,636 -> 35,026 bytes; the 30 KB aim was not reached without dropping units or warnings, so the test holds 35 KB. No device or client run.
 Compile and all unit tests of d538a39b green (gradle exit 0); started again on 8e696488. Next: when green, commit the docs, privacy scan, push, start android-apk.yml.
 Left for the coordinator: WSA report, LOOK report, then device checks on the new build (backlog lines "Blitz 24").
+16:31 pushed 64eaefbf, r671 started (run 51864575076). Unit tests on 8e696488: 1162, none failed. Next: when green, install it once WSA is free, then the device checks.
+16:34 LOOK done: 40cb208e, diff read and PC renders viewed by the coordinator, cherry-picked as a700a465 (not pushed). Candidates real, dim, black by filesDir/bedlook.txt, debug builds only; release keeps the old numbers and shaders. BedLookTest 6 new, green on the branch. No device run. Pictures: D:/build/b24-look/main.png, types.png, near.png, far.png.
+Shots: local debug build with the native libs of r671 (recipe in android/scripts/engine_test.sh: jniLibs from the APK, assembleDebug), id suffix of its own, on the WSA hidden display after WSA reports. Printers: Bambu 256 mm with all plate types, a dual-nozzle Bambu, MK4, K1, a Voron; light and dark, near, default, far.
+16:40 compile and all unit tests of a700a465: gradle exit 0. Waiting for r671 and WSA.
