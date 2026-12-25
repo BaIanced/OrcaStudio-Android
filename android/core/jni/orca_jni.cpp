@@ -6,9 +6,11 @@
 
 #include <jni.h>
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <thread>
 
 #include "EngineCalls.hpp"
 #include "OrcaEngine.hpp"
@@ -65,6 +67,10 @@ JNIEnv *thread_env(JavaVM *vm)
     return env;
 }
 
+// Every report redraws the status and the notification (Android drops more than about 5 of those a second), and a small
+// plate writes hundreds of layers a second: the shortest time between two reports of the same step from worker threads.
+constexpr std::chrono::milliseconds WORKER_PROGRESS_INTERVAL{250};
+
 // Forwards progress to a Kotlin ProgressListener. libslic3r also reports from TBB worker
 // threads (each layer of the G-code), so the listener is called one thread at a time.
 orca::ProgressFn progress_forwarder(JNIEnv *env, jobject listener)
@@ -84,11 +90,22 @@ orca::ProgressFn progress_forwarder(JNIEnv *env, jobject listener)
         if (JNIEnv *env = thread_env(vm))
             env->DeleteGlobalRef(ref);
     });
-    return [vm, target, on_progress, mutex = std::make_shared<std::mutex>()](int percent, const std::string &text) {
+    struct Last
+    {
+        std::mutex                            mutex;
+        std::chrono::steady_clock::time_point time;
+        int                                   percent = -1;
+    };
+    return [vm, target, on_progress, last = std::make_shared<Last>(), caller = std::this_thread::get_id()](int percent, const std::string &text) {
+        std::lock_guard<std::mutex> lock(last->mutex);
+        const auto now = std::chrono::steady_clock::now();
+        if (percent == last->percent && now - last->time < WORKER_PROGRESS_INTERVAL && std::this_thread::get_id() != caller)
+            return;
         JNIEnv *env = thread_env(vm);
         if (env == nullptr)
             return;
-        std::lock_guard<std::mutex> lock(*mutex);
+        last->percent = percent;
+        last->time    = now;
         jstring jtext = env->NewStringUTF(text.c_str());
         env->CallVoidMethod(target.get(), on_progress, jint(percent), jtext);
         env->DeleteLocalRef(jtext);
