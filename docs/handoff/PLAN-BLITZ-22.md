@@ -34,7 +34,7 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 - [x] SCRIPTS sonnet/medium: smoke.sh and the helpers it calls into android/scripts/device/, addresses as environment variables. Done when: privacy scan green; the WSA run comes later.
 - [x] EARS opus/high: hand-placed brim ears (add, remove, radius, automatic). Files owned: OrcaTools.cpp, the ui/prepare tool files, PlateView.kt, tests. Done when: Kotlin compiles and tests pass; C++ through CI, device check later.
 - [ ] DEV2 sonnet/high, sole WSA owner, b22-dev2 (worktree b22-ears): the open device checks of this Run log on r655. Output NOTES-b22-dev2.md. Done when: each is PASS, FAIL with steps, or NOT RUN with the reason.
-- [ ] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
+- [x] TOWER opus/medium, b22-tower: slicing fails with "Prime tower is too close to an exclusion area" (EngineTest c05); saving G-code twice under one name gives "x.gcode (1)". Done when: cause compared with the desktop, fixed, unit tests green.
 - [ ] ENGINE opus/high: the engine update on a branch (roadmap): new src-orca pin, patches 0010 and 0013 carried over, mirrored code in android/core compared with the desktop changes. Done when: the branch is green in CI, EngineTest as on the old pin, cancel time, peak memory and slice time no worse. Merging needs the user.
 
 ## Run log
@@ -68,3 +68,4 @@ Base: 08c00e14 (code = main e3d4310f). Worktrees .claude/worktrees/b22-<id>, bra
 20:19 Launched TOWER a41a7c4ff01c3edad, worktree b22-tower.
 20:24 CI run 51713995604 green: r655 = 551b86ab. The C++ of RACES and EARS compiles.
 20:24 Launched DEV2 a04a86cf2fa08d40c, WSA, branch b22-dev2 in worktree b22-ears.
+20:34 TOWER done and merged: the automatic prime tower stays clear of the printer's exclusion zones (a tower placed by hand is not moved, as on the desktop); a second save under one name keeps the extension. 1148 unit tests green. Device check open: c05; G-code, 3MF and STL saved twice each.
