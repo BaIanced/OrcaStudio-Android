@@ -118,8 +118,11 @@ sealed interface EditorTarget {
 
 sealed interface SliceStatus {
     data object Idle : SliceStatus
-    /** [background]: an auto-slice (G4) nobody waits for yet; it shows no progress panel and gives way to edits. */
-    data class Running(val plate: Int, val percent: Int, val text: String, val background: Boolean = false) : SliceStatus
+    /**
+     * [background]: an auto-slice (G4) nobody waits for yet; it shows no progress panel and gives way to edits.
+     * [busy]: a step of unknown length, shown without [percent].
+     */
+    data class Running(val plate: Int, val percent: Int, val text: String, val background: Boolean = false, val busy: Boolean = false) : SliceStatus
 }
 
 /** How a plate's new slice differs from its previous one (G4 badge): print time in seconds and filament in grams. */

@@ -944,8 +944,9 @@ private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSi
 /** Progress and Cancel of a slice the user waits for. */
 @Composable
 internal fun SliceRunning(running: SliceStatus.Running, vm: AppViewModel) {
-    Text("${running.text} · ${running.percent} %", style = MaterialTheme.typography.bodySmall, maxLines = 2)
-    LinearProgressIndicator(progress = { running.percent / 100f }, modifier = Modifier.fillMaxWidth())
+    Text(if (running.busy) running.text else "${running.text} · ${running.percent} %", style = MaterialTheme.typography.bodySmall, maxLines = 2)
+    if (running.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    else LinearProgressIndicator(progress = { running.percent / 100f }, modifier = Modifier.fillMaxWidth())
     OutlinedButton(onClick = vm.slicing::cancelSlice, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
 }
 
@@ -977,7 +978,13 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
                 onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
-                modifier = Modifier.semantics { contentDescription = if (auto != null) "$label, $autoText ${auto.percent} %" else label },
+                modifier = Modifier.semantics {
+                    contentDescription = when {
+                        auto == null -> label
+                        auto.busy -> "$label, ${auto.text}"
+                        else -> "$label, $autoText ${auto.percent} %"
+                    }
+                },
                 text = {
                     if (result == null && waitsForTap) Column {
                         Text(label)
@@ -991,7 +998,8 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
                     }
                 },
                 icon = {
-                    if (auto != null) CircularProgressIndicator(progress = { auto.percent / 100f }, Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                    if (auto?.busy == true) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                    else if (auto != null) CircularProgressIndicator(progress = { auto.percent / 100f }, Modifier.size(20.dp), strokeWidth = 2.5.dp)
                     else Icon(if (result != null) Icons.Default.Visibility else Icons.Default.Layers, null)
                 },
             )
