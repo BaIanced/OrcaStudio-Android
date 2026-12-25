@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = the blitz 20 merge (2026-12-23, 0.2.0; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 22. Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = the engine update merge (PR #107, 2ef17e69, 2026-12-25 = r662: OrcaSlicer main of 2026-12-23 + blitz 22; history: archive "2026-12-14 Main merge history"). Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Blitz 22 finished: `PLAN-BLITZ-22.md`.** Contents: archive 2026-12-24. r658 (split fix for brim ears) passes EngineTest 26 of 26 and smoke 8 of 8 (NOTES-b22-r658.md): ready for main, needs the user. Engine update: `claude/engine-update`, r659 passes EngineTest, not slower (the 8 % did not repeat, NOTES-b23-perf.md). UI checks on WSA: 7 of 7 PASS (NOTES-b23-ui.md). **r662 = engine update + all fixes since r658** (99abfe83, CI run 51753072575: "Writing preview", Open project of a plain STL, raw setting keys hidden): device check 6 of 6 PASS on WSA, ready for main. r661 is the same without the engine update. Merge = user.
+- **Faster "Writing preview": `claude/faster-preview`** (51358c79 on top of main, CI run 51760814602). Labels identical to the old code on 401 generated layers (PC bench `D:/build/b24-preview`). Left: time it on WSA with the slab `D:/build/b23-r662/b23r662-slab.stl` (140x140x40, 0.08 mm, 40 % gyroid; r662 took about 5.5 min), compare the preview files, EngineTest. Then the merge = user.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: merge claude/engine-update to main if the user said yes; else speed up "Writing preview" (backlog) -> OPUS (high)
+Next step: time and compare the faster "Writing preview" build on WSA -> OPUS (high)

@@ -5217,3 +5217,8 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 ## 2026-12-24 22:57 Blitz 22 finished; engine update r659 first run (NOTES-b22-engine-run.md)
 - r659 (claude/engine-update, ae175aa6, pin 4dc0120bb): EngineTest 26 of 26, no expected value changed. Large sphere slice about 8 % slower than r658, cancel slower but under 0.6 s, memory and filament the same, estimated times slightly shorter. Causes not looked into.
 - WSA: a force-stop left processes stuck in virtio_gpu (r658 test app too). UI checks probably need a WSA restart.
+
+## 2026-12-25 Engine update merged to main (PR #107, r662)
+- 2ef17e69 = claude/engine-update 99abfe83: OrcaSlicer main 4dc0120bb of 2026-12-23, blitz 22, "Writing preview" status, Open project of a plain STL, raw setting keys hidden. Device check 6 of 6 PASS, r659 EngineTest 26 of 26 (NOTES-b23-ui.md, NOTES-b23-perf.md).
+- Issue #99 (X2D camera) closed, the reporter confirmed the fix. Issue #100 (Google, Apple, Facebook sign-in): asked the reporter to try r654 or newer.
+- Issue #96: both reported Moonraker problems (print not started counted as success, cancelled shown as idle) are fixed in r654.

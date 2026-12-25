@@ -64,9 +64,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
-- Engine update (claude/engine-update, r662 with all fixes): r659 UI checks and speed PASS (NOTES-b23-ui.md, NOTES-b23-perf.md); r662 device check 6 of 6 PASS (2026-12-25); left: the merge (user).
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
-- Very large slice (499 layers, 2.2 GB preview data): "Writing preview" shows (r662 PASS) but takes about 5.5 min on WSA; make it faster. Also: status sits at "layer 1, 80 %" for 28 s or more before it (NOTES-b23-ui.md).
+- Very large slice (499 layers, 2.2 GB preview data): "Writing preview" shows (r662 PASS) but takes about 5.5 min on WSA; faster version on `claude/faster-preview` (2026-12-25), WSA timing open. Also: status sits at "layer 1, 80 %" for 28 s or more before it (NOTES-b23-ui.md).
