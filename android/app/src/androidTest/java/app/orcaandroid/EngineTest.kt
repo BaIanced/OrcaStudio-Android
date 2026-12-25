@@ -394,9 +394,9 @@ class EngineTest {
             assertEquals(before[i].x + 5f, inst.offset.x, 0.01f)
             assertEquals(before[i].y - 3f, inst.offset.y, 0.01f)
         }
-        // One filament for several objects.
+        // One filament for several objects; the others keep theirs (new objects come with filament 1, as on the desktop).
         s = engine.setObjectsSetting(listOf(0, 2, 4), "extruder", "2")
-        assertEquals(listOf("2", null, "2", null, "2"), s.objects.map { it.settings["extruder"] })
+        assertEquals(listOf("2", "1", "2", "1", "2"), s.objects.map { it.settings["extruder"] })
         // A copy of cube 3 and all of cubes 0 and 4: the others keep their order.
         s = engine.deleteItems(listOf(3 to 1, 0 to 0, 4 to 0))
         assertEquals(listOf(2, 1, 1), s.objects.map { it.instances.size })
