@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Faster "Writing preview": `claude/faster-preview`** (51358c79 on top of main, CI run 51760814602). Labels identical to the old code on 401 generated layers (PC bench `D:/build/b24-preview`). Left: time it on WSA with the slab `D:/build/b23-r662/b23r662-slab.stl` (140x140x40, 0.08 mm, 40 % gyroid; r662 took about 5.5 min), compare the preview files, EngineTest. Then the merge = user.
+- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (405b9eff, build started 2026-12-25). Left: on WSA slice the slab `D:/build/b23-r662/b23r662-slab.stl` (0.08 mm, 40 % gyroid): layer numbers advance, cancel during "layer N" works, EngineTest. Then the merge = user.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: time and compare the faster "Writing preview" build on WSA -> OPUS (high)
+Next step: check the slicing status and cancel on WSA with the 405b9eff build -> SONNET (medium)
