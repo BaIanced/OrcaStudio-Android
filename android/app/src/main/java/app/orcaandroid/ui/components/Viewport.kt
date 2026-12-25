@@ -157,14 +157,12 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val scheme = MaterialTheme.colorScheme
     // The 3D view's colours (theme defaults or the user's, design mode).
     val appColors = LocalAppColors.current
-    fun slot(s: Slot) = appColors.color(Region.VIEW_3D, s).rgb()
-    val colors = ViewColors(
-        background = slot(VIEW_BACKGROUND),
-        grid = slot(VIEW_GRID),
-        activePlate = slot(VIEW_ACTIVE_PLATE),
-        part = slot(VIEW_PART),
-        selected = slot(VIEW_SELECTION),
-    )
+    val slots = listOf(VIEW_BACKGROUND, VIEW_GRID, VIEW_ACTIVE_PLATE, VIEW_PART, VIEW_SELECTION).map { appColors.color(Region.VIEW_3D, it) }
+    // Remembered: its arrays never equal new ones, so a new object at each state change (four a second while slicing)
+    // would redraw the 3D view without a pause.
+    val colors = remember(slots) {
+        ViewColors(background = slots[0].rgb(), grid = slots[1].rgb(), activePlate = slots[2].rgb(), part = slots[3].rgb(), selected = slots[4].rgb())
+    }
 
     // The selection rectangle being drawn (Shift/Alt+drag), in view pixels: x0, y0, x1, y1.
     var rectangle by remember { mutableStateOf<FloatArray?>(null) }

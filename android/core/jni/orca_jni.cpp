@@ -51,13 +51,13 @@ template<class Fn> jstring guarded(JNIEnv *env, Fn &&fn)
     }
 }
 
-// Every report redraws the status and the notification (Android drops more than about 5 of those a second), and a small
-// plate writes hundreds of layers a second: the pause between two reports from worker threads.
+// Every report redraws the status, and a small plate writes hundreds of layers a second: the pause between two reports
+// from worker threads.
 constexpr std::chrono::milliseconds WORKER_PROGRESS_INTERVAL{250};
 
 // Forwards progress to a Kotlin ProgressListener, one call at a time. libslic3r also reports from TBB worker threads
-// (each layer of the G-code). Those are never attached to the JVM: that made writing the G-code about 17 % slower
-// (r667 against r666). They only leave their latest report here, and a thread of its own passes it on.
+// (each layer of the G-code). Those are never attached to the JVM and never wait for the UI: they only leave their
+// latest report here, and a thread of its own passes it on.
 class ProgressForwarder
 {
 public:
