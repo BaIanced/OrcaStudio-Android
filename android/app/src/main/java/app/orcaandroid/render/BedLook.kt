@@ -40,17 +40,17 @@ class BedLook(val body: FloatArray, val style: Style?) {
             return BedLook(if (style == Style.BLACK) floatArrayOf(0.2f, 0.205f, 0.215f, 0.5f, 0.05f, 1f) else floatArrayOf(0.12f, 0.123f, 0.13f, 0.5f, 0.04f, 1f), style)
         }
 
-        /** Bambu Lab plates by type; other makers by the sheet their printers come with. */
-        private fun sheet(vendor: String, bedType: String?): Sheet = when (vendor) {
-            "Prusa" -> Sheet.STEEL
-            "Voron", "Qidi", "Flashforge" -> Sheet.TEXTURED_PEI
-            "BBL" -> when (bedType) {
-                "Cool Plate", "Textured Cool Plate", "Supertack Plate" -> Sheet.COOL
-                "Engineering Plate" -> Sheet.ENGINEERING
-                "High Temp Plate" -> Sheet.SMOOTH_PEI
-                else -> Sheet.TEXTURED_PEI
+        /** Bambu Lab plates by type (only their printers have a [bedType]); other makers by the sheet their printers come with. */
+        private fun sheet(vendor: String, bedType: String?): Sheet = when (bedType) {
+            null -> when (vendor) {
+                "Prusa" -> Sheet.STEEL
+                "Voron", "Qidi", "Flashforge" -> Sheet.TEXTURED_PEI
+                else -> Sheet.BLACK_PEI
             }
-            else -> Sheet.BLACK_PEI
+            "Cool Plate", "Textured Cool Plate", "Supertack Plate" -> Sheet.COOL
+            "Engineering Plate" -> Sheet.ENGINEERING
+            "High Temp Plate" -> Sheet.SMOOTH_PEI
+            else -> Sheet.TEXTURED_PEI
         }
 
         private fun rgb(r: Float, g: Float, b: Float) = floatArrayOf(r, g, b)
