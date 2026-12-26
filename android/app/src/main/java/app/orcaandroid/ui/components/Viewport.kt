@@ -40,6 +40,7 @@ import app.orcaandroid.core.SliceResult
 import app.orcaandroid.core.ViewDefaults
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.plateBox
+import app.orcaandroid.render.BedLook
 import app.orcaandroid.render.CutPlane
 import app.orcaandroid.render.DragSnap
 import app.orcaandroid.render.FilamentMaterial
@@ -157,14 +158,12 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val scheme = MaterialTheme.colorScheme
     // The 3D view's colours (theme defaults or the user's, design mode).
     val appColors = LocalAppColors.current
-    fun slot(s: Slot) = appColors.color(Region.VIEW_3D, s).rgb()
-    val colors = ViewColors(
-        background = slot(VIEW_BACKGROUND),
-        grid = slot(VIEW_GRID),
-        activePlate = slot(VIEW_ACTIVE_PLATE),
-        part = slot(VIEW_PART),
-        selected = slot(VIEW_SELECTION),
-    )
+    val slots = listOf(VIEW_BACKGROUND, VIEW_GRID, VIEW_ACTIVE_PLATE, VIEW_PART, VIEW_SELECTION).map { appColors.color(Region.VIEW_3D, it) }
+    // Remembered: its arrays never equal new ones, so a new object at each state change (four a second while slicing)
+    // would redraw the 3D view without a pause.
+    val colors = remember(slots) {
+        ViewColors(background = slots[0].rgb(), grid = slots[1].rgb(), activePlate = slots[2].rgb(), part = slots[3].rgb(), selected = slots[4].rgb())
+    }
 
     // The selection rectangle being drawn (Shift/Alt+drag), in view pixels: x0, y0, x1, y1.
     var rectangle by remember { mutableStateOf<FloatArray?>(null) }
@@ -730,12 +729,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         }
     }.value
     LaunchedEffect(v, bedTexture) { v.onGl { setBedTexture(bedTexture) } }
-    LaunchedEffect(v, bedModelFile) {
-        // DEBUG-only look knob: filesDir/bedlook.txt = "r g b contrast rim alpha" (temporary).
-        val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
-            runCatching { java.io.File(appContext.filesDir, "bedlook.txt").readText().trim().split(Regex("\\s+")).map { it.toFloat() }.toFloatArray() }.getOrNull()
-        } else null
-        v.onGl { bedLook = look?.takeIf { it.size >= 6 } ?: floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f); setBedModel(bedModelFile) }
+    val look = if (state.workspace.plateHd && state.workspace.plateRealistic) BedLook.REAL else BedLook.DARK
+    LaunchedEffect(v, bedModelFile, printerVendor, plateTypes, look) {
+        v.onGl { bedLook = look; bedSurfaces = plateTypes.mapNotNull { look.surface(printerVendor, it) }; setBedModel(bedModelFile) }
     }
     // Layer lines: the print preset's first layer and layer heights (one value each; 0 = off).
     val layers = if (!state.workspace.layerLines) floatArrayOf(0f, 0f) else {
@@ -830,7 +826,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val badges = if (showPreview) emptyList()
         else listOfNotNull(PlateBadge.DELETE.takeIf { scene.plates.size > 1 }, PlateBadge.ARRANGE, PlateBadge.MENU)
     LaunchedEffect(v, atlas, badges) { v.onGl { setBadges(atlas, badges) } }
-    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.plates.map { it.originX to it.originY }) {
+    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.nozzleUnreached, scene.plates.map { it.originX to it.originY }) {
         val bed = setup?.bed ?: return@LaunchedEffect
         val origins = scene.plates.map { it.originX to it.originY }
         // A camera kept from before the printer changed on another tab aims at the old bed: frame the new one.
@@ -838,7 +834,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         savedBed = bed
         v.onGl {
             val first = plateOriginsCount == 0
-            setBed(bed, origins, setup.bedExclude)
+            setBed(bed, origins, setup.bedExclude, scene.nozzleUnreached)
             plateOriginsCount = origins.size
             if (first && (!restored || otherBed)) frame(state.workspace.activePlate)
         }

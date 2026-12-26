@@ -146,7 +146,7 @@ private val DESTINATIONS = listOf(
 val WIDE_LAYOUT = 840.dp
 
 @Composable
-internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar) {
+internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar, fileDragOver: Boolean = false) {
     // Design panel: docked as a right sidebar by default, detachable to a floating panel (user, 2026-10-30).
     val narrowScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     var designFloating by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(narrowScreen) }
@@ -166,6 +166,7 @@ internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar) {
         // The design panel under the dialogs: the message bar sits at the panel's height (it hid it, phone r189).
         if (state.chrome.designMode) ThemeDesignPanel(state, vm, designFloating) { designFloating = it }
         Themed(Region.DIALOGS) { GlobalDialogs(state, vm, bar) }
+        if (fileDragOver) FileDropHighlight()
       }
     }
 }

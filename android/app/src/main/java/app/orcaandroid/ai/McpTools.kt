@@ -66,39 +66,39 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private val tools = listOf(
         Tool("design_get", "Read: the shape-builder design in the app's design editor, as JSON " +
-            "({name, selected, design}).$OPENS design is the shape tree (see design_set for the format); when the " +
+            "({name, selected, design}). design is the shape tree (see design_set for the format); when the " +
             "editor holds hand-written OpenSCAD code instead, source has the code and design is null.", obj()) { get() },
         Tool("design_describe", "Read: the open design as a short indented text tree (id, kind, name, size, position, " +
-            "rotation, hole, repeat, dimension bindings, bounds). Cheapest way to see the design; prefer it over design_get.$OPENS",
+            "rotation, hole, repeat, dimension bindings, bounds). Cheapest way to see the design; prefer it over design_get.",
             obj()) { describe() },
         Tool("design_snapshot", "Read: a small PNG picture of the open design, rendered from the current preview (shaded, " +
-            "seen from the front-left above). Use it only when the shape matters; design_describe is far cheaper.$OPENS",
+            "seen from the front-left above). Use it only when the shape matters; design_describe is far cheaper.",
             obj(emptyList(), "size" to p("integer", "Image size in px (square), 128..1024; default 512"))) { snapshot(it) },
-        Tool("design_set", "Edit: replaces the whole shape-builder design.$OPENS " +
-            "Prefer the shape_* tools for small changes. $EDIT Units: mm and degrees. $FORMAT",
+        Tool("design_set", "Edit: replaces the whole shape-builder design. " +
+            "Prefer the shape_* tools for small changes. Units: mm and degrees. $FORMAT",
             obj(listOf("design"), "design" to p("object", "The whole design: {shapes: [...], dims: [...]}, i.e. design_get's design field (not its whole reply)."),
                 "name" to p("string", "The design's name; default unchanged"))) { set(it) },
         Tool("shape_add", "Edit: adds one shape (any kind but group / mesh) and selects it. Without pos it is placed right " +
-            "of the others on the workplane. Returns its id in the tree. $EDIT",
+            "of the others on the workplane. Returns its id in the tree.",
             obj(listOf("kind"), "kind" to p("string", "box, rounded_box, cylinder, prism, cone, pyramid, sphere, dome, torus, tube, wedge, text, sketch"),
                 *FIELDS)) { add(it) },
         Tool("mesh_add", "Edit: adds a mesh shape from STL data (e.g. a generated surface) at its own size and selects it. " +
             "The file is kept in the app's mesh folder, so design_set may reuse its path (design_get shows it). Requests are " +
-            "capped at 4 MB and base64 adds a third: keep each STL under ~2.5 MB and split bigger models into several meshes. $EDIT",
-            obj(listOf("stl"), "stl" to p("string", "The STL file (binary or ASCII), base64"), *FIELDS)) { meshAdd(it) },
+            "capped at 4 MB and base64 adds a third: keep each STL under ~2.5 MB and split bigger models into several meshes. " + AS_SHAPE_ADD,
+            obj(listOf("stl"), "stl" to p("string", "The STL file (binary or ASCII), base64"), *BARE_FIELDS)) { meshAdd(it) },
         Tool("shape_update", "Edit: changes the given fields of shape id; others stay. A field bound to a dim changes " +
-            "the dim (and every shape following it). $EDIT", obj(listOf("id"), "id" to p("integer", "Shape id"), *FIELDS)) { update(it) },
-        Tool("shape_delete", "Edit: deletes shapes (a group left empty goes too). $EDIT", obj(listOf("ids"), "ids" to ids())) { args ->
+            "the dim (and every shape following it). " + AS_SHAPE_ADD, obj(listOf("id"), "id" to p("integer", "Shape id"), *BARE_FIELDS)) { update(it) },
+        Tool("shape_delete", "Edit: deletes shapes (a group left empty goes too).", obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             edit("deleted ${ref(ids)}") { d -> d.need(ids); shapes.select(ids); shapes.delete() }
         },
-        Tool("shape_move", "Edit: moves shapes by [dx, dy, dz] mm (in their parent's frame). $EDIT",
+        Tool("shape_move", "Edit: moves shapes by [dx, dy, dz] mm (in their parent's frame).",
             obj(listOf("ids", "by"), "ids" to ids(), "by" to vec("Offset [dx, dy, dz] in mm"))) { args ->
             val ids = args.ids()
             val by = args.vec3("by") ?: throw ToolError("by must be 3 numbers")
             edit("moved ${ref(ids)}") { d -> d.need(ids); shapes.move(by, ids) }
         },
-        Tool("shape_align", "Edit: lines up two or more top-level shapes' bounding boxes on one axis. $EDIT",
+        Tool("shape_align", "Edit: lines up two or more top-level shapes' bounding boxes on one axis.",
             obj(listOf("ids", "axis", "to"), "ids" to ids(), "axis" to p("string", "x, y or z"), "to" to p("string", "min, center or max"))) { args ->
             val ids = args.ids()
             val axis = "xyz".indexOf(args.optString("axis")).takeIf { args.optString("axis").length == 1 && it >= 0 }
@@ -108,11 +108,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             edit("aligned ${ref(ids)}") { d -> d.need(ids, top = true, min = 2); shapes.select(ids); shapes.align(axis, mode) }
         },
         Tool("shape_group", "Edit: groups two or more top-level shapes; holes in a group cut only its own solids. Returns " +
-            "the group's id in the tree. $EDIT", obj(listOf("ids"), "ids" to ids())) { args ->
+            "the group's id in the tree.", obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             edit("grouped ${ref(ids)}") { d -> d.need(ids, top = true, min = 2); shapes.select(ids); shapes.group() }
         },
-        Tool("shape_ungroup", "Edit: takes top-level groups apart, keeping where their shapes are. $EDIT",
+        Tool("shape_ungroup", "Edit: takes top-level groups apart, keeping where their shapes are.",
             obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             edit("ungrouped ${ref(ids)}") { d ->
@@ -122,40 +122,43 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             }
         },
         Tool("shape_merge", "Edit: bakes two or more top-level shapes, or one group, into one mesh shape (OpenSCAD renders " +
-            "it, holes cut). Its parts are no longer editable (undo brings them back). $EDIT", obj(listOf("ids"), "ids" to ids())) { args ->
+            "it, holes cut). Its parts are no longer editable (undo brings them back).", obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
+            var before: Rendered? = null
             withContext(Dispatchers.Main.immediate) {
                 val d = design()
                 d.need(ids, top = true)
                 if (ids.size == 1 && d.find(ids[0])?.isGroup != true) throw ToolError("Merge needs two or more shapes, or one group")
+                editor().let { before = render(it.name, d, it.selected) }
                 shapes.select(ids)
                 shapes.merge()
             }?.join()
             withContext(Dispatchers.Main.immediate) {
                 val st = editor()
-                (if (st.statusError) "Merge failed: ${st.status}\n" else "") + describe(st.name, st.shapes ?: design(), st.selected)
+                val after = st.shapes ?: design()
+                (if (st.statusError) "Merge failed: ${st.status}\n" else "") + diff(before!!, render(st.name, after, st.selected), after.shapes.isEmpty())
             }
         },
-        Tool("shape_duplicate", "Edit: copies top-level shapes 10 mm right and back; the copies get new ids. $EDIT",
+        Tool("shape_duplicate", "Edit: copies top-level shapes 10 mm right and back; the copies get new ids.",
             obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             edit("duplicated ${ref(ids)}") { d -> d.need(ids, top = true); shapes.select(ids); shapes.duplicate() }
         },
         Tool("sketch_set", "Edit: the drawing a sketch shape extrudes (or, revolve true, turns about Z); its box follows " +
-            "the drawing at the scale it had (1:1 until the box was resized; switching revolve or changing path fits 1:1). $SKETCH $EDIT",
+            "the drawing at the scale it had (1:1 until the box was resized; switching revolve or changing path fits 1:1). $SKETCH",
             obj(listOf("id", "sketch"), "id" to p("integer", "Id of a sketch shape"), "sketch" to p("object", "{loops, cons}"),
                 "revolve" to p("boolean", "true = revolve about Z, false = extrude; omitted = unchanged"),
                 "top" to p("object", "Extrude only: a second drawing {loops} (same frame) the sides loft up to, e.g. square to circle; null removes it, omitted = unchanged"),
                 "path" to p("object", "Extrude only: a path seen from above {loops} (a loop with open true is an open path) the drawing is swept along as a profile (profile x = sideways, left of the path / outwards on a closed one; y = up); the box fits the result; null removes it, omitted = unchanged"))) { sketch(it) },
         Tool("dim_set", "Edit: creates or changes a dim (a named number shown as a slider; shapes follow it through " +
-            "bind). $EDIT", obj(listOf("name"), "name" to p("string", "Identifier (letters, digits, _)"),
+            "bind).", obj(listOf("name"), "name" to p("string", "Identifier (letters, digits, _)"),
                 "value" to p("number", "Required for a new dim"), "min" to p("number", "Slider minimum"),
                 "max" to p("number", "Slider maximum"), "step" to p("number", "Slider step"))) { dimSet(it) },
-        Tool("dim_bind", "Edit: makes a shape field follow a dim, or (dim null) unlinks it keeping its value. $EDIT",
+        Tool("dim_bind", "Edit: makes a shape field follow a dim, or (dim null) unlinks it keeping its value.",
             obj(listOf("id", "field"), "id" to p("integer", "Shape id"),
                 "field" to p("string", "size.x|y|z, pos.x|y|z, rot.x|y|z or an extra key (radius, wall, ...)"),
                 "dim" to JSONObject().put("type", JSONArray().put("string").put("null")).put("description", "Dim name, or null to unlink"))) { bind(it) },
-        Tool("dim_remove", "Edit: removes a dim; fields that followed it keep its value. $EDIT",
+        Tool("dim_remove", "Edit: removes a dim; fields that followed it keep its value.",
             obj(listOf("name"), "name" to p("string", "Dim name"))) { args ->
             val name = args.optString("name")
             edit("removed dim $name") { d -> d.dim(name) ?: throw ToolError("No dim '$name'"); shapes.removeDim(name) }
@@ -170,24 +173,23 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "Waits up to 60 s for the user to tap Allow in the app; fails with \"declined by the user\" otherwise.", obj()) { toPlate() },
         Tool("new_project", "Confirm: discards the whole project (all objects, extra plates, slice results) and starts empty. " +
             "Waits up to 60 s for the user's Allow. Replies with the object count.", obj()) { newProject() },
-        Tool("undo", "Plate edit: the app's Undo button. Replies with the object count and whether anything changed.", obj()) { undoRedo(true) },
-        Tool("redo", "Plate edit: the app's Redo button. Replies with the object count and whether anything changed.", obj()) { undoRedo(false) },
+        Tool("undo", "Plate edit: the app's Undo button. Replies with what changed and the object count.", obj()) { undoRedo(true) },
+        Tool("redo", "Plate edit: the app's Redo button. Replies with what changed and the object count.", obj()) { undoRedo(false) },
         Tool("export_gcode", "Write: copies a plate's sliced G-code into the app's files/out folder; replies with name and size. " +
             "Fails when the plate isn't sliced.", obj(emptyList(), "plate" to p("integer", "Plate number; default the active one"),
             "name" to p("string", "File name (plain, no path); default from the project / object"))) { exportGcode(it) },
         Tool("object_transform", "Plate edit: places one copy of an object. pos = centre of its footprint [x, y] in mm from " +
             "the front-left corner of a plate (its own plate, or plate); rot = degrees about X, Y, Z (absolute, as plate_describe " +
-            "lists); scale = % per axis (100 = original size). Given fields change, others stay; the copy then rests on the bed. " +
-            PLATE_EDIT,
+            "lists); scale = % per axis (100 = original size). Given fields change, others stay; the copy then rests on the bed.",
             obj(listOf("object"), *COPY, "pos" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "number"))
                 .put("minItems", 2).put("maxItems", 2).put("description", "Footprint centre [x, y] mm on the plate"),
                 "plate" to p("integer", "Plate number for pos (moves the copy there); default its current plate"),
                 "rot" to vec("Degrees about X, Y, Z"), "scale" to vec("Percent per axis, > 0"))) { transform(it) },
         Tool("object_lay_on_face", "Plate edit: turns one copy so its face that now points in direction normal lies flat on " +
-            "the bed (plate frame: [1,0,0] right, [0,1,0] back, [0,0,1] up; e.g. [0,1,0] puts its back face down). $PLATE_EDIT",
+            "the bed (plate frame: [1,0,0] right, [0,1,0] back, [0,0,1] up; e.g. [0,1,0] puts its back face down).",
             obj(listOf("object", "normal"), *COPY, "normal" to vec("Direction the face points in now"))) { layOnFace(it) },
         Tool("object_auto_orient", "Plate edit: turns every copy of an object (or of all objects, object omitted) the way " +
-            "OrcaSlicer's auto orient finds best for printing (less support, flat on the bed). $PLATE_EDIT",
+            "OrcaSlicer's auto orient finds best for printing (less support, flat on the bed).",
             obj(emptyList(), "object" to p("integer", "Object number from plate_describe; omitted = all"))) { autoOrient(it) },
         Tool("object_fit_check", "Read-only printer fit check: lists the copies that don't fit the printer's bed and printable height " +
             "as posed, with their size and the fix found (turn about Z, auto orient, lay on another side) or none (too big). With fix=true " +
@@ -199,24 +201,24 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(listOf("object"), *COPY, "thickness" to p("number", "Thin-wall limit in mm, 0..5; 0 skips the check; default 0.4"))) { checkMesh(it) },
         Tool("object_deform", "Plate edit: bends, twists or tapers an object along plate axis 0 = X, 1 = Y, 2 = Z, in this copy's frame " +
             "(the mesh is refined first; painting is removed). bend: amount = degrees, + toward +Z along X/Y, toward +X along Z; " +
-            "twist: degrees about the axis; taper: the far end's scale (> 0). The low end stays put. $MESH_EDIT_NOTE $PLATE_EDIT",
+            "twist: degrees about the axis; taper: the far end's scale (> 0). The low end stays put. $MESH_EDIT_NOTE",
             obj(listOf("object", "kind", "axis", "amount"), *COPY, "kind" to p("string", "bend, twist or taper"),
                 "axis" to p("integer", "0..2"), "amount" to p("number", "Degrees, or taper scale"))) { deform(it) },
         Tool("object_smooth_blend", "Plate edit: fuses all model parts of one copy into a single mesh and rounds the joins and crevices " +
-            "(OpenVDB closing by radius mm; convex edges stay; works on STLs; painting is removed). $MESH_EDIT_NOTE $PLATE_EDIT",
+            "(OpenVDB closing by radius mm; convex edges stay; works on STLs; painting is removed). $MESH_EDIT_NOTE",
             obj(listOf("object", "radius"), *COPY, "radius" to p("number", "Blend radius in mm, 0.5..50"))) { smoothBlend(it) },
         Tool("object_hollow", "Plate edit: carves a closed cavity wall mm inside each model part of one copy (saves filament; sealed, no drain hole; " +
-            "painting is removed). $MESH_EDIT_NOTE $PLATE_EDIT",
+            "painting is removed). $MESH_EDIT_NOTE",
             obj(listOf("object", "wall"), *COPY, "wall" to p("number", "Wall thickness in mm, 0.8..10"))) { hollow(it) },
         Tool("object_sculpt", "Plate edit: sculpts the surface hit by a ray (brush dabs on the mesh; refined first when too coarse for the brush; " +
-            "paint is kept: a refine carries it onto the new triangles). Repeat dabs with `dabs`. $MESH_EDIT_NOTE $PLATE_EDIT",
+            "paint is kept: a refine carries it onto the new triangles). Repeat dabs with `dabs`. $MESH_EDIT_NOTE",
             obj(listOf("origin", "dir", "brush"), "origin" to vec("Ray origin in plate coordinates"), "dir" to vec("Ray direction"),
                 "brush" to p("string", "draw, inflate, smooth, flatten, pinch, crease or grab"), "radius" to p("number", "Brush radius in mm; default 5"),
                 "strength" to p("number", "0..1; default 0.5"), "invert" to p("boolean", "Dent instead of bulge"), "mirror" to p("string", "Symmetry: also dab across the part's own middle planes, e.g. x or xz"), "dabs" to p("integer", "Repeat count 1..50; default 1 (one stroke: draw, inflate and crease do not build up within it)"))) { sculpt(it) },
         Tool("mesh_edit", "Mesh edit mode (vertex / edge / face): a ray selects the feature under it on that part (face = crease-bounded " +
             "region, edge = crease line, vertex = corner); the selection stays for later calls. move / scale / rotate then transform the " +
             "selected vertices about their centroid (neighbouring triangles stretch; painting is removed). Replies with the selection " +
-            "(count, centroid, normal); a transform also with what changed. $MESH_EDIT_NOTE $PLATE_EDIT",
+            "(count, centroid, normal); a transform also with what changed. $MESH_EDIT_NOTE",
             obj(emptyList(), "origin" to vec("Ray origin in plate coordinates (select)"), "dir" to vec("Ray direction (select)"),
                 "op" to p("string", "select (default with a ray), clear, all (every vertex of the part), grow (adds the neighbouring vertices), " +
                     "extrude (the selected faces pulled out by amount mm along the selection normal with walls; < 0 = pocket) or inset " +
@@ -229,14 +231,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "kind" to p("string", "face (default), edge or vertex"), "angle" to p("number", "Crease angle in degrees; default 30, 0 = single triangles"),
                 "toggle" to p("boolean", "Add to / remove from the selection instead of replacing it"),
                 "move" to vec("Move by [dx, dy, dz] mm"), "scale" to vec("Scale by [x, y, z] percent"), "rotate" to vec("Turn by [x, y, z] degrees"))) { meshEdit(it) },
-        Tool("object_duplicate", "Plate edit: adds copies of one copy of an object; they are arranged on its plate. $PLATE_EDIT",
+        Tool("object_duplicate", "Plate edit: adds copies of one copy of an object; they are arranged on its plate.",
             obj(listOf("object"), *COPY, "copies" to p("integer", "How many, 1..100; default 1"))) { duplicate(it) },
         Tool("plate_arrange", "Plate edit: arranges the objects on a plate (default the active one), or with all true " +
-            "every object over all plates (plates are added when they don't fit). $PLATE_EDIT",
+            "every object over all plates (plates are added when they don't fit).",
             obj(emptyList(), "plate" to p("integer", "Plate number"), "all" to p("boolean", "true = every plate"))) { arrange(it) },
         Tool("prime_tower", "Plate edit: moves the prime tower of a plate (default the active one; it only exists when the plate " +
             "uses more than one filament) to x, y = the tower's lower-left corner in the printer's bed coordinates (mm; 0, 0 is the middle on a bed with its origin in the centre, such as a delta's), or resets it to automatic with " +
-            "reset true. $PLATE_EDIT",
+            "reset true.",
             obj(emptyList(), "plate" to p("integer", "Plate number; default the active plate"),
                 "x" to p("number", "mm, bed coordinates"), "y" to p("number", "mm, bed coordinates"),
                 "reset" to p("boolean", "true = automatic position"))) { primeTower(it) },
@@ -761,9 +763,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     private suspend fun undoRedo(undo: Boolean): String = withContext(Dispatchers.Main.immediate) {
         val sc = store.value.workspace.scene
         val could = if (undo) sc.canUndo else sc.canRedo
+        val before = plateState()
         if (could) (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
         val n = objectCount()
-        "${if (undo) "Undo" else "Redo"}: ${if (could) "changed" else "nothing to ${if (undo) "undo" else "redo"}"}; $n object${if (n == 1) "" else "s"} now."
+        val changed = changedSince(before)
+        "${if (undo) "Undo" else "Redo"}: ${if (could) "changed" else "nothing to ${if (undo) "undo" else "redo"}"}; $n object${if (n == 1) "" else "s"} now." +
+            if (changed.isEmpty()) "" else "\n$changed"
     }
 
     private suspend fun exportGcode(args: JSONObject): String {
@@ -924,9 +929,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     /** The reply to a plate edit: what changed since [before] (a [plateState]), side effects included; plate_describe has the rest. */
     private fun plateDiff(summary: String, before: Map<String, String>): String {
+        return "Done: $summary.\n" + changedSince(before).ifEmpty { "Nothing changed on the plates." }
+    }
+
+    private fun changedSince(before: Map<String, String>): String {
         val after = plateState()
-        val lines = after.filter { (k, l) -> before[k] != l }.values + before.keys.filter { it !in after }.map { "$it: removed" }
-        return "Done: $summary.\n" + if (lines.isEmpty()) "Nothing changed on the plates." else lines.joinToString("\n")
+        return (after.filter { (k, l) -> before[k] != l }.values + before.keys.filter { it !in after }.map { "$it: removed" }).joinToString("\n")
     }
 
     /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
@@ -961,7 +969,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             if (dropped) undoTag()
             throw e
         }
-        return plateDiff(summary, before)
+        return plateDiff(summary, before) + if (dropped) "\n$TAG_DROPPED" else ""
     }
 
     private suspend fun transform(args: JSONObject): String {
@@ -1102,7 +1110,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val dropped = mutating && dropTag(target.obj)
         if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
         try {
-            return meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
+            val reply = meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
+            return if (dropped) "$reply\n$TAG_DROPPED" else reply
         } catch (e: Throwable) {
             if (dropped) undoTag()
             throw e
@@ -1545,12 +1554,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         private const val RENDER_TIMEOUT = 180_000L
         private const val SLICE_TIMEOUT = 600_000L
         private const val CONFIRM_TIMEOUT = 60_000L
+        private const val TAG_DROPPED = "The object was a shape-builder design and is a plain mesh now (a separate undo step)."
 
-        private const val EDIT = "One undo step in the app (the user can press Undo)."
-        private const val OPENS = " Opens the design editor on the saved draft when it is closed."
         /** For the tools that change a mesh outside the builder: a design object is made a plain mesh first (dropDesignTag). */
-        private const val MESH_EDIT_NOTE = "An object made in the shape builder becomes a plain mesh first (its own undo step): Edit shape no longer opens the old design."
-        private const val PLATE_EDIT ="Changes the user's plate (not the design); one undo step in the app. Returns what changed; plate_describe has the rest."
+        private const val MESH_EDIT_NOTE = "A shape-builder object becomes a plain mesh first (own undo step): Edit shape no longer opens the old design."
 
         /** Which copy a plate tool works on. */
         private val COPY = arrayOf("object" to p("integer", "Object number from plate_describe"),
@@ -1581,22 +1588,25 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 .put("description", "Copies: {circular, count, step [x,y,z], angle, center [x,y,z]}, or null for none"),
         )
 
-        private const val SKETCH = "sketch = {loops: [{pts: [[x, y], ...] (corners, mm), bulge: [k per side from corner i " +
+        /** [FIELDS] without the descriptions: shape_add holds them once, [AS_SHAPE_ADD] says what a wrong guess would cost. */
+        private val BARE_FIELDS = FIELDS.map { (k, v) -> k to JSONObject().put("type", v.get("type")).apply {
+            for (key in listOf("items", "minItems", "maxItems")) if (v.has(key)) put(key, v.get(key))
+        } }.toTypedArray()
+        private const val AS_SHAPE_ADD = "Fields as in shape_add: mm and degrees; size = bounding box; pos = centre of the box's " +
+            "bottom, in the parent's frame; rot about the box centre; mirror 1 / 0 per axis; filament 1-based (0 = the object's)."
+
+        private const val SKETCH ="sketch = {loops: [{pts: [[x, y], ...] (corners, mm), bulge: [k per side from corner i " +
             "to i+1, 0 = straight, tan(sweep / 4) for an arc; a circle is 2 points with bulge [1, 1]], hole: true for a " +
             "cut-out}], cons: [{kind: length|equal|parallel|level|plumb, a: [loop, corner], b: [loop, corner] (equal / " +
             "parallel), value: mm (length), dim: name (length following a dim)}]}."
 
         private const val FORMAT = "Format: {shapes: [shape], dims: [{name, value, min, max, step}]}. " +
-            "shape = {id (unique positive int), kind (box, rounded_box, cylinder, prism, cone, pyramid, sphere, dome, torus, " +
-            "tube, wedge, text, sketch, mesh, group), name, size [x,y,z] (bounding box), pos [x,y,z] (centre of the box's " +
-            "bottom in x/y, its bottom in z, in the parent's frame), rot [x,y,z] (about the box centre, X then Y then Z), " +
-            "hole (true = cuts the solids of its own group), mirror [x,y,z] (1 = mirrored on that axis about the shape's own pos: " +
-            "to mirror across the origin, mirror a group placed at the origin), extra {sides, top " +
-            "(cone top / bottom ratio), wall, tube, radius, edge (rounded edges mm), chamfer (1 = chamfer edge), shell " +
-            "(hollow wall mm), open (1 = open top)}, text (text kind), repeat {circular, count, step [x,y,z], angle, " +
-            "center [x,y,z]; circular: angle 360 spreads the copies evenly round the circle, any other angle puts the first copy " +
-            "and the last angle apart}, sketch (sketch kind, see sketch_set), bind {\"size.x\": dimName, ...} (field driven by a " +
-            "dim), children [shape] (group only)}. Keep ids of shapes you don't change; give new shapes new ids."
+            "shape = {id (unique positive int), kind (shape_add's kinds, mesh, group), shape_add's fields (name, size, pos " +
+            "in the parent's frame, rot, hole, filament, mirror, extra, text, repeat), sketch (sketch kind, see sketch_set), " +
+            "bind {\"size.x\": dimName, ...} (field driven by a dim), children [shape] (group only)}. mirror flips about the " +
+            "shape's own pos: to mirror across the origin, mirror a group placed at the origin. Circular repeat: angle 360 " +
+            "spreads the copies evenly round the circle, any other angle puts the first and last copy that angle apart. " +
+            "Keep ids of shapes you don't change; give new shapes new ids."
 
         const val INSTRUCTIONS = "OrcaStudio-Android (3D printing slicer). These tools edit the shape-builder design open in the " +
             "app's design editor (OpenSCAD is generated from it). Read with design_describe first (cheapest), design_get for " +
@@ -1607,6 +1617,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "the object_* / plate_arrange tools move, turn, scale, copy and arrange the objects on it. Print settings: preset_list / " +
             "preset_get / setting_find read the printer, process and filament presets, settings_edit changes settings as unsaved " +
             "edits, preset_select switches printer / process / filament, preset_save and preset_delete wait for the user's Allow. " +
-            "Every edit is one undo step the user can revert in the app."
+            "Every edit is one undo step the user can revert in the app (Undo). The design_* and shape_* tools open the " +
+            "design editor on the saved draft when it is closed. A \"Plate edit\" tool changes the user's plate (not the design) " +
+            "and replies with what changed; plate_describe has the rest."
     }
 }

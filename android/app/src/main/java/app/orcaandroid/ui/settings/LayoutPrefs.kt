@@ -56,6 +56,7 @@ internal fun LayoutPrefs(state: UiState, vm: AppViewModel) {
         SwitchRow(stringResource(R.string.lab_tools_left), state.chrome.toolsLeft, onChange = vm::setToolsLeft)
         SwitchRow(stringResource(R.string.lab_fullscreen_portrait), state.chrome.fullscreenPortrait, onChange = vm::setFullscreenPortrait)
         SwitchRow(stringResource(R.string.lab_plate_hd), state.workspace.plateHd, onChange = vm::setPlateHd)
+        SwitchRow(stringResource(R.string.lab_plate_realistic), state.workspace.plateRealistic, enabled = state.workspace.plateHd, onChange = vm::setPlateRealistic)
         PercentSlider(R.string.lab_plate_hd_under, state.workspace.plateUnderAlpha, ViewDefaults.PLATE_UNDER_ALPHAS, false, vm::setPlateUnderAlpha)
         PercentSlider(R.string.lab_overlay_alpha, state.chrome.overlayAlpha, ViewDefaults.OVERLAY_ALPHAS, false, vm::setOverlayAlpha)
         Text(stringResource(R.string.lab_scale_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

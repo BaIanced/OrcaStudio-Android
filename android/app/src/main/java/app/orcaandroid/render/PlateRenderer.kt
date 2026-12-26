@@ -25,6 +25,11 @@ private const val SHADOW_FADE_MM = 12f
 /** Build workspace floor: the grid's smallest fade-out radius (mm; else 3x the object's largest side). */
 private const val FLOOR_MIN_RADIUS = 400f
 private val EXCLUDE_COLOR = floatArrayOf(0.42f, 0.43f, 0.45f)
+/** Indices of PlateRenderer.lookPrograms. */
+private const val LOOK_MODEL = 0
+private const val LOOK_PLATE = 1
+private const val LOOK_ART = 2
+private const val LOOK_DECAL = 3
 /** Build workspace: opacity of the printer volume ghost's lines. */
 private const val PRINTER_GHOST_ALPHA = 0.45f
 private const val SHADOW_STRENGTH = 0.8f
@@ -86,7 +91,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** bed_exclude_area (x,y pairs) and the round/odd bed's decimated outline for the grid clip (empty for a rectangle). */
     private var bedExclude = FloatArray(0)
     private var bedClip = FloatArray(0)
-    private var excludeSegments: FloatArray? = null
+    /** Per nozzle, the bed parts it can't reach (see [BedShape.nozzleMarks]). */
+    private var nozzleUnreached: List<List<List<Float>>> = emptyList()
     private var plateOrigins = listOf(0f to 0f)
     var activePlate = 0
     /** Selection ids (object * INSTANCE_ID_STRIDE + instance) of the selected copies. */
@@ -316,6 +322,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var extrasDirty = false
     private var extraVersion = 0
     private var bedVbo = 0; private var bedCount = 0
+    /** The hatched no-go and nozzle areas of one plate, built with the bed; [bedMarkLetters] vertices at the end are letters. */
+    private var bedMarkVbo = 0; private var bedMarkCount = 0; private var bedMarkLetters = 0
     /** The grid's quad: the bed outline's box, plate-local (x0, y0, x1, y1). */
     private var gridRect: FloatArray? = null
     private var boxVbo = 0; private var boxIbo = 0; private var boxIndexCount = 0; private var boxOutsideCount = 0
@@ -390,8 +398,36 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         return bedTexId
     }
 
-    /** r g b contrast rim alpha (debug knob, temporary). Default = the old fixed look (colour already x1.15). */
-    var bedLook = floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f)
+    /** How the bed model is coloured (debug knob, temporary). */
+    var bedLook = BedLook.DARK
+    /** Per plate (index = plate): what the HD plate and the sheet of the bed model look like; empty = the flat dark plate. */
+    var bedSurfaces: List<BedSurface> = emptyList()
+    /** [BedLookShaders]' programs (model, plate, art, decal), compiled on first use; 0 = not yet. */
+    private val lookPrograms = IntArray(4)
+
+    private fun lookProgram(i: Int): Int {
+        if (lookPrograms[i] == 0) lookPrograms[i] = when (i) {
+            LOOK_MODEL -> program(BedLookShaders.MODEL_VS, BedLookShaders.MODEL_FS)
+            LOOK_PLATE -> program(Shaders.GRID_VS, BedLookShaders.PLATE_FS)
+            LOOK_ART -> program(Shaders.GRID_VS, BedLookShaders.ART_FS)
+            else -> program(Shaders.DECAL_VS, BedLookShaders.DECAL_FS)
+        }
+        return lookPrograms[i]
+    }
+
+    /** A plate just added has no surface of its own yet: it borrows the last one. */
+    private fun surfaceOf(plate: Int): BedSurface? = bedSurfaces.getOrNull(plate) ?: bedSurfaces.lastOrNull()
+
+    private fun setSurface(program: Int, s: BedSurface) {
+        glUniform3fv(loc(program, "uBase"), 1, s.color, 0)
+        glUniform4fv(loc(program, "uGrain"), 1, s.grain, 0)
+    }
+
+    private fun setInk(program: Int, s: BedSurface, alpha: Float) {
+        glUniform3fv(loc(program, "uBase"), 1, s.color, 0)
+        glUniform3fv(loc(program, "uInk"), 1, s.ink, 0)
+        glUniform1f(loc(program, "uAlpha"), alpha * s.art)
+    }
 
     private fun bedModelGl(file: java.io.File): BedModelGl? =
         if (bedModels.containsKey(file.path)) bedModels[file.path] else loadBedModel(file).also { bedModels[file.path] = it }
@@ -416,34 +452,42 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         for (i in 0 until b.size / 2) { x0 = minOf(x0, b[i * 2]); x1 = maxOf(x1, b[i * 2]); y0 = minOf(y0, b[i * 2 + 1]); y1 = maxOf(y1, b[i * 2 + 1]) }
         // bed_shape[2] is the third outline point.
         val off = BedModel.offset(file.name, x0, y0, x1, y1, b[4], b[5])
-        glUseProgram(bedModelProgram)
-        glUniformMatrix4fv(loc(bedModelProgram, "uMvp"), 1, false, mvp, 0)
-        val bl = bedLook
-        glUniform3f(loc(bedModelProgram, "uColor"), bl[0], bl[1], bl[2])
-        glUniform1f(loc(bedModelProgram, "uContrast"), bl[3])
-        glUniform1f(loc(bedModelProgram, "uRim"), bl[4])
-        glUniform1f(loc(bedModelProgram, "uAlpha"), bl[5])
-        val blend = bl[5] < 1f
+        val rect = gridRect
+        val looked = bedSurfaces.isNotEmpty() && rect != null
+        val p = if (looked) lookProgram(LOOK_MODEL) else bedModelProgram
+        glUseProgram(p)
+        glUniformMatrix4fv(loc(p, "uMvp"), 1, false, mvp, 0)
+        val bl = bedLook.body
+        glUniform3f(loc(p, "uColor"), bl[0], bl[1], bl[2])
+        glUniform1f(loc(p, "uContrast"), bl[3])
+        glUniform1f(loc(p, "uRim"), bl[4])
+        if (looked) {
+            glUniform4fv(loc(p, "uRect"), 1, rect, 0)
+            glUniform1f(loc(p, "uPxScale"), pxScale)
+            glUniform2f(loc(p, "uPlace"), off[0], off[1])
+        } else glUniform1f(loc(p, "uAlpha"), bl[5])
+        val blend = !looked && bl[5] < 1f
         if (blend) { glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) }
         glBindBuffer(GL_ARRAY_BUFFER, m.vbo)
         glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
         glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0)
         glVertexAttribPointer(1, 3, GL_FLOAT, false, 24, 12)
-        plateOrigins.forEach { (ox, oy) ->
-            glUniform3f(loc(bedModelProgram, "uOffset"), ox + off[0], oy + off[1], off[2])
+        plateOrigins.forEachIndexed { i, (ox, oy) ->
+            if (looked) surfaceOf(i)?.let { setSurface(p, it) }
+            glUniform3f(loc(p, "uOffset"), ox + off[0], oy + off[1], off[2])
             glDrawArrays(GL_TRIANGLES, 0, m.count)
         }
         glDisableVertexAttribArray(0); glDisableVertexAttribArray(1)
         if (blend) glDisable(GL_BLEND)
     }
 
-    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0)) {
+    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0), unreached: List<List<List<Float>>> = emptyList()) {
         // A different bed shape (another printer preset): the camera target would stay at the old bed centre, so reframe.
         val reshaped = bedOutline.size >= 4 && outline.size >= 4 && !bedOutline.contentEquals(outline)
         bedOutline = outline
         bedExclude = exclude
         bedClip = BedShape.clipPolygon(outline)
-        excludeSegments = null
+        nozzleUnreached = unreached
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
         bedDirty = true
         badgesDirty = true
@@ -544,18 +588,19 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         plateProgram = program(Shaders.GRID_VS, Shaders.PLATE_FS)
         bedModelProgram = program(Shaders.BEDMODEL_VS, Shaders.BEDMODEL_FS)
         bedModels.clear()
+        lookPrograms.fill(0)
         bedTexProgram = program(Shaders.GRID_VS, Shaders.BEDTEX_FS)
         // The old GL objects died with the context: upload the kept bitmap again on the next draw.
         bedTexId = 0
         bedTexDirty = bedTexBitmap != null
         decalProgram = program(Shaders.DECAL_VS, Shaders.DECAL_FS)
         decalTex.clear()
-        val ids = IntArray(13)
-        glGenBuffers(13, ids, 0)
+        val ids = IntArray(14)
+        glGenBuffers(14, ids, 0)
         creaseVbo = ids[11]; creaseUp = null
         markerPtsVbo = ids[12]; markerPtsUp = null
         ghostVbo = ids[9]; ghostCount = 0
-        badgeVbo = ids[10]
+        badgeVbo = ids[10]; bedMarkVbo = ids[13]
         val tex = IntArray(1)
         glGenTextures(1, tex, 0)
         atlasTex = tex[0]
@@ -708,8 +753,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         previewOrigin.toList(), extraVersion, section?.toList(), filamentColors, colors, measurePoints.map { it.toList() }, measureLock?.toList(), cutPlane?.toList(), cutDisc?.toList(),
         bedCount, plateOrigins, activePlate, badgeCount, atlas, gridRect?.toList(), cameraLight,
         // The plate's look can arrive after the picture settled (a bed texture still loading, the HD plate switched on).
-        plateSurface, plateAlpha, plateUnderAlpha, plateLooks, bedTexBitmap, bedModelFile, bedLook.toList(),
-        bedOutline.contentHashCode(), bedExclude.contentHashCode())
+        plateSurface, plateAlpha, plateUnderAlpha, plateLooks, bedTexBitmap, bedModelFile, bedLook, bedSurfaces,
+        bedOutline.contentHashCode(), bedExclude.contentHashCode(), nozzleUnreached)
 
     private fun drawScene() {
         val bg = colors.background
@@ -852,6 +897,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glBindBuffer(GL_ARRAY_BUFFER, bedVbo)
             glBufferData(GL_ARRAY_BUFFER, lines.size * 4, floats(lines), GL_STATIC_DRAW)
             bedCount = lines.size / 3
+            uploadBedMarks()
             bedDirty = false
         }
         pendingAtlas?.let { a ->
@@ -1068,57 +1114,64 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** The plates' surface quads; [alpha] 1 = solid (top side). Blended, depth-tested, no depth writes. */
     private fun drawPlateSurfaces(alpha: Float) {
         val rect = gridRect ?: return
-        glUseProgram(plateProgram)
-        glUniformMatrix4fv(loc(plateProgram, "uMvp"), 1, false, mvp, 0)
-        glUniform4fv(loc(plateProgram, "uRect"), 1, rect, 0)
-        glUniform1f(loc(plateProgram, "uPxScale"), pxScale)
-        glUniform1f(loc(plateProgram, "uAlpha"), alpha)
-        setBedClip(plateProgram)
+        val looked = bedSurfaces.isNotEmpty()
+        val plate = if (looked) lookProgram(LOOK_PLATE) else plateProgram
+        glUseProgram(plate)
+        glUniformMatrix4fv(loc(plate, "uMvp"), 1, false, mvp, 0)
+        glUniform4fv(loc(plate, "uRect"), 1, rect, 0)
+        glUniform1f(loc(plate, "uPxScale"), pxScale)
+        glUniform1f(loc(plate, "uAlpha"), alpha)
+        setBedClip(plate)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(false)
         plateOrigins.forEachIndexed { i, (ox, oy) ->
-            glUniform3f(loc(plateProgram, "uOffset"), ox, oy, 0f)
+            if (looked) surfaceOf(i)?.let { setSurface(plate, it) }
+            glUniform3f(loc(plate, "uOffset"), ox, oy, 0f)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         }
-        // The vendor's bed texture over the printable area, under the grid and the decals.
+        val bw = rect[2] - rect[0]
+        val bh = rect[3] - rect[1]
+        // The vendor's bed texture over the printable area, under the grid; plates with bed-type lettering get that instead.
         val tex = if (buildSolo) 0 else bedTexture()
         if (tex != 0) {
-            glUseProgram(bedTexProgram)
-            glUniformMatrix4fv(loc(bedTexProgram, "uMvp"), 1, false, mvp, 0)
-            glUniform4fv(loc(bedTexProgram, "uRect"), 1, rect, 0)
-            glUniform1f(loc(bedTexProgram, "uAlpha"), alpha * BedTexture.STRENGTH)
-            glUniform1i(loc(bedTexProgram, "uTex"), 0)
-            setBedClip(bedTexProgram)
+            val art = if (looked) lookProgram(LOOK_ART) else bedTexProgram
+            glUseProgram(art)
+            glUniformMatrix4fv(loc(art, "uMvp"), 1, false, mvp, 0)
+            glUniform4fv(loc(art, "uRect"), 1, rect, 0)
+            glUniform1f(loc(art, "uAlpha"), alpha * BedTexture.STRENGTH)
+            glUniform1i(loc(art, "uTex"), 0)
+            setBedClip(art)
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA) // premultiplied
             glActiveTexture(GL_TEXTURE0)
             glBindTexture(GL_TEXTURE_2D, tex)
-            plateOrigins.forEach { (ox, oy) ->
-                glUniform3f(loc(bedTexProgram, "uOffset"), ox, oy, 0f)
+            plateOrigins.forEachIndexed { i, (ox, oy) ->
+                if (plateLooks.getOrNull(i)?.drawnOn(bw) == true) return@forEachIndexed
+                if (looked) surfaceOf(i)?.let { setInk(art, it, alpha) }
+                glUniform3f(loc(art, "uOffset"), ox, oy, 0f)
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
             }
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         }
-        // Decals: upstream lays them out for a 256 mm bed (PartPlate::init_bed_type_info) and scales by the bed size; the
-        // dual-nozzle layouts differ, so wide beds get a plain plate.
-        val bw = rect[2] - rect[0]
-        val bh = rect[3] - rect[1]
-        if (bw <= 300f) {
+        // Decals: upstream lays them out for a 256 mm bed (PartPlate::init_bed_type_info) and scales by the bed size.
+        if (bw <= PlateLook.MAX_WIDTH) {
             val xr = bw / 256f
             val yr = bh / 256f
-            glUseProgram(decalProgram)
-            glUniformMatrix4fv(loc(decalProgram, "uMvp"), 1, false, mvp, 0)
-            glUniform1f(loc(decalProgram, "uAlpha"), alpha)
-            glUniform1i(loc(decalProgram, "uTex"), 0)
+            val print = if (looked) lookProgram(LOOK_DECAL) else decalProgram
+            glUseProgram(print)
+            glUniformMatrix4fv(loc(print, "uMvp"), 1, false, mvp, 0)
+            glUniform1f(loc(print, "uAlpha"), alpha)
+            glUniform1i(loc(print, "uTex"), 0)
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA) // bitmap texels are premultiplied
             glActiveTexture(GL_TEXTURE0)
             plateOrigins.forEachIndexed { i, (ox, oy) ->
                 val look = plateLooks.getOrNull(i) ?: return@forEachIndexed
+                if (looked) surfaceOf(i)?.let { setInk(print, it, alpha) }
                 fun decal(name: String?, x: Float, y: Float, w: Float, h: Float) {
                     val tex = name?.let(::decalTexture) ?: 0
                     if (tex == 0) return
                     glBindTexture(GL_TEXTURE_2D, tex)
-                    glUniform4f(loc(decalProgram, "uQuad"), ox + rect[0] + x * xr, oy + rect[1] + y * yr, w * xr, h * yr)
+                    glUniform4f(loc(print, "uQuad"), ox + rect[0] + x * xr, oy + rect[1] + y * yr, w * xr, h * yr)
                     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
                 }
                 // Rects as upstream: x, y, w, h in mm from the bed's corner (the bottom strip lies just in front of the bed).
@@ -1202,27 +1255,45 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (bedClip.isNotEmpty()) glUniform2fv(loc(program, "uClip"), bedClip.size / 2, bedClip, 0)
     }
 
-    /** bed_exclude_area: a grey outline with 45 degree hatching on every plate (upstream PartPlate::render_exclude_area). */
-    private fun drawBedExclude() {
-        if (bedExclude.size < 6 || buildSolo) return
-        val seg = excludeSegments ?: (BedShape.outlineSegments(bedExclude) + BedShape.hatch(bedExclude)).also { excludeSegments = it }
+    /**
+     * bed_exclude_area as a grey outline with 45 degree hatching (upstream PartPlate::render_exclude_area), and the parts
+     * a nozzle of a multi-nozzle printer can't reach (upstream PartPlate::calc_extruder_only_area).
+     */
+    private fun uploadBedMarks() {
+        val nozzles = BedShape.nozzleMarks(nozzleUnreached)
+        val exclude = if (bedExclude.size >= 6) BedShape.outlineSegments(bedExclude) + BedShape.hatch(bedExclude) else FloatArray(0)
+        val seg = exclude + nozzles.hatch + nozzles.letters
+        bedMarkCount = seg.size / 2
+        bedMarkLetters = nozzles.letters.size / 2
         if (seg.isEmpty()) return
-        val pts = FloatArray(seg.size / 2 * 3) { i -> val k = i / 3; when (i % 3) { 0 -> seg[2 * k]; 1 -> seg[2 * k + 1]; else -> 0f } }
+        val pts = FloatArray(bedMarkCount * 3) { i -> val k = i / 3; when (i % 3) { 0 -> seg[2 * k]; 1 -> seg[2 * k + 1]; else -> 0f } }
+        glBindBuffer(GL_ARRAY_BUFFER, bedMarkVbo)
+        glBufferData(GL_ARRAY_BUFFER, pts.size * 4, floats(pts), GL_STATIC_DRAW)
+    }
+
+    /** The areas of [uploadBedMarks] on every plate. */
+    private fun drawBedMarks(looked: Boolean) {
+        if (bedMarkCount == 0 || buildSolo) return
         glUseProgram(lineProgram)
         glUniformMatrix4fv(loc(lineProgram, "uMvp"), 1, false, mvp, 0)
         setSection(lineProgram, on = false)
         glUniform3fv(loc(lineProgram, "uColor"), 1, EXCLUDE_COLOR, 0)
-        glBindBuffer(GL_ARRAY_BUFFER, scratchVbo)
-        glBufferData(GL_ARRAY_BUFFER, pts.size * 4, floats(pts), GL_STREAM_DRAW)
+        glBindBuffer(GL_ARRAY_BUFFER, bedMarkVbo)
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 3, GL_FLOAT, false, 12, 0)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(false)
-        glLineWidth(1f * pxScale)
-        for ((ox, oy) in plateOrigins) {
+        val hatched = bedMarkCount - bedMarkLetters
+        plateOrigins.forEachIndexed { i, (ox, oy) ->
+            if (looked) surfaceOf(i)?.let { glUniform3fv(loc(lineProgram, "uColor"), 1, it.mark, 0) }
             glUniform3f(loc(lineProgram, "uOffset"), ox, oy, 0f)
-            glDrawArrays(GL_LINES, 0, pts.size / 3)
+            glLineWidth(1f * pxScale)
+            glDrawArrays(GL_LINES, 0, hatched)
+            if (bedMarkLetters > 0) {
+                glLineWidth(3f * pxScale)
+                glDrawArrays(GL_LINES, hatched, bedMarkLetters)
+            }
         }
         glLineWidth(1f)
         glDepthMask(true)
@@ -1232,6 +1303,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     private fun drawBeds() {
         if (bedCount == 0) return
+        // Lines that show on the plate's own colour; without a plate under them (or seen from below) the theme's.
+        val looked = bedSurfaces.isNotEmpty() && plateSurface && camera.eye().z >= 0f
         gridRect?.let { rect ->
             glUseProgram(gridProgram)
             glUniformMatrix4fv(loc(gridProgram, "uMvp"), 1, false, mvp, 0)
@@ -1243,14 +1316,15 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glEnable(GL_BLEND)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glDepthMask(false)
-            for ((ox, oy) in plateOrigins) {
+            plateOrigins.forEachIndexed { i, (ox, oy) ->
+                if (looked) glUniform3fv(loc(gridProgram, "uColor"), 1, surfaceOf(i)?.line ?: colors.grid, 0)
                 glUniform3f(loc(gridProgram, "uOffset"), ox, oy, 0f)
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
             }
             glDepthMask(true)
             glDisable(GL_BLEND)
         }
-        drawBedExclude()
+        drawBedMarks(looked)
         glUseProgram(lineProgram)
         glUniformMatrix4fv(loc(lineProgram, "uMvp"), 1, false, mvp, 0)
         setSection(lineProgram, on = false)

@@ -218,7 +218,9 @@ data class SceneState(
     /** Wheel / touchpad / thumbstick zoom speed: exponent on the 15 % per notch (More > Controls). */
     val wheelSpeed: Float = app.orcaandroid.core.ViewDefaults.WHEEL_SPEED,
     /** Plates drawn dark with upstream's bed-type decals. */
-    val plateHd: Boolean = false,
+    val plateHd: Boolean = true,
+    /** With [plateHd]: each plate in the colour and grain of the real one instead of dark. */
+    val plateRealistic: Boolean = false,
     /** Detailed plate opacity seen from below (More > Appearance). */
     val plateUnderAlpha: Float = app.orcaandroid.core.ViewDefaults.PLATE_UNDER_ALPHA,
     /** Key light direction of the 3D models, set by the view menu's light ball (removable after lighting review, UA-7). */

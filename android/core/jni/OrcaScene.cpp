@@ -925,16 +925,47 @@ json OrcaEngine::scene_json()
         if (p < m_tower_boxes.size() && m_tower_boxes[p])
             plates[p]["tower"] = {m_tower_boxes[p]->x, m_tower_boxes[p]->y, m_tower_boxes[p]->width, m_tower_boxes[p]->depth, m_tower_boxes[p]->height};
     }
-    return {{"mesh", m_mesh_path},
-            {"paint_mesh", m_paint_path},
-            {"paint_version", m_paint_version},
-            {"mesh_version", m_mesh_version},
-            {"can_undo", roomundo::can_undo(m_room, m_undo)},
-            {"can_redo", !m_redo.empty()},
-            {"calibration_active", m_calib_config != nullptr},
-            {"plate_size", {rect[2] - rect[0], rect[3] - rect[1]}},
-            {"plates", plates},
-            {"objects", objects}};
+    json scene = {{"mesh", m_mesh_path},
+                  {"paint_mesh", m_paint_path},
+                  {"paint_version", m_paint_version},
+                  {"mesh_version", m_mesh_version},
+                  {"can_undo", roomundo::can_undo(m_room, m_undo)},
+                  {"can_redo", !m_redo.empty()},
+                  {"calibration_active", m_calib_config != nullptr},
+                  {"plate_size", {rect[2] - rect[0], rect[3] - rect[1]}},
+                  {"plates", plates},
+                  {"objects", objects}};
+    // Multi-nozzle printers: the bed parts each nozzle can't reach, as [nozzle][ring][x0, y0, x1, y1, ...] in bed
+    // coordinates (even-odd). Left out when every nozzle reaches the whole bed.
+    if (m_bundle && !m_printer.empty()) {
+        const DynamicPrintConfig &printer = m_bundle->printers.get_selected_preset().config;
+        const auto *nozzles = printer.option<ConfigOptionFloats>("nozzle_diameter");
+        const auto *shape   = printer.option<ConfigOptionPoints>("printable_area");
+        const auto *areas   = printer.option<ConfigOptionPointsGroups>("extruder_printable_area");
+        if (nozzles && nozzles->values.size() >= 2 && shape && shape->values.size() >= 3 && areas) {
+            const Polygons whole{Polygon::new_scale(shape->values)};
+            json unreached = json::array();
+            bool any = false;
+            for (const Vec2ds &area : areas->values) {
+                json rings = json::array();
+                if (area.size() >= 3) // fewer: this nozzle reaches the whole bed, as in get_shared_poly
+                    // The opening drops slivers under 1 mm, which come from rounded outlines.
+                    for (const Polygon &ring : opening(diff(whole, Polygons{Polygon::new_scale(area)}), float(scale_(0.5)))) {
+                        json points = json::array();
+                        for (const Point &pt : ring.points) {
+                            points.push_back(unscaled(pt.x()));
+                            points.push_back(unscaled(pt.y()));
+                        }
+                        rings.push_back(points);
+                        any = true;
+                    }
+                unreached.push_back(rings);
+            }
+            if (any)
+                scene["nozzle_unreached"] = unreached;
+        }
+    }
+    return scene;
 }
 
 json OrcaEngine::commit()

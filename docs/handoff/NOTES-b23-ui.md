@@ -29,7 +29,7 @@ For the next run: the app's display comes up rotated, so use `WSA_GEO=1280x1280/
 
 ## Earlier phone attempt
 
-No checks ran (the phone came into use). Still useful there: a data backup is on the phone in `/data/local/tmp/b23-phone` (holds app secrets, root only, delete after use); with the shared target on WSA, give `mcpao.sh` `MCP_DEV=<phone serial>` and its own `MCP_PORT`; MCP `new_project` waits for Allow in the app; charge the phone first (it was at 19 %).
+No checks ran (the phone came into use). Still useful there: the data backup made on the phone was deleted again; with the shared target on WSA, give `mcpao.sh` `MCP_DEV=<phone serial>` and its own `MCP_PORT`; MCP `new_project` waits for Allow in the app; charge the phone first (it was at 19 %).
 
 ## State left
 
@@ -37,3 +37,41 @@ No checks ran (the phone came into use). Still useful there: a data backup is on
 - Session (plate) and app settings restored from the r658 backup, checksums equal.
 - Differences left by the update and first start: bundled system profiles re-extracted (`files/data/system`, 413 changed, 101 added), the resources version in `orca.xml` now 659, one resources info file, Android's profile files and a plugin sync log.
 - The r658 data backup is on the PC, outside the repo (holds app secrets).
+
+## Follow-up (2026-12-25)
+
+Both problems are fixed in code, unit tests pass, not yet checked on a device:
+- Problem 1 (992de9cd): File > Open project of a file without project settings opens like an import.
+- Problem 2 (a1146ccb): options without a desktop name or place show only in Expert settings (or when changed); a row's label stands in for an empty one.
+
+To check on r662 (engine update + fixes): "Writing preview" on a large slice, Open project with a plain STL into an empty and a filled project, a 3MF project still opens, no raw keys outside Expert settings.
+
+## r662 device check (2026-12-25, WSA, updated in place from r659): 6 of 6 PASS
+
+| Check | Result |
+|---|---|
+| Start, version | PASS, no crash or tombstone |
+| Open project: plain STL, empty project | PASS, centred at [128, 128] |
+| Same, filled project | PASS, no discard question, new object on plate 2 |
+| Open project: 3MF | PASS, discard question; Cancel keeps, Discard replaces scene and preset |
+| Raw keys | PASS, 15 raw keys gone outside Expert settings, back with Expert on; label "Fan speed-up time" |
+| "Writing preview" | PASS on a 140 x 140 x 40 slab (0.08 mm, 40 % gyroid, 499 layers): panel, moving bar, Cancel, notification also with the app in the background |
+
+- "Writing preview" lasted about 5.5 minutes on that slab.
+- Before it, the status stayed at "Generating G-code: layer 1, 80 %" for at least 28 s (cause not checked, r659 not compared).
+- Not tested: the background ring of the auto slice while writing; Expert on beyond the three "Others" pages and printer "Basic information".
+
+## r663: faster "Writing preview" (2026-12-25, WSA, 51358c79 against r662, same slab)
+
+| | r662 | r663 |
+|---|---|---|
+| Writing preview | 270 s | 31 s (34 s in a second run) |
+| Busy cores meanwhile | 1.3 | 3.6 |
+| Status at "layer 1, 80 %" before it | 45 s, 1.65 cores | 57 s, 1.70 cores |
+| Peak app memory | 5.10 GB | 5.06 GB |
+
+- PC load at the start differed (43 % and 93 %), so the ratio is rough.
+- EngineTest 26 of 26, no crash; preview, layer slider and gyroid look right at 50 % scale.
+- `markers.bin` and `travels.bin` are identical. `extrusions.bin` differs in the depth label of 91 of 36.3 M beads (first and top layers, same pattern in each). Traced on the first one (record 5572): the old code counted a bead on the same straight line, 0.5 mm away, as crossing (float noise in `side()` when all four are 0); the new box check in `label_layer` skips it. Its real neighbours have labels 3, 0 and 1, so the new label 2 is right. No fix needed.
+- The full slab cannot be shown on any build: `extrusions.bin` is over the 2 GB limit of one file mapping (`Buffers.kt`, message `preview_not_loaded`).
+- The 80 % status probably covers the G-code export (not traced).

@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -22,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -59,12 +62,16 @@ class SliceService : Service() {
         wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
         job?.cancel()
         job = scope.launch {
-            application.container.sliceProgress.collect { progress ->
+            var posted = 0L
+            // Latest: a newer step replaces one still waiting for its turn, and the end (null) never waits.
+            application.container.sliceProgress.collectLatest { progress ->
                 if (progress == null) {
                     // Not when the next slice has already asked for the service: stopping before that start arrives
                     // would crash the app (startForegroundService without startForeground).
                     if (stopSelfResult(lastStart)) ServiceCompat.stopForeground(this@SliceService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 } else {
+                    delay(posted + NOTIFY_INTERVAL_MS - SystemClock.elapsedRealtime())
+                    posted = SystemClock.elapsedRealtime()
                     wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
                     getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification(progress))
                 }
@@ -97,6 +104,8 @@ class SliceService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 1
         private const val ACTION_CANCEL = "cancel"
+        /** The pause between two updates of the notification: the status can change four times a second. */
+        private const val NOTIFY_INTERVAL_MS = 1000L
         private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L
 
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SliceService::class.java))

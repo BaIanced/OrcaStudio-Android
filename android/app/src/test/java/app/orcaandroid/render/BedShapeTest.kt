@@ -46,6 +46,56 @@ class BedShapeTest {
         }
     }
 
+    private fun strip(x0: Float, x1: Float, depth: Float) = listOf(rect(x0, 0f, x1, depth).toList())
+    private fun xs(p: FloatArray) = p.filterIndexed { i, _ -> i % 2 == 0 }
+
+    @Test fun noNozzleMarksWhereEveryNozzleReaches() {
+        for (none in listOf(emptyList(), listOf(emptyList<List<Float>>(), emptyList()))) {
+            val m = BedShape.nozzleMarks(none)
+            assertEquals(0, m.hatch.size + m.letters.size)
+        }
+    }
+
+    @Test fun twoNozzleStripsStayInPlaceAndCarryALetterEach() {
+        // H2D: the first nozzle misses x 325-350, the second x 0-25.
+        val m = BedShape.nozzleMarks(listOf(strip(325f, 350f, 320f), strip(0f, 25f, 320f)))
+        for (x in xs(m.hatch) + xs(m.letters)) assertTrue("x $x", x in -0.01f..25.01f || x in 324.99f..350.01f)
+        // Left strip: only the right nozzle misses it, so L (2 strokes); right strip: R (7 strokes).
+        assertEquals(2 * 2, xs(m.letters).count { it < 100f })
+        assertEquals(7 * 2, xs(m.letters).count { it > 100f })
+        // The hatch leaves the letters free.
+        for (i in 0 until m.hatch.size / 4) {
+            val mx = (m.hatch[4 * i] + m.hatch[4 * i + 2]) / 2; val my = (m.hatch[4 * i + 1] + m.hatch[4 * i + 3]) / 2
+            assertFalse("($mx,$my) over a letter", my in 155f..165f && (mx in 10f..15f || mx in 335f..340f))
+        }
+    }
+
+    @Test fun oneSidedAndNarrowStrips() {
+        // X2D: only the second nozzle misses a strip.
+        val x2d = BedShape.nozzleMarks(listOf(emptyList(), strip(0f, 20.5f, 256f)))
+        assertTrue(x2d.hatch.isNotEmpty() && xs(x2d.hatch).all { it in -0.01f..20.51f })
+        assertEquals(2 * 4, x2d.letters.size)
+        // H2C: 5 mm on the right is hatched but too narrow for a letter.
+        val h2c = BedShape.nozzleMarks(listOf(strip(325f, 330f, 320f), emptyList()))
+        assertTrue(h2c.hatch.isNotEmpty())
+        assertEquals(0, h2c.letters.size)
+    }
+
+    @Test fun noLetterWhereNeitherNozzleReaches() {
+        val m = BedShape.nozzleMarks(listOf(strip(0f, 25f, 320f), strip(0f, 25f, 320f)))
+        assertTrue(m.hatch.isNotEmpty())
+        assertEquals(0, m.letters.size)
+    }
+
+    @Test fun hatchKeepsAHoleFree() {
+        val h = BedShape.hatch(listOf(rect(0f, 0f, 100f, 100f), rect(10f, 10f, 90f, 90f)), 8f)
+        assertTrue(h.isNotEmpty())
+        for (i in 0 until h.size / 4) {
+            val mx = (h[4 * i] + h[4 * i + 2]) / 2; val my = (h[4 * i + 1] + h[4 * i + 3]) / 2
+            assertFalse("($mx,$my) in the hole", mx in 10.01f..89.99f && my in 10.01f..89.99f)
+        }
+    }
+
     @Test fun onBedFollowsARoundBedNotItsBox() {
         val c = FloatArray(200) { i -> val a = 2 * Math.PI * (i / 2) / 100; (100 * if (i % 2 == 0) Math.cos(a) else Math.sin(a)).toFloat() }
         assertTrue(BedShape.onBed(c, 0f, 0f))

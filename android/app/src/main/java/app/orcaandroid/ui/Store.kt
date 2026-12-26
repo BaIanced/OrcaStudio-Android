@@ -100,6 +100,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
                 pinchSpeed = settings.pinchSpeed,
                 wheelSpeed = settings.wheelSpeed,
                 plateHd = settings.plateHd,
+                plateRealistic = settings.plateRealistic,
                 plateUnderAlpha = settings.plateUnderAlpha,
                 lightAzimuth = settings.lightAzimuth,
                 lightElevation = settings.lightElevation,

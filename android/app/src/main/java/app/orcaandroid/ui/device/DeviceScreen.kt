@@ -8,6 +8,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.orcaandroid.net.ObnCredentials
+import android.net.Uri
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
@@ -45,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +88,7 @@ import app.orcaandroid.ui.components.formatDuration
 import app.orcaandroid.ui.prepare.ColorDot
 import app.orcaandroid.ui.prepare.SwitchRow
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,7 +122,13 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
             // These hosts show their web UI, so their camera sits above it.
             if (connection.type == HostType.MOONRAKER || connection.type == HostType.PRUSALINK) CameraCard(connection)
             // A page (and its load error) per address: another printer must not keep the page of the one before.
-            if (connection.type.hasWebUi) key(connection.webUiUrl()) { WebUi(connection, Modifier.weight(1f).fillMaxWidth()) }
+            val bambuddyTab = vm.device.bambuddyTab
+            if (connection.hasBambuddy) TabRow(selectedTabIndex = if (bambuddyTab) 1 else 0) {
+                Tab(!bambuddyTab, { vm.device.bambuddyTab = false }, text = { Text(stringResource(R.string.printer)) })
+                Tab(bambuddyTab, { vm.device.bambuddyTab = true }, text = { Text(stringResource(R.string.bambuddy)) })
+            }
+            if (connection.type.hasWebUi || connection.hasBambuddy && bambuddyTab)
+                key(connection.webUiUrl()) { WebUi(connection, Modifier.weight(1f).fillMaxWidth()) }
             else PrinterPanel(state, vm, Modifier.weight(1f).fillMaxWidth())
         }
     }
@@ -417,7 +429,7 @@ private fun Temperature(label: String, current: Float?, target: Float?) {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
-    if (!connection.type.hasWebUi) {
+    if (!connection.type.hasWebUi && !connection.hasBambuddy) {
         Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_web_ui), style = MaterialTheme.typography.bodyMedium)
         }
@@ -426,6 +438,17 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
     val url = connection.webUiUrl()
     var web by remember { mutableStateOf<WebView?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    // Android's back button goes back in the page history first, as in the Models tab.
+    var canGoBack by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = canGoBack) { web?.goBack() }
+    // The page's file question, which must be answered (also with "nothing") before it can ask again.
+    val chooser = remember { AtomicReference<ValueCallback<Array<Uri>>?>(null) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        chooser.getAndSet(null)?.onReceiveValue(uri?.let { arrayOf(it) })
+    }
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        chooser.getAndSet(null)?.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
+    }
     Surface(modifier) {
         Box {
             val dark = app.orcaandroid.ui.components.appIsDark()
@@ -437,6 +460,15 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
+                        // Also makes the page's own "Are you sure?" dialogs show; without a chrome client they count as "no".
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                                chooser.getAndSet(callback)?.onReceiveValue(null)
+                                // Any type: pages ask for endings such as .3mf, which the system's picker does not know.
+                                val picker = if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) pickFiles else pickFile
+                                return runCatching { picker.launch(arrayOf("*/*")) }.onFailure { chooser.set(null) }.isSuccess
+                            }
+                        }
                         webViewClient = object : app.orcaandroid.net.AdBlock.Client() {
                             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
                                 if (request.isForMainFrame) loadError = "${error.description} (${error.errorCode})"
@@ -445,6 +477,9 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                                 super.onPageFinished(view, pageUrl)
                                 if (loadError != null && view.progress == 100 && view.title?.isNotBlank() == true) loadError = null
                             }
+                            override fun doUpdateVisitedHistory(view: WebView, pageUrl: String?, isReload: Boolean) {
+                                canGoBack = view.canGoBack()
+                            }
                         }
                         loadUrl(url)
                         web = this
@@ -452,12 +487,15 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            // Its own surface: it covers the web view's error page.
             loadError?.let { err ->
-                Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.web_ui_error, url), style = MaterialTheme.typography.titleMedium)
-                    Text(err, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { loadError = null; web?.loadUrl(url) }) { Text(stringResource(R.string.retry)) }
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.web_ui_error, url), style = MaterialTheme.typography.titleMedium)
+                        Text(err, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { loadError = null; web?.loadUrl(url) }) { Text(stringResource(R.string.retry)) }
+                    }
                 }
             }
         }
@@ -541,6 +579,11 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                 }
                 if (type == HostType.BAMBU) Text(stringResource(R.string.bambu_lan_hint), style = MaterialTheme.typography.bodySmall)
                 if (type == HostType.BAMBU_SIGNED) { ObnCredentialsSection(); CloudSection() }
+                if (bambu) KeyboardOnOk { tv, _ ->
+                    OutlinedTextField(webUrl, { webUrl = it }, label = { Text(stringResource(R.string.bambuddy_url)) },
+                        supportingText = { Text(stringResource(R.string.bambuddy_hint)) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().then(tv).rowKeys())
+                }
                 if (bambu) BambuAccountSection { p ->
                     // A cloud-bound printer prints only with signed commands; the IP comes from discovery when found.
                     type = HostType.BAMBU_SIGNED

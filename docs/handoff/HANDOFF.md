@@ -13,21 +13,21 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = the blitz 20 merge (2026-12-23, 0.2.0; history: archive "2026-12-14 Main merge history"). Unmerged: blitz 22. Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = the engine update merge (PR #107, 2ef17e69, 2026-12-25 = r662: OrcaSlicer main of 2026-12-23 + blitz 22; history: archive "2026-12-14 Main merge history"). Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
-- Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. WSA restart: `WsaClient /shutdown`, `wsa-start.ps1`, `adb connect 127.0.0.1:58526`; phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
 - **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
-- **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`TARGET=wsa orca-vd.sh start`, memory devices).
-- **Test device = WSA.** Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
+- **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`orca-vd.sh`, memory devices).
+- **WSA is shut down: avoid it, never start it (user 2026-12-25).** Test on the phone's hidden display (only while its screen is off), else SHIELD (MCP and keys); say what stays untested. Note = S Pen tests only (locks; user says when awake); Quest = pseudo pen. Reference "Note".
 - Devices: phone/Chromebook/Quest are `ip:port` serials: use `target.sh phone|chromebook` (reference "Phone").
-  WSA `127.0.0.1:58526`; **USB serial = SHIELD TV** (rooted; test device, TV screen = ask-first, VD target untested). No printer tests (user away).
+  **USB serial = SHIELD TV** (rooted; test device, TV screen = ask-first, VD target untested). No printer tests (user away).
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Blitz 22 finished: `PLAN-BLITZ-22.md`.** Contents: archive 2026-12-24. r658 (split fix for brim ears) passes EngineTest 26 of 26 and smoke 8 of 8 (NOTES-b22-r658.md): ready for main, needs the user. Engine update: `claude/engine-update`, r659 passes EngineTest, not slower (the 8 % did not repeat, NOTES-b23-perf.md). UI checks: phone try stopped, phone in use; running on WSA after its restart (OK by the user 2026-12-25), result in NOTES-b23-ui.md. Merge = user.
+- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). `slice()` hang on WSA also hits r666, so not from this branch (backlog, top). Blitz 24 (bed strips, MCP replies, file drag) PASS on WSA. r672 smoke PASS. r673 (a08207b0): detailed plates on by default, "Realistic plates" option off by default; plates PASS on SHIELD. Left: the merge = user; r670 against r666 time.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r673. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -55,7 +55,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 5. Approved: pushes and `android-apk.yml` dispatches on the work branches without asking. **Merging
    to main or publishing releases needs the user's go-ahead.**
 6. **Never print, sign out or delete presets without asking.** Standing permission for an autonomous test-and-fix loop on
-   WSA otherwise. Don't change the user's plate (their project is on it); close the app when done.
+   the test devices otherwise. Don't change the user's plate (their project is on it); close the app when done.
 7. **Secrets:** the user's `slicer_cert.pem` / `slicer_key.pem` / `slicer_crl.pem` never go in a
    repo or bundle; never explain how to obtain them. `obn.auth.json`, trace logs and session files
    contain tokens: ask only for filtered output.
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: engine update r659, read NOTES-b23-ui.md, fix what failed, then offer the merge -> OPUS (high)
+Next step: blitz 24 is over. The merge if the user says so, then the MCP ray coordinates (backlog) -> OPUS (medium)

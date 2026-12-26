@@ -487,6 +487,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { it.copy(workspace = it.workspace.copy(plateHd = on)) }
     }
 
+    fun setPlateRealistic(on: Boolean) {
+        store.settings.plateRealistic = on
+        store.update { it.copy(workspace = it.workspace.copy(plateRealistic = on)) }
+    }
+
     fun setPlateUnderAlpha(v: Float) {
         val a = v.coerceIn(app.orcaandroid.core.ViewDefaults.PLATE_UNDER_ALPHAS)
         store.settings.plateUnderAlpha = a

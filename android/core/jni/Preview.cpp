@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <boost/filesystem.hpp>
+#include <tbb/parallel_for.h>
 
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 
@@ -125,34 +126,37 @@ float segment_distance2(const Segment &s, const Segment &t)
 // notches where support lines meet, combs between neighbouring top lines, user r325 / r329). Greedy colouring
 // of the touch graph gives touching beads different labels, so PATH_VS orders them the same from every angle.
 // `interrupt` (may be null) is polled so a Cancel lands inside one huge layer too, not only between layers.
-void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
-                 std::vector<std::pair<uint64_t, uint32_t>> &cells, std::vector<std::pair<uint32_t, uint32_t>> &edges,
-                 const std::atomic<bool> *interrupt)
+// Layers run side by side: this touches nothing but its own `segs` and `labels` (both `count` long).
+void label_layer(const Segment *segs, size_t count, uint8_t *labels, const std::atomic<bool> *interrupt)
 {
+    std::vector<std::pair<uint64_t, uint32_t>> cells;
+    std::vector<std::pair<uint32_t, uint32_t>> edges;
     auto check = [interrupt]() {
         if (interrupt && interrupt->load(std::memory_order_relaxed))
             throw std::runtime_error("Slicing cancelled");
     };
     constexpr float CELL = 2.f, STEP = 1.f;
-    labels.assign(segs.size(), 0);
-    cells.clear();
-    edges.clear();
-    for (uint32_t i = 0; i < segs.size(); ++i) {
+    std::fill(labels, labels + count, uint8_t(0));
+    for (uint32_t i = 0; i < count; ++i) {
         if ((i & 0xFF) == 0)
             check();
         const Segment &s = segs[i];
-        const float    r = s.width * 0.5f + STEP * 0.5f + 0.05f;
         const float    len = std::hypot(s.b.x() - s.a.x(), s.b.y() - s.a.y());
         const int      n = std::min(int(len / STEP) + 1, 100000);
+        // Every point of the bead is within r of a sample, so beads that touch share a cell.
+        const float    r = s.width * 0.5f + std::min(len, STEP) * 0.5f + 0.05f;
+        const size_t   first = cells.size();
         for (int k = 0; k <= n; ++k) {
             const float t = float(k) / float(n), x = s.a.x() + t * (s.b.x() - s.a.x()), y = s.a.y() + t * (s.b.y() - s.a.y());
             for (int cx = int(std::floor((x - r) / CELL)); cx <= int(std::floor((x + r) / CELL)); ++cx)
                 for (int cy = int(std::floor((y - r) / CELL)); cy <= int(std::floor((y + r) / CELL)); ++cy)
                     cells.emplace_back((uint64_t(uint32_t(cx)) << 32) | uint32_t(cy), i);
         }
+        // Neighbouring samples repeat most cells: dropped here, they stay out of the big sort below.
+        std::sort(cells.begin() + first, cells.end());
+        cells.erase(std::unique(cells.begin() + first, cells.end()), cells.end());
     }
     std::sort(cells.begin(), cells.end());
-    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
     check();
     uint32_t pairs = 0;
     for (size_t g = 0, groups = 0; g < cells.size();) {
@@ -161,17 +165,24 @@ void label_layer(const std::vector<Segment> &segs, std::vector<uint8_t> &labels,
         size_t e = g;
         while (e < cells.size() && cells[e].first == cells[g].first)
             ++e;
-        for (size_t p = g; p < e; ++p)
+        for (size_t p = g; p < e; ++p) {
+            const Segment &s = segs[cells[p].second];
+            const int      cls = depth_class(s.role);
             for (size_t q = p + 1; q < e; ++q) {
                 if ((++pairs & 0xFFF) == 0)
                     check();
-                const Segment &s = segs[cells[p].second], &t = segs[cells[q].second];
-                if (depth_class(s.role) != depth_class(t.role) || std::abs(s.b.z() - t.b.z()) > 1e-3f)
+                const Segment &t = segs[cells[q].second];
+                if (cls != depth_class(t.role) || std::abs(s.b.z() - t.b.z()) > 1e-3f)
                     continue;
                 const float reach = (s.width + t.width) * 0.5f + 0.01f;
+                // Boxes further apart than the reach: no need for the exact distance.
+                if (std::min(s.a.x(), s.b.x()) - std::max(t.a.x(), t.b.x()) > reach || std::min(t.a.x(), t.b.x()) - std::max(s.a.x(), s.b.x()) > reach ||
+                    std::min(s.a.y(), s.b.y()) - std::max(t.a.y(), t.b.y()) > reach || std::min(t.a.y(), t.b.y()) - std::max(s.a.y(), s.b.y()) > reach)
+                    continue;
                 if (segment_distance2(s, t) < reach * reach)
                     edges.emplace_back(cells[q].second, cells[p].second); // (later, earlier): cells sort by segment
             }
+        }
         g = e;
     }
     check();
@@ -207,13 +218,17 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir, c
     float  travel_time = 0.f;
     Range  speed, fan, temperature, volumetric, width, height;
 
-    // A layer's extrusions wait here for their depth labels (label_layer).
+    // Extrusions wait here for their depth labels (label_layer): a batch of layers, labelled in parallel, written in order.
+    constexpr size_t BATCH_LAYERS = 64, BATCH_SEGMENTS = 400000;
     std::vector<Segment> pending;
     std::vector<uint8_t> labels;
-    std::vector<std::pair<uint64_t, uint32_t>> cells;
-    std::vector<std::pair<uint32_t, uint32_t>> edges;
+    std::vector<size_t>  layer_ends; // of the finished layers in `pending`
     auto flush = [&]() {
-        label_layer(pending, labels, cells, edges, interrupt);
+        labels.resize(pending.size());
+        tbb::parallel_for(size_t(0), layer_ends.size(), [&](size_t l) {
+            const size_t begin = l == 0 ? 0 : layer_ends[l - 1];
+            label_layer(pending.data() + begin, layer_ends[l] - begin, labels.data() + begin, interrupt);
+        });
         for (size_t i = 0; i < pending.size(); ++i) {
             const Segment &s = pending[i];
             extrusions.put(s.a);
@@ -224,10 +239,13 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir, c
                 extrusions.put(v);
         }
         pending.clear();
+        layer_ends.clear();
     };
 
     auto close_layer = [&]() {
-        flush();
+        layer_ends.push_back(pending.size());
+        if (layer_ends.size() >= BATCH_LAYERS || pending.size() >= BATCH_SEGMENTS)
+            flush();
         if (!layers.empty()) {
             layers.back()["time"] = layer_time;
             layers.back()["z"]    = layer_z;
@@ -286,6 +304,7 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir, c
         }
     }
     close_layer();
+    flush();
     extrusions.finish();
     travels.finish();
     markers.finish();

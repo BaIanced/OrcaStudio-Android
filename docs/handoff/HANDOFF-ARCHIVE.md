@@ -5217,3 +5217,38 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 ## 2026-12-24 22:57 Blitz 22 finished; engine update r659 first run (NOTES-b22-engine-run.md)
 - r659 (claude/engine-update, ae175aa6, pin 4dc0120bb): EngineTest 26 of 26, no expected value changed. Large sphere slice about 8 % slower than r658, cancel slower but under 0.6 s, memory and filament the same, estimated times slightly shorter. Causes not looked into.
 - WSA: a force-stop left processes stuck in virtio_gpu (r658 test app too). UI checks probably need a WSA restart.
+
+## 2026-12-25 Engine update merged to main (PR #107, r662)
+- 2ef17e69 = claude/engine-update 99abfe83: OrcaSlicer main 4dc0120bb of 2026-12-23, blitz 22, "Writing preview" status, Open project of a plain STL, raw setting keys hidden. Device check 6 of 6 PASS, r659 EngineTest 26 of 26 (NOTES-b23-ui.md, NOTES-b23-perf.md).
+- Issue #99 (X2D camera) closed, the reporter confirmed the fix. Issue #100 (Google, Apple, Facebook sign-in): asked the reporter to try r654 or newer.
+- Issue #96: both reported Moonraker problems (print not started counted as success, cancelled shown as idle) are fixed in r654.
+
+## 2026-12-25 16:09 Blitz 24: review of 2ef17e69..9127daa6 (NOTES-b24-rev.md)
+- By reading only: no defect found in the faster preview, the status thread, the Bambuddy tab and the view colours. Slicing time and the device check are separate (NOTES-b24-wsa.md).
+
+## 2026-12-25 16:12 Blitz 24: files dragged in from another window (7ddd6146, not run on a device)
+- A see-through view over the window (ui/FileDrop.kt) takes file drags and hands them to the same import as share and open with. Read access is held until the import is done. Text drags are left alone. A drop onto an open dialog is refused (dialogs are windows of their own).
+
+## 2026-12-25 16:19 Blitz 24: areas each nozzle can reach (d538a39b, not run on a device)
+- scene_json sends `nozzle_unreached` (bed minus each `extruder_printable_area`, slivers under 1 mm dropped); BedShape.nozzleMarks hatches them, with L or R on two-nozzle printers. The marks are uploaded once per bed change instead of every frame. Desktop: PartPlate.cpp:9035 calc_extruder_only_area, shown there as text.
+
+## 2026-12-25 16:25 Blitz 24: MCP token rule (8e696488, not run on a device)
+- Tool list 39,636 -> 35,026 bytes (60 tools), held at 35 KB and 1 KB per tool by McpListSizeTest, rule in CONTRIBUTING.md. shape_merge, undo and redo reply with what changed; mesh edits say when a design became a plain mesh.
+
+## 2026-12-25 16:34 Blitz 24: bed look candidates (a700a465, not run on a device)
+- render/BedLook.kt: sheet colour by maker and Bambu plate type with a computed grain, three candidates behind the debug knob; release unchanged.
+
+## 2026-12-25 16:53 Blitz 24: WSA run of r670 (NOTES-b24-wsa.md)
+Layer status, cancel, redraw, layer slider, per-plate export, reopen and 25 engine tests PASS. e01_calibrations hung in `slice()` in 2 of 5 runs (cause open). Preview of a 2.18 GB toolpath file is empty without a message (over the 2 GB mapping limit, not new).
+
+## 2026-12-25 19:20 Blitz 24: `slice()` hang is older than the status thread (NOTES-b24-wsa.md, Follow-up)
+Alternating loop, fresh install per run: r670 12 of 12 PASS, r666 9 of 12 (one of the hangs spans a sleep of the PC). Cause open; no longer blocks the merge.
+
+## 2026-12-25 19:43 Blitz 24: device checks on WSA
+Debug app with 652aafe3: bed strips PASS (H2D, X2D, H2C, Artemis, P1S), MCP reply texts PASS, file drag from the Files app PASS (`input -d N draganddrop`, Files and the app on the hidden display). Bed look shots for all candidates taken; they showed two bugs, fixed in faca8916 (Bambu vendor name) and 652aafe3 (maker's logo under the plate name, also in the release). Open: MCP ray coordinates (backlog).
+
+## 2026-12-25 19:46 Blitz 24 wound down
+r672 (652aafe3) on WSA: smoke suite 8 of 8 PASS in 90 s, 100 layers, 3.702 g. Waiting for the user: bed look pick, merge to main. Leftovers: backlog lines "Blitz 24".
+
+## 2026-12-25 22:12 Realistic plates option, detailed plates on by default (a08207b0, r673)
+Bed look candidates resolved: REAL is the option "Realistic plates" under "Detailed plates" (pref `plate_realistic`, off, needs detailed plates); DIM, BLACK and the `bedlook.txt` knob removed. `plate_hd` defaults to on; a stored choice stays. Unit tests and CI PASS. SHIELD (first real GPU, hidden display, A1, empty plate): the new default without a stored value, and realistic Textured PEI, Engineering and Supertack plates draw correctly, no shader errors in the log. Not tested: the switch in Settings itself (no taps there). Script `D:/build/b24-r673/shield.sh`.

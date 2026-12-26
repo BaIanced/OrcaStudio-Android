@@ -796,6 +796,9 @@
     <string name="vol_negative">Negative volume</string>
     <string name="vol_part">Part</string>
     <string name="web_ui_url">Web UI address (optional)</string>
+    <string name="bambuddy" translatable="false">Bambuddy</string>
+    <string name="bambuddy_url">Bambuddy address (optional)</string>
+    <string name="bambuddy_hint">If you run a Bambuddy server, its page opens in the Device tab.</string>
     <string name="width">Width</string>
     <string name="y_axis">Y axis</string>
     <string name="web_ui_error">Cannot load %s</string>
@@ -1335,6 +1338,7 @@
     <string name="lab_scale_hint">Sizes apply when you let go of the slider.</string>
     <string name="lab_show_plates">Show the plate switcher over the 3D view</string>
     <string name="lab_plate_hd">Detailed plates: dark plate with the bed-type lettering as upstream (see-through from below)</string>
+    <string name="lab_plate_realistic">Realistic plates: each bed type in its real colour and texture (needs detailed plates)</string>
     <string name="scad_draft_preview">Draft while dragging</string>
     <string name="scad_on_plate">Show the design on the plate</string>
     <string name="scad_off_plate">Back to the design view</string>
@@ -1601,4 +1605,6 @@
     <string name="brim_ears_not_used">These ears are not printed: the brim type of this object is not Painted.</string>
     <string name="brim_ears_use">Print the ears</string>
     <string name="brim_ears_type_note">Ears set the brim type of this object to Painted. Without ears it follows the process setting again.</string>
+
+    <string name="drop_files_hint">Drop files to open them</string>
 </resources>
