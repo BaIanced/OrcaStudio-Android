@@ -5246,3 +5246,6 @@ Alternating loop, fresh install per run: r670 12 of 12 PASS, r666 9 of 12 (one o
 
 ## 2026-12-25 19:43 Blitz 24: device checks on WSA
 Debug app with 652aafe3: bed strips PASS (H2D, X2D, H2C, Artemis, P1S), MCP reply texts PASS, file drag from the Files app PASS (`input -d N draganddrop`, Files and the app on the hidden display). Bed look shots for all candidates taken; they showed two bugs, fixed in faca8916 (Bambu vendor name) and 652aafe3 (maker's logo under the plate name, also in the release). Open: MCP ray coordinates (backlog).
+
+## 2026-12-25 19:46 Blitz 24 wound down
+r672 (652aafe3) on WSA: smoke suite 8 of 8 PASS in 90 s, 100 layers, 3.702 g. Waiting for the user: bed look pick, merge to main. Leftovers: backlog lines "Blitz 24".

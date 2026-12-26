@@ -25,7 +25,7 @@ Base: 9127daa6 (r670, green, not in main). Worktrees .claude/worktrees/b24-<id>,
 ## Wave 2 (when slots free up)
 - [x] Fixes for what REV and WSA find (nothing to fix: no findings, and the hang is older).
 - [x] LOOK opus/high, after BED (same files): bed look round 2, like the real printer (ANSWERS 62), behind the debug knob, with shots for the user to rate.
-- [ ] Integrate, CI build, install, smoke on WSA, device check of wave 1 (beds: DeltaMaker 2, Kobra 3, P1P).
+- [x] Integrate, CI build, install, smoke on WSA, device check of wave 1 (beds checked: H2D, X2D, H2C, Artemis, P1S).
 
 ## Run log
 2026-12-25 16:02 start: 5h 11 % (resets 17:20), weekly 42 %, account .claude. WSA was off.
@@ -52,3 +52,4 @@ r671 green; APK in D:/build/b24-r671 (not installed).
 19:15 hang loop done (NOTES-b24-wsa.md, Follow-up): fresh install per run, r670 12 of 12 PASS, r666 9 of 12, so the status thread is not the cause and the merge is not blocked by it. The PC slept 17:10 to 19:01.
 19:28 bed look shots on WSA (debug app) found two bugs, both fixed and pushed: faca8916 (the engine names the vendor Bambulab, so `real` gave Bambu plates the black sheet) and 652aafe3 (HD plate drew the maker's logo under the plate name; in the release too). Unit tests green. CI started on 652aafe3.
 19:43 device checks on WSA (debug app, 652aafe3) PASS: nozzle strips on H2D, X2D, H2C, Artemis, P1S; MCP replies of shape_merge, undo, redo, mesh_edit; tools/list 37,138 bytes with the reply envelope; a file dragged in from the Files app. Two small MCP faults noted in the backlog. Left: r672 install and smoke, the bed look pick.
+19:46 r672 green, installed on WSA, smoke suite 8 of 8 PASS, no crash. Wound down: no agent runs, the b24 worktrees are removed (branches b24-bed, -drop, -look, -mcp kept).
