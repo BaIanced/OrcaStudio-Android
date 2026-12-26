@@ -5252,3 +5252,11 @@ r672 (652aafe3) on WSA: smoke suite 8 of 8 PASS in 90 s, 100 layers, 3.702 g. Wa
 
 ## 2026-12-25 22:12 Realistic plates option, detailed plates on by default (a08207b0, r673)
 Bed look candidates resolved: REAL is the option "Realistic plates" under "Detailed plates" (pref `plate_realistic`, off, needs detailed plates); DIM, BLACK and the `bedlook.txt` knob removed. `plate_hd` defaults to on; a stored choice stays. Unit tests and CI PASS. SHIELD (first real GPU, hidden display, A1, empty plate): the new default without a stored value, and realistic Textured PEI, Engineering and Supertack plates draw correctly, no shader errors in the log. Not tested: the switch in Settings itself (no taps there). Script `D:/build/b24-r673/shield.sh`.
+
+## 2026-12-26 01:51 Merge to main (PR #108, r673's code)
+- f2dde7a9 = claude/handoff-continuation-rseql3 at a1b11040, approved by the user with /next-merge. Main's build: run 51924264696.
+- In it: faster "Writing preview" (r663), Bambuddy tab (r666), status of every G-code layer on its own thread (r669), nozzle strips, files dragged in from another window, shorter MCP list, detailed plates on by default, "Realistic plates" option (r673). Checks as logged on 2026-12-25; PR checks and privacy scan PASS.
+- Known and open in it: `slice()` hang of e01_calibrations on WSA (older than this work), realistic plates switch not tapped by hand, no real Bambuddy server tried (backlog).
+
+## 2026-12-26 01:51 MCP ray coordinates (26f2830f, not run on a device)
+- `object_sculpt` and `mesh_edit` took the ray origin in scene coordinates. Now origin = mm from the plate's front-left corner, the frame of plate_describe, on `plate` (default the active one): `Scene.plateCorner` (core/PlateBox.kt), added in McpTools `cornerOf`. The selection centroid is reported in the ray's frame. An edit without a changed line replies "Sizes and places are unchanged." Tool list 35,026 -> 35,210 bytes, mesh_edit 2,399 of 2,400.

@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = the engine update merge (PR #107, 2ef17e69, 2026-12-25 = r662: OrcaSlicer main of 2026-12-23 + blitz 22; history: archive "2026-12-14 Main merge history"). Left: backlog "Blitz 17/18 leftovers" and "Blitz 19 leftovers". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #108 (f2dde7a9, 2026-12-26 = r673's code: faster preview, layer status, Bambuddy tab, nozzle strips, window drag, realistic plates; list: archive "2026-12-26 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). `slice()` hang on WSA also hits r666, so not from this branch (backlog, top). Blitz 24 (bed strips, MCP replies, file drag) PASS on WSA. r672 smoke PASS. r673 (a08207b0): detailed plates on by default, "Realistic plates" option off by default; plates PASS on SHIELD. Left: the merge = user; r670 against r666 time.
+- **Work branch `claude/handoff-continuation-rseql3`**: one commit over main, 26f2830f (MCP sculpt / mesh_edit rays in plate_describe's coordinates, optional `plate`). Unit tests PASS, **not run on a device**. Build: run 51924284166 (check it is green). Test on SHIELD (steps: backlog "MCP rays"), then it can be merged. Nothing else waits for a merge. SHIELD test pattern (backup, restore, hidden display): `D:/build/b24-r673/shield.sh`.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r673. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: blitz 24 is over. The merge if the user says so, then the MCP ray coordinates (backlog) -> OPUS (medium)
+Next step: MCP ray coordinates, device check on SHIELD (backlog "MCP rays") -> SONNET (medium)
