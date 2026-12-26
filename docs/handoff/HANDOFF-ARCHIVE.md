@@ -5249,3 +5249,6 @@ Debug app with 652aafe3: bed strips PASS (H2D, X2D, H2C, Artemis, P1S), MCP repl
 
 ## 2026-12-25 19:46 Blitz 24 wound down
 r672 (652aafe3) on WSA: smoke suite 8 of 8 PASS in 90 s, 100 layers, 3.702 g. Waiting for the user: bed look pick, merge to main. Leftovers: backlog lines "Blitz 24".
+
+## 2026-12-25 22:12 Realistic plates option, detailed plates on by default (a08207b0, r673)
+Bed look candidates resolved: REAL is the option "Realistic plates" under "Detailed plates" (pref `plate_realistic`, off, needs detailed plates); DIM, BLACK and the `bedlook.txt` knob removed. `plate_hd` defaults to on; a stored choice stays. Unit tests and CI PASS. SHIELD (first real GPU, hidden display, A1, empty plate): the new default without a stored value, and realistic Textured PEI, Engineering and Supertack plates draw correctly, no shader errors in the log. Not tested: the switch in Settings itself (no taps there). Script `D:/build/b24-r673/shield.sh`.

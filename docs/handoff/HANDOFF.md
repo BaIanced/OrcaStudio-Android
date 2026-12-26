@@ -25,9 +25,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). `slice()` hang on WSA also hits r666, so not from this branch (backlog, top). Blitz 24 (bed strips, MCP replies, file drag) PASS on WSA. r672 (652aafe3) is on WSA, smoke PASS. Left: bed look pick and the merge = user; r670 against r666 time.
+- **Work branch `claude/handoff-continuation-rseql3`**: faster "Writing preview" (r663 PASS), Bambuddy tab (r666 PASS), slicing status follows every layer (r669: layers advance, cancel and EngineTest PASS). Review: no findings (NOTES-b24-rev.md). `slice()` hang on WSA also hits r666, so not from this branch (backlog, top). Blitz 24 (bed strips, MCP replies, file drag) PASS on WSA. r672 smoke PASS. r673 (a08207b0): detailed plates on by default, "Realistic plates" option off by default; plates PASS on SHIELD. Left: the merge = user; r670 against r666 time.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display ignores taps, keys work. Phone has r658 (2026-12-24, starts, not tested).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r673. Phone has r658 (2026-12-24, starts, not tested).
 - C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: blitz 24 is over. The user's bed look pick, then the MCP ray coordinates (backlog) -> OPUS (medium)
+Next step: blitz 24 is over. The merge if the user says so, then the MCP ray coordinates (backlog) -> OPUS (medium)
