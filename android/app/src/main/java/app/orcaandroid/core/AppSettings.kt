@@ -99,8 +99,13 @@ class AppSettings(context: Context) {
 
     /** Plates drawn dark with upstream's bed-type decals. */
     var plateHd: Boolean
-        get() = prefs.getBoolean("plate_hd", false)
+        get() = prefs.getBoolean("plate_hd", true)
         set(value) = prefs.edit().putBoolean("plate_hd", value).apply()
+
+    /** With [plateHd]: each plate in the colour and grain of the real one instead of dark. */
+    var plateRealistic: Boolean
+        get() = prefs.getBoolean("plate_realistic", false)
+        set(value) = prefs.edit().putBoolean("plate_realistic", value).apply()
 
     /** Wide layouts: the settings panel is tucked away to a thin edge. */
     var panelTucked: Boolean

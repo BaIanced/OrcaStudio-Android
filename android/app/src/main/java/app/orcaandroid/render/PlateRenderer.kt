@@ -399,7 +399,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     }
 
     /** How the bed model is coloured (debug knob, temporary). */
-    var bedLook = BedLook.DEFAULT
+    var bedLook = BedLook.DARK
     /** Per plate (index = plate): what the HD plate and the sheet of the bed model look like; empty = the flat dark plate. */
     var bedSurfaces: List<BedSurface> = emptyList()
     /** [BedLookShaders]' programs (model, plate, art, decal), compiled on first use; 0 = not yet. */

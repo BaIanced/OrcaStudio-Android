@@ -9,37 +9,15 @@ class BedSurface(val color: FloatArray, val grain: FloatArray, val ink: FloatArr
 
 /**
  * How the printer's bed model and the HD plate are coloured. [body] = r g b contrast rim alpha of the model;
- * [style] null = the flat dark plate, else a candidate that imitates the real plates (debug knob, see [parse]).
+ * [sheets] = the plates' surfaces, null = the flat dark plate.
  */
-class BedLook(val body: FloatArray, val style: Style?) {
-    enum class Style(val id: String) { REAL("real"), DIM("dim"), BLACK("black") }
-
+class BedLook private constructor(val body: FloatArray, private val sheets: Map<Sheet, BedSurface>?) {
     private enum class Sheet { TEXTURED_PEI, SMOOTH_PEI, COOL, ENGINEERING, STEEL, BLACK_PEI }
 
     /** The surface of a plate with [bedType] on a printer of [vendor]; null = the flat dark plate. */
-    fun surface(vendor: String, bedType: String?): BedSurface? = when (style) {
-        null -> null
-        Style.REAL -> REAL
-        Style.DIM -> DIM
-        Style.BLACK -> BLACK
-    }?.getValue(sheet(vendor, bedType))
+    fun surface(vendor: String, bedType: String?): BedSurface? = sheets?.getValue(sheet(vendor, bedType))
 
     companion object {
-        val DEFAULT = BedLook(floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f), null)
-
-        /** "r g b contrast rim alpha", or a candidate's name or number (1 = the first); anything else = [DEFAULT]. */
-        fun parse(text: String?): BedLook {
-            val words = text?.trim()?.split(Regex("\\s+")).orEmpty()
-            if (words.size >= 6) {
-                val n = words.map { it.toFloatOrNull() ?: return DEFAULT }
-                return BedLook(n.toFloatArray(), null)
-            }
-            val word = words.singleOrNull() ?: return DEFAULT
-            val style = Style.entries.firstOrNull { it.id.equals(word, ignoreCase = true) }
-                ?: word.toIntOrNull()?.let { Style.entries.getOrNull(it - 1) } ?: return DEFAULT
-            return BedLook(if (style == Style.BLACK) floatArrayOf(0.2f, 0.205f, 0.215f, 0.5f, 0.05f, 1f) else floatArrayOf(0.12f, 0.123f, 0.13f, 0.5f, 0.04f, 1f), style)
-        }
-
         /** Bambu Lab plates by type (only their printers have a [bedType]); other makers by the sheet their printers come with. */
         private fun sheet(vendor: String, bedType: String?): Sheet = when (bedType) {
             null -> when (vendor) {
@@ -57,30 +35,21 @@ class BedLook(val body: FloatArray, val style: Style?) {
         private fun grain(amount: Float, cellMm: Float, glint: Float, sheen: Float) = floatArrayOf(amount, cellMm, glint, sheen)
         private val PALE = rgb(0.86f, 0.87f, 0.88f)
 
-        private val REAL = mapOf(
+        val DARK = BedLook(floatArrayOf(0.17f, 0.18f, 0.19f, 0.45f, 0f, 1f), null)
+
+        /** Imitates the real plates (More > Appearance, "Realistic plates"). */
+        val REAL = BedLook(floatArrayOf(0.12f, 0.123f, 0.13f, 0.5f, 0.04f, 1f), mapOf(
             Sheet.TEXTURED_PEI to BedSurface(rgb(0.66f, 0.565f, 0.425f), grain(0.2f, 0.8f, 0.1f, 0.1f), rgb(0.17f, 0.145f, 0.115f), 0.9f, rgb(0.45f, 0.375f, 0.27f), rgb(0.33f, 0.265f, 0.185f)),
             Sheet.SMOOTH_PEI to BedSurface(rgb(0.29f, 0.29f, 0.29f), grain(0.05f, 0.5f, 0f, 0.14f), PALE, 0.9f, null, rgb(0.6f, 0.6f, 0.6f)),
             Sheet.COOL to BedSurface(rgb(0.365f, 0.37f, 0.375f), grain(0.08f, 0.5f, 0f, 0.12f), PALE, 0.9f, rgb(0.54f, 0.55f, 0.56f), rgb(0.68f, 0.69f, 0.7f)),
             Sheet.ENGINEERING to BedSurface(rgb(0.48f, 0.485f, 0.49f), grain(0.08f, 0.5f, 0f, 0.12f), rgb(0.95f, 0.96f, 0.97f), 0.9f, rgb(0.33f, 0.335f, 0.34f), rgb(0.22f, 0.225f, 0.23f)),
             Sheet.STEEL to BedSurface(rgb(0.53f, 0.52f, 0.5f), grain(0.1f, 0.5f, 0.04f, 0.14f), rgb(0.13f, 0.13f, 0.13f), 0.9f, rgb(0.37f, 0.365f, 0.35f), rgb(0.25f, 0.245f, 0.235f)),
             Sheet.BLACK_PEI to BedSurface(rgb(0.2f, 0.2f, 0.205f), grain(0.28f, 0.8f, 0.16f, 0.14f), PALE, 0.85f, null, rgb(0.52f, 0.53f, 0.54f)),
-        )
-        private val DIM = mapOf(
-            Sheet.TEXTURED_PEI to BedSurface(rgb(0.33f, 0.275f, 0.2f), grain(0.26f, 0.8f, 0.14f, 0.12f), rgb(0.88f, 0.8f, 0.66f), 0.85f, null, rgb(0.62f, 0.55f, 0.44f)),
-            Sheet.SMOOTH_PEI to BedSurface(rgb(0.19f, 0.185f, 0.18f), grain(0.06f, 0.5f, 0f, 0.14f), PALE, 0.8f, null, rgb(0.5f, 0.5f, 0.5f)),
-            Sheet.COOL to BedSurface(rgb(0.215f, 0.235f, 0.245f), grain(0.1f, 0.5f, 0f, 0.12f), rgb(0.78f, 0.86f, 0.88f), 0.8f, null, rgb(0.53f, 0.56f, 0.57f)),
-            Sheet.ENGINEERING to BedSurface(rgb(0.27f, 0.275f, 0.28f), grain(0.1f, 0.5f, 0f, 0.12f), PALE, 0.8f, null, rgb(0.57f, 0.575f, 0.58f)),
-            Sheet.STEEL to BedSurface(rgb(0.29f, 0.285f, 0.275f), grain(0.12f, 0.5f, 0.04f, 0.14f), PALE, 0.8f, null, rgb(0.58f, 0.575f, 0.56f)),
-            Sheet.BLACK_PEI to BedSurface(rgb(0.16f, 0.16f, 0.165f), grain(0.3f, 0.8f, 0.16f, 0.14f), PALE, 0.8f, null, rgb(0.48f, 0.485f, 0.49f)),
-        )
-        private val BLACK: Map<Sheet, BedSurface> = Sheet.entries.associateWith {
-            val coarse = it == Sheet.TEXTURED_PEI || it == Sheet.BLACK_PEI
-            BedSurface(rgb(0.13f, 0.133f, 0.14f), if (coarse) grain(0.5f, 0.8f, 0.3f, 0.25f) else grain(0.2f, 0.5f, 0.05f, 0.3f), PALE, 0.95f, null, rgb(0.46f, 0.465f, 0.48f))
-        }
+        ))
     }
 }
 
-/** Shaders of the [BedLook] candidates, compiled on first use. The grain is computed, and gone before a cell gets as small as a pixel. */
+/** Shaders of [BedLook.REAL], compiled on first use. The grain is computed, and gone before a cell gets as small as a pixel. */
 object BedLookShaders {
     private const val SURFACE = """
         uniform vec3 uBase;

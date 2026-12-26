@@ -1338,6 +1338,7 @@
     <string name="lab_scale_hint">Sizes apply when you let go of the slider.</string>
     <string name="lab_show_plates">Show the plate switcher over the 3D view</string>
     <string name="lab_plate_hd">Detailed plates: dark plate with the bed-type lettering as upstream (see-through from below)</string>
+    <string name="lab_plate_realistic">Realistic plates: each bed type in its real colour and texture (needs detailed plates)</string>
     <string name="scad_draft_preview">Draft while dragging</string>
     <string name="scad_on_plate">Show the design on the plate</string>
     <string name="scad_off_plate">Back to the design view</string>

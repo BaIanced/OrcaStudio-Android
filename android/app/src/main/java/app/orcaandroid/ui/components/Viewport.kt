@@ -729,11 +729,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         }
     }.value
     LaunchedEffect(v, bedTexture) { v.onGl { setBedTexture(bedTexture) } }
-    LaunchedEffect(v, bedModelFile, printerVendor, plateTypes) {
-        // DEBUG-only look knob: filesDir/bedlook.txt = a BedLook candidate or "r g b contrast rim alpha" (temporary).
-        val look = if (app.orcaandroid.BuildConfig.DEBUG) withContext(Dispatchers.IO) {
-            BedLook.parse(runCatching { java.io.File(appContext.filesDir, "bedlook.txt").readText() }.getOrNull())
-        } else BedLook.DEFAULT
+    val look = if (state.workspace.plateHd && state.workspace.plateRealistic) BedLook.REAL else BedLook.DARK
+    LaunchedEffect(v, bedModelFile, printerVendor, plateTypes, look) {
         v.onGl { bedLook = look; bedSurfaces = plateTypes.mapNotNull { look.surface(printerVendor, it) }; setBedModel(bedModelFile) }
     }
     // Layer lines: the print preset's first layer and layer heights (one value each; 0 = off).
