@@ -48,6 +48,20 @@ Model: 140 x 140 x 40 mm slab, 0.08 mm, 40 % gyroid (499 layers). One MCP slice 
 
 State after: r670 installed, app data restored from the backup taken before the timing runs (8808 files, identical checksums; backup kept in `D:/build/b33-r670/backup`), LAN reject rules removed, app stopped, test exports removed, hidden display stopped, WSA left running, engine test packages removed. Scripts and raw results: `D:/build/b24-wsa`.
 
-## Recommended next step
+### Follow-up, same day (coordinator)
+
+The same test app with the r670 and the r666 engine; the only native difference is `orca_jni.cpp` (the status thread). Scripts and raw results: `D:/build/b24-hang`.
+
+| Loop of `e01_calibrations` | r670 | r666 |
+|---|---|---|
+| One install, 12 runs | 12 PASS | not run |
+| Fresh install before every run, alternating, 12 rounds | 12 PASS | 9 PASS, 3 hangs |
+
+- One of the three r666 hangs (round 5) spans a sleep of the PC, so count it as 2 of 11.
+- **The status thread did not introduce the hang:** r666 does not have it and hangs the same way (0 % CPU, engine and `slic3r_tbb_*` threads all in a futex wait).
+- All hangs fell in rounds 1 to 5, while the PC also ran a build or a render. Rounds 6 to 12 on a quiet PC: 14 of 14 PASS. This hints at a timing problem under load; it does not prove one.
+- Cause not found. The engine, TBB and the ARM translation layer all stay possible. A loop on a real ARM device would separate the last one from the others.
+
+## Recommended next step (written before the follow-up)
 
 Do not merge r670 to main yet. Loop `e01_calibrations` about ten times on r670 and on r666 (same harness, 35 s per run). If only r670 hangs, review or revert the status thread of 448c50ba. Then repeat the G-code timing on a quiet PC.

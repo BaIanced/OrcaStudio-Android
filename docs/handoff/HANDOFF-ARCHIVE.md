@@ -5240,3 +5240,6 @@ EngineTest 24 of 25, smoke.sh 8 of 8 from the repo copy, UI checks PASS. "Update
 
 ## 2026-12-25 16:53 Blitz 24: WSA run of r670 (NOTES-b24-wsa.md)
 Layer status, cancel, redraw, layer slider, per-plate export, reopen and 25 engine tests PASS. e01_calibrations hung in `slice()` in 2 of 5 runs (cause open). Preview of a 2.18 GB toolpath file is empty without a message (over the 2 GB mapping limit, not new).
+
+## 2026-12-25 19:20 Blitz 24: `slice()` hang is older than the status thread (NOTES-b24-wsa.md, Follow-up)
+Alternating loop, fresh install per run: r670 12 of 12 PASS, r666 9 of 12 (one of the hangs spans a sleep of the PC). Cause open; no longer blocks the merge.

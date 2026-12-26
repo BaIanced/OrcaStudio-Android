@@ -49,3 +49,4 @@ Shots: local debug build with the native libs of r671 (recipe in android/scripts
 16:53 WSA done (NOTES-b24-wsa.md): `slice()` never returned in 2 of 5 e01_calibrations runs on r670, r666 not tested. Timing r670 against r666 not settled (PC load differed). Not run: change during a G-code save, queued Moonraker job, crash dialog form.
 r671 green; APK in D:/build/b24-r671 (not installed).
 16:57 coordinator: D:/build/b24-hang/loop.sh loops e01 on r670 (results r670.txt); the same test app with the r666 engine is being built in D:/build/b24-hang/et666 (worktree b24-hang at 9127daa6). The only native difference between the two is orca_jni.cpp, so this shows whether the status thread is the cause.
+19:15 hang loop done (NOTES-b24-wsa.md, Follow-up): fresh install per run, r670 12 of 12 PASS, r666 9 of 12, so the status thread is not the cause and the merge is not blocked by it. The PC slept 17:10 to 19:01.
