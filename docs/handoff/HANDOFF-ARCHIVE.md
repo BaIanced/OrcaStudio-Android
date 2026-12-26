@@ -5243,3 +5243,6 @@ Layer status, cancel, redraw, layer slider, per-plate export, reopen and 25 engi
 
 ## 2026-12-25 19:20 Blitz 24: `slice()` hang is older than the status thread (NOTES-b24-wsa.md, Follow-up)
 Alternating loop, fresh install per run: r670 12 of 12 PASS, r666 9 of 12 (one of the hangs spans a sleep of the PC). Cause open; no longer blocks the merge.
+
+## 2026-12-25 19:43 Blitz 24: device checks on WSA
+Debug app with 652aafe3: bed strips PASS (H2D, X2D, H2C, Artemis, P1S), MCP reply texts PASS, file drag from the Files app PASS (`input -d N draganddrop`, Files and the app on the hidden display). Bed look shots for all candidates taken; they showed two bugs, fixed in faca8916 (Bambu vendor name) and 652aafe3 (maker's logo under the plate name, also in the release). Open: MCP ray coordinates (backlog).

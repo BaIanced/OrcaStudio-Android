@@ -23,7 +23,7 @@ Base: 9127daa6 (r670, green, not in main). Worktrees .claude/worktrees/b24-<id>,
 - [x] DROP sonnet/high, b24-drop: files dragged in from another window (split screen, Chromebook) open like files from the file picker. Files owned: a new file in K/ui/, K/ui/AppScaffold.kt, K/ui/MainActivity.kt, strings.xml, a new test. Done when: compile and tests green.
 
 ## Wave 2 (when slots free up)
-- [ ] Fixes for what REV and WSA find.
+- [x] Fixes for what REV and WSA find (nothing to fix: no findings, and the hang is older).
 - [x] LOOK opus/high, after BED (same files): bed look round 2, like the real printer (ANSWERS 62), behind the debug knob, with shots for the user to rate.
 - [ ] Integrate, CI build, install, smoke on WSA, device check of wave 1 (beds: DeltaMaker 2, Kobra 3, P1P).
 
@@ -50,3 +50,5 @@ Shots: local debug build with the native libs of r671 (recipe in android/scripts
 r671 green; APK in D:/build/b24-r671 (not installed).
 16:57 coordinator: D:/build/b24-hang/loop.sh loops e01 on r670 (results r670.txt); the same test app with the r666 engine is being built in D:/build/b24-hang/et666 (worktree b24-hang at 9127daa6). The only native difference between the two is orca_jni.cpp, so this shows whether the status thread is the cause.
 19:15 hang loop done (NOTES-b24-wsa.md, Follow-up): fresh install per run, r670 12 of 12 PASS, r666 9 of 12, so the status thread is not the cause and the merge is not blocked by it. The PC slept 17:10 to 19:01.
+19:28 bed look shots on WSA (debug app) found two bugs, both fixed and pushed: faca8916 (the engine names the vendor Bambulab, so `real` gave Bambu plates the black sheet) and 652aafe3 (HD plate drew the maker's logo under the plate name; in the release too). Unit tests green. CI started on 652aafe3.
+19:43 device checks on WSA (debug app, 652aafe3) PASS: nozzle strips on H2D, X2D, H2C, Artemis, P1S; MCP replies of shape_merge, undo, redo, mesh_edit; tools/list 37,138 bytes with the reply envelope; a file dragged in from the Files app. Two small MCP faults noted in the backlog. Left: r672 install and smoke, the bed look pick.
