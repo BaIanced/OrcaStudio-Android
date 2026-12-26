@@ -1130,7 +1130,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform3f(loc(plate, "uOffset"), ox, oy, 0f)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         }
-        // The vendor's bed texture over the printable area, under the grid and the decals.
+        val bw = rect[2] - rect[0]
+        val bh = rect[3] - rect[1]
+        // The vendor's bed texture over the printable area, under the grid; plates with bed-type lettering get that instead.
         val tex = if (buildSolo) 0 else bedTexture()
         if (tex != 0) {
             val art = if (looked) lookProgram(LOOK_ART) else bedTexProgram
@@ -1144,17 +1146,15 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE0)
             glBindTexture(GL_TEXTURE_2D, tex)
             plateOrigins.forEachIndexed { i, (ox, oy) ->
+                if (plateLooks.getOrNull(i)?.drawnOn(bw) == true) return@forEachIndexed
                 if (looked) surfaceOf(i)?.let { setInk(art, it, alpha) }
                 glUniform3f(loc(art, "uOffset"), ox, oy, 0f)
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
             }
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         }
-        // Decals: upstream lays them out for a 256 mm bed (PartPlate::init_bed_type_info) and scales by the bed size; the
-        // dual-nozzle layouts differ, so wide beds get a plain plate.
-        val bw = rect[2] - rect[0]
-        val bh = rect[3] - rect[1]
-        if (bw <= 300f) {
+        // Decals: upstream lays them out for a 256 mm bed (PartPlate::init_bed_type_info) and scales by the bed size.
+        if (bw <= PlateLook.MAX_WIDTH) {
             val xr = bw / 256f
             val yr = bh / 256f
             val print = if (looked) lookProgram(LOOK_DECAL) else decalProgram
