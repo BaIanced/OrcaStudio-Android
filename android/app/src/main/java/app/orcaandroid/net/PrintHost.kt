@@ -103,10 +103,30 @@ data class PrinterStatus(
     val camera: BambuCameraReport? = null,
     /** Bambu: a complete report has arrived, so what is missing here the printer does not have; else it may only not be known yet. */
     val complete: Boolean = false,
+    /** Klipper: the labeled objects of the job; empty without its [exclude_object] module or without labels in the G-code. */
+    val objects: List<PrintObject> = emptyList(),
 ) {
     enum class State { IDLE, PRINTING, PAUSED, FINISHED, STOPPED, ERROR, OFFLINE }
 
     val isActive get() = state == State.PRINTING || state == State.PAUSED
+
+    /** Whether the list of objects to skip is offered: skipping the only object would be a cancel. */
+    val offersSkip get() = isActive && objects.size >= 2
+
+    /** Only one object is still being printed, so skipping it would be a cancel. */
+    val oneObjectLeft get() = objects.count { !it.skipped } <= 1
+
+    fun canSkip(o: PrintObject) = offersSkip && !oneObjectLeft && !o.skipped && o.hasSafeName
+}
+
+/** One object of a running job, as Klipper reports it. [x], [y]: its center on the bed (mm), when known. */
+data class PrintObject(val name: String, val skipped: Boolean = false, val current: Boolean = false, val x: Float? = null, val y: Float? = null) {
+    /**
+     * Whether the name stays one parameter when it is sent as NAME="...". Klipper splits a script at newlines and reads the parameters
+     * with shlex, where only a quote ends the text and only a backslash escapes in it (klippy/gcode.py, _process_commands and
+     * _get_extended_params).
+     */
+    val hasSafeName get() = name.isNotBlank() && name.none { it == '"' || it == '\\' || it.isISOControl() }
 }
 
 /** One printer-host protocol. Implementations block; call them off the main thread. */
@@ -128,6 +148,9 @@ interface PrintHost {
 
     /** Pause/resume/cancel of the running job; false if unsupported. */
     fun control(action: JobAction): Boolean = false
+
+    /** Klipper: leaves one object out of the rest of the running job, which can't be undone; false if unsupported or the name isn't safe to send. */
+    fun skipObject(o: PrintObject): Boolean = false
 
     /** Starts a file already on the printer; false = not supported. */
     fun startUploaded(remoteName: String): Boolean = false

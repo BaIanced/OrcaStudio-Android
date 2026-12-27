@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -65,6 +66,77 @@ class MoonrakerReplyTest {
         assertEquals(PrinterStatus.State.ERROR, s.state)
         assertTrue(s.message, s.message!!.startsWith("Shutdown due to webhooks request"))
         assertNull(s.layer)
+    }
+
+    @Test
+    fun objectsOfTheJobAndWhichCanBeSkipped() {
+        val s = status(
+            """{"result":{"eventtime":102.527,"status":{"print_stats":{"filename":"skiprec.gcode","print_duration":2.061,"state":"printing","message":"","info":{"total_layer":null,"current_layer":null}},"virtual_sdcard":{"progress":0.853},"webhooks":{"state":"ready","state_message":"Printer is ready"},"exclude_object":{"objects":[{"name":"CUBE.STL_ID_0_COPY_0","center":[60,80.5],"polygon":[[50,70],[70,70],[70,91],[50,91]]},{"name":"CUBE.STL_ID_0_COPY_0"},{"name":"CUBE.STL_ID_1_COPY_0","center":[120,80.5],"polygon":[[110,70],[130,70],[130,91],[110,91]]},{"name":"PLAIN"}],"excluded_objects":["CUBE.STL_ID_1_COPY_0"],"current_object":"CUBE.STL_ID_0_COPY_0"}}}}""",
+        )
+        assertEquals(
+            listOf(
+                PrintObject("CUBE.STL_ID_0_COPY_0", current = true, x = 60f, y = 80.5f), // defined twice in the G-code
+                PrintObject("CUBE.STL_ID_1_COPY_0", skipped = true, x = 120f, y = 80.5f),
+                PrintObject("PLAIN"),
+            ),
+            s.objects,
+        )
+        assertEquals(listOf(true, false, true), s.objects.map(s::canSkip))
+    }
+
+    /** Klipper answers {} for a module it doesn't have, and null for the current object between two of them. */
+    @Test
+    fun noObjectsWithoutTheModuleOrLabels() {
+        fun objects(module: String) =
+            status("""{"result":{"status":{"print_stats":{"state":"printing","filename":"a.gcode"}$module}}}""").also { server!!.stop(0) }
+        for (module in listOf("", ""","exclude_object":{}""", ""","exclude_object":{"objects":[],"excluded_objects":[],"current_object":null}""")) {
+            val s = objects(module)
+            assertEquals(PrinterStatus.State.PRINTING, s.state)
+            assertEquals(emptyList<PrintObject>(), s.objects)
+            assertFalse(s.offersSkip)
+        }
+        val s = objects(""","exclude_object":{"objects":[{"name":"NULL"},{"center":[1,2]},{"name":"B","center":[]}],"excluded_objects":[],"current_object":null}""")
+        assertEquals(listOf(PrintObject("NULL"), PrintObject("B")), s.objects)
+    }
+
+    @Test
+    fun skipIsOfferedOnlyInARunningJobWithAnotherObjectLeft() {
+        val a = PrintObject("A")
+        val b = PrintObject("B")
+        val gone = PrintObject("C", skipped = true)
+        for (state in PrinterStatus.State.entries) {
+            val active = state == PrinterStatus.State.PRINTING || state == PrinterStatus.State.PAUSED
+            assertEquals(state.name, active, PrinterStatus(state, objects = listOf(a, b)).offersSkip)
+            assertEquals(state.name, active, PrinterStatus(state, objects = listOf(a, b)).canSkip(a))
+        }
+        val printing = PrinterStatus(PrinterStatus.State.PRINTING)
+        assertFalse(printing.copy(objects = listOf(a)).offersSkip)
+        val last = printing.copy(objects = listOf(a, gone))
+        assertTrue(last.offersSkip && last.oneObjectLeft)
+        assertFalse(last.canSkip(a) || last.canSkip(gone))
+        val odd = PrintObject("A\"B")
+        assertFalse(printing.copy(objects = listOf(odd, a, b)).canSkip(odd))
+    }
+
+    @Test
+    fun namesThatCouldEndTheParameterAreNotSent() {
+        for (name in listOf("CUBE.STL_ID_0_COPY_0", "GRÖSSE-2 (1)", "A=B RESET=1", "A;B#C'D*9", "<C>/%&+"))
+            assertTrue(name, PrintObject(name).hasSafeName)
+        var sent: String? = null
+        val h = host("/printer/gcode/script" to (200 to """{"result":"ok"}"""))
+        server!!.removeContext("/printer/gcode/script")
+        server!!.createContext("/printer/gcode/script") { ex ->
+            sent = ex.requestURI.query
+            ex.sendResponseHeaders(200, -1)
+            ex.close()
+        }
+        for (name in listOf("", " ", "A\"B", "A\\", "A\nM112", "A\rB", "A\tB", "A\u0000", "A\u007f")) {
+            assertFalse(name, PrintObject(name).hasSafeName)
+            assertFalse(name, h.skipObject(PrintObject(name)))
+        }
+        assertNull(sent)
+        assertTrue(h.skipObject(PrintObject("A&B=1;Ö")))
+        assertEquals("script=EXCLUDE_OBJECT NAME=\"A&B=1;Ö\"", sent)
     }
 
     @Test
@@ -287,6 +359,47 @@ class MoonrakerRealServerTest {
         assertTrue(h.control(PrintHost.JobAction.CANCEL))
         waitFor("cancelled") { serverState() == "cancelled" }
         assertEquals(PrinterStatus.State.STOPPED, h.status()!!.state)
+    }
+
+    /** The second name would clear the skipped list (RESET=1) if any part of it were read as a parameter of its own. */
+    @Test
+    fun skipsOneObjectOfTheRunningJob() {
+        val odd = "PART 2 RESET=1;#'(É)*9"
+        val h = host()
+        h.upload(
+            gcode(
+                buildString {
+                    append("EXCLUDE_OBJECT_DEFINE NAME=Cube.stl_id_0_copy_0 CENTER=60,80.5\n")
+                    append("EXCLUDE_OBJECT_DEFINE NAME=\"$odd\" CENTER=120,80.5\n")
+                    append("EXCLUDE_OBJECT_DEFINE NAME=Cube.stl_id_2_copy_0\nM83\n")
+                    append("EXCLUDE_OBJECT_START NAME=Cube.stl_id_0_copy_0\nG1 E1 F600\n")
+                    repeat(20) { append("G4 P500\nG1 E0.2 F600\n") }
+                    append("EXCLUDE_OBJECT_END NAME=Cube.stl_id_0_copy_0\n")
+                },
+            ),
+            "objects.gcode", true,
+        ) {}
+        waitFor("first object") { h.status()!!.objects.any { it.current } }
+        // Klipper sorts them by name.
+        val (first, second, third) = h.status()!!.also { assertTrue(it.offersSkip) }.objects
+        assertEquals(PrintObject("CUBE.STL_ID_0_COPY_0", current = true, x = 60f, y = 80.5f), first)
+        assertEquals(PrintObject("CUBE.STL_ID_2_COPY_0"), second)
+        assertEquals(PrintObject(odd, x = 120f, y = 80.5f), third)
+        fun excluded() = result("/printer/objects/query?exclude_object").getJSONObject("status").getJSONObject("exclude_object")
+            .getJSONArray("excluded_objects").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+
+        assertTrue(h.skipObject(second))
+        assertTrue(h.skipObject(third))
+        assertEquals(setOf(second.name, odd), excluded())
+        val s = h.status()!!
+        assertEquals(listOf(false, true, true), s.objects.map { it.skipped })
+        assertTrue(s.oneObjectLeft)
+        assertEquals(listOf(false, false, false), s.objects.map(s::canSkip))
+        // What could end the quotes or the line is never sent.
+        assertFalse(h.skipObject(PrintObject("X\" RESET=1 NAME=\"Y")))
+        assertFalse(h.skipObject(PrintObject("X\nEXCLUDE_OBJECT RESET=1")))
+        assertEquals(setOf(second.name, odd), excluded())
+        assertEquals("printing", serverState())
     }
 
     @Test

@@ -415,7 +415,7 @@ internal class MoonrakerHost(
 
     override fun status(): PrinterStatus {
         val r = authed {
-            http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks")
+            http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks&exclude_object")
         }.getJSONObject("result").getJSONObject("status")
         val ps = r.optJSONObject("print_stats")
         val progress = r.optJSONObject("virtual_sdcard")?.optDouble("progress")?.takeIf { !it.isNaN() }?.toFloat()
@@ -449,7 +449,27 @@ internal class MoonrakerHost(
             bedTarget = r.optJSONObject("heater_bed")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
             layer = info?.optInt("current_layer", -1)?.takeIf { it >= 0 },
             totalLayers = info?.optInt("total_layer", -1)?.takeIf { it > 0 },
+            objects = printObjects(r.optJSONObject("exclude_object")),
         )
+    }
+
+    /** The job's objects from Klipper's exclude_object status, which is {} on a printer without that module. */
+    private fun printObjects(status: JSONObject?): List<PrintObject> {
+        val listed = status?.optJSONArray("objects") ?: return emptyList()
+        val skipped = status.optJSONArray("excluded_objects")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().toSet()
+        val current = status.opt("current_object") as? String
+        return (0 until listed.length()).mapNotNull { listed.optJSONObject(it) }.mapNotNull { o ->
+            val name = o.opt("name") as? String ?: return@mapNotNull null
+            val center = o.optJSONArray("center")
+            fun mm(i: Int) = center?.optDouble(i)?.takeIf { it.isFinite() }?.toFloat()
+            PrintObject(name, name in skipped, name == current, mm(0), mm(1))
+        }.distinctBy { it.name } // Klipper lists an object that is defined twice two times.
+    }
+
+    override fun skipObject(o: PrintObject): Boolean {
+        if (!o.hasSafeName) return false
+        authed { http.send("$base/printer/gcode/script?script=${Http.enc("EXCLUDE_OBJECT NAME=\"${o.name}\"")}", "POST") }
+        return true
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
