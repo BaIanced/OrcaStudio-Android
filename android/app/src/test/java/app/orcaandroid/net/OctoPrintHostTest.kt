@@ -1,5 +1,6 @@
 package app.orcaandroid.net
 
+import app.orcaandroid.service.PrintMonitorRules
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
@@ -62,6 +63,49 @@ class OctoPrintHostTest {
         // The next job takes over.
         job("Printing", "1.0")
         assertEquals(PrinterStatus.State.PRINTING, host.status()!!.state)
+    }
+
+    private fun state() = host.status()!!.state
+
+    @Test
+    fun anotherFileAfterAFinishedOrCancelledJobIsIdle() {
+        job("Printing", "50.0")
+        state()
+        job("Operational", "100.0")
+        assertEquals(PrinterStatus.State.FINISHED, state())
+        job("Operational", "null", "\"other.gcode\"")
+        assertEquals(PrinterStatus.State.IDLE, state())
+        job("Printing", "1.0")
+        state()
+        job("Operational", "null")
+        assertEquals(PrinterStatus.State.STOPPED, state())
+        job("Operational", "null", "\"other.gcode\"")
+        assertEquals(PrinterStatus.State.IDLE, state())
+        // Selected again, the cancelled one stays forgotten.
+        job("Operational", "null")
+        assertEquals(PrinterStatus.State.IDLE, state())
+    }
+
+    @Test
+    fun aDisconnectOrAnErrorForgetsTheJob() {
+        for (gone in listOf("Offline", "Error: Printer halted")) {
+            job("Printing", "50.0")
+            state()
+            job(gone, "null")
+            state()
+            job("Operational", "null")
+            assertEquals(gone, PrinterStatus.State.IDLE, state())
+        }
+    }
+
+    @Test
+    fun aJobThatWasAlreadyFinishedIsNotAnnounced() {
+        job("Operational", "100.0")
+        for (awaitStart in listOf(true, false)) {
+            val rules = PrintMonitorRules(awaitStart)
+            while (rules.next(host.status())) Unit
+            assertNull(rules.result)
+        }
     }
 
     @Test

@@ -466,14 +466,16 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
 
     override fun cancelUpload() = http.cancel.cancel()
 
-    /** This host saw the job running: a cancelled one is only "Operational" again afterwards, without any progress. */
-    @Volatile private var ran = false
+    /** The file of the job this host saw running: a cancelled one is only "Operational" again afterwards, without any progress. */
+    @Volatile private var ran: String? = null
 
     override fun status(): PrinterStatus {
         val job = http.getJson("$base/api/job")
         val stateText = job.optString("state")
         val p = job.optJSONObject("progress")
         val completion = p?.optDouble("completion")?.takeIf { !it.isNaN() }
+        val file = job.optJSONObject("job")?.optJSONObject("file")
+        val key = file?.optString("path", file.optString("name")).orEmpty()
         val state = when {
             ACTIVE.any { stateText.startsWith(it) } -> PrinterStatus.State.PRINTING
             stateText.startsWith("Paus") -> PrinterStatus.State.PAUSED
@@ -481,17 +483,19 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
             stateText.startsWith("Offline") -> PrinterStatus.State.OFFLINE
             // OctoPrint has no state for an ended job: a finished one stays at 100 %, a cancelled one loses its progress.
             stateText == "Operational" && completion != null && completion >= 100 -> PrinterStatus.State.FINISHED
-            stateText == "Operational" && ran -> PrinterStatus.State.STOPPED
+            stateText == "Operational" && ran == key -> PrinterStatus.State.STOPPED
             else -> PrinterStatus.State.IDLE
         }
-        if (state == PrinterStatus.State.PRINTING || state == PrinterStatus.State.PAUSED) ran = true
+        // Anything else ends the memory of that job: finished, disconnected, an error, or another file selected.
+        if (state == PrinterStatus.State.PRINTING || state == PrinterStatus.State.PAUSED) ran = key
+        else if (state != PrinterStatus.State.STOPPED) ran = null
         val temps = runCatching { http.getJson("$base/api/printer?exclude=sd,state").optJSONObject("temperature") }.getOrNull()
         val tool = temps?.optJSONObject("tool0")
         val bed = temps?.optJSONObject("bed")
         return PrinterStatus(
             state,
             completion?.let { (it / 100).toFloat() },
-            job.optJSONObject("job")?.optJSONObject("file")?.takeIf { !it.isNull("name") }?.optString("name"),
+            file?.takeIf { !it.isNull("name") }?.optString("name"),
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
             tool?.optDouble("actual")?.toFloat(),
             bed?.optDouble("actual")?.toFloat(),
