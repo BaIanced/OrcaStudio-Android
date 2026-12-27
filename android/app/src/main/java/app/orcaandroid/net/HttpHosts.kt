@@ -248,12 +248,23 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         fun nobodyThere(e: IOException) =
             e.cause is SocketTimeoutException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException
 
-        /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any. */
+        /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any; see [tracebackReason]. */
         fun serverMessage(body: String): String? = runCatching {
             val j = JSONObject(body)
             val e = j.opt("error")
-            (if (e is JSONObject) e.optString("message") else if (e is String) e else j.optString("message")).trim().take(200).ifBlank { null }
+            val message = (if (e is JSONObject) e.optString("message") else if (e is String) e else j.optString("message")).trim()
+            val reason = if (e is JSONObject && message in BARE_REASONS) tracebackReason(e.optString("traceback")) else null
+            (reason ?: message).take(200).ifBlank { null }
         }.getOrNull()
+
+        // Current Moonraker sends only these as the message; its own text is the last line of the traceback.
+        private val BARE_REASONS = setOf("Bad Request", "Unauthorized", "Forbidden", "Not Found", "Method Not Allowed", "Internal Server Error", "Service Unavailable")
+        private val SERVER_PATH = Regex("""(^|[\s'"(\[=:])(~?/|[A-Za-z]:\\)[^\s/\\]""")
+
+        /** What a `ServerError` on the last line says; nothing else of a traceback is for the user, nor is a path of the server. */
+        private fun tracebackReason(traceback: String): String? = traceback.trim().substringAfterLast('\n')
+            .substringAfter("ServerError: ", "").trim()
+            .takeIf { it.isNotEmpty() && !it.startsWith("{") && !SERVER_PATH.containsMatchIn(it) }
 
         private fun resolve(base: String, location: String): String? = runCatching { URL(URL(base), location).toString() }.getOrNull()
 
@@ -319,7 +330,13 @@ internal class MoonrakerHost(
 
     private fun jwtLogin() {
         val (user, pass) = login ?: return
-        val body = http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        val body = try {
+            http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        } catch (e: HttpStatusException) {
+            // An unknown user or a wrong password is a 400 "Bad Request" there.
+            if (e.code != 400 && e.code != 401) throw e
+            throw HttpStatusException(e.code, "Moonraker did not accept the user name and password (HTTP ${e.code})")
+        }
         val r = runCatching { JSONObject(body) }.getOrElse { throw IOException("Moonraker login got a web page instead of data") }
         http.bearer = r.optJSONObject("result")?.optString("token")?.ifBlank { null } ?: throw IOException("Moonraker login returned no token")
     }
@@ -373,13 +390,21 @@ internal class MoonrakerHost(
         val name = remoteName.substringAfterLast('/')
         val fields = linkedMapOf("root" to "gcodes", "print" to startPrint.toString(), "checksum" to sha256(file))
         if (dir.isNotEmpty()) fields["path"] = dir
-        val body = authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+        val body = try {
+            authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+        } catch (e: HttpStatusException) {
+            // Moonraker answers 403 for the file that is printing, which is not about the key.
+            if (e.code == 403 && isPrinting(remoteName.trim('/'))) throw IOException("The printer is printing a file with this name. Upload under another name.")
+            throw e
+        }
         val reply = runCatching { JSONObject(body) }.getOrNull()
         val started = reply?.opt("print_started")
         // As the desktop reads it: a queued job is Moonraker's to start (busy, or the printer is still being switched on).
         if (startPrint && started != true && reply?.opt("print_queued") == true) throw PrintQueuedException()
         if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or Klippy not ready)")
     }
+
+    private fun isPrinting(path: String): Boolean = runCatching { status() }.getOrNull()?.let { it.isActive && it.file == path } == true
 
     override fun startUploaded(remoteName: String): Boolean {
         authed { http.send("$base/printer/print/start?filename=${Http.enc(remoteName)}", "POST") }
@@ -390,7 +415,7 @@ internal class MoonrakerHost(
 
     override fun status(): PrinterStatus {
         val r = authed {
-            http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks")
+            http.getJson("$base/printer/objects/query?print_stats&display_status&virtual_sdcard&extruder&heater_bed&webhooks&exclude_object")
         }.getJSONObject("result").getJSONObject("status")
         val ps = r.optJSONObject("print_stats")
         val progress = r.optJSONObject("virtual_sdcard")?.optDouble("progress")?.takeIf { !it.isNaN() }?.toFloat()
@@ -408,10 +433,13 @@ internal class MoonrakerHost(
                 else -> PrinterStatus.State.IDLE
             }
         }
-        val remaining = if (progress != null && progress > 0.01f) ((duration / progress) - duration).toLong() else null
+        // Klipper counts print_duration from the first extrusion on: until then there is nothing to estimate from.
+        val remaining = if (progress != null && progress > 0.01f && duration > 0) ((duration / progress) - duration).toLong() else null
         val info = ps?.optJSONObject("info")
-        val message = ps?.optString("message")?.ifBlank { null }
-            ?: r.optJSONObject("webhooks")?.takeIf { state == PrinterStatus.State.ERROR }?.optString("state_message")?.ifBlank { null }
+        // A shut down Klippy still reports the last job's message, so its own reason comes first.
+        val halted = klippy.isNotEmpty() && klippy != "ready" && klippy != "startup"
+        val why = r.optJSONObject("webhooks")?.takeIf { state == PrinterStatus.State.ERROR }?.optString("state_message")?.trim()?.ifBlank { null }
+        val message = why?.takeIf { halted } ?: ps?.optString("message")?.ifBlank { null } ?: why
         return PrinterStatus(
             state, progress, ps?.optString("filename")?.ifBlank { null }, remaining,
             r.optJSONObject("extruder")?.optDouble("temperature")?.toFloat(),
@@ -421,7 +449,27 @@ internal class MoonrakerHost(
             bedTarget = r.optJSONObject("heater_bed")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
             layer = info?.optInt("current_layer", -1)?.takeIf { it >= 0 },
             totalLayers = info?.optInt("total_layer", -1)?.takeIf { it > 0 },
+            objects = printObjects(r.optJSONObject("exclude_object")),
         )
+    }
+
+    /** The job's objects from Klipper's exclude_object status, which is {} on a printer without that module. */
+    private fun printObjects(status: JSONObject?): List<PrintObject> {
+        val listed = status?.optJSONArray("objects") ?: return emptyList()
+        val skipped = status.optJSONArray("excluded_objects")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().toSet()
+        val current = status.opt("current_object") as? String
+        return (0 until listed.length()).mapNotNull { listed.optJSONObject(it) }.mapNotNull { o ->
+            val name = o.opt("name") as? String ?: return@mapNotNull null
+            val center = o.optJSONArray("center")
+            fun mm(i: Int) = center?.optDouble(i)?.takeIf { it.isFinite() }?.toFloat()
+            PrintObject(name, name in skipped, name == current, mm(0), mm(1))
+        }.distinctBy { it.name } // Klipper lists an object that is defined twice two times.
+    }
+
+    override fun skipObject(o: PrintObject): Boolean {
+        if (!o.hasSafeName) return false
+        authed { http.send("$base/printer/gcode/script?script=${Http.enc("EXCLUDE_OBJECT NAME=\"${o.name}\"")}", "POST") }
+        return true
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
@@ -458,32 +506,49 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val body = http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress)
-        // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer.
+        // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer, or
+        // for a user who may upload and not print. The reply does not say which.
         val started = runCatching { JSONObject(body).opt("effectivePrint") }.getOrNull()
-        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected)")
+        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected, or this user may not print)")
     }
 
     override fun cancelUpload() = http.cancel.cancel()
 
+    /** The file of the job this host saw running: a cancelled one is only "Operational" again afterwards, without any progress. */
+    @Volatile private var ran: String? = null
+
     override fun status(): PrinterStatus {
         val job = http.getJson("$base/api/job")
         val stateText = job.optString("state")
+        val p = job.optJSONObject("progress")
+        val completion = p?.optDouble("completion")?.takeIf { !it.isNaN() }
+        val file = job.optJSONObject("job")?.optJSONObject("file")
+        val key = file?.optString("path", file.optString("name")).orEmpty()
         val state = when {
             ACTIVE.any { stateText.startsWith(it) } -> PrinterStatus.State.PRINTING
             stateText.startsWith("Paus") -> PrinterStatus.State.PAUSED
             stateText.startsWith("Error") -> PrinterStatus.State.ERROR
             stateText.startsWith("Offline") -> PrinterStatus.State.OFFLINE
+            // OctoPrint has no state for an ended job: a finished one stays at 100 %, a cancelled one loses its progress.
+            stateText == "Operational" && completion != null && completion >= 100 -> PrinterStatus.State.FINISHED
+            stateText == "Operational" && ran == key -> PrinterStatus.State.STOPPED
             else -> PrinterStatus.State.IDLE
         }
-        val p = job.optJSONObject("progress")
+        // Anything else ends the memory of that job: finished, disconnected, an error, or another file selected.
+        if (state == PrinterStatus.State.PRINTING || state == PrinterStatus.State.PAUSED) ran = key
+        else if (state != PrinterStatus.State.STOPPED) ran = null
         val temps = runCatching { http.getJson("$base/api/printer?exclude=sd,state").optJSONObject("temperature") }.getOrNull()
+        val tool = temps?.optJSONObject("tool0")
+        val bed = temps?.optJSONObject("bed")
         return PrinterStatus(
             state,
-            p?.optDouble("completion")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() },
-            job.optJSONObject("job")?.optJSONObject("file")?.takeIf { !it.isNull("name") }?.optString("name"),
+            completion?.let { (it / 100).toFloat() },
+            file?.takeIf { !it.isNull("name") }?.optString("name"),
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
-            temps?.optJSONObject("tool0")?.optDouble("actual")?.toFloat(),
-            temps?.optJSONObject("bed")?.optDouble("actual")?.toFloat(),
+            tool?.optDouble("actual")?.toFloat(),
+            bed?.optDouble("actual")?.toFloat(),
+            nozzleTarget = tool?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
+            bedTarget = bed?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
         )
     }
 
@@ -558,6 +623,19 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
 
     override fun cancelUpload() = http.cancel.cancel()
 
+    /** Job id and file name, asked once per job. */
+    @Volatile private var named: Pair<Int, String>? = null
+
+    /** The status has no file name, the job itself does. */
+    private fun fileName(id: Int): String? {
+        named?.takeIf { it.first == id }?.let { return it.second }
+        val info = runCatching { jobInfo() }.getOrNull()?.takeIf { it.optInt("id", -1) == id } ?: return null
+        val file = info.optJSONObject("file") ?: return null
+        val name = file.optString("display_name").ifEmpty { file.optString("name") }.ifEmpty { return null }
+        named = id to name
+        return name
+    }
+
     override fun status(): PrinterStatus {
         val s = http.getJson("$base/api/v1/status")
         val printer = s.optJSONObject("printer")
@@ -573,15 +651,26 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             else -> PrinterStatus.State.IDLE
         }
         return PrinterStatus(
-            state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, null,
+            state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, job?.optInt("id", -1)?.takeIf { it >= 0 }?.let(::fileName),
             // Missing while the printer has no estimate yet.
             job?.optLong("time_remaining", -1)?.takeIf { it >= 0 },
             printer?.optDouble("temp_nozzle")?.toFloat(), printer?.optDouble("temp_bed")?.toFloat(),
+            nozzleTarget = printer?.optDouble("target_nozzle")?.takeIf { !it.isNaN() }?.toFloat(),
+            bedTarget = printer?.optDouble("target_bed")?.takeIf { !it.isNaN() }?.toFloat(),
         )
     }
 
+    /** The current job; null while there is none, which PrusaLink answers with 204 and no body. */
+    private fun jobInfo(): JSONObject? {
+        val url = "$base/api/v1/job"
+        val body = http.get(url)
+        if (body.isBlank()) return null
+        return runCatching { JSONObject(body) }.getOrElse { throw IOException("No printer API at $url (got a web page instead of data)") }
+    }
+
     override fun control(action: PrintHost.JobAction): Boolean {
-        val id = http.getJson("$base/api/v1/job").optInt("id", -1)
+        // Not false, which reads as "this printer cannot do that".
+        val id = (jobInfo() ?: throw IOException("No print job is running")).optInt("id", -1)
         if (id < 0) return false
         when (action) {
             PrintHost.JobAction.PAUSE -> http.send("$base/api/v1/job/$id/pause", "PUT")

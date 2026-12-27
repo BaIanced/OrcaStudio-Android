@@ -674,6 +674,18 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     build_volume.set_open_edge(BeltTransformPipeline::infinite_axis_edge(config));
     if (model->update_print_volume_state(build_volume) == 0)
         throw std::runtime_error("No object lies completely inside the print volume");
+    // The slicer leaves out every part that isn't completely inside; like the desktop, stop instead of printing without it.
+    std::string outside;
+    for (const ModelObject *obj : model->objects)
+        for (const ModelInstance *inst : obj->instances)
+            if (obj->printable && inst->printable && inst->print_volume_state != ModelInstancePVS_Inside) {
+                const std::string line = "\n- " + obj->name;
+                if ((outside + "\n").find(line + "\n") == std::string::npos)
+                    outside += line;
+            }
+    if (!outside.empty())
+        throw std::runtime_error("These objects lie across the edge of plate " + std::to_string(plate + 1) +
+                                 " or are too tall for the printer. Move each one completely onto or off the plate, or make it smaller:" + outside);
 
     Print print;
     print.set_status_callback([&progress](const PrintBase::SlicingStatus &s) {

@@ -1,0 +1,111 @@
+package app.orcaandroid.render
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+
+class PreviewDataTest {
+    private val strides = listOf(PreviewData.EXTRUSION_STRIDE, PreviewData.TRAVEL_STRIDE, PreviewData.MARKER_STRIDE)
+
+    /** A new folder per call: Windows cannot write over a file that is still mapped. */
+    private fun folder(extrusions: Int? = 3, travels: Int? = 2, markers: Int? = 1): String {
+        val dir = Files.createTempDirectory("preview").toFile().apply { deleteOnExit() }
+        fun write(name: String, records: Int?, stride: Int) {
+            if (records == null) return
+            val bytes = ByteBuffer.allocate(records * stride * 4).order(ByteOrder.LITTLE_ENDIAN)
+            repeat(records * stride) { bytes.putFloat(it.toFloat()) }
+            File(dir, name).apply { writeBytes(bytes.array()); deleteOnExit() }
+        }
+        write("extrusions.bin", extrusions, PreviewData.EXTRUSION_STRIDE)
+        write("travels.bin", travels, PreviewData.TRAVEL_STRIDE)
+        write("markers.bin", markers, PreviewData.MARKER_STRIDE)
+        return dir.path
+    }
+
+    @Test fun `the largest preview and its two dummy records are still an Int of bytes`() {
+        for (stride in strides) {
+            val record = 4L * stride
+            val max = PreviewData.maxRecords(stride)
+            assertTrue((max + 2) * record <= Int.MAX_VALUE)
+            assertTrue((max + 3) * record > Int.MAX_VALUE)
+            assertTrue(PreviewData.fits(max * record, stride))
+            assertTrue("a cut-off last record is not read", PreviewData.fits(max * record + record - 1, stride))
+            assertFalse(PreviewData.fits((max + 1) * record, stride))
+        }
+        assertEquals(35_791_392L, PreviewData.maxRecords(PreviewData.EXTRUSION_STRIDE))
+    }
+
+    @Test fun `sizes around 2 GB`() {
+        val two = 1L shl 31
+        for (stride in strides) {
+            assertTrue(PreviewData.fits(0, stride))
+            assertTrue(PreviewData.fits(two - 1 - 3 * 4L * stride, stride))
+            // An Int would see the last two as 0 and as one record.
+            for (bytes in listOf(two - 1, two, two + 1, 2 * two, 2 * two + 4L * stride)) assertFalse("$bytes", PreviewData.fits(bytes, stride))
+        }
+    }
+
+    @Test fun `a normal preview loads`() {
+        val load = PreviewData.read(folder())
+        assertNull(load.problem)
+        val data = load.data!!
+        assertEquals(listOf(3, 2, 1), listOf(data.extrusions.count, data.travels.count, data.markers.count))
+        assertEquals(44, data.gcodeLine(2))
+    }
+
+    @Test fun `empty files are a preview without moves, not a problem`() {
+        val load = PreviewData.read(folder(0, 0, 0))
+        assertNull(load.problem)
+        assertEquals(0, load.data!!.extrusions.count)
+    }
+
+    @Test fun `a preview over the limit is refused without opening it`() {
+        val limit = 5L * 4 * PreviewData.EXTRUSION_STRIDE
+        assertNotNull(PreviewData.read(folder(extrusions = 3), limit).data)
+        val load = PreviewData.read(folder(extrusions = 4), limit) { _, _ -> throw AssertionError("opened") }
+        assertNull(load.data)
+        assertEquals(PreviewProblem.TOO_LARGE, load.problem)
+    }
+
+    @Test fun `each missing file is reported`() {
+        for (dir in listOf(folder(extrusions = null), folder(travels = null), folder(markers = null))) {
+            val load = PreviewData.read(dir)
+            assertNull(load.data)
+            assertEquals(PreviewProblem.MISSING, load.problem)
+        }
+    }
+
+    @Test fun `memory and read errors are reported`() {
+        val dir = folder()
+        fun problem(error: Throwable) = PreviewData.read(dir) { _, _ -> throw error }.also { assertNull(it.data) }.problem
+        assertEquals(PreviewProblem.NO_MEMORY, problem(OutOfMemoryError()))
+        assertEquals(PreviewProblem.NO_MEMORY, problem(IOException("Map failed", OutOfMemoryError("Map failed"))))
+        assertEquals(PreviewProblem.UNREADABLE, problem(IOException("EIO")))
+    }
+
+    @Test fun `a problem stays until its plate loads or a new slice clears it`() {
+        PreviewData.clearProblems()
+        PreviewData.record("plate_1", PreviewProblem.TOO_LARGE)
+        PreviewData.record("plate_2", null)
+        assertEquals(mapOf("plate_1" to PreviewProblem.TOO_LARGE), PreviewData.problems.value)
+        // load() of a good preview, all the way.
+        val good = folder()
+        PreviewData.record(good, PreviewProblem.MISSING)
+        assertNotNull(PreviewData.load(good))
+        assertEquals(setOf("plate_1"), PreviewData.problems.value.keys)
+        PreviewData.clearProblems()
+        assertTrue(PreviewData.problems.value.isEmpty())
+    }
+
+    @Test fun `every problem has its own text`() {
+        assertEquals(PreviewProblem.entries.size, PreviewProblem.entries.map { it.text }.toSet().size)
+    }
+}

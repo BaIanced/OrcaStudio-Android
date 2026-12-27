@@ -49,7 +49,8 @@ internal class Accumulator {
         glBindFramebuffer(GL_FRAMEBUFFER, sumFbo)
         glDisable(GL_DEPTH_TEST)
         glDepthMask(false)
-        glEnable(GL_BLEND)
+        // The first frame overwrites: the new texture's content is undefined, and a NaN in it would survive a blend with weight 0.
+        if (weight < 1f) glEnable(GL_BLEND) else glDisable(GL_BLEND)
         glBlendColor(0f, 0f, 0f, weight)
         glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
         copy(sceneTex)

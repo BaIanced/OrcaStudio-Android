@@ -40,7 +40,7 @@ internal class PresetTools(
         McpTools.Tool("settings_edit", "Edit: changes settings of the selected preset as unsaved edits (they show as modified in " +
             "the app and apply to the next slice; the user can reset them). null resets one to the preset's value. Values take " +
             "the text form preset_get shows (numbers, 15%, 1 / 0 for on / off, enum values, lists comma separated). Selecting " +
-            "another preset drops the edits; preset_save keeps them. Returns all unsaved edits of that preset.",
+            "another preset drops the edits; preset_save keeps them. Returns what changed.",
             obj(listOf("type", "values"), "type" to type, "slot" to slot,
                 "values" to p("object", "{key: value or null, ...}; filament only: slot_colour \"#RRGGBB\" sets the slot colour shown in the app"))) { edit(it) },
         McpTools.Tool("preset_select", "Edit: selects another process preset, the filament preset of a slot, or the printer " +
@@ -215,10 +215,15 @@ internal class PresetTools(
             values.remove("slot_colour")
             hex.uppercase()
         } else null
+        val oldColour = store.value.device.filaments.getOrNull(slot)?.color
+        val sliced = store.value.slicing.results.keys
+        val newColour = listOfNotNull(colour?.takeIf { !it.equals(oldColour, true) }?.let { "Filament slot ${slot + 1} colour is now $it." })
         if (colour != null && values.length() == 0) {
             withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
-            return "Filament slot ${slot + 1} colour is now $colour."
+            return (newColour.ifEmpty { listOf("Nothing changed.") } + listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
         }
+        val (_, editsBefore) = selected(type, slot)
+        val disabledBefore = if (type == PresetType.PRINT) store.value.device.optionStates.disabled else emptySet()
         val defs = presets.optionDefs(type).associateBy { it.key }
         val preset = presets.presetValuesOf(type, name)
         val changes = values.keys().asSequence().associateWith { key ->
@@ -236,32 +241,40 @@ internal class PresetTools(
         store.toast(store.str(R.string.ai_edit, "changed ${changes.size} ${label(type)} setting(s)"))
         val (_, edits) = selected(type, slot)
         val disabled = if (type == PresetType.PRINT) store.value.device.optionStates.disabled else emptySet()
-        return buildString {
-            appendLine("Unsaved edits of ${label(type)} preset \"$name\" now (${edits.size}):")
-            edits.forEach { (k, v) ->
-                append("$k = ${show(v, defs[k], false)} (preset: ${preset[k]?.let { show(it, defs[k], false) }})")
-                if (k in disabled) append(" - greyed out by other settings, has no effect now")
-                appendLine()
-            }
-        }
+        val changed = newColour + settingChanges(editsBefore, edits, preset, disabledBefore, disabled) { k, v -> show(v, defs[k], false) }
+        return (listOf("${label(type).replaceFirstChar(Char::uppercase)} preset \"$name\" (${edits.size} unsaved edit(s) in all):") +
+            changed.ifEmpty { listOf("Nothing changed.") } +
+            listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
     }
 
     private suspend fun slots(args: JSONObject): String {
-        val before = store.value.device.filaments.size
+        val old = store.value.device.filaments
+        val before = old.size
+        val sliced = store.value.slicing.results.keys
         if (args.has("remove") == args.has("count")) throw McpTools.ToolError("Give exactly one of count or remove")
+        var removed: Int? = null
         if (args.has("remove")) {
             val i = args.optInt("remove") - 1
             if (before <= 1) throw McpTools.ToolError("The last slot can't be removed")
             if (i !in 0 until before) throw McpTools.ToolError("No filament slot ${i + 1} (1..$before)")
+            removed = i
             withContext(Dispatchers.Main.immediate) { presets.removeFilamentNow(i) }
         } else {
             val c = args.optInt("count")
             if (c !in 1..64) throw McpTools.ToolError("count must be 1..64")
             withContext(Dispatchers.Main.immediate) { presets.setFilamentCountNow(c) }
         }
-        val now = store.value.device.filaments.size
-        store.toast(store.str(R.string.ai_edit, "filament slots $before -> $now"))
-        return "Filament slots: $before -> $now (see plate_describe)."
+        val s = store.value
+        store.toast(store.str(R.string.ai_edit, "filament slots $before -> ${s.device.filaments.size}"))
+        return (slotChanges(old, s.device.filaments, removed) + listOfNotNull(slicesCleared(sliced, s.slicing.results.keys))).joinToString("\n")
+    }
+
+    private fun presetState(): PresetState {
+        val s = store.value
+        val edits = s.device.overrides.flatMap { (t, m) -> m.keys.map { "${label(t)} $it" } } +
+            s.device.filaments.flatMapIndexed { i, f -> f.overrides.keys.map { "filament ${i + 1} $it" } }
+        return PresetState(s.device.print, s.device.filaments, edits, s.slicing.results.keys,
+            s.workspace.scene.plateWidth, s.workspace.scene.plateDepth)
     }
 
     private suspend fun select(args: JSONObject): String {
@@ -275,13 +288,15 @@ internal class PresetTools(
         val edits = if (type == PresetType.PRINTER) store.value.device.overrides.values.flatMap { it.keys } + store.value.device.filaments.flatMap { it.overrides.keys } else slotEdits.keys
         if (edits.isNotEmpty() && !args.optBoolean("discard_edits"))
             throw McpTools.ToolError("\"$current\" has ${edits.size} unsaved edit(s) (${edits.joinToString()}); save them with preset_save or pass discard_edits")
+        val before = presetState()
         withContext(Dispatchers.Main.immediate) {
             if (type == PresetType.PRINTER) presets.selectPrinterNow(name)
             else if (type == PresetType.PRINT) presets.selectPrintNow(name) else presets.setFilamentNow(slot, name)
         }
         val where = when (type) { PresetType.FILAMENT -> "filament slot ${slot + 1}"; PresetType.PRINTER -> "printer"; else -> "process" }
         store.toast(store.str(R.string.ai_edit, "selected \"$name\" ($where)"))
-        return "Selected \"$name\" as $where."
+        val followed = presetFollowers(before, presetState(), slot.takeIf { type == PresetType.FILAMENT }, type == PresetType.PRINT)
+        return (listOf("Selected \"$name\" as $where.") + followed).joinToString("\n")
     }
 
     private suspend fun save(args: JSONObject): String {

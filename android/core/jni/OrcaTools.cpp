@@ -44,6 +44,7 @@
 #include "libslic3r/TriangleSelector.hpp"
 
 #include "OptionToggles.hpp"
+#include "RayAim.hpp"
 #include "Thumbnails.hpp"
 
 namespace Slic3r { namespace GUI {
@@ -283,7 +284,7 @@ json OrcaEngine::pick(const std::array<double, 3> &origin, const std::array<doub
                     const Transform3d inv   = trafo.inverse();
                     // Ray in volume coordinates; the hit distance is measured back in world space.
                     const Vec3d ls = inv * rs;
-                    const Vec3d ld = (inv.linear() * rd).normalized();
+                    const Vec3d ld = off_axis<Vec3d>((inv.linear() * rd).normalized());
                     std::shared_ptr<AABBMesh> &mesh = m_aabb[&vol->mesh()];
                     if (!mesh)
                         mesh = std::make_shared<AABBMesh>(vol->mesh());
@@ -1991,7 +1992,7 @@ json OrcaEngine::check_mesh(int object, int instance, double thickness)
                 const Vec3d a = its.vertices[t[0]].cast<double>(), b = its.vertices[t[1]].cast<double>(), c = its.vertices[t[2]].cast<double>();
                 const Vec3d n = (b - a).cross(c - a).normalized() * side;
                 const Vec3d centre = (a + b + c) / 3.;
-                const auto hit = tree.query_ray_hit(centre - n * 1e-3, -n);
+                const auto hit = tree.query_ray_hit(centre - n * 1e-3, off_axis<Vec3d>(-n));
                 if (hit.is_hit() && hit.distance() > 1e-3 && hit.distance() < min_wall) {
                     min_wall = hit.distance();
                     min_wall_point = centre - n * (hit.distance() / 2. + 1e-3);

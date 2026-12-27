@@ -1,5 +1,10 @@
 package app.orcaandroid.render
 
+import androidx.annotation.StringRes
+import app.orcaandroid.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -33,6 +38,17 @@ class FloatData(val data: FloatBuffer, val stride: Int) {
     }
 }
 
+/** Why a preview is not shown; [text] is what the user reads (ui/components/Notices.kt). */
+enum class PreviewProblem(@StringRes val text: Int) {
+    TOO_LARGE(R.string.preview_too_large),
+    MISSING(R.string.preview_missing),
+    NO_MEMORY(R.string.preview_no_memory),
+    UNREADABLE(R.string.preview_unreadable),
+}
+
+/** The outcome of reading a preview: [data], or the [problem] with a [detail] for the log. */
+class PreviewLoad(val data: PreviewData?, val problem: PreviewProblem?, val detail: String = "")
+
 /** The three preview buffers of one slice result. */
 class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData) {
     companion object {
@@ -40,16 +56,53 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
         const val TRAVEL_STRIDE = 6
         const val MARKER_STRIDE = 4
 
-        /** Null when a file cannot be mapped: one mapping ends at 2 GB, about 36 million extrusion moves. */
-        fun load(dir: String): PreviewData? = try {
-            PreviewData(
-                FloatData.load("$dir/extrusions.bin", EXTRUSION_STRIDE)!!,
-                FloatData.load("$dir/travels.bin", TRAVEL_STRIDE)!!,
-                FloatData.load("$dir/markers.bin", MARKER_STRIDE)!!,
-            )
-        } catch (e: Exception) {
-            android.util.Log.w("OrcaRender", "preview not loaded: ${e.message}")
-            null
+        /**
+         * A file mapping, a GL buffer size and a vertex attribute offset are all a signed 32-bit number of bytes: 2 GB, about
+         * 36 million extrusion moves. Larger previews are refused, not mapped in parts: the parts would need over 2 GB of
+         * graphics memory and a billion triangles per frame, which no tablet draws.
+         */
+        const val MAX_BYTES = Int.MAX_VALUE.toLong()
+
+        /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadPadded). */
+        fun maxRecords(stride: Int, maxBytes: Long = MAX_BYTES): Long = maxBytes / (4L * stride) - 2
+
+        /** Whether a file of [bytes] can be shown; a cut-off last record does not count, as in [FloatData.load]. */
+        fun fits(bytes: Long, stride: Int, maxBytes: Long = MAX_BYTES): Boolean = bytes / (4L * stride) <= maxRecords(stride, maxBytes)
+
+        private val _problems = MutableStateFlow<Map<String, PreviewProblem>>(emptyMap())
+
+        /** The last [load] of each preview folder that failed; a load that works removes its entry. */
+        val problems: StateFlow<Map<String, PreviewProblem>> = _problems
+
+        fun record(dir: String, problem: PreviewProblem?) = _problems.update { if (problem == null) it - dir else it + (dir to problem) }
+
+        fun clearProblems() { _problems.value = emptyMap() }
+
+        /** Null when the preview cannot be shown; [problems] then says why. */
+        fun load(dir: String): PreviewData? {
+            val load = read(dir)
+            if (load.problem != null) android.util.Log.w("OrcaRender", "preview not loaded: ${load.problem}, ${load.detail}")
+            record(dir, load.problem)
+            return load.data
+        }
+
+        /** [load] without the log and [problems]; [maxBytes] and [open] are for the tests. */
+        fun read(dir: String, maxBytes: Long = MAX_BYTES, open: (String, Int) -> FloatData? = { path, stride -> FloatData.load(path, stride) }): PreviewLoad {
+            val files = listOf("extrusions" to EXTRUSION_STRIDE, "travels" to TRAVEL_STRIDE, "markers" to MARKER_STRIDE)
+                .map { (name, stride) -> File("$dir/$name.bin") to stride }
+            // The engine writes all three, also when one is empty.
+            files.firstOrNull { !it.first.exists() }?.let { return PreviewLoad(null, PreviewProblem.MISSING, it.first.name) }
+            files.firstOrNull { (file, stride) -> !fits(file.length(), stride, maxBytes) }
+                ?.let { return PreviewLoad(null, PreviewProblem.TOO_LARGE, "${it.first.name}: ${it.first.length()} bytes") }
+            return try {
+                val (extrusions, travels, markers) = files.map { (file, stride) -> open(file.path, stride)!! }
+                PreviewLoad(PreviewData(extrusions, travels, markers), null)
+            } catch (e: OutOfMemoryError) {
+                PreviewLoad(null, PreviewProblem.NO_MEMORY, e.toString())
+            } catch (e: Exception) {
+                // FileChannel.map wraps "Map failed" in an IOException.
+                PreviewLoad(null, if (e.cause is OutOfMemoryError) PreviewProblem.NO_MEMORY else PreviewProblem.UNREADABLE, e.toString())
+            }
         }
     }
 

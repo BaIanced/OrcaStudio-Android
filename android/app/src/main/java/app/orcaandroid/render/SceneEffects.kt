@@ -172,8 +172,14 @@ internal class SceneEffects {
         glDrawArrays(GL_TRIANGLES, 0, 3)
     }
 
-    /** Lays the shadow on the beds [beds] (x0, y0, x1, y1 each; before the grid, so its lines stay on top). */
-    fun drawShadow(mvp: FloatArray, strength: Float, softMm: Float, biasMm: Float, beds: List<FloatArray>) {
+    /**
+     * Lays the shadow on the beds [beds] (x0, y0, x1, y1 each; before the grid, so its lines stay on top). [clip] is the
+     * outline of a round / odd bed relative to its origin ([origins], one per bed), empty for a rectangle.
+     */
+    fun drawShadow(
+        mvp: FloatArray, strength: Float, softMm: Float, biasMm: Float, beds: List<FloatArray>,
+        clip: FloatArray, origins: List<Pair<Float, Float>>,
+    ) {
         val rect = shadowRect ?: return
         if (broken) return
         glUseProgram(shadowProgram)
@@ -205,11 +211,16 @@ internal class SceneEffects {
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(false)
+        glUniform1i(uloc(shadowProgram, "uBedClipN"), clip.size / 2)
+        if (clip.isNotEmpty()) glUniform2fv(uloc(shadowProgram, "uBedClip"), clip.size / 2, clip, 0)
         val clipLoc = uloc(shadowProgram, "uClip")
-        for (b in beds) {
+        val originLoc = uloc(shadowProgram, "uOrigin")
+        beds.forEachIndexed { i, b ->
             val x0 = max(shifted[0], b[0]); val y0 = max(shifted[1], b[1])
             val x1 = min(shifted[2], b[2]); val y1 = min(shifted[3], b[3])
-            if (x0 >= x1 || y0 >= y1) continue
+            if (x0 >= x1 || y0 >= y1) return@forEachIndexed
+            val (ox, oy) = origins.getOrNull(i) ?: (0f to 0f)
+            glUniform2f(originLoc, ox, oy)
             glUniform4f(clipLoc, x0, y0, x1, y1)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         }

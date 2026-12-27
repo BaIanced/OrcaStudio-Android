@@ -16,8 +16,11 @@ fun Scene.plateBox(plate: Plate, bed: FloatArray?): Pair<Vec3, Vec3> {
     return Vec3(plate.originX + x0, plate.originY + y0, 0f) to Vec3(plate.originX + x1, plate.originY + y1, 0f)
 }
 
-/** Centre of [i]'s footprint in mm from the front-left corner of [plate]'s bed rectangle (see [plateBox]; without a plate: the origin). */
+/** Where the front-left corner of [plate]'s bed rectangle lies in the scene (see [plateBox]; without a plate: the origin). */
+fun Scene.plateCorner(plate: Plate?, bed: FloatArray?): Vec3 = plate?.let { plateBox(it, bed).first } ?: Vec3(0f, 0f, 0f)
+
+/** Centre of [i]'s footprint in mm from [plate]'s front-left corner (see [plateCorner]). */
 fun Scene.footprintCentre(i: Instance, plate: Plate?, bed: FloatArray?): Pair<Double, Double> {
-    val corner = plate?.let { plateBox(it, bed).first }
-    return (i.min.x + i.size.x / 2 - (corner?.x ?: 0f)).toDouble() to (i.min.y + i.size.y / 2 - (corner?.y ?: 0f)).toDouble()
+    val corner = plateCorner(plate, bed)
+    return (i.min.x + i.size.x / 2 - corner.x).toDouble() to (i.min.y + i.size.y / 2 - corner.y).toDouble()
 }

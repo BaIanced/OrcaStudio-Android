@@ -148,6 +148,12 @@ private fun loupeInset(x: Float, y: Float, w: Float, h: Float, density: Float): 
 }
 private const val LOUPE_GRAB_EXACT_DP = 12f
 
+/** The toolpaths of the preview in [dir] don't fit in the graphics memory. Runs on the GL thread, once per upload. */
+private fun previewOutOfMemory(dir: String) {
+    android.util.Log.w("OrcaRender", "preview not shown, no graphics memory: $dir")
+    PreviewData.record(dir, app.orcaandroid.render.PreviewProblem.NO_MEMORY)
+}
+
 @Composable
 fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modifier: Modifier = Modifier) {
     var view by remember { mutableStateOf<PlateView?>(null) }
@@ -898,8 +904,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     LaunchedEffect(v, result?.previewDir, result?.gcodeFile) {
         val data = result?.let { withContext(Dispatchers.IO) { PreviewData.load(it.previewDir) } }
         preview = data
-        if (result != null && data == null) vm.toast(v.context.getString(app.orcaandroid.R.string.preview_not_loaded))
-        v.onGl { setPreview(data) }
+        val dir = result?.previewDir
+        v.onGl { setPreview(data) { if (dir != null) previewOutOfMemory(dir) } }
     }
     // The other sliced plates stay on screen next to the selected one (whole; the layer sliders drive the selected plate).
     val extraCache = remember { HashMap<String, PreviewData>() }
@@ -910,7 +916,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             val data = extraCache["$dir|$gcode"]
                 ?: withContext(Dispatchers.IO) { PreviewData.load(dir) }?.also { extraCache["$dir|$gcode"] = it }
                 ?: return@mapNotNull null
-            PreviewExtra(data, floatArrayOf(r.originX, r.originY), r.ranges[schemeKey(state.slicing.preview.scheme)] ?: (0f to 1f))
+            PreviewExtra(data, floatArrayOf(r.originX, r.originY), r.ranges[schemeKey(state.slicing.preview.scheme)] ?: (0f to 1f)) { previewOutOfMemory(dir) }
         }
         extraCache.keys.retainAll(extraKey.map { "${it.second}|${it.third}" }.toSet())
         v.onGl { setPreviewExtras(list) }

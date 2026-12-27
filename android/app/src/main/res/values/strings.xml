@@ -702,7 +702,8 @@
     <string name="slicing_stuck_text">It is inside one long step of a very dense model and stops at the end of it, which can take minutes. You can wait, or restart the app: your project reopens from its last save (a few edits made just before the slice began may be lost).</string>
     <string name="slicing_stuck_restart">Restart app</string>
     <string name="slicing_interrupted">Slicing was interrupted. Tap Slice to start again.</string>
-    <string name="slicing_interrupted_memory">Slicing was interrupted: the device ran out of memory. Tap Slice to start again.</string>
+    <string name="slicing_interrupted_memory">Slicing was interrupted: the device ran out of memory. A larger layer height, fewer objects on the plate or closing other apps can help.</string>
+    <string name="closed_for_memory">The app was closed because the device ran out of memory. A larger layer height, fewer objects on the plate or closing other apps can help.</string>
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>
@@ -899,7 +900,6 @@
     <string name="backup_import">Restore backup</string>
     <string name="backup_import_text">Replaces the current settings, connections and user presets; the app restarts</string>
     <string name="backup_import_warning">Enter the passphrase of the backup. Your current settings, connections, user presets and login are replaced and the app restarts. The open project keeps its setting values; they may then show as unsaved changes.</string>
-    <string name="preview_not_loaded">The preview could not be loaded; the plate may have too many moves to show. The G-code is complete.</string>
     <string name="backup_working">Backup…</string>
     <string name="backup_saved">Backup saved</string>
     <string name="backup_passphrase_lost">The backup was not saved: the app was closed while the file picker was open. Start the backup again.</string>
@@ -1607,4 +1607,21 @@
     <string name="brim_ears_type_note">Ears set the brim type of this object to Painted. Without ears it follows the process setting again.</string>
 
     <string name="drop_files_hint">Drop files to open them</string>
+
+    <!-- Why the G-code preview is empty (render/Buffers.kt PreviewProblem) -->
+    <string name="preview_not_shown">Preview not shown</string>
+    <string name="preview_too_large">This plate has too many moves for the 3D preview (over 2 GB of toolpaths). The G-code is complete: you can save and print it. For a preview, use a larger layer height or less infill, or split the objects over more plates.</string>
+    <string name="preview_missing">The preview files are gone, for example because Android cleared the app cache. Slice the plate again.</string>
+    <string name="preview_no_memory">There is not enough free memory for the preview. Close other apps and slice the plate again.</string>
+    <string name="preview_unreadable">The preview files could not be read. Slice the plate again.</string>
+
+    <!-- Skip one object of a running Klipper print -->
+    <string name="skip_object">Skip object</string>
+    <string name="skip_object_hint">Tap the object that failed. The printer leaves it out and prints the others.</string>
+    <string name="skip_object_last">Only one object is left. To stop it, cancel the print.</string>
+    <string name="skip_object_confirm">Really skip \"%1$s\" for the rest of this print? This can\'t be undone.</string>
+    <string name="skip_object_center">Center: X %1$s, Y %2$s</string>
+    <string name="skip_object_current">Printing now</string>
+    <string name="skip_object_skipped">Skipped</string>
+    <string name="skip_object_bad_name">Can\'t be skipped from here: its name has a character that Klipper can\'t read in a command.</string>
 </resources>

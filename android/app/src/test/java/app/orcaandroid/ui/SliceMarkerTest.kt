@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import android.app.ApplicationExitInfo
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +40,17 @@ class SliceMarkerTest {
         file().writeText("not a number")
         assertEquals(0, SliceMarker(file()).take(ownPid = 42))
         assertFalse(file().exists())
+    }
+
+    @Test fun exitRecordsThatMeanLowMemory() {
+        val lowMemory = ApplicationExitInfo.REASON_LOW_MEMORY
+        val signaled = ApplicationExitInfo.REASON_SIGNALED
+        assertTrue(endedForMemory(lowMemory, 0, reported = true))
+        assertTrue(endedForMemory(signaled, 9, reported = false))
+        // Where Android reports low memory itself, a SIGKILL had another cause; and a crash is never one.
+        assertFalse(endedForMemory(signaled, 9, reported = true))
+        assertFalse(endedForMemory(signaled, 11, reported = false))
+        assertFalse(endedForMemory(ApplicationExitInfo.REASON_USER_REQUESTED, 9, reported = false))
     }
 
     @Test fun unreadableFileDoesNotThrow() {

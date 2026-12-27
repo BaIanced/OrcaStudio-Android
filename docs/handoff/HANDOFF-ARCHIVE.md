@@ -5252,3 +5252,31 @@ r672 (652aafe3) on WSA: smoke suite 8 of 8 PASS in 90 s, 100 layers, 3.702 g. Wa
 
 ## 2026-12-25 22:12 Realistic plates option, detailed plates on by default (a08207b0, r673)
 Bed look candidates resolved: REAL is the option "Realistic plates" under "Detailed plates" (pref `plate_realistic`, off, needs detailed plates); DIM, BLACK and the `bedlook.txt` knob removed. `plate_hd` defaults to on; a stored choice stays. Unit tests and CI PASS. SHIELD (first real GPU, hidden display, A1, empty plate): the new default without a stored value, and realistic Textured PEI, Engineering and Supertack plates draw correctly, no shader errors in the log. Not tested: the switch in Settings itself (no taps there). Script `D:/build/b24-r673/shield.sh`.
+
+## 2026-12-26 01:51 Merge to main (PR #108, r673's code)
+- f2dde7a9 = claude/handoff-continuation-rseql3 at a1b11040, approved by the user with /next-merge. Main's build: run 51924264696.
+- In it: faster "Writing preview" (r663), Bambuddy tab (r666), status of every G-code layer on its own thread (r669), nozzle strips, files dragged in from another window, shorter MCP list, detailed plates on by default, "Realistic plates" option (r673). Checks as logged on 2026-12-25; PR checks and privacy scan PASS.
+- Known and open in it: `slice()` hang of e01_calibrations on WSA (older than this work), realistic plates switch not tapped by hand, no real Bambuddy server tried (backlog).
+
+## 2026-12-26 01:51 MCP ray coordinates (26f2830f, not run on a device)
+- `object_sculpt` and `mesh_edit` took the ray origin in scene coordinates. Now origin = mm from the plate's front-left corner, the frame of plate_describe, on `plate` (default the active one): `Scene.plateCorner` (core/PlateBox.kt), added in McpTools `cornerOf`. The selection centroid is reported in the ray's frame. An edit without a changed line replies "Sizes and places are unchanged." Tool list 35,026 -> 35,210 bytes, mesh_edit 2,399 of 2,400.
+
+## 2026-12-26 MCP ray coordinates PASS on SHIELD (26f2830f, r675); vertex miss fixed (71e53b76, not run on a device)
+- r675, hidden display, rays from z=60 straight down: plate 1 (describe [100,90] -> centroid [100,90,20]); plate 2 ([60,190] -> [60,190,20]) with `plate` 2 and with plate 2 active, `plate` 1 misses; a temporary A1 preset with a centred printable_area (both plates hit at their describe centres); object_sculpt on plate 2 (height 20 -> 21.492 at the aimed spot); "Sizes and places are unchanged." on a dent. No crash, settings and session restored. Not run: a real delta / round bed, rotated or scaled objects, op cut.
+- Found: on a refined cube a ray exactly through a vertex missed, and object_sculpt replied Done with no change. Cause (from the source): AABBTreeIndirect.hpp ray_box_intersect_invdir(_signs): 0 * inf = NaN on a box's side. Fix: off_axis() in RayAim.hpp, used in pick(), SculptSession::hit() and check_mesh().
+- An unsaved settings_edit of printable_area does not move the bed; a saved preset does.
+- Scripts: D:/build/b25-rays (rays.sh, checks.sh, checks2.sh, checks3.sh by CHECKS=, replies.log).
+
+## 2026-12-27 Blitz 25, SHIELD checks on r676 (f68f6249) (NOTES-b25-shield.md)
+- PASS: vertex rays (grid lines, exact vertices on plates 1 and 2, rotated and scaled objects, op cut, round centred-origin bed; sculpt changes the height). PASS: slicing status follows the layers (34..2122, then "Writing preview"), Cancel from the notification. NOT RUN: on-screen Cancel by D-pad.
+- slice() hang: 18 of 18 e01_calibrations pass on real ARM (r670 9, r666 9; 8 under CPU load). Item closed.
+- Found: low memory killer ends the app on 100x100x200 mm at 0.1 mm (RSS 1.36 GB) and while the preview of a 60x60x200 mm slice loads.
+
+## 2026-12-27 Blitz 25, memory and Skip object
+- MEM bb01ae64, 2ab47e7a, f7129898, 9dab9ea5, 2c42fa6d: less memory while the preview is written and shown, a message after Android ended the app for memory. Unit tests pass; not measured on a device.
+- SKIP 5f5443ae, c6c5a260: Device page "Skip object" for Klipper (`exclude_object` status, button, list, confirm). 1218 unit tests, 0 failed, 12 skipped; live test against a simulated Klipper + Moonraker passed.
+- Wind-down 02:02 (user): no new agents; phone check, SHIELD check and combined CI run 52084900466 finish first.
+- Phone r679 (NOTES-b25-phone.md), PASS: MCP, view_state/view_set, slice + preview, round bed with shadow outline, lone overlapping part, arrange, rectangular bed with two plates, stale slice with auto slice off/on, preview at three layers. Second slice peak 1625 -> 1328 MB, first slice no gain; slice calls 2-4 s longer, cause unknown. NOT RUN: G-code text, graphics-memory card, "1 object outside the plates" wording, Add plate.
+- SHIELD r676 vs r679 (NOTES-b25-shield.md section 4): native heap 685 -> 228 MB while the preview is written, slices faster (53-56 vs 60-70 s), both out-of-memory messages PASS. 60x60x200 mm is still killed while the preview loads (3/3 old, 4/4 new); 100x100x200 mm is killed while slicing on both. 60x60x100 + reslice: old killed 2/2, new survived 3/3.
+- Found by the phone check, fixed: a part across the bed's edge was silently left out of the slice (e90e9a0d, Slice now stops and names it). Coloured specks in the r677 preview: likely fix 79b7f6ea, specks were not seen on r679 either, so unverified.
+- e90e9a0d PASS on SHIELD r680 (CI 52090286690, D:/build/b25/shield2/edge.py): copy across the right edge and copy 280 mm tall -> Slice fails and names the object; copy fully off the plate -> only the inside copy is sliced; both inside before and after -> normal slice and preview. Settings and session restored.

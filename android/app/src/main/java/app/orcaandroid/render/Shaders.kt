@@ -1068,19 +1068,23 @@ internal object Shaders {
 
     /**
      * The blurred contact shadow map laid on the bed just under z = 0: the map covers uRect (x0, y0, x1, y1), the quad
-     * is uClip (that rect cut to one bed, so a long shadow doesn't hang in the air past the bed's edge).
+     * is uClip (that rect cut to one bed, so a long shadow doesn't hang in the air past the bed's edge). On a round / odd
+     * bed (at uOrigin) the fragment shader also cuts it to the outline uBedClip.
      */
     const val SHADOW_VS = """#version 300 es
         uniform mat4 uMvp;
         uniform mat4 uLightMvp;
         uniform highp vec4 uRect;
         uniform highp vec4 uClip;
+        uniform highp vec2 uOrigin;
         out vec2 vUv;
+        out highp vec2 vLocal;
         out highp vec4 vShadowCoord;
         void main() {
             vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
             highp vec2 xy = mix(uClip.xy, uClip.zw, c);
             vUv = (xy - uRect.xy) / (uRect.zw - uRect.xy);
+            vLocal = xy - uOrigin;
             vShadowCoord = uLightMvp * vec4(xy, 0.0, 1.0);
             gl_Position = uMvp * vec4(xy, -0.02, 1.0);
         }"""
@@ -1093,14 +1097,35 @@ internal object Shaders {
         uniform float uStrength;
         uniform float uBedNdl;
         in vec2 vUv;
+        in highp vec2 vLocal;
         in highp vec4 vShadowCoord;
         out vec4 color;
+        // Round / odd beds: only inside this outline (uBedClipN points, 0 = rectangle), as in GRID_FS.
+        uniform int uBedClipN;
+        uniform highp vec2 uBedClip[64];
+        bool outsideBed() {
+            if (uBedClipN == 0) return false;
+            bool inside = false;
+            int j = uBedClipN - 1;
+            for (int i = 0; i < uBedClipN; i++) {
+                highp vec2 a = uBedClip[i]; highp vec2 b = uBedClip[j];
+                if ((a.y > vLocal.y) != (b.y > vLocal.y) && vLocal.x < (b.x - a.x) * (vLocal.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+                j = i;
+            }
+            return !inside;
+        }
         void main() {
-            if (uReal == 0) { color = vec4(0.0, 0.0, 0.0, uStrength * texture(uTex, vUv).r); return; }
+            // The discards come after the texture read / planeGrad: derivatives are undefined after a discard.
+            if (uReal == 0) {
+                color = vec4(0.0, 0.0, 0.0, uStrength * texture(uTex, vUv).r);
+                if (outsideBed()) discard;
+                return;
+            }
             // Real shadow on the bed (flat, facing up: uBedNdl = the key light's height, z of its direction).
             highp vec3 sc = vShadowCoord.xyz / vShadowCoord.w * 0.5 + 0.5;
             float lit = 1.0;
             highp vec2 grad = planeGrad(sc);
+            if (outsideBed()) discard;
             if (sc.z < 1.0 && sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0) lit = lightAt(sc, grad, uBedNdl, 16, uSoft);
             color = vec4(0.0, 0.0, 0.0, uStrength * (1.0 - lit));
         }"""

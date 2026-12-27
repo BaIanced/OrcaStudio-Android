@@ -29,6 +29,7 @@
 #include "libslic3r/CutUtils.hpp"
 #include "libslic3r/Flow.hpp"
 #include "libslic3r/Geometry.hpp"
+#include "libslic3r/Geometry/ConvexHull.hpp"
 #include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/ModelArrange.hpp"
@@ -74,6 +75,28 @@ int plate_at(const Vec3d &point, size_t count, const std::array<double, 4> &rect
             return int(p);
     }
     return -1;
+}
+
+// Like plate_at() for a copy's centre, but on the bed's real shape: a copy wholly in the corner beside a round bed is on no
+// plate. One that reaches onto the bed stays on its plate, wherever its centre is: it takes up room there, "Add plate" leaves
+// it, and slicing it alone says that it does not fit. Tests the convex hull of the bed, as the slicer does (BuildVolume.cpp).
+int plate_on_bed(const ModelObject &obj, size_t instance, size_t count, const std::array<double, 4> &rect,
+                 const DynamicPrintConfig *printer)
+{
+    const Vec3d centre = obj.instance_bounding_box(instance).center();
+    const int   plate  = plate_at(centre, count, rect);
+    const auto *area   = printer ? printer->option<ConfigOptionPoints>("printable_area") : nullptr;
+    if (plate < 0 || area == nullptr || area->values.size() < 3)
+        return plate;
+    const auto    o   = origin_of(plate, count, rect);
+    const Polygon bed = Geometry::convex_hull(Polygon::new_scale(area->values).points);
+    if (bed.contains(Point::new_scale(centre.x() - o[0], centre.y() - o[1])))
+        return plate;
+    Polygon outline = obj.convex_hull_2d(obj.instances[instance]->get_matrix());
+    if (outline.points.size() < 3)
+        return -1;
+    outline.translate(scale_(-o[0]), scale_(-o[1]));
+    return bed.overlaps(Polygons{outline}) ? plate : -1;
 }
 
 int volume_type_code(ModelVolumeType t)
@@ -382,7 +405,8 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
 
 int OrcaEngine::plate_of(const ModelObject &obj, size_t instance) const
 {
-    return plate_at(obj.instance_bounding_box(instance).center(), m_plates.size(), bed_rect());
+    return plate_on_bed(obj, instance, m_plates.size(), bed_rect(),
+                        m_bundle && !m_printer.empty() ? &m_bundle->printers.get_selected_preset().config : nullptr);
 }
 
 void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rect, const std::function<int(int)> &remap)
@@ -1030,7 +1054,7 @@ json OrcaEngine::load_models_locked(const std::vector<std::string> &paths, bool 
         // objects beside the plates; arrange it instead, which spills the rest onto new plates.
         if (keep_layout)
             for (const auto &[obj, i] : added)
-                if (plate_at(obj->instance_bounding_box(i).center(), m_plates.size(), rect) < 0)
+                if (plate_of(*obj, i) < 0)
                     keep_layout = false;
         // A single placed file (e.g. a 3MF plate) keeps its layout; everything else is arranged
         // around what is already on the plate.
@@ -1180,7 +1204,8 @@ json OrcaEngine::duplicate(const Items &items, int copies)
     std::map<int, std::vector<std::pair<ModelObject *, size_t>>> added; // by plate
     for (const auto &[o, i] : sorted) {
         ModelObject &obj = *m_model->objects[o];
-        const int plate = std::max(0, plate_of(obj, size_t(i)));
+        // By the box: the copies of a part beside a round bed go to that bed.
+        const int plate = std::max(0, plate_at(obj.instance_bounding_box(size_t(i)).center(), m_plates.size(), bed_rect()));
         for (int k = 0; k < copies; ++k) {
             obj.add_instance(*obj.instances[i]);
             added[plate].emplace_back(&obj, obj.instances.size() - 1);
@@ -1219,7 +1244,7 @@ json OrcaEngine::arrange(int plate)
         for (ModelObject *obj : m_model->objects)
             for (size_t i = 0; i < obj->instances.size(); ++i) {
                 const Vec3d c = obj->instance_bounding_box(i).center();
-                if (plate_at(c, m_plates.size(), rect) >= 0)
+                if (plate_of(*obj, i) >= 0)
                     continue;
                 size_t best = 0;
                 double best_dist = 0.;
@@ -1501,7 +1526,7 @@ json OrcaEngine::fit_to_printer(int object)
     push_undo();
     const std::array<double, 4> rect = bed_rect();
     for (const auto &[ii, rotation] : fixes) {
-        const int plate = std::max(0, plate_of(obj, ii));
+        const int plate = std::max(0, plate_at(obj.instance_bounding_box(ii).center(), m_plates.size(), rect));
         ModelInstance *inst = obj.instances[ii];
         Geometry::Transformation t = inst->get_transformation();
         t.set_rotation(Geometry::extract_euler_angles(rotation));
@@ -1755,7 +1780,7 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     if (parts.empty())
         throw std::runtime_error("The cut left nothing");
     push_undo(); // after the cut (it works on its own copy): a failed one must not leave an empty undo step
-    const int plate = std::max(0, plate_of(obj, size_t(instance)));
+    const int plate = std::max(0, plate_at(obj.instance_bounding_box(size_t(instance)).center(), m_plates.size(), bed_rect()));
 
     std::vector<std::pair<ModelObject *, size_t>> added;
     // The upper part comes first in the result (Cut::post_process).
@@ -2135,7 +2160,7 @@ json OrcaEngine::add_plate()
     for (ModelObject *obj : m_model->objects)
         for (size_t i = 0; i < obj->instances.size(); ++i) {
             const Vec3d c = obj->instance_bounding_box(i).center();
-            const int at = plate_at(c, m_plates.size(), rect);
+            const int at = plate_of(*obj, i);
             occupied |= at == plate;
             if (at >= 0)
                 continue;

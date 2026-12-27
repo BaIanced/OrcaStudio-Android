@@ -8,6 +8,7 @@ import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.core.footprintCentre
 import app.orcaandroid.core.plateBox
+import app.orcaandroid.core.plateCorner
 import app.orcaandroid.scad.Bounds
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.Dim
@@ -212,14 +213,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(listOf("object", "wall"), *COPY, "wall" to p("number", "Wall thickness in mm, 0.8..10"))) { hollow(it) },
         Tool("object_sculpt", "Plate edit: sculpts the surface hit by a ray (brush dabs on the mesh; refined first when too coarse for the brush; " +
             "paint is kept: a refine carries it onto the new triangles). Repeat dabs with `dabs`. $MESH_EDIT_NOTE",
-            obj(listOf("origin", "dir", "brush"), "origin" to vec("Ray origin in plate coordinates"), "dir" to vec("Ray direction"),
+            obj(listOf("origin", "dir", "brush"), "origin" to vec(RAY_ORIGIN), "dir" to vec("Ray direction"), "plate" to p("integer", RAY_PLATE),
                 "brush" to p("string", "draw, inflate, smooth, flatten, pinch, crease or grab"), "radius" to p("number", "Brush radius in mm; default 5"),
                 "strength" to p("number", "0..1; default 0.5"), "invert" to p("boolean", "Dent instead of bulge"), "mirror" to p("string", "Symmetry: also dab across the part's own middle planes, e.g. x or xz"), "dabs" to p("integer", "Repeat count 1..50; default 1 (one stroke: draw, inflate and crease do not build up within it)"))) { sculpt(it) },
         Tool("mesh_edit", "Mesh edit mode (vertex / edge / face): a ray selects the feature under it on that part (face = crease-bounded " +
             "region, edge = crease line, vertex = corner); the selection stays for later calls. move / scale / rotate then transform the " +
             "selected vertices about their centroid (neighbouring triangles stretch; painting is removed). Replies with the selection " +
             "(count, centroid, normal); a transform also with what changed. $MESH_EDIT_NOTE",
-            obj(emptyList(), "origin" to vec("Ray origin in plate coordinates (select)"), "dir" to vec("Ray direction (select)"),
+            obj(emptyList(), "origin" to vec(RAY_ORIGIN), "dir" to vec("Ray direction"), "plate" to p("integer", RAY_PLATE),
                 "op" to p("string", "select (default with a ray), clear, all (every vertex of the part), grow (adds the neighbouring vertices), " +
                     "extrude (the selected faces pulled out by amount mm along the selection normal with walls; < 0 = pocket) or inset " +
                     "(the selected faces' border pulled amount mm in, new ring of faces) or cut (needs a ray: the plane through its hit across " +
@@ -262,12 +263,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "give a preset view with object: fit always uses the iso angles.",
             obj(emptyList(),
                 "view" to p("string", "iso, top, front, left, right, bottom, rear or fit (frames the plate from the iso angles)"),
-                "plate" to p("integer", "Plate number to frame with view fit; default the active plate"),
+                "plate" to p("integer", "Plate of target, the reply and view fit; default active"),
                 "object" to p("integer", "Object number (plate_describe) to fill the view with, seen from the given view or " +
                     "the current angles; 0 = every object on the active plate"),
                 "yaw" to p("number", "Degrees around the plate"), "pitch" to p("number", "Degrees above the bed, -89..89"),
                 "distance" to p("number", "Camera distance from the target, mm"),
-                "target" to vec("Point the camera looks at, mm"),
+                "target" to vec("Looked at: mm from plate's front-left corner (plate_describe), z up"),
                 "section" to p("number", "Section view cut 0..1 (0 = off)"),
                 "shadows" to p("boolean", "Shadows under objects"),
                 "supersample" to p("string", "Preview supersampling: off, still (when the camera stops; default) or always"),
@@ -282,8 +283,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             app.orcaandroid.core.Tuning.describe()
         },
         Tool("tuning_set", "Edit: sets feel knobs live and saves them: {\"key\": value, ...} with keys from tuning_get " +
-            "(clamped to the range), or {\"reset\": true} for all defaults. Returns the knobs after.", obj()) { args ->
+            "(clamped to the range), or {\"reset\": true} for all defaults. Returns the knobs that changed.", obj()) { args ->
             val bad = mutableListOf<String>()
+            val knobs = app.orcaandroid.core.Tuning.knobs
+            fun now() = knobs.associate { it.key to app.orcaandroid.core.Tuning[it.key] }
+            val before = now()
             // Checked before the reset: a value that is no number would be saved as NaN.
             val values = args.keys().asSequence().filter { it != "reset" }.toList().associateWith { k ->
                 args.optDouble(k).toFloat().takeIf { it.isFinite() } ?: throw ToolError("$k must be a number")
@@ -291,9 +295,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             if (args.has("reset") && args.opt("reset") !is Boolean) throw ToolError("reset must be true or false")
             if (args.optBoolean("reset")) app.orcaandroid.core.Tuning.reset()
             for ((k, v) in values) if (!app.orcaandroid.core.Tuning.set(k, v)) bad += k
-            (if (bad.isEmpty()) "" else "Unknown: ${bad.joinToString()}\n") + app.orcaandroid.core.Tuning.describe()
+            val lines = (if (bad.isEmpty()) emptyList() else listOf("Unknown: ${bad.joinToString()}")) + knobChanges(knobs, before, now(), values)
+            lines.ifEmpty { listOf("Nothing changed.") }.joinToString("\n")
         },
-        Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera, interaction mode and tool, the " +
+        Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera (positions in mm as view_set's target, on the active plate), interaction mode and tool, the " +
             "selection, and where each plate, object copy and prime tower is on screen (screen px: left,top width x height; " +
             "tapping a box's centre hits it unless something covers it), marked when off or partly off the view. Far " +
             "cheaper than view_screenshot. Shows the Prepare tab's 3D view first.", obj()) { viewReport() },
@@ -492,11 +497,17 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         } ?: throw ToolError("No 3D view is on screen: is the app in the foreground?")
     }
 
-    private fun viewState(view: app.orcaandroid.render.PlateView): String {
+    /** A scene position in [plate]'s coordinates, as text. */
+    private fun inPlate(p: Vec3, plate: Int): String {
+        val c = cornerOf(plate)
+        return "${n((p.x - c.x).toDouble())}, ${n((p.y - c.y).toDouble())}, ${n(p.z.toDouble())}"
+    }
+
+    private fun viewState(view: app.orcaandroid.render.PlateView, plate: Int = store.value.workspace.activePlate): String {
         val c = view.camera.state()
         val s = store.value
         return "Camera yaw ${n(c[0].toDouble())}, pitch ${n(c[1].toDouble())}, distance ${n(c[2].toDouble())} mm, " +
-            "target [${n(c[3].toDouble())}, ${n(c[4].toDouble())}, ${n(c[5].toDouble())}]; section ${n(view.section.ratio.toDouble())}, " +
+            "target [${inPlate(Vec3(c[3], c[4], c[5]), plate)}] on plate ${plate + 1}; section ${n(view.section.ratio.toDouble())}, " +
             "shadows ${if (s.workspace.contactShadows) "on" else "off"}, supersample ${listOf("off", "still", "always").getOrElse(s.workspace.supersample) { "?" }}, ${if (view.camera.perspective) "perspective" else "orthographic"}; " +
             "plate ${s.workspace.activePlate + 1} active."
     }
@@ -517,7 +528,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "orthographic" -> false
             else -> throw ToolError("projection must be perspective or orthographic")
         }
-        val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) }
+        // target and the reply are in this plate's coordinates (plate_describe's), the camera in scene ones.
+        val plate = plateArg(args)
+        val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) + cornerOf(plate) }
         var fitted = false
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
         val copies = if (!args.has("object")) null else {
@@ -531,8 +544,6 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         }
         args.optString("view").takeIf { it.isNotEmpty() }?.let { name ->
             if (name == "fit") {
-                val plate = if (args.has("plate")) args.optInt("plate") - 1 else store.value.workspace.activePlate
-                if (plate !in 0 until store.value.workspace.scene.plates.size) throw ToolError("No plate ${plate + 1}")
                 // The fit runs on the GL thread and sets the angles itself: the given ones go after it.
                 view.onGl { frame(plate, false); view.camera.aim(yaw, pitch, distance, to) }
                 fitted = true
@@ -564,7 +575,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             store.update { it.copy(workspace = it.workspace.copy(perspective = on)) }
             view.camera.perspective = on
         }
-        viewState(view)
+        viewState(view, plate)
     }
 
     private fun memory(): String {
@@ -673,7 +684,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 app.orcaandroid.ui.Tool.Measure -> "measure, ${s.workspace.measure.size} point(s)" +
                     (s.workspace.loupe?.let { l -> " (loupe at ${l.x.toInt()},${l.y.toInt()}: ${l.feature?.kind ?: "nothing"})" } ?: "") +
                     (s.workspace.measureActive?.let { " (point ${it + 1} selected)" } ?: "") + s.workspace.measure.joinToString("") { m ->
-                    " [${m.kind}${m.diameter?.let { d -> " D ${n(d.toDouble())}" } ?: ""} at ${n(m.point.x.toDouble())}, ${n(m.point.y.toDouble())}, ${n(m.point.z.toDouble())}]"
+                    " [${m.kind}${m.diameter?.let { d -> " D ${n(d.toDouble())}" } ?: ""} at ${inPlate(m.point, s.workspace.activePlate)}]"
                 } + (if (s.workspace.measure.size == 2) app.orcaandroid.ui.measureResult(s.workspace.measure[0], s.workspace.measure[1]).let { r ->
                     ": distance ${n(r.distance.toDouble())} mm" + (r.gap?.let { ", gap ${n(it.toDouble())} mm" } ?: "") +
                         (r.toPlane?.let { ", to plane ${n(it.toDouble())} mm" } ?: "") + (r.angle?.let { ", angle ${n(it.toDouble())} deg" } ?: "")
@@ -896,6 +907,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val where = if (i.plate >= 0) "plate ${i.plate + 1}" else "off the plates"
             out["object ${o.index + 1} copy ${i.index + 1}"] = "object ${o.index + 1} \"${o.name}\" copy ${i.index + 1} ($where, ${o.triangles} triangles): " + copyText(scene, i)
         }
+        out.putAll(towerLines(scene.plates))
         return out
     }
 
@@ -929,13 +941,16 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     /** The reply to a plate edit: what changed since [before] (a [plateState]), side effects included; plate_describe has the rest. */
     private fun plateDiff(summary: String, before: Map<String, String>): String {
-        return "Done: $summary.\n" + changedSince(before).ifEmpty { "Nothing changed on the plates." }
+        return "Done: $summary.\n" + changedSince(before).ifEmpty { UNCHANGED }
     }
 
-    private fun changedSince(before: Map<String, String>): String {
-        val after = plateState()
-        return (after.filter { (k, l) -> before[k] != l }.values + before.keys.filter { it !in after }.map { "$it: removed" }).joinToString("\n")
+    /** The scene position of [plate]'s front-left corner: plate_describe's numbers plus this are scene coordinates. */
+    private fun cornerOf(plate: Int): Vec3 {
+        val scene = store.value.workspace.scene
+        return scene.plateCorner(scene.plates.getOrNull(plate), store.value.device.setup?.bed)
     }
+
+    private fun changedSince(before: Map<String, String>): String = changedLines(before, plateState()).joinToString("\n")
 
     /** Set by the view model, which owns the builder: see AppViewModel.dropDesignTag. */
     var dropDesignTag: (suspend (Int) -> Boolean)? = null
@@ -1053,12 +1068,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (!radius.isFinite() || radius <= 0) throw ToolError("radius must be > 0")
         val strength = args.optDouble("strength", 0.5)
         if (strength !in 0.0..1.0) throw ToolError("strength must be 0..1")
-        val hit = store.engine.pick(origin.f(), dir.f()) ?: throw ToolError("the ray misses every object")
+        val from = origin.f() + withContext(Dispatchers.Main.immediate) { cornerOf(plateArg(args)) }
+        val hit = store.engine.pick(from, dir.f()) ?: throw ToolError("the ray misses every object")
         val dabs = args.optInt("dabs", 1).coerceIn(1, 50)
         val mirror = args.optString("mirror").lowercase().fold(0) { m, c -> m or when (c) { 'x' -> 1; 'y' -> 2; 'z' -> 4; else -> throw ToolError("mirror takes x, y and z") } }
         // The pick stays valid: dropping the tag rewrites the mesh with the same triangles.
         return plateEdit("sculpted object ${hit.obj + 1}", R.string.deforming, tagObj = hit.obj) {
-            store.engine.sculpt(hit, List(dabs) { origin.f() to dir.f() }, brush, radius.toFloat(), strength.toFloat(),
+            store.engine.sculpt(hit, List(dabs) { from to dir.f() }, brush, radius.toFloat(), strength.toFloat(),
                 args.optBoolean("invert", false), newStroke = true, end = true, mirror = mirror).scene ?: throw ToolError("sculpt returned no scene")
         }
     }
@@ -1067,6 +1083,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     private var meshEditTarget: PickHit? = null
     /** The scene's mesh version when [meshEditTarget] was last valid: undo / delete / another edit change it (stale indices). */
     private var meshEditVersion = -1
+    /** [cornerOf] the plate the last mesh_edit ray was on: the selection is reported in the same coordinates. */
+    private var meshEditCorner = Vec3(0f, 0f, 0f)
 
     private suspend fun meshEdit(args: JSONObject): String {
         val origin = args.vec3("origin")
@@ -1081,7 +1099,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val scale = args.vec3("scale")?.also { if (it.x <= 0 || it.y <= 0 || it.z <= 0) throw ToolError("scale must be > 0") }
         val rotate = args.vec3("rotate")
         if (op.isEmpty() && move == null && scale == null && rotate == null) throw ToolError("Give a ray, an op or a transform")
-        val ray = if (origin != null && dir != null) origin.f() to dir.f() else null
+        val corner = withContext(Dispatchers.Main.immediate) { cornerOf(plateArg(args)) }
+        val ray = if (origin != null && dir != null) (origin.f() + corner) to dir.f() else null
         if ((op == "select" || op == "cut") && ray == null) throw ToolError("$op needs origin and dir")
         if (meshEditVersion != store.value.workspace.scene.meshVersion) meshEditTarget = null
         val target = if (ray != null) store.engine.pick(ray.first, ray.second) ?: throw ToolError("the ray misses every object")
@@ -1105,6 +1124,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // Not before the checks: a refused call must not re-target the next ray-less one.
         if (ray != null) {
             meshEditTarget = target
+            meshEditCorner = corner
             meshEditVersion = store.value.workspace.scene.meshVersion
         }
         val dropped = mutating && dropTag(target.obj)
@@ -1179,8 +1199,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     private fun selectionText(sel: JSONObject): String {
         val count = sel.optInt("count")
         if (count == 0) return "Selection: nothing."
-        fun at(key: String) = sel.getJSONArray(key).let { a -> v(D3(a.getDouble(0), a.getDouble(1), a.getDouble(2))) }
-        return "Selection: $count vertices, centroid ${at("centroid")}, normal ${at("normal")}, ${sel.getJSONArray("edges").length() / 6} crease edges."
+        fun at(key: String, from: Vec3 = Vec3(0f, 0f, 0f)) = sel.getJSONArray(key).let { a ->
+            v(D3(a.getDouble(0) - from.x, a.getDouble(1) - from.y, a.getDouble(2) - from.z))
+        }
+        return "Selection: $count vertices, centroid ${at("centroid", meshEditCorner)}, normal ${at("normal")}, ${sel.getJSONArray("edges").length() / 6} crease edges."
     }
 
     private suspend fun hollow(args: JSONObject): String {
@@ -1224,9 +1246,11 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to ${spot.first}, ${spot.second}"
         val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else spot) }
         val t = store.value.workspace.scene.plates.getOrNull(plate)?.tower
-        return reply.removeSuffix("Nothing changed on the plates.").trimEnd() + "\n" + if (t == null)
+        // A tower that moved is in the diff; otherwise say where it is, or why there is none.
+        if (t != null && "prime tower of plate ${plate + 1}:" in reply) return reply
+        return reply.removeSuffix(UNCHANGED).trimEnd() + "\n" + if (t == null)
             "The plate prints no prime tower now (one filament); the position applies once it uses more." else
-            "Prime tower now at x ${t[0]}, y ${t[1]}, ${t[2]} x ${t[3]} mm."
+            "Prime tower stays at x ${n(t[0].toDouble())}, y ${n(t[1].toDouble())}, ${n(t[2].toDouble())} x ${n(t[3].toDouble())} mm."
     }
 
     // --- Edit ---------------------------------------------------------------------------------------
@@ -1557,7 +1581,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         private const val TAG_DROPPED = "The object was a shape-builder design and is a plain mesh now (a separate undo step)."
 
         /** For the tools that change a mesh outside the builder: a design object is made a plain mesh first (dropDesignTag). */
+        private const val RAY_ORIGIN = "Ray origin, mm from the plate's front-left corner"
+        private const val RAY_PLATE = "Plate of origin; default the active one"
+
         private const val MESH_EDIT_NOTE = "A shape-builder object becomes a plain mesh first (own undo step): Edit shape no longer opens the old design."
+
+        /** [plateDiff] without a changed line. A mesh edit can get here too: it may move faces and keep the outer size. */
+        private const val UNCHANGED = "Sizes and places are unchanged."
 
         /** Which copy a plate tool works on. */
         private val COPY = arrayOf("object" to p("integer", "Object number from plate_describe"),

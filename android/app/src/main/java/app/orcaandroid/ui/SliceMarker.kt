@@ -1,6 +1,16 @@
 package app.orcaandroid.ui
 
+import android.app.ApplicationExitInfo
 import java.io.File
+
+/**
+ * Whether an exit record (ApplicationExitInfo, API 30+) means that Android ended the process to free memory. A device that
+ * cannot report this ([reported]: ActivityManager.isLowMemoryKillReportSupported) gives a plain SIGKILL instead.
+ */
+fun endedForMemory(reason: Int, status: Int, reported: Boolean): Boolean =
+    reason == ApplicationExitInfo.REASON_LOW_MEMORY || !reported && reason == ApplicationExitInfo.REASON_SIGNALED && status == SIGKILL
+
+private const val SIGKILL = 9
 
 /**
  * A file that exists while a slice the user waits for runs, so the next start can say it was lost when Android ended the

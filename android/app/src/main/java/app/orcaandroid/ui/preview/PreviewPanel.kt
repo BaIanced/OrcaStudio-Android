@@ -315,7 +315,8 @@ private fun GcodeView(state: UiState, r: SliceResult) {
     var data by remember { mutableStateOf<PreviewData?>(null) }
     LaunchedEffect(r.gcodeFile) {
         index = withContext(Dispatchers.IO) { indexLines(r.gcodeFile) }
-        data = withContext(Dispatchers.IO) { PreviewData.load(r.previewDir) }
+        // read, not load: opening the text must not clear why the 3D preview is empty.
+        data = withContext(Dispatchers.IO) { PreviewData.read(r.previewDir).data }
     }
     val p = state.slicing.preview
     LaunchedEffect(index, data, p.layerLow, p.layerHigh, p.moveEnd) {
@@ -340,19 +341,23 @@ private fun GcodeView(state: UiState, r: SliceResult) {
 }
 
 private fun indexLines(path: String): LongArray {
-    val offsets = ArrayList<Long>(1 shl 16)
-    offsets.add(0L)
+    // A plain array: a big file has millions of lines, and a list would box each offset.
+    var offsets = LongArray(1 shl 16)
+    var count = 1
     File(path).inputStream().buffered(1 shl 16).use { input ->
         var pos = 0L
         val buf = ByteArray(1 shl 16)
         while (true) {
             val n = input.read(buf)
             if (n < 0) break
-            for (i in 0 until n) if (buf[i] == '\n'.code.toByte()) offsets.add(pos + i + 1)
+            for (i in 0 until n) if (buf[i] == '\n'.code.toByte()) {
+                if (count == offsets.size) offsets = offsets.copyOf(count * 2)
+                offsets[count++] = pos + i + 1
+            }
             pos += n
         }
     }
-    return offsets.toLongArray()
+    return offsets.copyOf(count)
 }
 
 private fun readLines(path: String, index: LongArray, first: Int, count: Int): List<String> {
