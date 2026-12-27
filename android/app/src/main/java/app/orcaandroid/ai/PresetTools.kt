@@ -248,21 +248,33 @@ internal class PresetTools(
     }
 
     private suspend fun slots(args: JSONObject): String {
-        val before = store.value.device.filaments.size
+        val old = store.value.device.filaments
+        val before = old.size
+        val sliced = store.value.slicing.results.keys
         if (args.has("remove") == args.has("count")) throw McpTools.ToolError("Give exactly one of count or remove")
+        var removed: Int? = null
         if (args.has("remove")) {
             val i = args.optInt("remove") - 1
             if (before <= 1) throw McpTools.ToolError("The last slot can't be removed")
             if (i !in 0 until before) throw McpTools.ToolError("No filament slot ${i + 1} (1..$before)")
+            removed = i
             withContext(Dispatchers.Main.immediate) { presets.removeFilamentNow(i) }
         } else {
             val c = args.optInt("count")
             if (c !in 1..64) throw McpTools.ToolError("count must be 1..64")
             withContext(Dispatchers.Main.immediate) { presets.setFilamentCountNow(c) }
         }
-        val now = store.value.device.filaments.size
-        store.toast(store.str(R.string.ai_edit, "filament slots $before -> $now"))
-        return "Filament slots: $before -> $now (see plate_describe)."
+        val s = store.value
+        store.toast(store.str(R.string.ai_edit, "filament slots $before -> ${s.device.filaments.size}"))
+        return (slotChanges(old, s.device.filaments, removed) + listOfNotNull(slicesCleared(sliced, s.slicing.results.keys))).joinToString("\n")
+    }
+
+    private fun presetState(): PresetState {
+        val s = store.value
+        val edits = s.device.overrides.flatMap { (t, m) -> m.keys.map { "${label(t)} $it" } } +
+            s.device.filaments.flatMapIndexed { i, f -> f.overrides.keys.map { "filament ${i + 1} $it" } }
+        return PresetState(s.device.print, s.device.filaments, edits, s.slicing.results.keys,
+            s.workspace.scene.plateWidth, s.workspace.scene.plateDepth)
     }
 
     private suspend fun select(args: JSONObject): String {
@@ -276,13 +288,15 @@ internal class PresetTools(
         val edits = if (type == PresetType.PRINTER) store.value.device.overrides.values.flatMap { it.keys } + store.value.device.filaments.flatMap { it.overrides.keys } else slotEdits.keys
         if (edits.isNotEmpty() && !args.optBoolean("discard_edits"))
             throw McpTools.ToolError("\"$current\" has ${edits.size} unsaved edit(s) (${edits.joinToString()}); save them with preset_save or pass discard_edits")
+        val before = presetState()
         withContext(Dispatchers.Main.immediate) {
             if (type == PresetType.PRINTER) presets.selectPrinterNow(name)
             else if (type == PresetType.PRINT) presets.selectPrintNow(name) else presets.setFilamentNow(slot, name)
         }
         val where = when (type) { PresetType.FILAMENT -> "filament slot ${slot + 1}"; PresetType.PRINTER -> "printer"; else -> "process" }
         store.toast(store.str(R.string.ai_edit, "selected \"$name\" ($where)"))
-        return "Selected \"$name\" as $where."
+        val followed = presetFollowers(before, presetState(), slot.takeIf { type == PresetType.FILAMENT }, type == PresetType.PRINT)
+        return (listOf("Selected \"$name\" as $where.") + followed).joinToString("\n")
     }
 
     private suspend fun save(args: JSONObject): String {
