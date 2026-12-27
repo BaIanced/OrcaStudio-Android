@@ -11,8 +11,7 @@ Fixed (`net/HttpHosts.kt`, Moonraker part):
 - Upload over the printing file (403) told the user to check the API key.
 - Wrong user:password showed "HTTP 400: Bad Request".
 
-## Open (shared code, not changed)
-Current Moonraker puts only the HTTP reason ("Bad Request") into `error.message`; the real text ("SD busy", "Unable to open file") is the last line of `error.traceback`. `Http.serverMessage` (HttpHosts.kt, companion of `Http`) could read it when `message` is a bare reason phrase: `traceback.trim().substringAfterLast('\n').substringAfter("ServerError: ")`. Affects pause/resume/cancel and startUploaded errors.
+Also fixed (`Http.serverMessage`): current Moonraker puts only "Bad Request" and the like into `error.message`; the reason ("SD busy", "Unable to open file") is now read from the last `ServerError:` line of `error.traceback`, never with a server path.
 
 ## Observed, left as is
 - Without Klipper, or with Klippy shut down, upload and print is queued when the queue takes uploads: the app says "queued", as the server does.

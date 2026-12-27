@@ -248,12 +248,23 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         fun nobodyThere(e: IOException) =
             e.cause is SocketTimeoutException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException
 
-        /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any. */
+        /** The `error.message` of a Moonraker/OctoPrint style JSON error body, if any; see [tracebackReason]. */
         fun serverMessage(body: String): String? = runCatching {
             val j = JSONObject(body)
             val e = j.opt("error")
-            (if (e is JSONObject) e.optString("message") else if (e is String) e else j.optString("message")).trim().take(200).ifBlank { null }
+            val message = (if (e is JSONObject) e.optString("message") else if (e is String) e else j.optString("message")).trim()
+            val reason = if (e is JSONObject && message in BARE_REASONS) tracebackReason(e.optString("traceback")) else null
+            (reason ?: message).take(200).ifBlank { null }
         }.getOrNull()
+
+        // Current Moonraker sends only these as the message; its own text is the last line of the traceback.
+        private val BARE_REASONS = setOf("Bad Request", "Unauthorized", "Forbidden", "Not Found", "Method Not Allowed", "Internal Server Error", "Service Unavailable")
+        private val SERVER_PATH = Regex("""(^|[\s'"(\[=:])(~?/|[A-Za-z]:\\)[^\s/\\]""")
+
+        /** What a `ServerError` on the last line says; nothing else of a traceback is for the user, nor is a path of the server. */
+        private fun tracebackReason(traceback: String): String? = traceback.trim().substringAfterLast('\n')
+            .substringAfter("ServerError: ", "").trim()
+            .takeIf { it.isNotEmpty() && !it.startsWith("{") && !SERVER_PATH.containsMatchIn(it) }
 
         private fun resolve(base: String, location: String): String? = runCatching { URL(URL(base), location).toString() }.getOrNull()
 

@@ -68,6 +68,35 @@ class MoonrakerReplyTest {
     }
 
     @Test
+    fun theReasonComesFromTheTracebacksLastLine() {
+        val busy = """{"error":{"code":400,"message":"Bad Request","traceback":"Traceback (most recent call last):\n\n  File \"/home/u/moonraker/moonraker/components/klippy_apis.py\", line 147, in start_print\n    ret = await self.run_gcode(script)\n\nmoonraker.utils.exceptions.ServerError: SD busy\n"}}"""
+        try {
+            host(info, "/printer/print/start" to (400 to busy)).startUploaded("a.gcode")
+            fail("expected a refusal")
+        } catch (e: HttpStatusException) {
+            assertEquals("HTTP 400: SD busy", e.message)
+        }
+        fun body(last: String) = JSONObject().put("error", JSONObject().put("message", "Bad Request").put("traceback", "Traceback:\n  File \"/srv/x.py\"\n$last\n")).toString()
+        for (last in listOf(
+            "KeyError: 'nope.gcode'",
+            "moonraker.utils.exceptions.ServerError: Unable to open /home/u/gcodes/a.gcode",
+            "moonraker.utils.exceptions.ServerError: No such file: '/home/u/a'",
+            "moonraker.utils.exceptions.ServerError: ",
+        )) assertEquals(last, "Bad Request", Http.serverMessage(body(last)))
+        assertEquals("Move out of range: 1/2", Http.serverMessage(body("x.ServerError: Move out of range: 1/2")))
+    }
+
+    /** OctoPrint sends `error` as a string, PrusaLink `message` at the top. */
+    @Test
+    fun otherHostsErrorBodiesReadAsBefore() {
+        assertEquals("Printer is not operational", Http.serverMessage("""{"error":"Printer is not operational"}"""))
+        assertEquals("Bad Request", Http.serverMessage("""{"error":"Bad Request"}"""))
+        assertEquals("File already exists", Http.serverMessage("""{"title":"Conflict","message":"File already exists"}"""))
+        assertEquals("Not Found", Http.serverMessage("""{"error":{"message":"Not Found"}}"""))
+        assertNull(Http.serverMessage("<html>Bad Request</html>"))
+    }
+
+    @Test
     fun wrongPasswordIsNamed() {
         val h = host(
             info,
