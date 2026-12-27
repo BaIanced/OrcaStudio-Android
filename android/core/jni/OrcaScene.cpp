@@ -77,17 +77,26 @@ int plate_at(const Vec3d &point, size_t count, const std::array<double, 4> &rect
     return -1;
 }
 
-// Like plate_at(), but on the bed's real shape: the corner beside a round bed is on no plate, and the slicer would drop a part
-// there. Tests the convex hull of the bed, as the slicer does (BuildVolume.cpp).
-int plate_on_bed(const Vec3d &point, size_t count, const std::array<double, 4> &rect, const DynamicPrintConfig *printer)
+// Like plate_at() for a copy's centre, but on the bed's real shape: a copy wholly in the corner beside a round bed is on no
+// plate. One that reaches onto the bed stays on its plate, wherever its centre is: it takes up room there, "Add plate" leaves
+// it, and slicing it alone says that it does not fit. Tests the convex hull of the bed, as the slicer does (BuildVolume.cpp).
+int plate_on_bed(const ModelObject &obj, size_t instance, size_t count, const std::array<double, 4> &rect,
+                 const DynamicPrintConfig *printer)
 {
-    const int plate = plate_at(point, count, rect);
-    const auto *area = printer ? printer->option<ConfigOptionPoints>("printable_area") : nullptr;
+    const Vec3d centre = obj.instance_bounding_box(instance).center();
+    const int   plate  = plate_at(centre, count, rect);
+    const auto *area   = printer ? printer->option<ConfigOptionPoints>("printable_area") : nullptr;
     if (plate < 0 || area == nullptr || area->values.size() < 3)
         return plate;
-    const auto o = origin_of(plate, count, rect);
-    const Polygon hull = Geometry::convex_hull(Polygon::new_scale(area->values).points);
-    return hull.contains(Point::new_scale(point.x() - o[0], point.y() - o[1])) ? plate : -1;
+    const auto    o   = origin_of(plate, count, rect);
+    const Polygon bed = Geometry::convex_hull(Polygon::new_scale(area->values).points);
+    if (bed.contains(Point::new_scale(centre.x() - o[0], centre.y() - o[1])))
+        return plate;
+    Polygon outline = obj.convex_hull_2d(obj.instances[instance]->get_matrix());
+    if (outline.points.size() < 3)
+        return -1;
+    outline.translate(scale_(-o[0]), scale_(-o[1]));
+    return bed.overlaps(Polygons{outline}) ? plate : -1;
 }
 
 int volume_type_code(ModelVolumeType t)
@@ -396,7 +405,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
 
 int OrcaEngine::plate_of(const ModelObject &obj, size_t instance) const
 {
-    return plate_on_bed(obj.instance_bounding_box(instance).center(), m_plates.size(), bed_rect(),
+    return plate_on_bed(obj, instance, m_plates.size(), bed_rect(),
                         m_bundle && !m_printer.empty() ? &m_bundle->printers.get_selected_preset().config : nullptr);
 }
 
