@@ -25,6 +25,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.UiState
@@ -58,6 +61,10 @@ private data class Line(val text: String, val important: Boolean, val fix: Notic
 @Composable
 fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val result = state.slicing.shownResult
+    val previewProblems by PreviewData.problems.collectAsState()
+    // No result: a new slice runs (it writes the same files) or the plate has none. The viewport loads the next one again.
+    LaunchedEffect(result == null) { if (result == null) PreviewData.clearProblems() }
     val notices = buildList {
         // Fit first: an oversized object is usually the cause of the slice error below it, and its Fix
         // stayed below the card's scroll fold when listed second (WSA r524, 2026-11-04).
@@ -85,11 +92,14 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
             add(Notice("slice:$plate:$message", stringResource(R.string.notice_slice_failed, plate + 1),
                 listOf(Line(engineErrorText(message, vm.translator), true, noticeFix(message)))))
         }
-        val result = state.slicing.shownResult
         if (state.chrome.screen == Screen.PREVIEW && result != null && result.warnings.isNotEmpty()) {
             add(Notice("warn:${state.slicing.previewPlate}:${result.gcodeFile}:${result.warnings.hashCode()}", stringResource(R.string.notice_slicer_warnings),
                 // Mixed temperatures the user has allowed are only a heads-up (as in the preview panel).
                 result.warnings.map { Line(vm.translator.tr(it), !(state.device.allowMixedTemps && it.startsWith("Selected nozzle temperatures are incompatible")), noticeFix(it)) }))
+        }
+        // The empty view explains itself for as long as it is empty.
+        if (state.chrome.screen == Screen.PREVIEW && result != null) previewProblems[result.previewDir]?.let {
+            add(Notice("preview:${result.previewDir}:${result.gcodeFile}:$it", stringResource(R.string.preview_not_shown), listOf(Line(stringResource(it.text), true))))
         }
         val alerts = state.device.printerStatus?.alerts.orEmpty()
         if (alerts.isNotEmpty()) {
@@ -99,6 +109,8 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     }
     if (notices.isEmpty()) return
     var closed by remember { mutableStateOf(emptySet<String>()) }
+    // The same preview problem of the next slice must open the card again.
+    LaunchedEffect(result == null) { if (result == null) closed = closed.filterNot { it.startsWith("preview:") }.toSet() }
     val open = notices.filter { it.key !in closed }
     if (open.isEmpty()) {
         // Tap re-opens; long-press clears the slice error for good (the other notices follow their own source).

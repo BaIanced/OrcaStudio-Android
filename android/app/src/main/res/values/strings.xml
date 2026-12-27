@@ -1607,4 +1607,11 @@
     <string name="brim_ears_type_note">Ears set the brim type of this object to Painted. Without ears it follows the process setting again.</string>
 
     <string name="drop_files_hint">Drop files to open them</string>
+
+    <!-- Why the G-code preview is empty (render/Buffers.kt PreviewProblem) -->
+    <string name="preview_not_shown">Preview not shown</string>
+    <string name="preview_too_large">This plate has too many moves for the 3D preview (over 2 GB of toolpaths). The G-code is complete: you can save and print it. For a preview, use a larger layer height or less infill, or split the objects over more plates.</string>
+    <string name="preview_missing">The preview files are gone, for example because Android cleared the app cache. Slice the plate again.</string>
+    <string name="preview_no_memory">There is not enough free memory for the preview. Close other apps and slice the plate again.</string>
+    <string name="preview_unreadable">The preview files could not be read. Slice the plate again.</string>
 </resources>
