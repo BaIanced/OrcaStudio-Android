@@ -37,6 +37,14 @@ class PrusaLinkReplyTest {
     fun stop() = server.stop(0)
 
     @Test
+    fun theFileNameComesFromTheJobAndIsAskedOnce() {
+        status = """{"printer":{"state":"PRINTING"},"job":{"id":7,"progress":12.0,"time_remaining":600,"time_printing":60}}"""
+        job = """{"file":{"name":"WRFEL~1.GCO","display_name":"Würfel 1.gcode","path":"/PrusaLink gcodes/a.gcode"},"id":7,"state":"PRINTING","progress":12.0}"""
+        repeat(2) { assertEquals("Würfel 1.gcode", host.status()!!.file) }
+        assertEquals(1, asked.count { it == "GET /api/v1/job" })
+    }
+
+    @Test
     fun pauseAndCancelWithoutAJobSayThatNoneRuns() {
         for (action in PrintHost.JobAction.entries) {
             try {

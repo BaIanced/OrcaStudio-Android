@@ -575,6 +575,19 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
 
     override fun cancelUpload() = http.cancel.cancel()
 
+    /** Job id and file name, asked once per job. */
+    @Volatile private var named: Pair<Int, String>? = null
+
+    /** The status has no file name, the job itself does. */
+    private fun fileName(id: Int): String? {
+        named?.takeIf { it.first == id }?.let { return it.second }
+        val info = runCatching { jobInfo() }.getOrNull()?.takeIf { it.optInt("id", -1) == id } ?: return null
+        val file = info.optJSONObject("file") ?: return null
+        val name = file.optString("display_name").ifEmpty { file.optString("name") }.ifEmpty { return null }
+        named = id to name
+        return name
+    }
+
     override fun status(): PrinterStatus {
         val s = http.getJson("$base/api/v1/status")
         val printer = s.optJSONObject("printer")
@@ -590,7 +603,7 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             else -> PrinterStatus.State.IDLE
         }
         return PrinterStatus(
-            state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, null,
+            state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, job?.optInt("id", -1)?.takeIf { it >= 0 }?.let(::fileName),
             // Missing while the printer has no estimate yet.
             job?.optLong("time_remaining", -1)?.takeIf { it >= 0 },
             printer?.optDouble("temp_nozzle")?.toFloat(), printer?.optDouble("temp_bed")?.toFloat(),
