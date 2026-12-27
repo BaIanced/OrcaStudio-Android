@@ -529,8 +529,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     fun setPreview(data: PreviewData?, onNoMemory: (() -> Unit)? = null) {
         pendingPreview = data
         previewNoMemory = onNoMemory
+        // Also without new data: a new slice runs meanwhile and needs the memory. [upload] does it, where the GL context is current.
+        previewStale = true
         if (data == null) { extrCount = 0; travelCount = 0; markerCount = 0 }
     }
+    /** The preview buffers hold toolpaths that are no longer shown: their storage is freed before anything else is uploaded. */
+    private var previewStale = false
 
     /** The other sliced plates drawn whole beside the selected one (buffers are reused for unchanged data). */
     fun setPreviewExtras(list: List<PreviewExtra>) { extrasWanted = list; extrasDirty = true }
@@ -895,6 +899,17 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             if (upload > 10) android.util.Log.w("OrcaRender", "paint mesh upload $upload ms")
         }
         pendingGhost?.let { ghostCount = uploadFloats(ghostVbo, it); pendingGhost = null }
+        // The old toolpaths go before the new ones come: a big plate's take hundreds of MB, and both at once got the app
+        // killed on a 3 GB device.
+        if (extrasDirty) dropGoneExtras()
+        if (previewStale) {
+            for (vbo in intArrayOf(extrVbo, travelVbo, markerVbo)) {
+                glBindBuffer(GL_ARRAY_BUFFER, vbo)
+                glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
+            }
+            extrCount = 0; travelCount = 0; markerCount = 0
+            previewStale = false
+        }
         pendingPreview?.let {
             extrCount = uploadPadded(extrVbo, it.extrusions, PreviewData.EXTRUSION_STRIDE)
             if (extrCount == 0 && it.extrusions.count > 0) previewNoMemory?.invoke()
@@ -990,7 +1005,14 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         meshVersion++
     }
 
-    /** Makes [extraSlots] match [extrasWanted]: new data is uploaded, gone data frees its buffers, a kept one just takes its new origin / range. */
+    /** Frees the buffers of the [extraSlots] that are no longer in [extrasWanted]. */
+    private fun dropGoneExtras() {
+        val gone = extraSlots.filter { o -> extrasWanted.none { it.data === o.data } }
+        for (o in gone) { glDeleteBuffers(3, o.vbos, 0); extraVersion++ }
+        extraSlots.removeAll(gone.toSet())
+    }
+
+    /** Makes [extraSlots] (after [dropGoneExtras]) match [extrasWanted]: new data is uploaded, a kept one just takes its new origin / range. */
     private fun syncExtras() {
         val keep = ArrayList<ExtraSlot>()
         for (e in extrasWanted) {
@@ -1012,7 +1034,6 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             keep += ExtraSlot(e.data, ids, counts, e.origin, e.range)
             extraVersion++
         }
-        for (o in extraSlots) if (keep.none { it === o }) { glDeleteBuffers(3, o.vbos, 0); extraVersion++ }
         extraSlots.clear(); extraSlots.addAll(keep)
     }
 
