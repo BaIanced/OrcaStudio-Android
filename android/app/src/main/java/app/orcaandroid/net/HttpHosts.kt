@@ -408,10 +408,13 @@ internal class MoonrakerHost(
                 else -> PrinterStatus.State.IDLE
             }
         }
-        val remaining = if (progress != null && progress > 0.01f) ((duration / progress) - duration).toLong() else null
+        // Klipper counts print_duration from the first extrusion on: until then there is nothing to estimate from.
+        val remaining = if (progress != null && progress > 0.01f && duration > 0) ((duration / progress) - duration).toLong() else null
         val info = ps?.optJSONObject("info")
-        val message = ps?.optString("message")?.ifBlank { null }
-            ?: r.optJSONObject("webhooks")?.takeIf { state == PrinterStatus.State.ERROR }?.optString("state_message")?.ifBlank { null }
+        // A shut down Klippy still reports the last job's message, so its own reason comes first.
+        val halted = klippy.isNotEmpty() && klippy != "ready" && klippy != "startup"
+        val why = r.optJSONObject("webhooks")?.takeIf { state == PrinterStatus.State.ERROR }?.optString("state_message")?.trim()?.ifBlank { null }
+        val message = why?.takeIf { halted } ?: ps?.optString("message")?.ifBlank { null } ?: why
         return PrinterStatus(
             state, progress, ps?.optString("filename")?.ifBlank { null }, remaining,
             r.optJSONObject("extruder")?.optDouble("temperature")?.toFloat(),
