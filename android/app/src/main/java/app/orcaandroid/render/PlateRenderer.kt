@@ -1012,13 +1012,22 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /**
      * [data] between two far-away dummy records, so the toolpath shader can read each segment's
      * neighbours (previous / next record) from the same buffer to mitre the joints.
+     * Returns 0 (nothing to draw) when the graphics memory is too small; [vbo] is then empty but stays usable.
      */
     private fun uploadPadded(vbo: Int, data: FloatData, stride: Int): Int {
         val bytes = data.data.limit() * 4
         val pad = stride * 4
         val far = floats(FloatArray(stride) { -1e6f })
+        // Older errors out of the queue, so the check below only sees this allocation (bounded: a lost context may keep reporting).
+        for (i in 0 until 8) if (glGetError() == GL_NO_ERROR) break
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, bytes + 2 * pad, null, GL_STATIC_DRAW)
+        if (glGetError() == GL_OUT_OF_MEMORY) {
+            // Frees the storage and keeps the name: extrVbo is made once per surface and the next preview uploads into it.
+            glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
+            android.util.Log.w("OrcaRender", "toolpaths not shown: no graphics memory for ${data.count} segments ($bytes bytes)")
+            return 0
+        }
         glBufferSubData(GL_ARRAY_BUFFER, 0, pad, far)
         glBufferSubData(GL_ARRAY_BUFFER, pad, bytes, data.data.position(0))
         glBufferSubData(GL_ARRAY_BUFFER, pad + bytes, pad, far.position(0))
