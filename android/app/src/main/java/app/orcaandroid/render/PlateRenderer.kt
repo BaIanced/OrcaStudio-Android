@@ -73,8 +73,11 @@ data class PreviewStyle(
     val filamentColors: List<FloatArray> = emptyList(),
 )
 
-/** A sliced plate shown whole beside the selected one: its toolpaths, plate origin and colour range for the current scheme. */
-class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>)
+/**
+ * A sliced plate shown whole beside the selected one: its toolpaths, plate origin and colour range for the current scheme.
+ * [onNoMemory] is called on the GL thread, once per upload, when the toolpaths don't fit in the graphics memory.
+ */
+class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>, val onNoMemory: (() -> Unit)? = null)
 
 /** Visible slice of the preview buffers: [start, end) per buffer. */
 data class PreviewRange(val extrusions: IntRange = IntRange.EMPTY, val travels: IntRange = IntRange.EMPTY, val markers: IntRange = IntRange.EMPTY)
@@ -305,6 +308,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private val pendingPatches = ArrayList<app.orcaandroid.core.MeshPatch>()
     private var pendingPaint: FloatData? = null
     private var pendingPreview: PreviewData? = null
+    private var previewNoMemory: (() -> Unit)? = null
     private var bedDirty = true
 
     private var meshVbo = 0; private var meshCount = 0
@@ -521,8 +525,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     fun applyPatch(patch: app.orcaandroid.core.MeshPatch) { if (pendingPatches.size < 256) pendingPatches += patch }
     fun setGhost(data: FloatData?) { pendingGhost = data ?: FloatData(FloatData.directFloats(0), 8) }
     fun setPaint(data: FloatData?) { pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8) }
-    fun setPreview(data: PreviewData?) {
+    /** The selected plate's toolpaths; [onNoMemory] as in [PreviewExtra]. */
+    fun setPreview(data: PreviewData?, onNoMemory: (() -> Unit)? = null) {
         pendingPreview = data
+        previewNoMemory = onNoMemory
         if (data == null) { extrCount = 0; travelCount = 0; markerCount = 0 }
     }
 
@@ -891,6 +897,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         pendingGhost?.let { ghostCount = uploadFloats(ghostVbo, it); pendingGhost = null }
         pendingPreview?.let {
             extrCount = uploadPadded(extrVbo, it.extrusions, PreviewData.EXTRUSION_STRIDE)
+            if (extrCount == 0 && it.extrusions.count > 0) previewNoMemory?.invoke()
             travelCount = uploadFloats(travelVbo, it.travels)
             markerCount = uploadFloats(markerVbo, it.markers)
             previewVersion++
@@ -999,6 +1006,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val counts = intArrayOf(
                 uploadPadded(ids[0], e.data.extrusions, PreviewData.EXTRUSION_STRIDE),
                 0, 0)
+            if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke()
             counts[1] = uploadFloats(ids[1], e.data.travels)
             counts[2] = uploadFloats(ids[2], e.data.markers)
             keep += ExtraSlot(e.data, ids, counts, e.origin, e.range)
