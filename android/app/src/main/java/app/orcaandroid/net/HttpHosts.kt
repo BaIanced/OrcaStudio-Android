@@ -373,13 +373,21 @@ internal class MoonrakerHost(
         val name = remoteName.substringAfterLast('/')
         val fields = linkedMapOf("root" to "gcodes", "print" to startPrint.toString(), "checksum" to sha256(file))
         if (dir.isNotEmpty()) fields["path"] = dir
-        val body = authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+        val body = try {
+            authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+        } catch (e: HttpStatusException) {
+            // Moonraker answers 403 for the file that is printing, which is not about the key.
+            if (e.code == 403 && isPrinting(remoteName.trim('/'))) throw IOException("The printer is printing a file with this name. Upload under another name.")
+            throw e
+        }
         val reply = runCatching { JSONObject(body) }.getOrNull()
         val started = reply?.opt("print_started")
         // As the desktop reads it: a queued job is Moonraker's to start (busy, or the printer is still being switched on).
         if (startPrint && started != true && reply?.opt("print_queued") == true) throw PrintQueuedException()
         if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or Klippy not ready)")
     }
+
+    private fun isPrinting(path: String): Boolean = runCatching { status() }.getOrNull()?.let { it.isActive && it.file == path } == true
 
     override fun startUploaded(remoteName: String): Boolean {
         authed { http.send("$base/printer/print/start?filename=${Http.enc(remoteName)}", "POST") }
