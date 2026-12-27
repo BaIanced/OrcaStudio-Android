@@ -458,9 +458,10 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val body = http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress)
-        // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer.
+        // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer, or
+        // for a user who may upload and not print. The reply does not say which.
         val started = runCatching { JSONObject(body).opt("effectivePrint") }.getOrNull()
-        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected)")
+        if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or not connected, or this user may not print)")
     }
 
     override fun cancelUpload() = http.cancel.cancel()
