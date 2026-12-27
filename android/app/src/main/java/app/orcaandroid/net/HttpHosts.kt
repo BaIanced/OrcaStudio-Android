@@ -597,8 +597,17 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
         )
     }
 
+    /** The current job; null while there is none, which PrusaLink answers with 204 and no body. */
+    private fun jobInfo(): JSONObject? {
+        val url = "$base/api/v1/job"
+        val body = http.get(url)
+        if (body.isBlank()) return null
+        return runCatching { JSONObject(body) }.getOrElse { throw IOException("No printer API at $url (got a web page instead of data)") }
+    }
+
     override fun control(action: PrintHost.JobAction): Boolean {
-        val id = http.getJson("$base/api/v1/job").optInt("id", -1)
+        // Not false, which reads as "this printer cannot do that".
+        val id = (jobInfo() ?: throw IOException("No print job is running")).optInt("id", -1)
         if (id < 0) return false
         when (action) {
             PrintHost.JobAction.PAUSE -> http.send("$base/api/v1/job/$id/pause", "PUT")
