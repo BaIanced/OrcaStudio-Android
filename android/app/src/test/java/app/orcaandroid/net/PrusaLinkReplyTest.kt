@@ -45,6 +45,14 @@ class PrusaLinkReplyTest {
     }
 
     @Test
+    fun theTargetTemperaturesAreReported() {
+        status = """{"printer":{"state":"IDLE","temp_nozzle":24.1,"temp_bed":23.0,"target_nozzle":215.0,"target_bed":60.0}}"""
+        val s = host.status()!!
+        assertEquals(215f, s.nozzleTarget)
+        assertEquals(60f, s.bedTarget)
+    }
+
+    @Test
     fun pauseAndCancelWithoutAJobSayThatNoneRuns() {
         for (action in PrintHost.JobAction.entries) {
             try {

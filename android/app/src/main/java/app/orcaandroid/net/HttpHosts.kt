@@ -607,6 +607,8 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             // Missing while the printer has no estimate yet.
             job?.optLong("time_remaining", -1)?.takeIf { it >= 0 },
             printer?.optDouble("temp_nozzle")?.toFloat(), printer?.optDouble("temp_bed")?.toFloat(),
+            nozzleTarget = printer?.optDouble("target_nozzle")?.takeIf { !it.isNaN() }?.toFloat(),
+            bedTarget = printer?.optDouble("target_bed")?.takeIf { !it.isNaN() }?.toFloat(),
         )
     }
 
