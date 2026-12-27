@@ -315,7 +315,8 @@ private fun GcodeView(state: UiState, r: SliceResult) {
     var data by remember { mutableStateOf<PreviewData?>(null) }
     LaunchedEffect(r.gcodeFile) {
         index = withContext(Dispatchers.IO) { indexLines(r.gcodeFile) }
-        data = withContext(Dispatchers.IO) { PreviewData.load(r.previewDir) }
+        // read, not load: opening the text must not clear why the 3D preview is empty.
+        data = withContext(Dispatchers.IO) { PreviewData.read(r.previewDir).data }
     }
     val p = state.slicing.preview
     LaunchedEffect(index, data, p.layerLow, p.layerHigh, p.moveEnd) {
