@@ -5266,3 +5266,17 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Found: on a refined cube a ray exactly through a vertex missed, and object_sculpt replied Done with no change. Cause (from the source): AABBTreeIndirect.hpp ray_box_intersect_invdir(_signs): 0 * inf = NaN on a box's side. Fix: off_axis() in RayAim.hpp, used in pick(), SculptSession::hit() and check_mesh().
 - An unsaved settings_edit of printable_area does not move the bed; a saved preset does.
 - Scripts: D:/build/b25-rays (rays.sh, checks.sh, checks2.sh, checks3.sh by CHECKS=, replies.log).
+
+## 2026-12-27 Blitz 25, SHIELD checks on r676 (f68f6249) (NOTES-b25-shield.md)
+- PASS: vertex rays (grid lines, exact vertices on plates 1 and 2, rotated and scaled objects, op cut, round centred-origin bed; sculpt changes the height). PASS: slicing status follows the layers (34..2122, then "Writing preview"), Cancel from the notification. NOT RUN: on-screen Cancel by D-pad.
+- slice() hang: 18 of 18 e01_calibrations pass on real ARM (r670 9, r666 9; 8 under CPU load). Item closed.
+- Found: low memory killer ends the app on 100x100x200 mm at 0.1 mm (RSS 1.36 GB) and while the preview of a 60x60x200 mm slice loads.
+
+## 2026-12-27 Blitz 25, memory and Skip object
+- MEM bb01ae64, 2ab47e7a, f7129898, 9dab9ea5, 2c42fa6d: less memory while the preview is written and shown, a message after Android ended the app for memory. Unit tests pass; not measured on a device.
+- SKIP 5f5443ae, c6c5a260: Device page "Skip object" for Klipper (`exclude_object` status, button, list, confirm). 1218 unit tests, 0 failed, 12 skipped; live test against a simulated Klipper + Moonraker passed.
+- Wind-down 02:02 (user): no new agents; phone check, SHIELD check and combined CI run 52084900466 finish first.
+- Phone r679 (NOTES-b25-phone.md), PASS: MCP, view_state/view_set, slice + preview, round bed with shadow outline, lone overlapping part, arrange, rectangular bed with two plates, stale slice with auto slice off/on, preview at three layers. Second slice peak 1625 -> 1328 MB, first slice no gain; slice calls 2-4 s longer, cause unknown. NOT RUN: G-code text, graphics-memory card, "1 object outside the plates" wording, Add plate.
+- SHIELD r676 vs r679 (NOTES-b25-shield.md section 4): native heap 685 -> 228 MB while the preview is written, slices faster (53-56 vs 60-70 s), both out-of-memory messages PASS. 60x60x200 mm is still killed while the preview loads (3/3 old, 4/4 new); 100x100x200 mm is killed while slicing on both. 60x60x100 + reslice: old killed 2/2, new survived 3/3.
+- Found by the phone check, fixed: a part across the bed's edge was silently left out of the slice (e90e9a0d, Slice now stops and names it). Coloured specks in the r677 preview: likely fix 79b7f6ea, specks were not seen on r679 either, so unverified.
+- e90e9a0d PASS on SHIELD r680 (CI 52090286690, D:/build/b25/shield2/edge.py): copy across the right edge and copy 280 mm tall -> Slice fails and names the object; copy fully off the plate -> only the inside copy is sliced; both inside before and after -> normal slice and preview. Settings and session restored.

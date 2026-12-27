@@ -1,0 +1,156 @@
+# Blitz 25, device-check item (2026-12-27): device checks on the TV test device
+
+Release build r676 (CI run 52049905959) on the TV test device (arm64, 4 cores, 3 GB RAM, rooted), screen asleep, hidden display.
+Scripts, frames and raw replies: `D:/build/b25 (this item's folder)`. State after: r676 stays installed; settings, session and user presets restored (checked by diff).
+
+## 1. Vertex rays (71e53b76)
+
+| Check | Result |
+|---|---|
+| Ray straight down at (65,186) plate 2 and (105,86) plate 1 on a refined 20 mm cube (grid lines): select and sculpt | PASS: both hit, height 20 -> 21.499 mm |
+| Same at the exact vertices (65,186.25) and (105,86.25) | PASS: vertex selected at that point, height 20 -> 21.5 mm |
+| Object turned 90 deg, scaled 200/200/100, exact vertex (110,90) | PASS: hit, 20 -> 20.945 mm |
+| Object turned 30 deg, scaled 150/100/200, vertex at (106.495,93.75) | PASS: hit, 40 -> 42.08 mm |
+| mesh_edit op cut (axis X), then a second cut with scale [100,130,130] | PASS: ring at x = 103; bulge at x = 95 (20 x 26 x 26 mm), screenshot looks right |
+| Delta printer: round bed, origin in the middle (user preset made for the test; no delta system preset installed) | PASS: object_transform, mesh_edit and object_sculpt agree, coordinates from the bed's bounding-box corner |
+
+## 2. Slicing status on a long slice (405b9eff)
+
+Model: 20 mm cube scaled to 60 x 60 x 200 mm, 0.08 mm layers, gyroid 15 % (2498 layers), about 140-170 s with extra CPU load.
+
+| Check | Result |
+|---|---|
+| Status follows the layers | PASS: "Generating G-code: layer 34, 440, 840, 1466, 2122 - 80 %", then "Writing preview..." |
+| Cancel during the slice (notification's Cancel action, sent as root to SliceService) | PASS: slice reply ends with an error at once, progress gone, Slice button back, app alive |
+| On-screen Cancel button with D-pad keys | NOT RUN: focus did not reach it in the few key presses tried (no visible focus ring in the capture); not shown to be a defect |
+| Last layer number shown before "Writing preview" | NOT RUN (not measurable): the captures show 2072/2073 of 2498, but the recording holds back the last frames of a still screen |
+
+The capture is scrcpy's recording: after the screen stops changing, the last frames stay unwritten (seen on the cancel check).
+
+## Found on the way: the app is killed for memory on large slices
+
+lowmemorykiller kills the foreground app; the MCP connection just drops. After one restart the app showed "Slicing was interrupted".
+
+| Model (gyroid 15 %) | What happened |
+|---|---|
+| 180 x 180 x 200 mm, 0.1 mm | FAIL: killed 4 s after the slice call (about 1.5 GB held) |
+| 100 x 100 x 200 mm, 0.1 mm | FAIL: killed in G-code generation at about layer 244 (RSS 1.36 GB at 18 s) |
+| 70 x 70 x 200 mm, 0.08 mm | FAIL once (killed in G-code generation, after layer 2122), PASS once (peak 1.48 GB) |
+| 60 x 60 x 200 mm, 0.08 mm | Slice PASS; FAIL at least once after it: killed while the preview loaded (about 0.87 GB, preview folder about 0.4 GB), Preview tab showed an empty plate just before |
+
+Steps: cube.3mf, object_transform scale, settings_edit layer_height and sparse_infill_pattern, slice.
+Caveat: the 70 and 60 mm runs had busy loops running for CPU load (more than intended: leftovers, see below), which do not use memory to speak of.
+
+## Also seen (not chased)
+
+- After preset_select to another printer preset (A1 to the round-bed user preset made from it), plate_describe and slice_result still show the plate's earlier slice.
+- Test-harness slip: `kill` on the `timeout` wrappers left the busy loops running (12 by 01:11), so the slices from about 00:53 to 01:09 ran under heavier load than planned. All were killed; the script now uses `pkill -f b25load`.
+
+## 3. slice() hang: EngineTest e01_calibrations loop
+
+Builds r670 and r666 (D:/build/b24-wsa/et, D:/build/b24-hang/et666), fresh install before every run, the loop script in its `hang/` folder.
+On a hang the script saves `debuggerd -b` stacks of all threads (stacks-*.txt), threads and logcat.
+
+| Check | Result |
+|---|---|
+| r670, quiet device, 5 runs (41-43 s; run 1 133 s under leftover loops) | PASS 5 of 5 |
+| r670, 4 busy loops, 4 runs (72-74 s) | PASS 4 of 4 |
+| r666, quiet device, 5 runs (42-47 s) | PASS 5 of 5 |
+| r666, 4 busy loops, 4 runs (74 s) | PASS 4 of 4 |
+
+18 of 18 PASS, no hang, so no native stacks. The hang did not reproduce on real ARM; 0 of 18 does not rule it out
+(WSA: 2 of 11 and 2 of 5, all while the PC was busy). Enginetest app uninstalled.
+
+## Recommended next step
+
+1. Memory on large slices: find out what holds about 1.5 GB during G-code generation and the preview load, and at least say
+   "not enough memory" before or after being killed (compare with the desktop's peak for the same model).
+2. HANG item: with no hang on real ARM, try `e01_calibrations` on WSA under PC load again and take stacks there, or wait
+   for a report from a real device before changing engine code.
+3. Vertex rays can leave the backlog.
+
+## 4. Memory of large slices, old against new
+
+OLD = r676 (CI run 52049905959), NEW = r679 (CI run 52084900466, c6c5a260). TV test device, screen asleep, hidden display, no extra CPU load.
+Model: cube.3mf scaled, gyroid 15 %; "full" 60 x 60 x 200 mm at 0.08 mm (2498 layers), "half" 60 x 60 x 100, "quarter" 60 x 60 x 50,
+"100" 100 x 100 x 200 at 0.1 mm. Second slice = same plate after sparse infill density 15 -> 16 %, preview still open.
+Half and quarter were added because OLD never lived long enough to reslice the full model.
+Scripts, samples (`runs/`), screenshots: D:/build/b25/shield2 (`run.py`, `an.py`, `sum.py`). NEW stays installed; settings, session,
+user presets, history, projects restored (diff: same).
+
+How measured: about every 1.5 s `dumpsys meminfo` (PSS, native heap alloc) and the Tegra graphics allocation of the process
+(`/sys/kernel/debug/nvmap`, "GL"). Sampling costs some CPU, the same on both. All values MB; GL is partly inside PSS, do not add them.
+The auto-slice starts about 4-5 s before the slice call, so times count from the first native-heap rise to the reply.
+Kills: the process disappears, exit record SIGNALED 9, importance foreground.
+
+### Verdicts
+
+| Check | Result |
+|---|---|
+| 1. Full: survive first slice and preview | FAIL on both: OLD killed 3 of 3, NEW 4 of 4, about 16-24 s after the reply (preview loading or just loaded) |
+| 1. Full: reslice through the preview | NOT RUN on both (app already dead) |
+| 1. Half: first slice, preview, reslice | OLD FAIL 2 of 2 (killed 27 and 37 s after the first reply, preview already loaded); NEW PASS 3 of 3 |
+| 1. Quarter: first slice and reslice | PASS both (OLD 3 of 3, NEW 1 of 1) |
+| 2. 100 case | FAIL on both, as expected: killed in G-code generation 21-23 s after the call (OLD once, NEW twice; PSS 1413-1467, RSS 1357-1413) |
+| 3. Preview complete and right (NEW) | PASS on the quarter model: layers 100 / 312 / 600, layer 312 pixel-identical to OLD; the other two differ by one layer of capture timing and look the same. Full-size preview not compared (app dies) |
+| 3. Native heap falls while the preview is written (NEW) | PASS: full 682-687 -> 227-228 (run 4: 644 -> 235); OLD stays at 703-704 to the end |
+| 4. Message after a memory kill with a lost slice | PASS: "Slicing was interrupted: the device ran out of memory. A larger layer height, ..." (app_state 4.8 s after start; exit record SIGNALED 9) |
+| 4. Message after a memory kill without a lost slice | PASS: "The app was closed because the device ran out of memory. ..." (after a full run; SIGNALED 9) |
+| 4. Normal restart (after force-stop) | PASS: no message in 20 s (exit record USER REQUESTED) |
+| 5. On-screen Cancel by D-pad (NEW) | FAIL: not reached in two runs of 12 and 13 presses |
+
+The messages were read through MCP `app_state`; the screen captures of them are stale frames and do not show the toast.
+
+### Peaks and phases (MB; ranges are min-max over the runs)
+
+| | OLD full (3) | NEW full (4) | OLD half (2) | NEW half (3) |
+|---|---|---|---|---|
+| Peak PSS | 1326-1441 | 1267-1347 | 1030-1043 | 1057-1112 |
+| Peak RSS | 1192-1225 | 1179-1223 | 965-1051 | 1219-1247 (includes the reslice) |
+| Native heap, G-code generation | 995 | 995 | 604 | 601-603 |
+| Native heap, end of preview writing | 703-704 | 227-235 | 464 | 229 |
+| Native heap, preview loaded / idle | 639-694 | 647-729 | 416 | 414-433 |
+| GL, preview loaded | 526-634 (cut off by the kill) | 524-626 (cut off) | 788-808 | 781-804 |
+| First slice, heap rise -> reply | 60-70 s | 53-56 s | 25-27 s | 19-20 s |
+| of which preview writing | 28-37 s | 23-25 s | 11-12.5 s | 6-7 s |
+| Preview load (reply -> GL at its top) | cut off | cut off | 17-24 s | 21-31 s |
+
+| NEW half, second slice | 1 | 2 | 3 |
+|---|---|---|---|
+| Peak PSS while slicing / RSS | 979 / 1240 | 979 / 1247 | 966 / 1219 |
+| Heap rise -> reply | 34 s | 43 s | 36 s |
+
+| Quarter | OLD (3) | NEW (1) |
+|---|---|---|
+| Peak PSS / RSS | 724-767 / 922-953 | 801 / 883 |
+| Preview load, first slice | 8.4-11.8 s | 8.4 s |
+| GL while the second slice writes | 449-451 | 351 |
+
+### Observations
+
+- Full model: the peak does not differ beyond the scatter (PSS ranges overlap). The G-code generation peak is identical.
+- Native heap during preview writing falls by about 450 MB on the full model with NEW, but is back at 640-730 once the preview is loaded, as on OLD.
+- Slice to reply is shorter on NEW (ranges do not overlap, full and half). Preview load time shows no difference.
+- GL memory of a loaded preview is about 3.7 times extrusions.bin (half: 215 MB file, about 800 MB), the same on both.
+- During a second slice GL falls on NEW (half 782 -> 560-590) but not to the empty level of about 106.
+- The last recorded frame before one full-size NEW kill shows the Preview tab with the whole tower at layer 2498 / 2498.
+
+### Inferences (not shown by a measurement)
+
+- The half model surviving on NEW (3 of 3, against 0 of 2) is not explained by the numbers: peak and idle PSS and GL are about equal.
+  OLD ran before the install and NEW after it, on a device whose other memory use was not controlled or recorded. Treat it as likely but not proven.
+- The full model dies while about 1.5 GB of graphics memory is being asked for (3.7 x 431 MB), on top of about 700 MB of native heap.
+
+### Check 5, path taken
+
+Panel open (not the user's tucked setting). DOWN (no visible focus), RIGHT (Add plate), DOWN x 8 (View, Add, Arrange, Auto orient,
+Select multiple, Snap, Move along one axis, Measure), RIGHT, then in the second run DOWN, DOWN. On the toolbar focus shows as a tooltip
+and a faint fill. After RIGHT from Measure no focus is visible anywhere, and Cancel was never highlighted. CENTER was not pressed.
+Where the focus went is not known.
+
+### Recommended next step
+
+1. Cut the graphics memory of the toolpaths (fewer bytes per move on the GPU, or draw only a layer window / drop inner moves above a
+   size limit), or show the "too large for the graphics memory" card before uploading when the size passes a share of device RAM.
+2. Then find what still holds about 700 MB of native heap with the preview loaded.
+3. Cancel on a TV: give it initial focus or a focus route (and check where RIGHT from the toolbar goes).

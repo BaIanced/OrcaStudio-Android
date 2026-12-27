@@ -25,9 +25,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`**: over main: 26f2830f (MCP rays in plate_describe's coordinates, PASS on SHIELD r675) and 71e53b76 (rays exactly through a vertex hit; built by the newest android-apk run on the branch, **not run on a device**). Check it on SHIELD (backlog "Vertex rays"), then offer the merge. SHIELD test pattern: `D:/build/b25-rays/rays.sh` + checks*.sh.
+- **Work branch `claude/handoff-continuation-rseql3`** over main: vertex rays (PASS) and blitz 25 (`PLAN-BLITZ-25.md`; archive "2026-12-27 Blitz 25"): Klipper/OctoPrint/PrusaLink fixes, round beds, stale slices, preview memory, Klipper Skip object, parts over the bed's edge. Merge needs the user's yes. Open: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r675. Phone has r658 (2026-12-24, starts, not tested).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r680. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
@@ -72,4 +72,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: vertex ray fix, device check on SHIELD (backlog "Vertex rays") -> SONNET (medium)
+Next step: ask for the merge if not done, then "[Opus] Very large slice on a 3 GB device" in the backlog -> OPUS (medium)
