@@ -71,7 +71,9 @@ class SliceController(private val store: Store, private val presets: PresetContr
         val running = store.value.slicing.slice as? SliceStatus.Running
         if (running != null && !running.background) return@launch
         if (store.value.workspace.scene.objectsOn(plate).isEmpty()) {
-            store.toast(store.str(R.string.nothing_to_slice))
+            // A part beside the bed is on no plate: say so, or the user sees a part and reads that there is none.
+            val outside = store.value.workspace.scene.outsideCount
+            store.toast(if (outside > 0) store.plural(R.plurals.objects_outside, outside, outside) else store.str(R.string.nothing_to_slice))
             return@launch
         }
         // A background slice of this plate is already under way: wait for it instead of starting over.
