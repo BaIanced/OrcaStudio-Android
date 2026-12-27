@@ -789,7 +789,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         // The HD plate top goes under the shadow: drawn after it, an opaque plate hid every shadow on the bed (user 2026-11-08).
         val plateTopFirst = !(buildSolo && !showPreview) && plateSurface && camera.eye().z >= 0f
         if (plateTopFirst) { drawBedModel(); drawPlateSurfaces(plateAlpha) }
-        if (shadow) gpuTimer.section("shadow") { effects.drawShadow(mvp, if (effects.isRealShadow) shadowStrength else SHADOW_STRENGTH, shadowSoftMm, shadowBiasMm, bedRects()) }
+        if (shadow) gpuTimer.section("shadow") {
+            effects.drawShadow(
+                mvp, if (effects.isRealShadow) shadowStrength else SHADOW_STRENGTH, shadowSoftMm, shadowBiasMm, bedRects(),
+                if (buildSolo) FloatArray(0) else bedClip, plateOrigins,
+            )
+        }
         val floor = buildSolo && !showPreview
         if (floor) gpuTimer.section("floor") { drawFloor() } else gpuTimer.section("beds") {
             drawBeds()
