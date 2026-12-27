@@ -5,6 +5,7 @@ import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -49,6 +50,9 @@ private const val ACCUM_FRAMES = 32
 private const val ACCUM_REGIME = 1f
 /** Segments per instanced toolpath draw; the chunks go nearest-first for early depth rejection (drawExtrusions). */
 private const val EXTRUSION_CHUNK = 16384
+/** PlateRenderer.fillBuffer: floats per copy (4 MB), and floats between two waits for the GPU (64 MB). */
+private const val UPLOAD_STEP = 1 shl 20
+private const val UPLOAD_WAIT = 16 * UPLOAD_STEP
 /** Largest upload (floats) that goes through the reused scratch buffer (PlateRenderer.floats); 256 KB. */
 private const val SCRATCH_MAX_FLOATS = 65536
 
@@ -1039,8 +1043,28 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     private fun uploadFloats(vbo: Int, data: FloatData): Int {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, data.data.position(0), GL_STATIC_DRAW)
+        if (data.data.limit() <= UPLOAD_STEP) {
+            glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, data.data.position(0), GL_STATIC_DRAW)
+        } else {
+            glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, null, GL_STATIC_DRAW)
+            fillBuffer(0, data.data)
+        }
         return data.count
+    }
+
+    /**
+     * Copies [data] into the bound buffer from byte [offset] on, in steps: a driver may keep its own copy of what one call
+     * hands over until the GPU has taken it, and for a big preview in one call that was hundreds of MB once more. The wait
+     * every [UPLOAD_WAIT] floats lets it free those copies.
+     */
+    private fun fillBuffer(offset: Int, data: FloatBuffer) {
+        val n = data.limit()
+        for (at in 0 until n step UPLOAD_STEP) {
+            val step = minOf(UPLOAD_STEP, n - at)
+            glBufferSubData(GL_ARRAY_BUFFER, offset + at * 4, step * 4, data.position(at))
+            if ((at + step) % UPLOAD_WAIT == 0) glFinish()
+        }
+        data.position(0)
     }
 
     /**
@@ -1063,7 +1087,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             return 0
         }
         glBufferSubData(GL_ARRAY_BUFFER, 0, pad, far)
-        glBufferSubData(GL_ARRAY_BUFFER, pad, bytes, data.data.position(0))
+        fillBuffer(pad, data.data)
         glBufferSubData(GL_ARRAY_BUFFER, pad + bytes, pad, far.position(0))
         return data.count
     }
