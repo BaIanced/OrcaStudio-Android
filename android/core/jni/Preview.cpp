@@ -202,7 +202,7 @@ void label_layer(const Segment *segs, size_t count, uint8_t *labels, const std::
 
 } // namespace
 
-json write_preview(const GCodeProcessorResult &result, const std::string &dir, const std::atomic<bool> *interrupt)
+json write_preview(GCodeProcessorResult &result, const std::string &dir, const std::atomic<bool> *interrupt)
 {
     boost::filesystem::create_directories(dir);
     FloatWriter extrusions(dir + "/extrusions.bin");
@@ -252,12 +252,15 @@ json write_preview(const GCodeProcessorResult &result, const std::string &dir, c
         }
     };
 
-    for (size_t i = 1; i < result.moves.size(); ++i) {
+    // Each move goes once its follower is written: the list (a deque of blocks, patch 0013) gives its memory back while the
+    // files grow, instead of holding hundreds of MB to the end.
+    auto &moves = result.moves;
+    for (size_t i = 1; moves.size() > 1; ++i, moves.pop_front()) {
         // The FloatWriters drop their .tmp files when this unwinds.
         if (interrupt && (i & 0x3FF) == 0 && interrupt->load(std::memory_order_relaxed))
             throw std::runtime_error("Slicing cancelled");
-        const auto &m    = result.moves[i];
-        const auto &prev = result.moves[i - 1];
+        const auto &m    = moves[1];
+        const auto &prev = moves[0];
         if (m.layer_id != current_layer && m.type == EMoveType::Extrude) {
             close_layer();
             layers.push_back({{"z", m.position.z()}, {"extrusion", n_extrusions}, {"travel", n_travels}, {"marker", n_markers}, {"time", 0.}});
