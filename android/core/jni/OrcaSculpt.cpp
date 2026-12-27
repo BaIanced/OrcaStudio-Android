@@ -5,6 +5,7 @@
 // come in world mm. The mesh is refined at a stroke's start when it is too coarse for the brush (a dynamic-topology
 // start); during a stroke only vertices move. At its end, edges it stretched far (a grab) are split again.
 
+#include "RayAim.hpp"
 #include "SculptSession.hpp"
 #include "Thumbnails.hpp"
 
@@ -229,8 +230,9 @@ static double ray_triangle(const Vec3d &o, const Vec3d &d, const meshdeform::Vec
     return t > 0. ? t : -1.;
 }
 
-std::optional<OrcaEngine::SculptSession::Hit> OrcaEngine::SculptSession::hit(const Vec3d &o, const Vec3d &d) const
+std::optional<OrcaEngine::SculptSession::Hit> OrcaEngine::SculptSession::hit(const Vec3d &o, const Vec3d &dir) const
 {
+    const Vec3d d = off_axis<Vec3d>(dir);
     double best = std::numeric_limits<double>::max();
     int face = -1;
     std::vector<igl::Hit<float>> hits;
