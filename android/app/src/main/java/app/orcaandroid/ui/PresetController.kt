@@ -388,6 +388,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
     suspend fun adoptSetup(setup: PrinterSetup) {
         store.update { it.copy(device = it.device.withSetup(setup), slicing = it.slicing.copy(results = emptyMap())) }
         refreshPresetValues(PresetType.entries)
+        // The bed may have changed with them: plate places, moved objects and the strips a nozzle cannot reach come with the scene.
+        store.applyScene(engine.scene(), dirty = false)
     }
 
     private suspend fun loadCloudPresets(doneMessage: Int, fetch: () -> org.json.JSONObject) {
