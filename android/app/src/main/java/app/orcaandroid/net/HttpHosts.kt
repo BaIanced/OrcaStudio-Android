@@ -319,7 +319,13 @@ internal class MoonrakerHost(
 
     private fun jwtLogin() {
         val (user, pass) = login ?: return
-        val body = http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        val body = try {
+            http.send("$base/access/login", "POST", JSONObject().put("username", user).put("password", pass).toString())
+        } catch (e: HttpStatusException) {
+            // An unknown user or a wrong password is a 400 "Bad Request" there.
+            if (e.code != 400 && e.code != 401) throw e
+            throw HttpStatusException(e.code, "Moonraker did not accept the user name and password (HTTP ${e.code})")
+        }
         val r = runCatching { JSONObject(body) }.getOrElse { throw IOException("Moonraker login got a web page instead of data") }
         http.bearer = r.optJSONObject("result")?.optString("token")?.ifBlank { null } ?: throw IOException("Moonraker login returned no token")
     }
