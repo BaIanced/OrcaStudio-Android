@@ -16,6 +16,7 @@ import app.orcaandroid.net.HostType
 import app.orcaandroid.net.HttpStatusException
 import app.orcaandroid.net.NotConfirmedException
 import app.orcaandroid.net.PrintHost
+import app.orcaandroid.net.PrintObject
 import app.orcaandroid.net.PrintQueuedException
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
@@ -294,6 +295,13 @@ class DeviceController(private val store: Store) {
     fun controlJob(action: PrintHost.JobAction) = store.launch {
         val connection = store.value.device.connection ?: return@launch
         withHost(connection) { it.control(action) }
+        refreshStatus()
+    }
+
+    /** Klipper: leaves [o] out of the rest of the print; the status poll then shows it as skipped. */
+    fun skipObject(o: PrintObject) = store.launch {
+        val connection = store.value.device.connection ?: return@launch
+        withHost(connection) { it.skipObject(o) }
         refreshStatus()
     }
 

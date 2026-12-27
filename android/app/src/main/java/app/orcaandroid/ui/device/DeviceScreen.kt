@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -75,6 +76,7 @@ import app.orcaandroid.net.BambuReport
 import app.orcaandroid.net.DiscoveredPrinter
 import app.orcaandroid.net.HostType
 import app.orcaandroid.net.PrintHost
+import app.orcaandroid.net.PrintObject
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterConnection
 import app.orcaandroid.net.PrinterStatus
@@ -166,6 +168,8 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     val error = state.device.printerStatusError
     // Per connection: a "Cancel print?" asked about one printer must not cancel the next one's job.
     var confirmCancel by remember(connection) { mutableStateOf(false) }
+    var showObjects by remember(connection) { mutableStateOf(false) }
+    var skipName by remember(connection) { mutableStateOf<String?>(null) }
     var showAlerts by remember(connection) { mutableStateOf(false) }
     var dismissedPrompt by rememberSaveable(connection) { mutableStateOf<String?>(null) }
     val line = when {
@@ -196,6 +200,8 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
                         Tip(stringResource(R.string.resume)) { IconButton(onClick = { vm.device.controlJob(PrintHost.JobAction.RESUME) }) { Icon(Icons.Default.PlayArrow, stringResource(R.string.resume)) } }
                     else
                         Tip(stringResource(R.string.pause)) { IconButton(onClick = { vm.device.controlJob(PrintHost.JobAction.PAUSE) }) { Icon(Icons.Default.Pause, stringResource(R.string.pause)) } }
+                    if (status.offersSkip)
+                        Tip(stringResource(R.string.skip_object)) { IconButton(onClick = { showObjects = true }) { Icon(Icons.Default.PlaylistRemove, stringResource(R.string.skip_object)) } }
                     Tip(stringResource(R.string.cancel_print)) { IconButton(onClick = { confirmCancel = true }) { Icon(Icons.Default.Cancel, stringResource(R.string.cancel_print)) } }
                     Tip(stringResource(R.string.notify_progress)) { IconButton(onClick = vm.device::monitorPrinter) { Icon(Icons.Default.Notifications, stringResource(R.string.notify_progress)) } }
                 }
@@ -225,6 +231,46 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     if (showAlerts && status != null) AlertList(status.alerts, { showAlerts = false }) { dismissedPrompt = null; showAlerts = false }
     if (confirmCancel) ConfirmDialog(stringResource(R.string.cancel_print), stringResource(R.string.cancel_print_text), stringResource(R.string.cancel_print),
         { vm.device.controlJob(PrintHost.JobAction.CANCEL) }) { confirmCancel = false }
+    // The list must not come back by itself with the next job's objects; a missed poll (no status) only hides it for a moment.
+    LaunchedEffect(status?.offersSkip) { if (status?.offersSkip == false) { showObjects = false; skipName = null } }
+    if (status?.offersSkip == true) {
+        if (showObjects) ObjectList(status, { showObjects = false }) { skipName = it.name }
+        // Looked up in the latest status: the object may be skipped, or be the last one, by now.
+        status.objects.firstOrNull { it.name == skipName }?.takeIf(status::canSkip)?.let { o ->
+            ConfirmDialog(stringResource(R.string.skip_object), stringResource(R.string.skip_object_confirm, o.name), stringResource(R.string.skip_object),
+                { vm.device.skipObject(o) }) { skipName = null }
+        }
+    }
+}
+
+/** The objects of the running Klipper job. It stays open after a skip, so the object is seen to change to "Skipped". */
+@Composable
+private fun ObjectList(status: PrinterStatus, onClose: () -> Unit, onSkip: (PrintObject) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.skip_object)) },
+        text = {
+            Column(Modifier.verticalFocusScroll()) {
+                Text(stringResource(if (status.oneObjectLeft) R.string.skip_object_last else R.string.skip_object_hint),
+                    Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall)
+                status.objects.forEach { o ->
+                    val notes = listOfNotNull(
+                        stringResource(R.string.skip_object_skipped).takeIf { o.skipped },
+                        stringResource(R.string.skip_object_current).takeIf { o.current && !o.skipped },
+                        if (o.x != null && o.y != null) stringResource(R.string.skip_object_center, "%.0f".format(Locale.ROOT, o.x), "%.0f".format(Locale.ROOT, o.y)) else null,
+                        stringResource(R.string.skip_object_bad_name).takeIf { !o.skipped && !o.hasSafeName },
+                    )
+                    Column(Modifier.fillMaxWidth().clickable(enabled = status.canSkip(o)) { onSkip(o) }.padding(vertical = 8.dp)) {
+                        Text(o.name, style = MaterialTheme.typography.bodyMedium,
+                            color = if (status.canSkip(o)) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (notes.isNotEmpty()) Text(notes.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall,
+                            color = if (o.current && !o.skipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

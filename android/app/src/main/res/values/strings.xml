@@ -1614,4 +1614,14 @@
     <string name="preview_missing">The preview files are gone, for example because Android cleared the app cache. Slice the plate again.</string>
     <string name="preview_no_memory">There is not enough free memory for the preview. Close other apps and slice the plate again.</string>
     <string name="preview_unreadable">The preview files could not be read. Slice the plate again.</string>
+
+    <!-- Skip one object of a running Klipper print -->
+    <string name="skip_object">Skip object</string>
+    <string name="skip_object_hint">Tap the object that failed. The printer leaves it out and prints the others.</string>
+    <string name="skip_object_last">Only one object is left. To stop it, cancel the print.</string>
+    <string name="skip_object_confirm">Really skip \"%1$s\" for the rest of this print? This can\'t be undone.</string>
+    <string name="skip_object_center">Center: X %1$s, Y %2$s</string>
+    <string name="skip_object_current">Printing now</string>
+    <string name="skip_object_skipped">Skipped</string>
+    <string name="skip_object_bad_name">Can\'t be skipped from here: its name has a character that Klipper can\'t read in a command.</string>
 </resources>
