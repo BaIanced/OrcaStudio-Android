@@ -5280,3 +5280,6 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - SHIELD r676 vs r679 (NOTES-b25-shield.md section 4): native heap 685 -> 228 MB while the preview is written, slices faster (53-56 vs 60-70 s), both out-of-memory messages PASS. 60x60x200 mm is still killed while the preview loads (3/3 old, 4/4 new); 100x100x200 mm is killed while slicing on both. 60x60x100 + reslice: old killed 2/2, new survived 3/3.
 - Found by the phone check, fixed: a part across the bed's edge was silently left out of the slice (e90e9a0d, Slice now stops and names it). Coloured specks in the r677 preview: likely fix 79b7f6ea, specks were not seen on r679 either, so unverified.
 - e90e9a0d PASS on SHIELD r680 (CI 52090286690, D:/build/b25/shield2/edge.py): copy across the right edge and copy 280 mm tall -> Slice fails and names the object; copy fully off the plate -> only the inside copy is sliced; both inside before and after -> normal slice and preview. Settings and session restored.
+
+## 2026-12-27 Merge
+- PR #109 -> main 6f3dc6d5 (user's go-ahead): vertex rays and blitz 25 (parts over the bed's edge, preview memory, Klipper Skip object, Moonraker/OctoPrint/PrusaLink fixes, round beds, stale slices, MCP plate coordinates). PR checks passed. Prerelease run 52093732260.
