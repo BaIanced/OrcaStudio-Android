@@ -5260,3 +5260,9 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 
 ## 2026-12-26 01:51 MCP ray coordinates (26f2830f, not run on a device)
 - `object_sculpt` and `mesh_edit` took the ray origin in scene coordinates. Now origin = mm from the plate's front-left corner, the frame of plate_describe, on `plate` (default the active one): `Scene.plateCorner` (core/PlateBox.kt), added in McpTools `cornerOf`. The selection centroid is reported in the ray's frame. An edit without a changed line replies "Sizes and places are unchanged." Tool list 35,026 -> 35,210 bytes, mesh_edit 2,399 of 2,400.
+
+## 2026-12-26 MCP ray coordinates PASS on SHIELD (26f2830f, r675); vertex miss fixed (71e53b76, not run on a device)
+- r675, hidden display, rays from z=60 straight down: plate 1 (describe [100,90] -> centroid [100,90,20]); plate 2 ([60,190] -> [60,190,20]) with `plate` 2 and with plate 2 active, `plate` 1 misses; a temporary A1 preset with a centred printable_area (both plates hit at their describe centres); object_sculpt on plate 2 (height 20 -> 21.492 at the aimed spot); "Sizes and places are unchanged." on a dent. No crash, settings and session restored. Not run: a real delta / round bed, rotated or scaled objects, op cut.
+- Found: on a refined cube a ray exactly through a vertex missed, and object_sculpt replied Done with no change. Cause (from the source): AABBTreeIndirect.hpp ray_box_intersect_invdir(_signs): 0 * inf = NaN on a box's side. Fix: off_axis() in RayAim.hpp, used in pick(), SculptSession::hit() and check_mesh().
+- An unsaved settings_edit of printable_area does not move the bed; a saved preset does.
+- Scripts: D:/build/b25-rays (rays.sh, checks.sh, checks2.sh, checks3.sh by CHECKS=, replies.log).

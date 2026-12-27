@@ -25,12 +25,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`**: one commit over main, 26f2830f (MCP sculpt / mesh_edit rays in plate_describe's coordinates, optional `plate`). Unit tests PASS, **not run on a device**. Build: run 51924284166 (check it is green). Test on SHIELD (steps: backlog "MCP rays"), then it can be merged. Nothing else waits for a merge. SHIELD test pattern (backup, restore, hidden display): `D:/build/b24-r673/shield.sh`.
+- **Work branch `claude/handoff-continuation-rseql3`**: over main: 26f2830f (MCP rays in plate_describe's coordinates, PASS on SHIELD r675) and 71e53b76 (rays exactly through a vertex hit; built by the newest android-apk run on the branch, **not run on a device**). Check it on SHIELD (backlog "Vertex rays"), then offer the merge. SHIELD test pattern: `D:/build/b25-rays/rays.sh` + checks*.sh.
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r673. Phone has r658 (2026-12-24, starts, not tested).
-- C1 PASS on r607; patch 0011 parked (backlog, NOTES-c1-patch0011.md).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r675. Phone has r658 (2026-12-24, starts, not tested).
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
-- Blitz 12 (r620) four fixes PASS; blitz 13 (r621) checked in blitz 13-14, detail NOTES-b13-a.md / NOTES-b14-dev.md. Left: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
+- Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
@@ -73,4 +72,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: MCP ray coordinates, device check on SHIELD (backlog "MCP rays") -> SONNET (medium)
+Next step: vertex ray fix, device check on SHIELD (backlog "Vertex rays") -> SONNET (medium)
