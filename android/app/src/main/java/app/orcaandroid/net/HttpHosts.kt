@@ -495,6 +495,8 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
             tool?.optDouble("actual")?.toFloat(),
             bed?.optDouble("actual")?.toFloat(),
+            nozzleTarget = tool?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
+            bedTarget = bed?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
         )
     }
 
