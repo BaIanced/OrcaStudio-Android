@@ -31,3 +31,10 @@ Also not done: startUploaded (start a file already on the server) is not impleme
 4. Storage: the server takes only `local` and `sdcard` (lib/files.py:335); the app's fallback "usb" (HttpHosts.kt:559-561) would be refused. Only matters if `/api/v1/storage` fails.
 Matching: X-Api-Key, `Overwrite` / `Print-After-Upload` headers (files.py:226-233), job pause/resume/delete paths, camera list shape.
 These are against PrusaLink for the Raspberry Pi; the printers' own firmware may differ.
+
+## Follow-up (2026-12-27)
+- OctoPrint: the host remembers the file of the job it saw run. STOPPED only while that file is still selected; finished, offline, error, connecting or another file forgets it. Left over: the same file selected again right after a cancel still reads STOPPED (the server's reply is the same). The live test against OctoPrint passed again.
+- A server whose last job is at 100 % is not announced on first connect: `PrintMonitorRules.result` needs the job seen active (PrintMonitorRules.kt:47). The widget and Device tab show "Finished".
+- PrusaLink items 1-3 above are fixed, with fake-server tests of the reply shapes from the sources (`PrusaLinkReplyTest`). NOT tested against a real PrusaLink (the Raspberry Pi server was not set up).
+- Item 4 (the "usb" fallback) left as is: the Buddy firmware of the MK4/XL/MINI is another server and stores on usb.
+- Port 7125 is held by a Python server in WSL (KLIP's), so the two `moonrakerFoundOnItsOwnPort*` tests still fail here; it was not stopped.
