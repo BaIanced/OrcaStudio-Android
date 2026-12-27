@@ -466,25 +466,35 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
 
     override fun cancelUpload() = http.cancel.cancel()
 
+    /** This host saw the job running: a cancelled one is only "Operational" again afterwards, without any progress. */
+    @Volatile private var ran = false
+
     override fun status(): PrinterStatus {
         val job = http.getJson("$base/api/job")
         val stateText = job.optString("state")
+        val p = job.optJSONObject("progress")
+        val completion = p?.optDouble("completion")?.takeIf { !it.isNaN() }
         val state = when {
             ACTIVE.any { stateText.startsWith(it) } -> PrinterStatus.State.PRINTING
             stateText.startsWith("Paus") -> PrinterStatus.State.PAUSED
             stateText.startsWith("Error") -> PrinterStatus.State.ERROR
             stateText.startsWith("Offline") -> PrinterStatus.State.OFFLINE
+            // OctoPrint has no state for an ended job: a finished one stays at 100 %, a cancelled one loses its progress.
+            stateText == "Operational" && completion != null && completion >= 100 -> PrinterStatus.State.FINISHED
+            stateText == "Operational" && ran -> PrinterStatus.State.STOPPED
             else -> PrinterStatus.State.IDLE
         }
-        val p = job.optJSONObject("progress")
+        if (state == PrinterStatus.State.PRINTING || state == PrinterStatus.State.PAUSED) ran = true
         val temps = runCatching { http.getJson("$base/api/printer?exclude=sd,state").optJSONObject("temperature") }.getOrNull()
+        val tool = temps?.optJSONObject("tool0")
+        val bed = temps?.optJSONObject("bed")
         return PrinterStatus(
             state,
-            p?.optDouble("completion")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() },
+            completion?.let { (it / 100).toFloat() },
             job.optJSONObject("job")?.optJSONObject("file")?.takeIf { !it.isNull("name") }?.optString("name"),
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
-            temps?.optJSONObject("tool0")?.optDouble("actual")?.toFloat(),
-            temps?.optJSONObject("bed")?.optDouble("actual")?.toFloat(),
+            tool?.optDouble("actual")?.toFloat(),
+            bed?.optDouble("actual")?.toFloat(),
         )
     }
 
