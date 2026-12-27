@@ -89,20 +89,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (report != null) store.update { it.copy(chrome = it.chrome.copy(crashReport = report)) }
             // Read (and deleted) even when the crash report is shown instead.
             val slicer = store.sliceMarker.take(android.os.Process.myPid())
-            if (slicer != null && report == null) {
-                val message = if (endedForMemory(slicer)) R.string.slicing_interrupted_memory else R.string.slicing_interrupted
-                awaitReady()
-                store.toast(store.str(message))
+            // The previous process is looked at once: a new view model in this one has nothing new to say.
+            val first = !exitChecked
+            exitChecked = true
+            if (report != null) return@launch
+            val message = when {
+                slicer != null -> if (endedForMemory(slicer)) R.string.slicing_interrupted_memory else R.string.slicing_interrupted
+                // No slice was lost, for example while its preview loaded.
+                first && endedForMemory(null) -> R.string.closed_for_memory
+                else -> return@launch
             }
+            awaitReady()
+            // The button keeps the long texts up for 10 s instead of 4.
+            val ok = if (message == R.string.slicing_interrupted) null else MessageAction(store.str(R.string.ok)) {}
+            store.toast(store.str(message), ok)
         }
     }
 
-    /** True when Android's exit record (API 30+) says process [pid] was ended to free memory. */
-    private fun endedForMemory(pid: Int): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R || pid <= 0) return false
+    /**
+     * True when Android's exit record (API 30+) says that a process of ours was ended to free memory: process [pid], or with
+     * null the last one, and then only if the user was looking at it (Android ends apps in the background all the time).
+     */
+    private fun endedForMemory(pid: Int?): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R || pid != null && pid <= 0) return false
         return runCatching {
-            val am = store.app.getSystemService(android.app.ActivityManager::class.java)
-            am.getHistoricalProcessExitReasons(store.app.packageName, pid, 1).firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY
+            val app = store.app
+            val am = app.getSystemService(android.app.ActivityManager::class.java)
+            // The list is newest first and also has the helper processes (AndroidManifest: ":scad", ":restart").
+            val exit = am.getHistoricalProcessExitReasons(app.packageName, pid ?: 0, 0).firstOrNull { it.processName == app.packageName }
+            exit != null && (pid != null || exit.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) &&
+                endedForMemory(exit.reason, exit.status, android.app.ActivityManager.isLowMemoryKillReportSupported())
         }.getOrDefault(false)
     }
 
@@ -819,6 +835,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        /** Whether this process already looked at how the one before it ended. */
+        private var exitChecked = false
         /** The presets and unsaved edits of the window before this one, while the process lives (a print notification keeps it). */
         @Volatile var closedWindow: DeviceState? = null
     }
