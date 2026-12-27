@@ -515,6 +515,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
                 store.update {
                     it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.mapIndexed { i, f -> if (i == it.device.activeFilament) FilamentSlot(newName, f.color, source = f.source) else f }))
                 }
+                // Another slot that uses the overwritten preset prints with the new values: its slice is old.
+                if (s.device.filaments.withIndex().any { (i, f) -> i != s.device.activeFilament && f.preset == newName }) store.dropResults()
                 // Saving counts as picking it for the slot's AMS tray.
                 rememberTrayPick(s.device.filaments.getOrNull(s.device.activeFilament), newName)
                 s.device.printer?.let { settings.setLastFilaments(it, store.value.device.filaments) }
