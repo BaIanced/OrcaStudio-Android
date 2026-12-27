@@ -40,7 +40,7 @@ internal class PresetTools(
         McpTools.Tool("settings_edit", "Edit: changes settings of the selected preset as unsaved edits (they show as modified in " +
             "the app and apply to the next slice; the user can reset them). null resets one to the preset's value. Values take " +
             "the text form preset_get shows (numbers, 15%, 1 / 0 for on / off, enum values, lists comma separated). Selecting " +
-            "another preset drops the edits; preset_save keeps them. Returns all unsaved edits of that preset.",
+            "another preset drops the edits; preset_save keeps them. Returns what changed.",
             obj(listOf("type", "values"), "type" to type, "slot" to slot,
                 "values" to p("object", "{key: value or null, ...}; filament only: slot_colour \"#RRGGBB\" sets the slot colour shown in the app"))) { edit(it) },
         McpTools.Tool("preset_select", "Edit: selects another process preset, the filament preset of a slot, or the printer " +
@@ -215,10 +215,15 @@ internal class PresetTools(
             values.remove("slot_colour")
             hex.uppercase()
         } else null
+        val oldColour = store.value.device.filaments.getOrNull(slot)?.color
+        val sliced = store.value.slicing.results.keys
+        val newColour = listOfNotNull(colour?.takeIf { !it.equals(oldColour, true) }?.let { "Filament slot ${slot + 1} colour is now $it." })
         if (colour != null && values.length() == 0) {
             withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
-            return "Filament slot ${slot + 1} colour is now $colour."
+            return (newColour.ifEmpty { listOf("Nothing changed.") } + listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
         }
+        val (_, editsBefore) = selected(type, slot)
+        val disabledBefore = if (type == PresetType.PRINT) store.value.device.optionStates.disabled else emptySet()
         val defs = presets.optionDefs(type).associateBy { it.key }
         val preset = presets.presetValuesOf(type, name)
         val changes = values.keys().asSequence().associateWith { key ->
@@ -236,14 +241,10 @@ internal class PresetTools(
         store.toast(store.str(R.string.ai_edit, "changed ${changes.size} ${label(type)} setting(s)"))
         val (_, edits) = selected(type, slot)
         val disabled = if (type == PresetType.PRINT) store.value.device.optionStates.disabled else emptySet()
-        return buildString {
-            appendLine("Unsaved edits of ${label(type)} preset \"$name\" now (${edits.size}):")
-            edits.forEach { (k, v) ->
-                append("$k = ${show(v, defs[k], false)} (preset: ${preset[k]?.let { show(it, defs[k], false) }})")
-                if (k in disabled) append(" - greyed out by other settings, has no effect now")
-                appendLine()
-            }
-        }
+        val changed = newColour + settingChanges(editsBefore, edits, preset, disabledBefore, disabled) { k, v -> show(v, defs[k], false) }
+        return (listOf("${label(type).replaceFirstChar(Char::uppercase)} preset \"$name\" (${edits.size} unsaved edit(s) in all):") +
+            changed.ifEmpty { listOf("Nothing changed.") } +
+            listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
     }
 
     private suspend fun slots(args: JSONObject): String {
