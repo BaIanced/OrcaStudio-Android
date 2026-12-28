@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
+import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.CutoutRow
@@ -80,8 +82,19 @@ fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         }) {
             if (result != null) SchemeButton(state, vm)
         }
-        if (result != null && result.layers.isNotEmpty()) {
-            LayerSliders(state, vm, Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth()))
+        Column(Modifier.align(Alignment.BottomCenter), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            val away by PreviewData.awayForSlice.collectAsState()
+            val problems by PreviewData.problems.collectAsState()
+            // Not with the "Preview not shown" card: that plate's toolpaths don't come back.
+            if (away && result != null && result.previewDir !in problems) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text(stringResource(R.string.preview_away), Modifier.widthIn(max = 480.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (result != null && result.layers.isNotEmpty()) {
+                LayerSliders(state, vm, if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth())
+            }
         }
     }
 }

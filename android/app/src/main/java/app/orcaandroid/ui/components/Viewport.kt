@@ -903,7 +903,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.onGl { setPaint(paint) }
     }
     LaunchedEffect(v, result?.previewDir, result?.gcodeFile) {
-        val data = result?.let { withContext(Dispatchers.IO) { PreviewData.load(it.previewDir) } }
+        val data = result?.let { PreviewData.load(it.previewDir) }
         preview = data
         val dir = result?.previewDir
         v.onGl { setPreview(data) { if (dir != null) previewOutOfMemory(dir, it) } }
@@ -915,7 +915,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val list = extraKey.mapNotNull { (plate, dir, gcode) ->
             val r = state.slicing.results[plate] ?: return@mapNotNull null
             val data = extraCache["$dir|$gcode"]
-                ?: withContext(Dispatchers.IO) { PreviewData.load(dir) }?.also { extraCache["$dir|$gcode"] = it }
+                ?: PreviewData.load(dir)?.also { extraCache["$dir|$gcode"] = it }
                 ?: return@mapNotNull null
             PreviewExtra(data, floatArrayOf(r.originX, r.originY), r.ranges[schemeKey(state.slicing.preview.scheme)] ?: (0f to 1f)) { previewOutOfMemory(dir, it) }
         }

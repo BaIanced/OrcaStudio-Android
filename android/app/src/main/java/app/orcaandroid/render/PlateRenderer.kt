@@ -546,7 +546,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Live sculpt: changed triangles, copied into the scene buffer once the mesh they belong to is in it. */
     fun applyPatch(patch: app.orcaandroid.core.MeshPatch) { if (pendingPatches.size < 256) pendingPatches += patch }
     fun setGhost(data: FloatData?) { pendingGhost = data ?: FloatData(FloatData.directFloats(0), 8) }
-    fun setPaint(data: FloatData?) { pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8) }
+    fun setPaint(data: FloatData?) {
+        pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8)
+        paintMesh = pendingPaint
+    }
+    /** The latest paint mesh, for the upload after a lost GL context. */
+    private var paintMesh: FloatData? = null
     /** The selected plate's toolpaths; [onNoMemory] as in [PreviewExtra]. */
     fun setPreview(data: PreviewData?, onNoMemory: ((PreviewProblem) -> Unit)? = null) {
         pendingPreview = data
@@ -651,8 +656,14 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         supersampler.create { vs, fs -> program(vs, fs) }
         accumulator.create { vs, fs -> program(vs, fs) }
         superShown = null; accumShown = null
-        // A new EGL context lost all buffers; everything is uploaded again by the host.
+        // A new EGL context lost all buffers. The host sends nothing again, so what it sent last is uploaded once more (not
+        // the ghost and the live sculpt patches: the next edit brings those).
         bedDirty = true
+        if (pendingMesh == null) pendingMesh = sceneMesh
+        if (pendingPaint == null) pendingPaint = paintMesh
+        pendingPreview = selectedPreview
+        // Also a new activity's renderer: the last one may have gone while its toolpaths were away.
+        PreviewData.awayForSlice.value = toolpathsAway
         meshCount = 0; paintCount = 0; extrCount = 0; travelCount = 0; markerCount = 0
         previewBytes = 0
         extraSlots.clear(); extrasDirty = true
@@ -930,6 +941,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val away = sliceRuns && PreviewData.leaveForSlice((selectedPreview?.graphicsBytes ?: 0) + extrasWanted.sumOf { it.data.graphicsBytes }, deviceRam)
         if (away != toolpathsAway) {
             toolpathsAway = away
+            PreviewData.awayForSlice.value = away
             if (away) previewStale = true else pendingPreview = selectedPreview
             extrasDirty = true
             android.util.Log.i("OrcaRender", if (away) "toolpaths leave for a slice" else "toolpaths come back after a slice")

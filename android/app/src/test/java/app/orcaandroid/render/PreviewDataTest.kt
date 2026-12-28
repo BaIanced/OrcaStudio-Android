@@ -1,5 +1,8 @@
 package app.orcaandroid.render
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +14,8 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class PreviewDataTest {
     private val strides = listOf(PreviewData.EXTRUSION_STRIDE, PreviewData.TRAVEL_STRIDE, PreviewData.MARKER_STRIDE)
@@ -99,10 +104,28 @@ class PreviewDataTest {
         // load() of a good preview, all the way.
         val good = folder()
         PreviewData.record(good, PreviewProblem.MISSING)
-        assertNotNull(PreviewData.load(good))
+        assertNotNull(runBlocking { PreviewData.load(good) })
         assertEquals(setOf("plate_1"), PreviewData.problems.value.keys)
         PreviewData.clearProblems()
         assertTrue(PreviewData.problems.value.isEmpty())
+    }
+
+    // Plates A, B, A in quick succession: the first load of A ends after the second one was drawn and refused.
+    @Test fun `a cancelled load does not clear the problem found since`() = runBlocking {
+        PreviewData.clearProblems()
+        val dir = folder()
+        val reading = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val first = launch(Dispatchers.Default) {
+            PreviewData.load(dir) { reading.countDown(); go.await(); PreviewData.read(it) }
+        }
+        assertTrue(reading.await(10, TimeUnit.SECONDS))
+        first.cancel()
+        PreviewData.record(dir, PreviewProblem.DEVICE_MEMORY)
+        go.countDown()
+        first.join()
+        assertEquals(PreviewProblem.DEVICE_MEMORY, PreviewData.problems.value[dir])
+        PreviewData.clearProblems()
     }
 
     @Test fun `the graphics bytes count the packed record, travels and markers`() {

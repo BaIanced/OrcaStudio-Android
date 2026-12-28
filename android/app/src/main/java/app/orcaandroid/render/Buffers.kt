@@ -2,9 +2,11 @@ package app.orcaandroid.render
 
 import androidx.annotation.StringRes
 import app.orcaandroid.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -98,9 +100,16 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
 
         fun clearProblems() { _problems.value = emptyMap() }
 
-        /** Null when the preview cannot be shown; [problems] then says why. */
-        fun load(dir: String): PreviewData? {
-            val load = read(dir)
+        /** The toolpaths left the graphics memory for a running slice ([leaveForSlice]); the renderer sets it, Preview says so. */
+        val awayForSlice = MutableStateFlow(false)
+
+        /**
+         * Null when the preview cannot be shown; [problems] then says why. Reads on [Dispatchers.IO]. Cancelled during the read
+         * it records nothing: the plate may have been chosen again meanwhile, and what that load found has to stay.
+         * [reader] is for the tests.
+         */
+        suspend fun load(dir: String, reader: (String) -> PreviewLoad = { read(it) }): PreviewData? {
+            val load = withContext(Dispatchers.IO) { reader(dir) }
             if (load.problem != null) android.util.Log.w("OrcaRender", "preview not loaded: ${load.problem}, ${load.detail}")
             record(dir, load.problem)
             return load.data
