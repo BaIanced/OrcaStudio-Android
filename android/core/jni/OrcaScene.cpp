@@ -1348,15 +1348,38 @@ json OrcaEngine::auto_orient(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (object >= 0)
-        object_at(object); // throws on a bad index, before the undo step
-    push_undo();
+        object_at(object); // throws on a bad index
+    std::vector<ModelObject *> objects;
+    std::vector<std::pair<ModelInstance *, Geometry::Transformation>> poses;
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
             continue;
-        ModelObject *obj = m_model->objects[oi];
+        objects.push_back(m_model->objects[oi]);
+        for (ModelInstance *inst : objects.back()->instances)
+            poses.emplace_back(inst, inst->get_transformation());
+    }
+    const auto swap_poses = [&] {
+        for (auto &[inst, pose] : poses) {
+            const Geometry::Transformation other = inst->get_transformation();
+            inst->set_transformation(pose);
+            pose = other;
+        }
+        for (ModelObject *obj : objects)
+            obj->invalidate_bounding_box();
+    };
+    for (ModelObject *obj : objects) {
         for (ModelInstance *inst : obj->instances)
             orientation::orient(inst);
         drop_to_bed(*obj);
+    }
+    const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
+        return (p.first->get_transformation().get_matrix().matrix() - p.second.get_matrix().matrix()).cwiseAbs().maxCoeff() > 1e-5;
+    });
+    // The old poses back: for the undo step, or for good when nothing turned (rounding would drop the plate's slice).
+    swap_poses();
+    if (moved) {
+        push_undo();
+        swap_poses();
     }
     return commit();
 }

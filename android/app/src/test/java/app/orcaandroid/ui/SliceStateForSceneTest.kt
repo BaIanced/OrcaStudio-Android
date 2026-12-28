@@ -195,6 +195,14 @@ class SliceStateForSceneTest {
         assertEquals(fresh, height("250").let { it.copy(slicing = it.slicing.copy(fitIssue = fresh)) }.withoutOutdatedFit(old).slicing.fitIssue)
     }
 
+    @Test fun theEditedHeightLimitCounts() {
+        val device = state(before).device
+        fun height(mm: String) = device.copy(overrides = mapOf(PresetType.PRINTER to mapOf("printable_height" to mm))).printHeight()
+        assertEquals(setup.maxHeight, device.copy(setup = setup).printHeight(), 0f)
+        assertEquals(350f, height("350"), 0f)
+        assertEquals(0f, DeviceState().printHeight(), 0f)
+    }
+
     @Test fun theErrorGoesWithAnotherHeightLimit() {
         val old = state(before).let { it.copy(slicing = it.slicing.copy(fitIssue = null, sliceError = 2 to "failed")) }
         fun with(type: PresetType, key: String, value: String) = old.copy(device = old.device.copy(overrides = mapOf(type to mapOf(key to value))))

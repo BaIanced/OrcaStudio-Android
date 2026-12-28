@@ -2,6 +2,7 @@ package app.orcaandroid.ui
 
 import app.orcaandroid.R
 import app.orcaandroid.SliceProgress
+import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.SliceResult
 import app.orcaandroid.service.SliceService
 import app.orcaandroid.ui.preview.ColourChangeLine
@@ -35,6 +36,10 @@ private const val WRITING_LABEL_DELAY_MS = 700L
 /** The presets and edits a slice depends on. An emptied edit list equals a missing one, and the AMS tray a slot came from does not matter. */
 internal fun DeviceState.sliceSettings(): List<Any?> =
     listOf(printer, print, overrides.filterValues { it.isNotEmpty() }, filaments.map { Triple(it.preset, it.color, it.overrides) })
+
+/** The printer's height limit in mm: the unsaved edit if any, else the preset's; 0 without a printer. */
+internal fun DeviceState.printHeight(): Float =
+    overrides[PresetType.PRINTER]?.get("printable_height")?.toFloatOrNull() ?: setup?.maxHeight ?: 0f
 
 internal enum class SliceEnd { SHOW, DROP, AGAIN, GIVE_UP }
 

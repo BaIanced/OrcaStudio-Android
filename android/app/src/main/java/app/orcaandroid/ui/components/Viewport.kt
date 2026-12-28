@@ -66,6 +66,7 @@ import app.orcaandroid.ui.buildObject
 import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.isolated
 import app.orcaandroid.ui.measureLockColor
+import app.orcaandroid.ui.printHeight
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
@@ -985,8 +986,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         listOf(s.minOf { it.min.x }, s.minOf { it.min.y }, s.minOf { it.min.z },
             s.maxOf { it.min.x + it.size.x }, s.maxOf { it.min.y + it.size.y }, s.maxOf { it.min.z + it.size.z })
     }
-    LaunchedEffect(v, focusBox, state.design.buildPrinter, setup?.maxHeight) {
-        val focus = focusBox?.toFloatArray(); val ghost = state.design.buildPrinter; val h = setup?.maxHeight ?: 0f
+    val printHeight = state.device.printHeight()
+    LaunchedEffect(v, focusBox, state.design.buildPrinter, printHeight) {
+        val focus = focusBox?.toFloatArray(); val ghost = state.design.buildPrinter; val h = printHeight
         v.onGl { buildFocus = focus; printerGhost = ghost; printerHeight = h }
     }
     LaunchedEffect(v, build != null, state.design.snapBuild, state.workspace.snapPrepare) { v.snapOn = if (build != null) state.design.snapBuild else state.workspace.snapPrepare }

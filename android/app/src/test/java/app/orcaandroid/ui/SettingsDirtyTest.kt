@@ -52,6 +52,19 @@ class SettingsDirtyTest {
         assertFalse(clean.withFilaments(synced).workspace.projectDirty)
     }
 
+    @Test fun onlyARealChangeDropsTheSlices() {
+        val result = app.orcaandroid.core.SliceResult("a.gcode", "", 60.0, 1.0, 2.0, 3.0, emptyList(), 0f, 0f, emptyList(), emptyList(), 0f, emptyMap(), emptyList())
+        val sliced = clean.withPrint("fine").withOverrides(PresetType.PRINT, 0) { it + ("k" to "1") }.let { it.copy(slicing = it.slicing.copy(results = mapOf(0 to result))) }
+        val slots = sliced.device.filaments
+        assertEquals(1, sliced.withOverrides(PresetType.PRINT, 0) { it + ("k" to "1") }.slicing.results.size)
+        assertEquals(1, sliced.withOverrides(PresetType.PRINTER, 0) { it - "k" }.slicing.results.size)
+        assertEquals(1, sliced.withFilaments(slots.map { it.copy(source = TraySource("s/0/0", "id", it.preset)) }).slicing.results.size)
+        assertEquals(0, sliced.withOverrides(PresetType.PRINT, 0) { it + ("k" to "2") }.slicing.results.size)
+        assertEquals(0, sliced.withPrint("fine").slicing.results.size) // drops the edit
+        assertEquals(0, sliced.withFilaments(slots + FilamentSlot("C")).slicing.results.size)
+        assertEquals(0, sliced.withFilaments(slots.map { it.copy(color = "#000000") }).slicing.results.size)
+    }
+
     private val edited = clean.copy(workspace = clean.workspace.copy(projectDirty = true, projectName = "old"))
 
     @Test fun aSaveClearsTheUnsavedMark() {

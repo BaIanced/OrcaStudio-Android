@@ -702,6 +702,10 @@ internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
 internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =
     map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, source = f.source) else f }
 
+/** The slices after the settings went from [before] to [after]: they stay only if nothing that a slice is made with changed. */
+private fun SliceState.forSettings(before: DeviceState, after: DeviceState): SliceState =
+    if (after.sliceSettings() == before.sliceSettings()) this else copy(results = emptyMap())
+
 /**
  * The state with [edit] applied to the edits of [type] (filament: of slot [slot]). A change marks the project unsaved:
  * opening another project drops these edits, so it has to ask first.
@@ -714,7 +718,7 @@ internal fun UiState.withOverrides(type: PresetType, slot: Int, edit: (Map<Strin
     }
     // An emptied entry equals a missing one, so a reset with nothing to reset is no change.
     val changed = next.overridesByType() != device.overridesByType() || next.filaments.map { it.overrides } != device.filaments.map { it.overrides }
-    return copy(device = next, slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+    return copy(device = next, slicing = slicing.forSettings(device, next), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
 
 /**
@@ -723,7 +727,8 @@ internal fun UiState.withOverrides(type: PresetType, slot: Int, edit: (Map<Strin
  */
 internal fun UiState.withPrint(name: String): UiState {
     val changed = device.print != name || !device.overrides[PresetType.PRINT].isNullOrEmpty()
-    return copy(device = device.copy(print = name, overrides = device.overrides - PresetType.PRINT), slicing = slicing.copy(results = emptyMap()),
+    val next = device.copy(print = name, overrides = device.overrides - PresetType.PRINT)
+    return copy(device = next, slicing = slicing.forSettings(device, next),
         workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
 
@@ -731,8 +736,8 @@ internal fun UiState.withPrint(name: String): UiState {
 internal fun UiState.withFilaments(list: List<FilamentSlot>): UiState {
     // The AMS tray a slot came from is not part of a saved project.
     val changed = list.map { it.copy(source = null) } != device.filaments.map { it.copy(source = null) }
-    return copy(device = device.copy(filaments = list, activeFilament = device.activeFilament.coerceIn(0, (list.size - 1).coerceAtLeast(0))),
-        slicing = slicing.copy(results = emptyMap()), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
+    val next = device.copy(filaments = list, activeFilament = device.activeFilament.coerceIn(0, (list.size - 1).coerceAtLeast(0)))
+    return copy(device = next, slicing = slicing.forSettings(device, next), workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
 
 /**

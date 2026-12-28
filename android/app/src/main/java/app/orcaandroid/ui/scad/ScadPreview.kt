@@ -43,6 +43,7 @@ import app.orcaandroid.scad.D3
 import app.orcaandroid.ui.ShapeController
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.ScadEditorState
+import app.orcaandroid.ui.printHeight
 
 /**
  * The editor's live 3D preview of the design: size readout, a warning when it doesn't fit the
@@ -114,7 +115,7 @@ fun ScadPreviewPane(s: ScadEditorState, vm: AppViewModel, modifier: Modifier = M
             val f = { v: Float -> if (v >= 100f) "%.0f".format(v) else "%.1f".format(v) }
             val plateW = ui.workspace.scene.plateWidth
             val plateD = ui.workspace.scene.plateDepth
-            val maxH = ui.device.setup?.maxHeight ?: 0f
+            val maxH = ui.device.printHeight()
             val fitsFlat = (size.x <= plateW && size.y <= plateD) || (size.x <= plateD && size.y <= plateW)
             val warning = when {
                 !fitsFlat -> stringResource(R.string.scad_too_big, f(plateW), f(plateD))

@@ -5344,3 +5344,14 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Found: `fit_check` fix on an object that already fits answered "No turn or lay makes this object fit the printer".
 - The printed brim of a rib-wall tower is lobed, the slab before slicing square (the outline estimate knows rectangle and cone only).
 - Fixed after r694 (untested on a device): native `refreshTowers` rewrites the mesh when the sent settings change a tower, called after every settings or preset change (not while sculpt, mesh edit or paint is open); opening a project takes the scene after its settings are sent; `preview_set` always asks for the plate; the fix says that the object already fits.
+
+## 2026-12-28 SHIELD test of r695: tower redraw, fit fix, preview_set
+- Hidden display, MCP and D-pad, A1 profile; 982b9d7d. All points PASS, no crash or ANR.
+- PASS: the unsliced prime tower redraws by itself on brim 3 / 0 / 3 / 10, off / on, a reset, and two -> one -> two filaments. The width does nothing with the default rib wall (greyed out); with a rectangle wall 60 / 20 / 35 redrew.
+- PASS: a project opened by VIEW intent (brim 10, two plates, tower at 70,180) shows the right slab at once; select, move and undo work.
+- PASS: read calls keep both plates' results, a real brim edit drops them, and the next slice has the new brim in its G-code.
+- PASS: the `fit_check` fix on a fitting object changes nothing and says so; a 300 mm bar is turned 36 degrees, a 270 mm tall one laid down, a 400 mm cube fails unchanged.
+- PASS: `preview_set` to the plate already previewed brings the camera back to it; in view, the camera stays.
+- Not run: File menu Save, the file picker, a project made for another printer.
+- Found: calls that change nothing (same setting value, a tray sync that only names the tray) dropped all slice results.
+- Fixed after r695 (untested on a device): settings, preset and filament changes drop the slices only when a slicing setting differs; an auto-orient that turns nothing puts the exact old poses back without an undo step (native); the drawn build volume follows the edited printable height.
