@@ -231,3 +231,20 @@ Next: count the 2 MB blocks over time, first in the app (before the slice, after
 draw. Vary one thing at a time: chunk size, attributes per draw, one VAO per chunk, number of frames. Then the packed record (step 3) and the card (step 4).
 Harness: `one.sh <name> <z%> [passes]` (run + upload log), `sum2.py <names>`, `alloc.sh` (block list over time, never run: push it with MSYS_NO_PATHCONV=1).
 h.py start_vd() fails here: start the display with `TARGET=shield bash ~/orca-android-tools/orca-vd.sh start` from Git Bash. backup() first, restore() after.
+
+### What the 2 MB blocks are (2026-12-27, SHIELD, native test D:/build/b26-gles gr, one 215 MB buffer, app not started)
+
+| Variant | 2 MB blocks | nvmap MB | rss MB | frame ms |
+|---|---|---|---|---|
+| app's chunked draw, 60 frames | 41 after frame 1, 57 from frame 20 on | 395 | 196 | 460 |
+| 1024 segments per draw | 55 | 391 | 192 | 467 |
+| 262144 segments per draw | 57 | 395 | 196 | 458 |
+| 4 attributes instead of 10 | 57 | 395 | 196 | 451 |
+| 3 indices per instance instead of 36 | 4 | 289 | 90 | 322 |
+| **glFinish every 16 draws** | **6** | **293** | **94** | **461** |
+
+- The blocks hold work the GPU hasn't drawn yet. Chunk size and attribute count don't matter; how far the CPU runs ahead does.
+  They stay after the buffer is deleted (180 MB nvmap kept, 78 MB with the wait).
+- Inferred: driver commands, about 4 bytes per instance. Also inferred, not measured: the app's 244 blocks have the same cause.
+- Fix in drawExtrusions: glFinish after every 16 x 16384 segments, only when GL_RENDERER contains "Tegra". **Untested in the app.**
+  Other GPUs keep the old path: a mid-frame wait is probably expensive on tiled ones (not measured).

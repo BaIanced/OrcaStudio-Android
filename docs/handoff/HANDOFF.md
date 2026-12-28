@@ -35,7 +35,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Now: very large slice on a 3 GB device.** `NOTES-b25-shield.md` section 5, "r682 in the app": mapped uploads removed the heap copy (half: 415 -> 225 MB), one upload per slice, but the full model is still killed: 244 driver blocks of 2 MB (500 MB at half) appear in the ~15 s after the upload, cause unknown. Find it (plan and harness at the end of that section), then packed record, then the NO_MEMORY card.
+- **Now: very large slice on a 3 GB device.** `NOTES-b25-shield.md` section 5 (last two parts; harness at the end of "r682 in the app"). The 2 MB driver blocks are draw commands queued ahead of the GPU; a Tegra-only wait in drawExtrusions cut them 57 -> 6 in the native test, untested in the app. Then packed record, then the NO_MEMORY card.
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: find what fills the 244 x 2 MB driver blocks after the toolpath upload (count them over time in the app, then in D:/build/b26-gles gq) -> OPUS (medium)
+Next step: test the Tegra draw wait on SHIELD with the half and full models (blocks, GL, PSS, look) -> OPUS (medium)
