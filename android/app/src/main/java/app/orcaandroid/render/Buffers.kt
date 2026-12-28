@@ -63,7 +63,7 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
          */
         const val MAX_BYTES = Int.MAX_VALUE.toLong()
 
-        /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadPadded). */
+        /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadExtrusions). */
         fun maxRecords(stride: Int, maxBytes: Long = MAX_BYTES): Long = maxBytes / (4L * stride) - 2
 
         /** Whether a file of [bytes] can be shown; a cut-off last record does not count, as in [FloatData.load]. */

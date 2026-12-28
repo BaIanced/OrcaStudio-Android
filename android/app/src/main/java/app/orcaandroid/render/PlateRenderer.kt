@@ -919,7 +919,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             previewStale = false
         }
         pendingPreview?.let {
-            extrCount = uploadPadded(extrVbo, it.extrusions, PreviewData.EXTRUSION_STRIDE)
+            extrCount = uploadExtrusions(extrVbo, it.extrusions)
             if (extrCount == 0 && it.extrusions.count > 0) previewNoMemory?.invoke()
             travelCount = uploadFloats(travelVbo, it.travels)
             markerCount = uploadFloats(markerVbo, it.markers)
@@ -1034,7 +1034,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val ids = IntArray(3)
             glGenBuffers(3, ids, 0)
             val counts = intArrayOf(
-                uploadPadded(ids[0], e.data.extrusions, PreviewData.EXTRUSION_STRIDE),
+                uploadExtrusions(ids[0], e.data.extrusions),
                 0, 0)
             if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke()
             counts[1] = uploadFloats(ids[1], e.data.travels)
@@ -1051,69 +1051,77 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, data.data.position(0), GL_STATIC_DRAW)
         } else {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, null, GL_STATIC_DRAW)
-            fillBuffer(0, data.data)
+            fillBuffer(data.data)
             android.util.Log.i("OrcaRender", "uploaded: buffer $vbo, ${data.data.limit() * 4L} bytes")
         }
         return data.count
     }
 
     /**
-     * Copies [data] into the bound buffer from byte [offset] on, in steps: a driver may keep its own copy of what one call
-     * hands over until the GPU has taken it, and for a big preview in one call that was hundreds of MB once more. The wait
-     * every [UPLOAD_WAIT] floats lets it free those copies.
+     * Copies [data] into the bound buffer, in steps: a driver may keep its own copy of what one call hands over until the
+     * GPU has taken it, and for a big preview in one call that was hundreds of MB once more. The wait every [UPLOAD_WAIT]
+     * floats lets it free those copies.
      */
-    private fun fillBuffer(offset: Int, data: FloatBuffer) {
+    private fun fillBuffer(data: FloatBuffer) {
         val n = data.limit()
         for (at in 0 until n step UPLOAD_STEP) {
             val step = minOf(UPLOAD_STEP, n - at)
-            data.position(at)
-            writeBuffer(offset + at * 4, data, step)
+            writeBuffer(at * 4, step * 4) { to ->
+                val part = data.duplicate()
+                part.limit(at + step).position(at)
+                to.asFloatBuffer().put(part)
+            }
             if ((at + step) % UPLOAD_WAIT == 0) glFinish()
         }
-        data.position(0)
     }
 
     /**
-     * Writes [n] floats of [src] from its position on into the bound buffer at byte [offset]. Mapped, because one glBufferSubData,
-     * even of 60 bytes, makes the Tegra driver keep a copy of the whole buffer in the heap for as long as the buffer lives.
-     * glBufferSubData stays the way out when the driver doesn't map or lost the mapped data.
+     * Has [fill] write [bytes] bytes of the bound buffer from byte [offset] on. Mapped, because one glBufferSubData, even of
+     * 60 bytes, makes the Tegra driver keep a copy of the whole buffer in the heap for as long as the buffer lives.
+     * glBufferSubData stays the way out when the driver doesn't map or lost the mapped data ([fill] then runs again).
      */
-    private fun writeBuffer(offset: Int, src: FloatBuffer, n: Int) {
-        val at = src.position()
-        val to = glMapBufferRange(GL_ARRAY_BUFFER, offset, n * 4, GL_MAP_WRITE_BIT or GL_MAP_INVALIDATE_RANGE_BIT) as? ByteBuffer
+    private fun writeBuffer(offset: Int, bytes: Int, fill: (ByteBuffer) -> Unit) {
+        val to = glMapBufferRange(GL_ARRAY_BUFFER, offset, bytes, GL_MAP_WRITE_BIT or GL_MAP_INVALIDATE_RANGE_BIT) as? ByteBuffer
         if (to != null) {
-            val part = src.duplicate()
-            part.limit(at + n)
-            to.order(ByteOrder.nativeOrder()).asFloatBuffer().put(part)
+            fill(to.order(ByteOrder.nativeOrder()))
             if (glUnmapBuffer(GL_ARRAY_BUFFER)) return
         }
-        src.position(at)
-        glBufferSubData(GL_ARRAY_BUFFER, offset, n * 4, src)
+        val copy = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+        fill(copy)
+        glBufferSubData(GL_ARRAY_BUFFER, offset, bytes, copy.position(0))
     }
 
     /**
-     * [data] between two far-away dummy records, so the toolpath shader can read each segment's
-     * neighbours (previous / next record) from the same buffer to mitre the joints.
+     * The toolpaths of [data] as [PackedExtrusions] between two far-away dummy records, so the toolpath shader can read each
+     * segment's neighbours (previous / next record) from the same buffer to mitre the joints.
      * Returns 0 (nothing to draw) when the graphics memory is too small; [vbo] is then empty but stays usable.
      */
-    private fun uploadPadded(vbo: Int, data: FloatData, stride: Int): Int {
-        val bytes = data.data.limit() * 4
-        val pad = stride * 4
-        val far = floats(FloatArray(stride) { -1e6f })
+    private fun uploadExtrusions(vbo: Int, data: FloatData): Int {
+        val start = android.os.SystemClock.elapsedRealtime()
+        val record = PackedExtrusions.BYTES
+        val bytes = data.count * record
         // Older errors out of the queue, so the check below only sees this allocation (bounded: a lost context may keep reporting).
         for (i in 0 until 8) if (glGetError() == GL_NO_ERROR) break
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, bytes + 2 * pad, null, GL_STATIC_DRAW)
+        glBufferData(GL_ARRAY_BUFFER, bytes + 2 * record, null, GL_STATIC_DRAW)
         if (glGetError() == GL_OUT_OF_MEMORY) {
             // Frees the storage and keeps the name: extrVbo is made once per surface and the next preview uploads into it.
             glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
             android.util.Log.w("OrcaRender", "toolpaths not shown: no graphics memory for ${data.count} segments ($bytes bytes)")
             return 0
         }
-        writeBuffer(0, far, stride)
-        fillBuffer(pad, data.data)
-        writeBuffer(pad + bytes, far, stride)
-        if (bytes > UPLOAD_STEP * 4) android.util.Log.i("OrcaRender", "toolpaths uploaded: buffer $vbo, ${data.count} segments, $bytes bytes")
+        val far = { to: ByteBuffer -> repeat(record / 4) { to.putFloat(-1e6f) } }
+        writeBuffer(0, record, far)
+        val packer = PackedExtrusions(data.data)
+        val step = UPLOAD_STEP * 4 / record
+        for (at in 0 until data.count step step) {
+            val n = minOf(step, data.count - at)
+            writeBuffer((at + 1) * record, n * record) { packer.pack(at, n, it.asIntBuffer()) }
+            if ((at / step + 1) % (UPLOAD_WAIT / UPLOAD_STEP) == 0) glFinish()
+        }
+        writeBuffer(record + bytes, record, far)
+        if (bytes > UPLOAD_STEP * 4) android.util.Log.i("OrcaRender",
+            "toolpaths uploaded: buffer $vbo, ${data.count} segments, $bytes bytes, ${android.os.SystemClock.elapsedRealtime() - start} ms")
         return data.count
     }
 
@@ -1933,7 +1941,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform3f(loc(prog, "uOrigin"), origin[0], origin[1], 0f)
             glUniform1i(loc(prog, "uScheme"), style.scheme)
             glUniform1i(loc(prog, "uHidden"), style.hiddenRoles)
-            glUniform2f(loc(prog, "uRange"), valueRange.first, valueRange.second)
+            val value = PackedExtrusions.value(style.scheme)
+            // Rounded like the values: with one width everywhere, the range is a point, and a value rounded off it turned red.
+            val (low, high) = if (value.type == GL_HALF_FLOAT) PackedExtrusions.rounded(valueRange.first) to PackedExtrusions.rounded(valueRange.second) else valueRange
+            glUniform2f(loc(prog, "uRange"), low, high)
             glUniform1f(loc(prog, "uPxScale"), pxScale * regimeScale)
             val eye = camera.eye()
             glUniform3f(loc(prog, "uEye"), eye.x, eye.y, eye.z)
@@ -1947,11 +1958,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0)
             glVertexAttribPointer(1, 3, GL_FLOAT, false, 24, 12)
             glBindBuffer(GL_ARRAY_BUFFER, vbo)
-            val stride = PreviewData.EXTRUSION_STRIDE * 4
-            val valueColumn = when (style.scheme) { 1 -> 9; 2 -> 8; 3 -> 7; 4 -> 10; 5 -> 11; 6 -> 12; 7 -> 13; else -> 6 }
+            val stride = PackedExtrusions.BYTES
+            val p0 = PackedExtrusions.P0
+            val p1 = PackedExtrusions.P1
             // aP0, aP1, aRole, aWidth, aHeight, aValue, then the previous and next segments' ends
-            val attribs = listOf(2 to (3 to 0), 3 to (3 to 12), 4 to (1 to 24), 5 to (1 to 28), 6 to (1 to 32), 7 to (1 to valueColumn * 4),
-                8 to (3 to -stride), 9 to (3 to 12 - stride), 10 to (3 to stride), 11 to (3 to stride + 12))
+            val attribs = listOf(2 to p0, 3 to p1, 4 to PackedExtrusions.ROLE, 5 to PackedExtrusions.WIDTH, 6 to PackedExtrusions.HEIGHT, 7 to value,
+                8 to p0.shifted(-stride), 9 to p1.shifted(-stride), 10 to p0.shifted(stride), 11 to p1.shifted(stride))
             for ((a, _) in attribs) { glEnableVertexAttribArray(a); glVertexAttribDivisor(a, 1) }
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, boxIbo)
             // Segments are stored bottom layer first. Drawn in that order from above, every layer lands in front of the
@@ -1966,9 +1978,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val boxCount = if (section != null) boxIndexCount else boxOutsideCount
             for (c in chunks) {
                 val n = minOf(EXTRUSION_CHUNK, last - c)
-                // Record 0 of the buffer is padding (uploadPadded), so segment i is record i + 1.
+                // Record 0 of the buffer is padding (uploadExtrusions), so segment i is record i + 1.
                 val base = (c + 1) * stride
-                for ((a, fmt) in attribs) glVertexAttribPointer(a, fmt.first, GL_FLOAT, false, stride, base + fmt.second)
+                for ((a, f) in attribs) glVertexAttribPointer(a, f.size, f.type, false, stride, base + f.offset)
                 glUniform1i(loc(prog, "uFirst"), c)
                 glDrawElementsInstanced(GL_TRIANGLES, boxCount, GL_UNSIGNED_SHORT, 0, n)
                 // The Tegra driver writes commands for every instance and takes 2 MB blocks, never given back, for all that
