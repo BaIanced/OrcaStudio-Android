@@ -267,7 +267,7 @@ Same cube; peaks in MB:
 - Not measured: frame time in the app (native test: unchanged), touch feel, a plate larger than this one.
 - Harness: `two.sh <name> <z%> <count seconds>` = one.sh plus the block count over time (cnt.sh; prep.py first, done.py after).
 
-### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805)
+### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805 passed, use the newer 52241813131)
 
 - PackedExtrusions.kt packs while uploading, straight into the mapped buffer (4 MB steps, same glFinish rhythm); the file keeps its 15 floats.
   Layout: P0, P1, height floats; width, speed, fan, temperature, rate half floats; role tag and extruder bytes. Shaders not changed.
@@ -284,3 +284,18 @@ Device check, in this order (TV asleep; r683 must still be installed for the "be
 3. `two.sh new-half 500 90` and `two.sh new-full 1000 150` against r683 (GL 350 and 552 MB). Upload time: log line "toolpaths uploaded ... ms"
    (r683 did not log it).
 4. `python -I done.py`, then write the results here.
+
+### Too many moves for this device: refused before the upload (coded 2026-12-27, 765e0ced, NOT yet run on any device)
+
+- Limit: total RAM / 6, about 480 MB on SHIELD (432 MB of toolpaths ran in r683). It counts the packed toolpaths, travels and markers
+  of the selected plate and the other sliced plates together. The sixth is an estimate; more than 432 MB was never measured.
+- Selected plate over the limit: nothing uploaded, card `preview_device_memory`. The others are freed when the selected one needs
+  the room and come back as far as they fit; one that doesn't fit is only logged ("another plate's toolpaths not shown"), no card.
+- 1223 unit tests pass (2 new: byte count, the 432 MB case stays allowed). The renderer's order of freeing and uploading has no test.
+
+Device check, after the packed record's steps:
+1. Full model on one plate: must still show (about 288 MB expected), no card.
+2. The same model sliced on two plates: together over the limit, so only the selected one shows, with the log line. Switch plates:
+   the other one must appear, and no kill.
+3. The card itself needs one plate over 480 MB packed; the known larger model dies in the G-code generation. Without such a plate
+   use a debug build with a lower limit, and say so in the result.

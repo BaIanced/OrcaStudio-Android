@@ -12,7 +12,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
-  yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
+  yourself; **main merges / releases need the user**. Offer a merge once verified.
 - Android main = PR #109 (6f3dc6d5, 2026-12-27 = r680's code: blitz 25; list: archive "2026-12-27 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
@@ -28,14 +28,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r683. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
-- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log.
-- Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
+- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Now: very large slice on a 3 GB device.** r683 (Tegra-only GPU wait while drawing toolpaths): full model passes 3 of 3 slices, graphics memory 800 -> 350 MB at half (`NOTES-b25-shield.md` section 5, last part). Packed record (60 -> 40 bytes) is coded and unit tested, **on no device yet** (TV was in use): CI run 52234924805, steps in the notes' last part. Then the NO_MEMORY card. Frame time in the app not measured.
+- **Now: very large slice on a 3 GB device.** r683 (Tegra-only GPU wait while drawing toolpaths): full model passes 3 of 3 slices, graphics memory 800 -> 350 MB at half (`NOTES-b25-shield.md` section 5, last part). Packed record (60 -> 40 bytes) is coded and unit tested, and so is the "too many moves for this device" card before the upload (limit RAM / 6): both **on no device yet** (TV was in use). CI run 52241813131 (765e0ced, both; check that it passed), steps in the notes' last two parts. Frame time in the app not measured.
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -71,6 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-- **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
-
-Next step: device check of the packed toolpath record on SHIELD (NOTES-b25-shield.md, last part; if the TV is awake, do the NO_MEMORY card before the upload first) -> OPUS (medium)
+Next step: device check of the packed toolpath record and the too-many-moves card on SHIELD (TV asleep; NOTES-b25-shield.md, last two parts) -> OPUS (medium)
