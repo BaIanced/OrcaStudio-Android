@@ -306,7 +306,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun fitToPrinter(issue: FitIssue) {
         store.update { it.copy(slicing = it.slicing.copy(fitIssue = null)) }
         if (store.value.workspace.scene.objects.getOrNull(issue.obj)?.name != issue.name) { store.checkFit(); return }
-        store.sceneOp(store.str(R.string.orienting)) { engine.fitToPrinter(issue.obj) }
+        store.sceneOp(store.str(R.string.orienting), commits = 1) { engine.fitToPrinter(issue.obj) }
     }
 
     fun split(toParts: Boolean) = selection?.let { sel ->

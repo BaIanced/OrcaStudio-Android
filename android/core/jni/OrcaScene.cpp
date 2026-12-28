@@ -1354,6 +1354,9 @@ static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw)
     items.front().overhang_angle = 60.; // OrientParams::ASCENT's default, as orient(ModelInstance *) uses it
     items.front().mesh           = raw;
     inst.transform_mesh(&items.front().mesh, true);
+    // A mirrored copy leaves the mesh inside out, so its undersides would count as tops.
+    if (inst.get_transformation().get_matrix_no_offset().linear().determinant() < 0.)
+        items.front().mesh.flip_triangles();
     orientation::orient(items, {}, params);
     return items.front().rotation_matrix;
 }

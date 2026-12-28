@@ -5365,3 +5365,17 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Not run: picking the current filament or printer preset again in the UI.
 - Found: auto-orient of an object with several copies turned differently left copies standing. The engine's `orient(ModelInstance*)` judges the merged mesh of all copies. Fixed after r696 (r698, native, not run yet): `orient_turn` judges each copy by its own mesh; the fit fix uses it too.
 - The MCP texts of `view_set`, `view_screenshot`, `view_state` said they show Prepare; an open Preview stays (intended), texts corrected.
+
+## 2026-12-28 SHIELD test of r697 and r698: hollow, auto-orient of copies, fit fix
+- Hidden display, MCP, A1 profile; r697 = 714ad71d, r698 = cb07f251. No crash.
+- Hollow, 20 mm cube, 2 mm wall: PASS (8000 -> 3923 mm3, 1256 triangles, 23 s, about 494 MB PSS). Uses more filament than the solid cube (4.48 against 3.70 g): the cavity gets its own walls.
+- Hollow, 80 x 40 x 4 mm box, 1 mm wall: 533 s (720 s in r692; the grid is the same, reason for the difference unknown). Walls 1.00-1.08 mm and volume right, but FAIL mesh: 196 open edges, 368 self-intersecting pairs, all open edges on the bottom face.
+- Hollow, 100 mm cube, 2 mm wall: FAIL, no result after 19 minutes, 1.08 GB peak, stopped.
+- G-code cavity and undo / redo right for the cube and the box.
+- Cause of the time (read in the source): `generate_interior` ends in `its_quadric_edge_collapse`, which has no limit on triangles per vertex; on flat faces all errors tie at 0, so single vertices gather huge fans and the time grows with the square of the triangle count. The voxel grid is not the main cost.
+- Cause of the open edges (read in the source): `remove_inside_triangles` splits outer faces near the cavity without splitting their neighbours. It is only needed when shells of one part run through each other.
+- Changed after r698 (r699, native, not run yet): a part whose shells don't meet gets the cavity straight from OpenVDB (adaptive meshing, about 300k surface voxels) and keeps its outer mesh; shells that meet still take the engine's path, on a coarser grid (about 100k).
+- Auto-orient PASS: copies turned differently, three standing copies, a single copy, four copies with a mirrored and a scaled one; a second run says "unchanged" and keeps slices and undo. Fit fix with one of three copies too tall PASS, the others stay.
+- Found: a mirrored copy got another, worse pose (440 against 600 mm2 on the bed) than the same copy unmirrored: its mesh came out inside-out. Fixed after r698 (`orient_turn`, native, not run yet).
+- FAIL: the fit fix dropped the slice of a plate it did not touch. Fixed after r698 (`commits = 1` as for auto-orient, compiled, not run yet).
+- Not run: the fit notice and its button in the UI, two copies that both need the fix, auto-orient of all objects at once.

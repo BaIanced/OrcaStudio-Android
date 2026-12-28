@@ -1033,7 +1033,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (args.optBoolean("fix")) {
             if (o < 0) throw ToolError("fix needs an object")
             if (store.engine.fitCheck(o).isEmpty()) return "Object ${o + 1} already fits the printer; nothing changed."
-            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting) { store.engine.fitToPrinter(o) }
+            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
         }
         val issues = store.engine.fitCheck(o)
         if (issues.isEmpty()) return "Everything fits the printer."
