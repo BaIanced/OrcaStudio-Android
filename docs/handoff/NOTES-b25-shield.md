@@ -266,3 +266,21 @@ Same cube; peaks in MB:
 - Look: half at layers 100 and 312, r682 against r683, same by eye.
 - Not measured: frame time in the app (native test: unchanged), touch feel, a plate larger than this one.
 - Harness: `two.sh <name> <z%> <count seconds>` = one.sh plus the block count over time (cnt.sh; prep.py first, done.py after).
+
+### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805)
+
+- PackedExtrusions.kt packs while uploading, straight into the mapped buffer (4 MB steps, same glFinish rhythm); the file keeps its 15 floats.
+  Layout: P0, P1, height floats; width, speed, fan, temperature, rate half floats; role tag and extruder bytes. Shaders not changed.
+- The colour range is rounded to half floats too: otherwise a plate with one width everywhere would leave the bottom colour of the scale.
+- Expected, not measured: the toolpath buffer goes 432 -> 288 MB (full), 215 -> 143 (half), 106 -> 71 (quarter).
+- Unit tests pass (1221, 3 new: every half float, rounding, field positions).
+- Blocked: the TV was awake and in use, the phone not connected.
+
+Device check, in this order (TV asleep; r683 must still be installed for the "before" shots):
+1. In D:/build/b25/shield2: `python -I prep.py`, start the display, `bash one.sh r683-q2 250 1`, then `python -I sch.py r683` (new: all 8 colour
+   schemes plus a low layer, never run yet). Check that the shots show the Preview.
+2. Install the new build with `adb install -r`, `prep.py` must not run twice (backup exists), display again, `one.sh new-q 250 1`, `sch.py new`.
+   Compare by pixels; half rounding may move a colour by one step, joints and edges must not move.
+3. `two.sh new-half 500 90` and `two.sh new-full 1000 150` against r683 (GL 350 and 552 MB). Upload time: log line "toolpaths uploaded ... ms"
+   (r683 did not log it).
+4. `python -I done.py`, then write the results here.

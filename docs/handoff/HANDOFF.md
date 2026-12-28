@@ -26,16 +26,16 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
-- Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
+- Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r683. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
-- **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
+- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log.
 - Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Now: very large slice on a 3 GB device.** r683 (Tegra-only GPU wait while drawing toolpaths): full model passes 3 of 3 slices, graphics memory 800 -> 350 MB at half (`NOTES-b25-shield.md` section 5, last part). Left: packed record (60 -> 40 bytes per segment, step 3 there), then the NO_MEMORY card. Frame time in the app not measured.
+- **Now: very large slice on a 3 GB device.** r683 (Tegra-only GPU wait while drawing toolpaths): full model passes 3 of 3 slices, graphics memory 800 -> 350 MB at half (`NOTES-b25-shield.md` section 5, last part). Packed record (60 -> 40 bytes) is coded and unit tested, **on no device yet** (TV was in use): CI run 52234924805, steps in the notes' last part. Then the NO_MEMORY card. Frame time in the app not measured.
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -73,4 +73,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: packed toolpath GPU record, 60 -> 40 bytes per segment (NOTES-b25-shield.md section 5, step 3) -> OPUS (medium)
+Next step: device check of the packed toolpath record on SHIELD (NOTES-b25-shield.md, last part; if the TV is awake, do the NO_MEMORY card before the upload first) -> OPUS (medium)
