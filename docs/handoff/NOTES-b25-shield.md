@@ -154,3 +154,23 @@ Where the focus went is not known.
    size limit), or show the "too large for the graphics memory" card before uploading when the size passes a share of device RAM.
 2. Then find what still holds about 700 MB of native heap with the preview loaded.
 3. Cancel on a TV: give it initial focus or a focus route (and check where RIGHT from the toolbar goes).
+
+## 5. Where the 3.7 x may come from (code read 2026-12-27, r680; nothing measured or changed yet)
+
+- extrusions.bin is 15 floats (60 bytes) a segment and is uploaded 1:1 (PlateRenderer.uploadPadded), once per preview as far as read.
+  One copy is 1.0 x, so the other 2.7 x is not explained by the app's own buffer sizes.
+- Slope from section 4's figures: GL quarter about 450 MB, half about 800 MB, for about 107 MB more file: about 3.3 x, so it is not mostly fixed render targets.
+- Native heap on NEW goes 229 -> 416 (half) when the preview loads: about one file size. Guess: a driver copy in the heap. Untested.
+- UPLOAD_STEP is 1 Mi floats (4 MB), glFinish every 64 MB (PlateRenderer.kt:54-55). Travels are uploaded too (24 bytes each), their share was not measured.
+
+Next, in this order:
+1. Small native GLES 3 program (NDK in D:/android_sdk/ndk, run by adb on SHIELD, pbuffer, nothing on screen): one 215 MB buffer; read nvmap and
+   native heap after glBufferData(null), after the SubData steps, after glFinish, after a first instanced draw. Compare: SubData against
+   glMapBufferRange (unsynchronized / invalidate), STATIC against DYNAMIC / STREAM, one buffer against 16-32 MB buffers. No CI build needed.
+   If one way stays near 1 x, use it: that is the biggest win and the look cannot change.
+2. Also rule out a second upload of the same plate (extras, setPreview called twice): log the uploads.
+3. Then a packed GPU record, 60 -> 40 bytes: P0, P1, height as floats (joints and layer edges need them exact); width, speed, fan, temperature,
+   rate as half floats; role + label and extruder as bytes. The G-code line column stays in the file only (Buffers.gcodeLine reads the mapping).
+   Attribute setup: PlateRenderer.drawExtrusions; the role tag must arrive in PATH_VS as the same number (role + 32 * (label + 1), up to 191, fits a byte).
+   Compare shots before / after.
+4. Fallback: the existing NO_MEMORY card before the upload when the estimate passes a share of the device's RAM.

@@ -35,6 +35,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- **Now: very large slice on a 3 GB device.** Code read, nothing changed yet; plan and findings: `NOTES-b25-shield.md` section 5 (start with its step 1, the native GLES memory test on SHIELD).
+- GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -72,4 +74,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: "[Opus] Very large slice on a 3 GB device" in the backlog -> OPUS (medium)
+Next step: GLES buffer memory test on SHIELD (NOTES-b25-shield.md section 5, step 1) -> OPUS (medium)
