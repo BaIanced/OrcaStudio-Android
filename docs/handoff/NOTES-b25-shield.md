@@ -246,5 +246,23 @@ h.py start_vd() fails here: start the display with `TARGET=shield bash ~/orca-an
 - The blocks hold work the GPU hasn't drawn yet. Chunk size and attribute count don't matter; how far the CPU runs ahead does.
   They stay after the buffer is deleted (180 MB nvmap kept, 78 MB with the wait).
 - Inferred: driver commands, about 4 bytes per instance. Also inferred, not measured: the app's 244 blocks have the same cause.
-- Fix in drawExtrusions: glFinish after every 16 x 16384 segments, only when GL_RENDERER contains "Tegra". **Untested in the app.**
+- Fix in drawExtrusions: glFinish after every 16 x 16384 segments, only when GL_RENDERER contains "Tegra". Tested in r683, below.
   Other GPUs keep the old path: a mid-frame wait is probably expensive on tiled ones (not measured).
+
+### r683 in the app: the wait works, the full model passes (2026-12-27, SHIELD, run 52216770731)
+
+Same cube; peaks in MB:
+
+| Run | Result | PSS | RSS | native heap | GL | 2 MB blocks |
+|---|---|---|---|---|---|---|
+| r682 half | pass | 904 | 824 | 603 | 800 | 5 after the upload, 241 after 16 s of drawing |
+| r683 half | pass | 955 | 888 | 674 | 350 | 4-15 |
+| r682 full (earlier) | killed 22 s after the reply | 1218 | 1200 | 995 | 798, rising | - |
+| r683 full | pass | 1245 | 1224 | 995 | 552 | 5-15 |
+| r683 full, 2 slices in a row | pass, same process | 1326 | 1288 | 1045 | 592 | - |
+
+- Three full-model slices, no kill. The blocks grow only once drawing starts, so the native test's cause holds in the app.
+- PSS and heap peaks come from the slicing phase, which this change doesn't touch; that is now the limit (heap about 1 GB while slicing).
+- Look: half at layers 100 and 312, r682 against r683, same by eye.
+- Not measured: frame time in the app (native test: unchanged), touch feel, a plate larger than this one.
+- Harness: `two.sh <name> <z%> <count seconds>` = one.sh plus the block count over time (cnt.sh; prep.py first, done.py after).
