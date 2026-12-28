@@ -1048,6 +1048,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         } else {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, null, GL_STATIC_DRAW)
             fillBuffer(0, data.data)
+            android.util.Log.i("OrcaRender", "uploaded: buffer $vbo, ${data.data.limit() * 4L} bytes")
         }
         return data.count
     }
@@ -1061,10 +1062,29 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val n = data.limit()
         for (at in 0 until n step UPLOAD_STEP) {
             val step = minOf(UPLOAD_STEP, n - at)
-            glBufferSubData(GL_ARRAY_BUFFER, offset + at * 4, step * 4, data.position(at))
+            data.position(at)
+            writeBuffer(offset + at * 4, data, step)
             if ((at + step) % UPLOAD_WAIT == 0) glFinish()
         }
         data.position(0)
+    }
+
+    /**
+     * Writes [n] floats of [src] from its position on into the bound buffer at byte [offset]. Mapped, because one glBufferSubData,
+     * even of 60 bytes, makes the Tegra driver keep a copy of the whole buffer in the heap for as long as the buffer lives.
+     * glBufferSubData stays the way out when the driver doesn't map or lost the mapped data.
+     */
+    private fun writeBuffer(offset: Int, src: FloatBuffer, n: Int) {
+        val at = src.position()
+        val to = glMapBufferRange(GL_ARRAY_BUFFER, offset, n * 4, GL_MAP_WRITE_BIT or GL_MAP_INVALIDATE_RANGE_BIT) as? ByteBuffer
+        if (to != null) {
+            val part = src.duplicate()
+            part.limit(at + n)
+            to.order(ByteOrder.nativeOrder()).asFloatBuffer().put(part)
+            if (glUnmapBuffer(GL_ARRAY_BUFFER)) return
+        }
+        src.position(at)
+        glBufferSubData(GL_ARRAY_BUFFER, offset, n * 4, src)
     }
 
     /**
@@ -1086,9 +1106,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             android.util.Log.w("OrcaRender", "toolpaths not shown: no graphics memory for ${data.count} segments ($bytes bytes)")
             return 0
         }
-        glBufferSubData(GL_ARRAY_BUFFER, 0, pad, far)
+        writeBuffer(0, far, stride)
         fillBuffer(pad, data.data)
-        glBufferSubData(GL_ARRAY_BUFFER, pad + bytes, pad, far.position(0))
+        writeBuffer(pad + bytes, far, stride)
+        if (bytes > UPLOAD_STEP * 4) android.util.Log.i("OrcaRender", "toolpaths uploaded: buffer $vbo, ${data.count} segments, $bytes bytes")
         return data.count
     }
 
