@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import app.orcaandroid.R
 import app.orcaandroid.container
 import app.orcaandroid.core.PrintHistory
+import app.orcaandroid.core.FitIssue
 import app.orcaandroid.core.Scene
 import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
@@ -21,17 +22,22 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
-/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. */
-private fun Scene.printOn(index: Int): List<Any?>? {
+/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. The [tower] box is worked out from the rest, so it can change with no edit of the plate. */
+private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
     // The tower is an array, which equals only itself.
-    return listOf(plate.copy(tower = null), plate.tower?.toList()) + objectsOn(index).map { o ->
+    return listOf(plate.copy(tower = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
         o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null) })
     }
 }
 
 /** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
 private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }
+
+/** What decides whether the copy of [issue] fits the printer; null when it is gone. */
+private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.obj)?.let { o ->
+    o.instances.getOrNull(issue.instance)?.let { listOf(o.name, it.rotation, it.scale, it.mirror, it.size) }
+}
 
 /**
  * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
@@ -47,13 +53,18 @@ private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boole
  * The slicing state for the scene [after] an edit of [before]. A result stays only when [commits] says that the scene shows
  * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists. The last
  * error goes when its plate number may mean another plate: with a plate gone, or one more (an undone delete puts it back in
- * its old place) and other work on that number.
+ * its old place) and other work on that number; also when its plate was edited, as the edit may be the cure. The "doesn't fit"
+ * notice goes when its copy is another one or has another size or pose, or the bed another size; a move doesn't make it fit.
  */
 internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0): SliceState = copy(
     results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> before.printOn(p).let { it != null && it == after.printOn(p) } }
         else emptyMap(),
     previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
-    sliceError = sliceError?.takeIf { (p) -> after.plates.size == before.plates.size || after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p) },
+    sliceError = sliceError?.takeIf { (p) ->
+        if (after.plates.size == before.plates.size) after.printOn(p, tower = false) == before.printOn(p, tower = false)
+        else after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p)
+    },
+    fitIssue = fitIssue?.takeIf { after.poseOf(it) == before.poseOf(it) && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth },
 )
 
 /**

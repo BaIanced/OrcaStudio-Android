@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.core.FitIssue
 import app.orcaandroid.core.Instance
 import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerRange
@@ -125,5 +126,30 @@ class SliceStateForSceneTest {
             assertEquals(2, next.previewPlate)
             assertEquals(2 to "failed", next.sliceError)
         }
+    }
+
+    private fun Scene.withCopy(obj: Int, change: (Instance) -> Instance) = withObject(obj) { o -> o.copy(instances = o.instances.map(change)) }
+
+    @Test fun theErrorGoesWhenItsPlateIsEdited() {
+        assertNull(sliced.forScene(before, edited { s -> s.withCopy(3) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }, 1).sliceError)
+        // An undo tells nothing of what it did, but the scene shows it.
+        assertNull(sliced.forScene(before, edited { s -> s.withCopy(3) { it.copy(scale = Vec3(2f, 2f, 2f)) } }).sliceError)
+        assertNull(sliced.forScene(before, edited { s -> s.withPlate(2) { it.copy(bedType = "Textured PEI Plate") } }, 1).sliceError)
+    }
+
+    @Test fun theErrorStaysWhenAnotherPlateIsEdited() {
+        assertEquals(2 to "failed", sliced.forScene(before, edited { s -> s.withCopy(0) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }, 1).sliceError)
+        assertEquals(2 to "failed", sliced.forScene(before, edited { s -> s.withPlate(2) { it.copy(tower = floatArrayOf(1f, 1f, 30f, 30f, 12f)) } }, 1).sliceError)
+    }
+
+    @Test fun theFitNoticeGoesWithItsCopysPose() {
+        val issue = FitIssue(3, 0, "d", listOf(300f, 10f, 10f), listOf(200f, 200f, 200f), null)
+        fun next(change: (Scene) -> Scene) = sliced.copy(fitIssue = issue).forScene(before, edited(change = change), 1).fitIssue
+        assertNull(next { s -> s.withCopy(3) { it.copy(scale = Vec3(0.5f, 0.5f, 0.5f)) } })
+        assertNull(next { s -> s.withCopy(3) { it.copy(rotation = Vec3(0f, 0f, 45f)) } })
+        assertNull(next { it.copy(objects = it.objects.dropLast(1)) })
+        assertNull(next { it.copy(plateWidth = 400f) })
+        assertEquals(issue, next { s -> s.withCopy(3) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } })
+        assertEquals(issue, next { s -> s.withCopy(0) { it.copy(scale = Vec3(2f, 2f, 2f)) } })
     }
 }
