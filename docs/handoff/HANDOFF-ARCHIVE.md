@@ -5286,3 +5286,11 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 
 ## 2026-12-27 Pruned from the handoff
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`; in main): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers".
+
+## 2026-12-28 SHIELD check of r686 / r687 (hidden display, scripts and shots in D:/build/b25/shield2)
+- PASS packed record (r686 against r683): same picture in all colour schemes (mean pixel difference up to 0.058) except Temperature, where a constant 220 now gives one flat colour instead of specks (inferred: float noise before, all values equal now). Peaks: half model 955 -> 862 MB, graphics 350 -> 279; full model (7.19 M segments) 1245 -> 1197 MB, graphics 552 -> 419.
+- PASS limit RAM / 6: two full plates shown, second one left out with a log line, switching plates 1/2/1 no kill (r687, plate 2 = copy of plate 1's files).
+- PASS stale cards (5546bcba): slice error and "doesn't fit" go after scaling back.
+- PASS 39eeaaaf: a plate left out comes back after a cancelled re-slice, not before (padded file, cancel by service intent). Fast A-B-A switch at 0.15 s keeps the card.
+- FAIL, now in the backlog: kill on a second full slice, kill on re-slicing a full plate in Preview, D-pad Right to Cancel.
+- Not run: Left from Cancel, Cancel by keys in Preview, card with a real plate over the limit, A-B-A at 0.5 s.
