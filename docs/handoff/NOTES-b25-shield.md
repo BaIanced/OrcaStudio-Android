@@ -267,7 +267,7 @@ Same cube; peaks in MB:
 - Not measured: frame time in the app (native test: unchanged), touch feel, a plate larger than this one.
 - Harness: `two.sh <name> <z%> <count seconds>` = one.sh plus the block count over time (cnt.sh; prep.py first, done.py after).
 
-### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805 passed, use the newer 52241813131)
+### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805 passed, use the newer 52243398578)
 
 - PackedExtrusions.kt packs while uploading, straight into the mapped buffer (4 MB steps, same glFinish rhythm); the file keeps its 15 floats.
   Layout: P0, P1, height floats; width, speed, fan, temperature, rate half floats; role tag and extruder bytes. Shaders not changed.
