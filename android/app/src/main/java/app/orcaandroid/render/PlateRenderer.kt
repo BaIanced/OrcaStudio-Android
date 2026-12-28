@@ -550,6 +550,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     /** The other sliced plates drawn whole beside the selected one (buffers are reused for unchanged data). */
     fun setPreviewExtras(list: List<PreviewExtra>) { extrasWanted = list; extrasDirty = true }
+    /** Tries the other plates that had no room again, once the selected one's toolpaths are gone for good. Not while a slice runs: it needs the memory. */
+    fun retrySkippedExtras() { if (extrasSkipped) extrasDirty = true }
 
     /** The plate under screen point (x, y), or null. */
     fun plateAt(x: Float, y: Float): Int? {
@@ -641,6 +643,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         // A new EGL context lost all buffers; everything is uploaded again by the host.
         bedDirty = true
         meshCount = 0; paintCount = 0; extrCount = 0; travelCount = 0; markerCount = 0
+        previewBytes = 0
         extraSlots.clear(); extrasDirty = true
     }
 
@@ -1068,12 +1071,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             used += bytes
             val ids = IntArray(3)
             glGenBuffers(3, ids, 0)
-            val counts = intArrayOf(
-                uploadExtrusions(ids[0], e.data.extrusions),
-                0, 0)
+            val counts = intArrayOf(uploadExtrusions(ids[0], e.data.extrusions), 0, 0)
+            // As for the selected plate: no travels without the toolpaths.
             if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke(PreviewProblem.NO_MEMORY)
-            counts[1] = uploadFloats(ids[1], e.data.travels)
-            counts[2] = uploadFloats(ids[2], e.data.markers)
+            else {
+                counts[1] = uploadFloats(ids[1], e.data.travels)
+                counts[2] = uploadFloats(ids[2], e.data.markers)
+            }
             keep += ExtraSlot(e.data, ids, counts, e.origin, e.range)
             extraVersion++
         }

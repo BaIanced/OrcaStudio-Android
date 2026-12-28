@@ -61,6 +61,7 @@ import app.orcaandroid.render.TowerBox
 import app.orcaandroid.render.ViewColors
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Screen
+import app.orcaandroid.ui.SliceStatus
 import app.orcaandroid.ui.buildObject
 import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.isolated
@@ -921,6 +922,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         extraCache.keys.retainAll(extraKey.map { "${it.second}|${it.third}" }.toSet())
         v.onGl { setPreviewExtras(list) }
     }
+    // A slice that was cancelled or failed leaves the selected plate without toolpaths: the others may fit now.
+    val nothingComing = result == null && state.slicing.slice == SliceStatus.Idle
+    LaunchedEffect(v, nothingComing) { if (nothingComing) v.onGl { retrySkippedExtras() } }
     // Follow the active plate when it changes (a new plate, a deleted one), not only on a chip tap.
     var framedPlate by remember { mutableIntStateOf(-1) }
     LaunchedEffect(v, state.workspace.activePlate) {
