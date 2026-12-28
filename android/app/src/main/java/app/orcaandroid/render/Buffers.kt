@@ -43,6 +43,7 @@ enum class PreviewProblem(@StringRes val text: Int) {
     TOO_LARGE(R.string.preview_too_large),
     MISSING(R.string.preview_missing),
     NO_MEMORY(R.string.preview_no_memory),
+    DEVICE_MEMORY(R.string.preview_device_memory),
     UNREADABLE(R.string.preview_unreadable),
 }
 
@@ -51,6 +52,9 @@ class PreviewLoad(val data: PreviewData?, val problem: PreviewProblem?, val deta
 
 /** The three preview buffers of one slice result. */
 class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData) {
+    /** What the renderer's buffers for this preview take, in bytes. */
+    val graphicsBytes: Long = extrusions.count.toLong() * PackedExtrusions.BYTES + 4L * (travels.count.toLong() * TRAVEL_STRIDE + markers.count.toLong() * MARKER_STRIDE)
+
     companion object {
         const val EXTRUSION_STRIDE = 15
         const val TRAVEL_STRIDE = 6
@@ -62,6 +66,13 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
          * graphics memory and a billion triangles per frame, which no tablet draws.
          */
         const val MAX_BYTES = Int.MAX_VALUE.toLong()
+
+        /**
+         * The most graphics memory the toolpaths may take on a device with [ram] bytes: a sixth. Graphics memory is ordinary RAM
+         * here, and past its share Android kills the app instead of the driver reporting an error. On a 3 GB device this is about
+         * 480 MB; 430 MB of toolpaths ran there, more was never measured.
+         */
+        fun graphicsLimit(ram: Long): Long = ram / 6
 
         /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadExtrusions). */
         fun maxRecords(stride: Int, maxBytes: Long = MAX_BYTES): Long = maxBytes / (4L * stride) - 2

@@ -105,6 +105,15 @@ class PreviewDataTest {
         assertTrue(PreviewData.problems.value.isEmpty())
     }
 
+    @Test fun `the graphics bytes count the packed record, travels and markers`() {
+        val data = PreviewData.read(folder(extrusions = 3, travels = 2, markers = 1)).data!!
+        assertEquals(3L * 40 + 2 * 24 + 16, data.graphicsBytes)
+    }
+
+    @Test fun `the largest preview that ran on a 3 GB device stays allowed`() {
+        assertTrue(PreviewData.graphicsLimit(2_900_000_000) > 432_000_000)
+    }
+
     @Test fun `every problem has its own text`() {
         assertEquals(PreviewProblem.entries.size, PreviewProblem.entries.map { it.text }.toSet().size)
     }

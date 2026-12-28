@@ -83,7 +83,7 @@ data class PreviewStyle(
  * A sliced plate shown whole beside the selected one: its toolpaths, plate origin and colour range for the current scheme.
  * [onNoMemory] is called on the GL thread, once per upload, when the toolpaths don't fit in the graphics memory.
  */
-class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>, val onNoMemory: (() -> Unit)? = null)
+class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>, val onNoMemory: ((PreviewProblem) -> Unit)? = null)
 
 /** Visible slice of the preview buffers: [start, end) per buffer. */
 data class PreviewRange(val extrusions: IntRange = IntRange.EMPTY, val travels: IntRange = IntRange.EMPTY, val markers: IntRange = IntRange.EMPTY)
@@ -314,7 +314,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private val pendingPatches = ArrayList<app.orcaandroid.core.MeshPatch>()
     private var pendingPaint: FloatData? = null
     private var pendingPreview: PreviewData? = null
-    private var previewNoMemory: (() -> Unit)? = null
+    private var previewNoMemory: ((PreviewProblem) -> Unit)? = null
+    /** The most the toolpaths of all plates may take on the GPU, in bytes ([PreviewData.graphicsLimit]). */
+    @Volatile var graphicsLimit = Long.MAX_VALUE
+    /** What the selected plate's toolpaths take of it now. */
+    private var previewBytes = 0L
+    /** Another plate's toolpaths were left out for [graphicsLimit]: they are tried again after the next [setPreview]. */
+    private var extrasSkipped = false
     private var bedDirty = true
 
     private var meshVbo = 0; private var meshCount = 0
@@ -532,7 +538,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     fun setGhost(data: FloatData?) { pendingGhost = data ?: FloatData(FloatData.directFloats(0), 8) }
     fun setPaint(data: FloatData?) { pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8) }
     /** The selected plate's toolpaths; [onNoMemory] as in [PreviewExtra]. */
-    fun setPreview(data: PreviewData?, onNoMemory: (() -> Unit)? = null) {
+    fun setPreview(data: PreviewData?, onNoMemory: ((PreviewProblem) -> Unit)? = null) {
         pendingPreview = data
         previewNoMemory = onNoMemory
         // Also without new data: a new slice runs meanwhile and needs the memory. [upload] does it, where the GL context is current.
@@ -916,13 +922,31 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
                 glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
             }
             extrCount = 0; travelCount = 0; markerCount = 0
+            previewBytes = 0
             previewStale = false
         }
         pendingPreview?.let {
-            extrCount = uploadExtrusions(extrVbo, it.extrusions)
-            if (extrCount == 0 && it.extrusions.count > 0) previewNoMemory?.invoke()
-            travelCount = uploadFloats(travelVbo, it.travels)
-            markerCount = uploadFloats(markerVbo, it.markers)
+            val bytes = it.graphicsBytes
+            // Refused before the driver is asked: on a small device it gives the memory, and Android then kills the app.
+            var problem = if (bytes > graphicsLimit) PreviewProblem.DEVICE_MEMORY else null
+            if (problem == null) {
+                // The selected plate goes before the others: they make room and come back below as far as they fit.
+                if (bytes + extraSlots.sumOf { x -> x.data.graphicsBytes } > graphicsLimit) {
+                    for (x in extraSlots) glDeleteBuffers(3, x.vbos, 0)
+                    extraSlots.clear()
+                    extraVersion++
+                    extrasDirty = true
+                }
+                extrCount = uploadExtrusions(extrVbo, it.extrusions)
+                if (extrCount == 0 && it.extrusions.count > 0) problem = PreviewProblem.NO_MEMORY
+            } else android.util.Log.w("OrcaRender", "toolpaths not shown: $bytes bytes, the limit is $graphicsLimit")
+            // Without the toolpaths no travels either: lines on their own look like a broken preview.
+            if (problem == null) {
+                travelCount = uploadFloats(travelVbo, it.travels)
+                markerCount = uploadFloats(markerVbo, it.markers)
+                previewBytes = bytes
+            } else previewNoMemory?.invoke(problem)
+            if (extrasSkipped) extrasDirty = true
             previewVersion++
             pendingPreview = null
         }
@@ -1023,6 +1047,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Makes [extraSlots] (after [dropGoneExtras]) match [extrasWanted]: new data is uploaded, a kept one just takes its new origin / range. */
     private fun syncExtras() {
         val keep = ArrayList<ExtraSlot>()
+        extrasSkipped = false
+        // Kept ones count from the start, also those further down the list.
+        var used = previewBytes + extraSlots.sumOf { it.data.graphicsBytes }
         for (e in extrasWanted) {
             val old = extraSlots.firstOrNull { it.data === e.data }
             if (old != null) {
@@ -1031,12 +1058,20 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
                 keep += old
                 continue
             }
+            val bytes = e.data.graphicsBytes
+            if (used + bytes > graphicsLimit) {
+                // No card: it would be about a plate that is not the selected one. Selected, it gets the room.
+                extrasSkipped = true
+                android.util.Log.w("OrcaRender", "another plate's toolpaths not shown: $used + $bytes bytes, the limit is $graphicsLimit")
+                continue
+            }
+            used += bytes
             val ids = IntArray(3)
             glGenBuffers(3, ids, 0)
             val counts = intArrayOf(
                 uploadExtrusions(ids[0], e.data.extrusions),
                 0, 0)
-            if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke()
+            if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke(PreviewProblem.NO_MEMORY)
             counts[1] = uploadFloats(ids[1], e.data.travels)
             counts[2] = uploadFloats(ids[2], e.data.markers)
             keep += ExtraSlot(e.data, ids, counts, e.origin, e.range)
