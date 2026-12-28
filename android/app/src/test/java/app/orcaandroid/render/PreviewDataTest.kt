@@ -114,6 +114,18 @@ class PreviewDataTest {
         assertTrue(PreviewData.graphicsLimit(2_900_000_000) > 432_000_000)
     }
 
+    @Test fun `toolpaths leave for a slice only on a small device and only when they are big`() {
+        val fullPlate = 292_000_000L
+        assertTrue(PreviewData.leaveForSlice(fullPlate, 3_088_814_076))
+        assertTrue(PreviewData.leaveForSlice(fullPlate, 3_900_000_000))
+        assertFalse(PreviewData.leaveForSlice(fullPlate, 5_600_000_000))
+        assertFalse(PreviewData.leaveForSlice(4 * fullPlate, 11_500_000_000))
+        assertFalse(PreviewData.leaveForSlice(20_000_000, 3_088_814_076))
+        assertFalse(PreviewData.leaveForSlice(0, 3_088_814_076))
+        // The memory of the device is unknown.
+        assertFalse(PreviewData.leaveForSlice(fullPlate, Long.MAX_VALUE))
+    }
+
     @Test fun `every problem has its own text`() {
         assertEquals(PreviewProblem.entries.size, PreviewProblem.entries.map { it.text }.toSet().size)
     }

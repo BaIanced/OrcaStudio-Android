@@ -169,7 +169,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     var density = 1f
     /** Plate whose prime tower (selection id -2 - plate) is being dragged, or -1: it takes the highlight and [dragOffset]. */
     var dragTower = -1
+    /** Also false while the toolpaths are away for a slice: the models show meanwhile. */
     var showPreview = false
+        get() = field && !toolpathsAway
     var previewOrigin = floatArrayOf(0f, 0f)
     var previewStyle = PreviewStyle()
     var previewRange = PreviewRange()
@@ -321,6 +323,14 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var previewBytes = 0L
     /** Another plate's toolpaths were left out for [graphicsLimit]: they are tried again after the next [setPreview]. */
     private var extrasSkipped = false
+    /** The device's memory in bytes, for [PreviewData.leaveForSlice]. */
+    @Volatile var deviceRam = Long.MAX_VALUE
+    /** A slice runs, also one in the background. */
+    var sliceRuns = false
+    /** The toolpaths of all plates are off the GPU until the slice ends, to leave it the memory. */
+    private var toolpathsAway = false
+    /** The selected plate's toolpaths, uploaded again when they come back. */
+    private var selectedPreview: PreviewData? = null
     private var bedDirty = true
 
     private var meshVbo = 0; private var meshCount = 0
@@ -540,6 +550,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** The selected plate's toolpaths; [onNoMemory] as in [PreviewExtra]. */
     fun setPreview(data: PreviewData?, onNoMemory: ((PreviewProblem) -> Unit)? = null) {
         pendingPreview = data
+        selectedPreview = data
         previewNoMemory = onNoMemory
         // Also without new data: a new slice runs meanwhile and needs the memory. [upload] does it, where the GL context is current.
         previewStale = true
@@ -916,10 +927,18 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             if (upload > 10) android.util.Log.w("OrcaRender", "paint mesh upload $upload ms")
         }
         pendingGhost?.let { ghostCount = uploadFloats(ghostVbo, it); pendingGhost = null }
+        val away = sliceRuns && PreviewData.leaveForSlice((selectedPreview?.graphicsBytes ?: 0) + extrasWanted.sumOf { it.data.graphicsBytes }, deviceRam)
+        if (away != toolpathsAway) {
+            toolpathsAway = away
+            if (away) previewStale = true else pendingPreview = selectedPreview
+            extrasDirty = true
+            android.util.Log.i("OrcaRender", if (away) "toolpaths leave for a slice" else "toolpaths come back after a slice")
+        }
         // The old toolpaths go before the new ones come: a big plate's take hundreds of MB, and both at once got the app
         // killed on a 3 GB device.
         if (extrasDirty) dropGoneExtras()
         if (previewStale) {
+            if (previewBytes > 0) waitToRelease()
             for (vbo in intArrayOf(extrVbo, travelVbo, markerVbo)) {
                 glBindBuffer(GL_ARRAY_BUFFER, vbo)
                 glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
@@ -928,13 +947,15 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             previewBytes = 0
             previewStale = false
         }
-        pendingPreview?.let {
+        // While they are away, both what is pending here and the others wait for the end of the slice.
+        pendingPreview?.takeUnless { away }?.let {
             val bytes = it.graphicsBytes
             // Refused before the driver is asked: on a small device it gives the memory, and Android then kills the app.
             var problem = if (bytes > graphicsLimit) PreviewProblem.DEVICE_MEMORY else null
             if (problem == null) {
                 // The selected plate goes before the others: they make room and come back below as far as they fit.
-                if (bytes + extraSlots.sumOf { x -> x.data.graphicsBytes } > graphicsLimit) {
+                if (extraSlots.isNotEmpty() && bytes + extraSlots.sumOf { x -> x.data.graphicsBytes } > graphicsLimit) {
+                    waitToRelease()
                     for (x in extraSlots) glDeleteBuffers(3, x.vbos, 0)
                     extraSlots.clear()
                     extraVersion++
@@ -953,7 +974,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             previewVersion++
             pendingPreview = null
         }
-        if (extrasDirty) { syncExtras(); extrasDirty = false }
+        if (extrasDirty && !away) { syncExtras(); extrasDirty = false }
         if (bedDirty) {
             val lines = bedLines()
             glBindBuffer(GL_ARRAY_BUFFER, bedVbo)
@@ -1040,9 +1061,18 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         meshVersion++
     }
 
-    /** Frees the buffers of the [extraSlots] that are no longer in [extrasWanted]. */
+    /**
+     * Before toolpaths are released. The Tegra driver doesn't give back storage that the GPU still draws from, whether it goes
+     * by glBufferData or glDeleteBuffers: 292 MB stayed through later frames, a pause and a later glFinish, until something
+     * else was released. After this wait they went at once.
+     */
+    private fun waitToRelease() { glFinish(); drawnSinceWait = 0 }
+
+    /** Frees the buffers of the [extraSlots] that are no longer in [extrasWanted], or of all while they are away for a slice. */
     private fun dropGoneExtras() {
-        val gone = extraSlots.filter { o -> extrasWanted.none { it.data === o.data } }
+        val gone = extraSlots.filter { o -> toolpathsAway || extrasWanted.none { it.data === o.data } }
+        if (gone.isEmpty()) return
+        waitToRelease()
         for (o in gone) { glDeleteBuffers(3, o.vbos, 0); extraVersion++ }
         extraSlots.removeAll(gone.toSet())
     }

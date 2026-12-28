@@ -132,7 +132,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         it.density = context.resources.displayMetrics.density
         val ram = android.app.ActivityManager.MemoryInfo()
         context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(ram)
-        if (ram.totalMem > 0) it.graphicsLimit = PreviewData.graphicsLimit(ram.totalMem)
+        if (ram.totalMem > 0) { it.deviceRam = ram.totalMem; it.graphicsLimit = PreviewData.graphicsLimit(ram.totalMem) }
     }
     val section = SectionView(camera)
     var listener: PlateListener? = null

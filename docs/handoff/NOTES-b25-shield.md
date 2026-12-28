@@ -299,3 +299,27 @@ Device check, after the packed record's steps:
    the other one must appear, and no kill.
 3. The card itself needs one plate over 480 MB packed; the known larger model dies in the G-code generation. Without such a plate
    use a debug build with a lower limit, and say so in the result.
+
+### Toolpaths leave the GPU while a slice runs (2026-12-28, native test on SHIELD; the fix is NOT yet run in the app)
+
+r686 and r687 were killed while a second full plate, or the same one again, was sliced: native heap about 1 GB plus 405-425 MB of
+graphics memory, PSS 1321-1374 MB. The same slice with only the 102-117 MB baseline passes at 1240-1270 MB. That it was a low-memory
+kill is inferred.
+
+Native GL test (D:/build/b26-gles, run7.sh and run8.sh; one 292 MB buffer, nvmap MB, 66 MB without it):
+
+| What | Before -> after |
+|---|---|
+| glBufferData(0) with draws in flight, then 3 frames and 2 s | 372 -> 372 |
+| the same, then a new upload into the same buffer | 372 -> 664 |
+| glDeleteBuffers with draws in flight, then frames, 1 s, glFinish (two buffers) | 664 -> 660 |
+| glFinish, then glDeleteBuffers (two buffers) | 660 -> 368 |
+| glFinish (8 ms), then glBufferData(0) | 372 -> 78 |
+
+- Storage released while the GPU still draws from it stays, whichever call releases it, until a later release made while the GPU is
+  idle. r687 showed the same: 697 MB after a plate switch, 417-421 MB while slicing again.
+- Fix: glFinish before every release of toolpaths. On devices with up to 4 GB the toolpaths of all plates also leave while any slice
+  runs (also a background one) and come back after it, unless they are small (RAM / 64). The models show meanwhile.
+- 4 GB and RAM / 64 are estimates. Other buffers uploaded again in use (models, paint) may leak the same way; not looked at.
+- App check: `python -I mem_check.py <name>` in D:/build/b25/shield2, between prep.py and done.py. It prints PASS or FAIL per check.
+  It needs 2366 MB free on /data to keep 1 GB free (477 MB per full plate, up to 412 more while slicing again); 1727 MB were free.

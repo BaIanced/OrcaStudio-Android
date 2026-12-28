@@ -74,6 +74,15 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
          */
         fun graphicsLimit(ram: Long): Long = ram / 6
 
+        /**
+         * Whether [bytes] of toolpaths leave the graphics memory of a device with [ram] bytes while a slice runs. On a 3 GB
+         * device a full plate's slice alone ended at 1240 to 1270 MB; with 290 MB of toolpaths beside it Android killed the
+         * app at 1320 to 1370 MB. So up to 4 GB (not measured there) only small ones stay; larger devices keep them all.
+         */
+        fun leaveForSlice(bytes: Long, ram: Long): Boolean = ram <= SMALL_RAM && bytes > ram / 64
+
+        private const val SMALL_RAM = 4L shl 30
+
         /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadExtrusions). */
         fun maxRecords(stride: Int, maxBytes: Long = MAX_BYTES): Long = maxBytes / (4L * stride) - 2
 

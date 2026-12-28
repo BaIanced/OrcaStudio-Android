@@ -925,6 +925,13 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     // A slice that was cancelled or failed leaves the selected plate without toolpaths: the others may fit now.
     val nothingComing = result == null && state.slicing.slice == SliceStatus.Idle
     LaunchedEffect(v, nothingComing) { if (nothingComing) v.onGl { retrySkippedExtras() } }
+    // Also a background slice: it needs the same memory. The pause spans the moment between two plates of Slice all, so the
+    // toolpaths don't come back only to leave again.
+    val sliceRuns = state.slicing.slice is SliceStatus.Running
+    LaunchedEffect(v, sliceRuns) {
+        if (!sliceRuns) delay(300)
+        v.onGl { this.sliceRuns = sliceRuns }
+    }
     // Follow the active plate when it changes (a new plate, a deleted one), not only on a chip tap.
     var framedPlate by remember { mutableIntStateOf(-1) }
     LaunchedEffect(v, state.workspace.activePlate) {
