@@ -5300,3 +5300,12 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - After a cancelled re-slice the plate has no toolpaths: intended, the old result is dropped when a slice starts (`SliceController.kt:130`).
 - PASS a27c2c58 (D-pad): Measure -> Slice -> divider -> settings, Left back to Measure, OK swaps focus Slice <-> Cancel, also with a slice started elsewhere; Cancel in Preview by keys works too (Right x4, Up from the rail). No "FocusRequester is not initialized" in the logs kept (none kept for the divider presses).
 - PASS small slice, Preview and back.
+
+## 2026-12-28 SHIELD retest of r689: preview note, D-pad gaps, Slice all
+- Hidden display, keys and MCP; shots were in the session's temp folder. fe04b6df, c8870cce, 3f026d88.
+- PASS: note while the toolpaths are away for a slice of another plate, toolpaths drawn again after it; the same after a cancelled slice.
+- PASS D-pad: divider -> Slice (ring) -> tools; in Preview divider -> layer up / plate chip / side rail; Slice -> "more" arrow -> "Slice all" menu and back; in Preview "Slice plate n" <-> Cancel; after a finished slice focus is on the rail, not on print.
+- PASS Slice all stops at a failed plate; with edits around the failure plate 3 never started in 2 tries (whether an edit hit the exact check is not observable). A successful slice clears the plate's error card.
+- PASS memory: one full plate graphics 413-419 MB, PSS peak 1187 MB; with a medium second plate loaded graphics 529 MB. Measure <-> Slice / Cancel and small slices fine.
+- Found: app killed (signal 9, probably low memory) slicing a 60x60x300 mm block at 0.08 mm, about 3750 layers; "doesn't fit" card stale after a change of the printable height; "more" arrow covers the plate number on the Slice button (older than r689).
+- Not run: GL context loss, too-many-moves card A-B-A, pushed-back tower, memory growth over mesh reloads.
