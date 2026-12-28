@@ -50,6 +50,8 @@ private const val ACCUM_FRAMES = 32
 private const val ACCUM_REGIME = 1f
 /** Segments per instanced toolpath draw; the chunks go nearest-first for early depth rejection (drawExtrusions). */
 private const val EXTRUSION_CHUNK = 16384
+/** Tegra only: segments drawn between two waits for the GPU (PlateRenderer.drawExtrusions). */
+private const val TEGRA_DRAW_WAIT = 16 * EXTRUSION_CHUNK
 /** PlateRenderer.fillBuffer: floats per copy (4 MB), and floats between two waits for the GPU (64 MB). */
 private const val UPLOAD_STEP = 1 shl 20
 private const val UPLOAD_WAIT = 16 * UPLOAD_STEP
@@ -590,6 +592,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        tegra = glGetString(GL_RENDERER)?.contains("Tegra") == true
+        drawnSinceWait = 0
         glEnable(GL_DEPTH_TEST)
         meshProgram = program(Shaders.MESH_VS, Shaders.MESH_FS)
         lineProgram = program(Shaders.LINE_VS, Shaders.LINE_FS)
@@ -1914,6 +1918,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (s != null) glUniform4fv(loc(program, "uSection"), 1, s, 0)
     }
 
+    private var tegra = false
+    private var drawnSinceWait = 0
+
     private fun drawExtrusions(vbo: Int, count: Int, origin: FloatArray, extrusions: IntRange, valueRange: Pair<Float, Float>) {
         val style = previewStyle
         // Extrusions: one instanced box per segment.
@@ -1964,6 +1971,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
                 for ((a, fmt) in attribs) glVertexAttribPointer(a, fmt.first, GL_FLOAT, false, stride, base + fmt.second)
                 glUniform1i(loc(prog, "uFirst"), c)
                 glDrawElementsInstanced(GL_TRIANGLES, boxCount, GL_UNSIGNED_SHORT, 0, n)
+                // The Tegra driver writes commands for every instance and takes 2 MB blocks, never given back, for all that
+                // the GPU hasn't drawn yet: 500 MB on a big plate. Tegra only: tiled GPUs would likely pay a lot for a mid-frame wait (not measured).
+                if (tegra) {
+                    drawnSinceWait += n
+                    if (drawnSinceWait >= TEGRA_DRAW_WAIT) { glFinish(); drawnSinceWait = 0 }
+                }
             }
             glCullFace(GL_BACK)
             glDisable(GL_CULL_FACE)
