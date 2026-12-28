@@ -5294,3 +5294,9 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - PASS 39eeaaaf: a plate left out comes back after a cancelled re-slice, not before (padded file, cancel by service intent). Fast A-B-A switch at 0.15 s keeps the card.
 - FAIL, now in the backlog: kill on a second full slice, kill on re-slicing a full plate in Preview, D-pad Right to Cancel.
 - Not run: Left from Cancel, Cancel by keys in Preview, card with a real plate over the limit, A-B-A at 0.5 s.
+
+## 2026-12-28 SHIELD retest of r688: both failures fixed
+- PASS 4d357521 (toolpaths leave graphics memory during a slice): two full plates in a row twice, full plate + re-slice in Preview + cancelled re-slice twice; same process throughout. Graphics memory while slicing 128-138 MB (r687: 417-421), highest 427 (r687: 697), back to 419-425 afterwards. PSS peaks 1205-1310 MB; one re-slice was 10 MB over the script's own 1300 limit (slicer heap 1044 MB, graphics 130), the app went on normally.
+- After a cancelled re-slice the plate has no toolpaths: intended, the old result is dropped when a slice starts (`SliceController.kt:130`).
+- PASS a27c2c58 (D-pad): Measure -> Slice -> divider -> settings, Left back to Measure, OK swaps focus Slice <-> Cancel, also with a slice started elsewhere; Cancel in Preview by keys works too (Right x4, Up from the rail). No "FocusRequester is not initialized" in the logs kept (none kept for the divider presses).
+- PASS small slice, Preview and back.

@@ -27,14 +27,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r687. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r688. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Now: large slices on a 3 GB device.** Packed record, too-many-moves limit and stale cards passed on SHIELD (r686/r687, archive "2026-12-28 SHIELD check"). Two failures being fixed: app killed while a second full plate slices or a full plate is re-sliced in Preview; D-pad Right misses Cancel / Slice (aa5708d8 did not work). Backlog "Blitz 25 leftovers" and "Blitz 19".
+- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 (archive "2026-12-28 SHIELD retest"); not on main yet. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: fix the app kill on a second full slice (graphics memory stays at about 420 MB), then D-pad Right to Cancel; retest both on SHIELD -> OPUS (high)
+Next step: preview and D-pad leftovers in one batch (backlog "Blitz 19": Preview second plate, Review of 39eeaaaf, graphics memory of re-uploaded meshes; "Blitz 25 leftovers": D-pad gaps), build, retest on SHIELD -> OPUS (medium)
