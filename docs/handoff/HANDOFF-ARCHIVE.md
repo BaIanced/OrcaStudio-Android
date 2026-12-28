@@ -5379,3 +5379,13 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Found: a mirrored copy got another, worse pose (440 against 600 mm2 on the bed) than the same copy unmirrored: its mesh came out inside-out. Fixed after r698 (`orient_turn`, native, not run yet).
 - FAIL: the fit fix dropped the slice of a plate it did not touch. Fixed after r698 (`commits = 1` as for auto-orient, compiled, not run yet).
 - Not run: the fit notice and its button in the UI, two copies that both need the fix, auto-orient of all objects at once.
+
+## 2026-12-28 SHIELD test of r699: hollow, mirrored orient, fit fix
+- Hidden display, MCP, A1 profile; 077d2a22. No crash or ANR.
+- Hollow, one shell PASS: outer triangles unchanged, 2 shells, 0 open edges, cavity wound inward. 20 mm cube wall 2: 7.6 s, 3926 mm3 (r698: 23 s); 80 x 40 x 4 mm wall 1: 17.2 s, wall 1.000-1.265 (r698: 533 s); 100 mm cube wall 2: 19.4 s, wall 1.990-2.447 (r698: no result in 19 minutes); 50 mm sphere wall 2: 39.2 s, wall 2.000-2.130, 4 self-intersecting pairs and 9 turned-over slivers (0.49 mm2). Peak PSS 459-524 MB.
+- Slices without warnings; 100 mm cube solid 3h51m / 241.5 g, hollow 2h48m / 130.8 g.
+- Mirrored, unevenly scaled T part PASS, 17.5 s, wall 1.81-2.29 for 2 (about 2 % of the cavity under 1.9, near inner corners). Too thin PASS (message, no undo step). Undo / redo PASS.
+- FAIL, two crossing boxes in one part: 22 shells, 516 open edges, "No warnings" but wrong layers. The engine's own path (`sla::hollow_mesh`), probably always so. Fixed after r699 (native, not run yet): shells that meet are joined first (`MeshBoolean::self_union`), then the same OpenVDB cavity for every part; cavities the part already has get a wall too; a part that can't be joined gives an error.
+- Auto-orient of mirrored copies PASS (same pose as unmirrored; second run unchanged).
+- Fit fix: other plate keeps its slice PASS. Undo and redo of it drop the slices of every plate. FAIL, two copies too tall: both land on the bed centre, inside each other. Fixed after r699 (native, not run yet): a copy that would touch something there goes to an empty or new plate.
+- Not run: the fit notice and its button in the UI, auto-orient of all objects at once.

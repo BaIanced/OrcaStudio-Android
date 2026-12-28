@@ -1626,10 +1626,43 @@ json OrcaEngine::fit_to_printer(int object)
         t.set_rotation(Geometry::extract_euler_angles(rotation));
         inst->set_transformation(t);
         obj.invalidate_bounding_box();
-        // Centre the copy on its plate, where the fit was measured.
-        const auto o = origin_of(plate, m_plates.size(), rect);
-        const Vec3d c = obj.instance_bounding_box(ii).center();
-        inst->set_offset(inst->get_offset() + Vec3d(o[0] + (rect[0] + rect[2]) / 2 - c.x(), o[1] + (rect[1] + rect[3]) / 2 - c.y(), 0.));
+        // Centre the copy, where the fit was measured: on its plate, or on an empty one when something is in the way
+        // there (another copy this fix has just centred, too).
+        const auto centre_on = [&](int target) {
+            const auto  o = origin_of(target, m_plates.size(), rect);
+            const Vec3d c = obj.instance_bounding_box(ii).center();
+            inst->set_offset(inst->get_offset() + Vec3d(o[0] + (rect[0] + rect[2]) / 2 - c.x(), o[1] + (rect[1] + rect[3]) / 2 - c.y(), 0.));
+            obj.invalidate_bounding_box();
+        };
+        const auto blocked = [&](int target, bool any) {
+            const BoundingBoxf3 mine = obj.instance_bounding_box(ii);
+            for (ModelObject *other : m_model->objects)
+                for (size_t i = 0; i < other->instances.size(); ++i) {
+                    if (other->instances[i] == inst)
+                        continue;
+                    const BoundingBoxf3 box = other->instance_bounding_box(i);
+                    if (any ? plate_at(box.center(), m_plates.size(), rect) == target :
+                              box.min.x() < mine.max.x() && box.max.x() > mine.min.x() && box.min.y() < mine.max.y() && box.max.y() > mine.min.y())
+                        return true;
+                }
+            return false;
+        };
+        const Vec3d before = inst->get_offset();
+        centre_on(plate);
+        if (blocked(plate, false)) {
+            int spare = 0;
+            while (spare < int(m_plates.size()) && blocked(spare, true))
+                ++spare;
+            if (spare == int(m_plates.size()) && m_plates.size() < MAX_PLATES) {
+                const size_t old_count = m_plates.size();
+                m_plates.push_back({});
+                relayout(old_count, m_layout_rect);
+            }
+            if (spare < int(m_plates.size()))
+                centre_on(spare);
+            else
+                inst->set_offset(before); // no plate left: turned where it stood
+        }
         obj.invalidate_bounding_box();
     }
     drop_to_bed(obj);

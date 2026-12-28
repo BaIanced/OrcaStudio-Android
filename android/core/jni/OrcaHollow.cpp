@@ -1,4 +1,4 @@
-// OrcaEngine: hollow. Each model part of the copy gets an inner cavity `wall` mm inside its surface (OrcaSlicer's SLA
+// OrcaEngine: hollow. Each model part of the copy gets an inner cavity `wall` mm inside its surface (like OrcaSlicer's SLA
 // hollowing: OpenVDB offset of the level set), so FDM prints use less filament. The cavity is a closed inner shell
 // of the same part (wound inward); slicing treats it as a hole. Painting on the part is dropped.
 
@@ -13,9 +13,10 @@
 #include <sys/system_properties.h>
 #include <tbb/task_arena.h>
 
+#include "libslic3r/MeshBoolean.hpp"
 #include "libslic3r/Model.hpp"
+#include <openvdb/tools/Composite.h>
 #include "libslic3r/OpenVDBUtils.hpp"
-#include "libslic3r/SLA/Hollowing.hpp"
 #include "libslic3r/TriangleMesh.hpp"
 
 namespace orca {
@@ -39,7 +40,7 @@ static double voxels_per_mm(double area, double wall, double budget)
     return std::min(5.75, std::max(std::sqrt(budget / std::max(area, 1.)), 2. / wall));
 }
 
-// Whether shells of the part may run through each other (their boxes meet), so its cavity can hold inner surfaces.
+// Whether shells of the part may run through each other (their boxes meet), so they have to be joined first.
 static bool shells_meet(const indexed_triangle_set &its)
 {
     const std::vector<indexed_triangle_set> shells = its_split(its);
@@ -55,16 +56,43 @@ static bool shells_meet(const indexed_triangle_set &its)
     return false;
 }
 
+// One solid from shells that may run through each other. A cavity the part already has (a shell wound inward) stays one.
+static indexed_triangle_set joined(const indexed_triangle_set &its)
+{
+    TriangleMesh mesh(its);
+    bool ok = false;
+    try {
+        MeshBoolean::self_union(mesh);
+        its_merge_vertices(mesh.its);
+        ok = !mesh.its.indices.empty() && its_num_open_edges(mesh.its) == 0 && its_volume(mesh.its) > 0.;
+    } catch (const std::exception &e) {
+        BOOST_LOG_TRIVIAL(warning) << "hollow: union failed: " << e.what();
+    }
+    if (!ok)
+        throw std::runtime_error("Can't hollow this part: its shells run through each other and could not be joined into one solid");
+    return std::move(mesh.its);
+}
+
 // The cavity surface, wound inward; empty when the part is too thin. The steps of sla::generate_interior, but OpenVDB
 // merges the flat areas while meshing. The engine meshes every voxel and collapses edges afterwards: on flat faces all
 // errors tie at 0, single vertices gather huge fans and the time grows with the square of the area.
-static indexed_triangle_set cavity_of(const indexed_triangle_set &its, const sla::HollowingConfig &cfg, double scale)
+static indexed_triangle_set cavity_of(const indexed_triangle_set &its, double wall, double closing_distance, double scale)
 {
-    const double offset = scale * cfg.min_thickness, closing = scale * cfg.closing_distance;
+    const double offset = scale * wall, closing = scale * closing_distance;
     const float  band   = 1.1f * float(offset + closing);
-    openvdb::FloatGrid::Ptr grid = mesh_to_grid(its, {}, float(scale), 0.1f * float(offset), band);
+    // mesh_to_grid() skips shells wound inward: cavities the part already has. The new wall goes around them too.
+    std::vector<indexed_triangle_set> holes;
+    for (indexed_triangle_set &shell : its_split(its))
+        if (its_volume(shell) < -EPSILON) {
+            its_flip_triangles(shell);
+            holes.push_back(std::move(shell));
+        }
+    openvdb::FloatGrid::Ptr grid = mesh_to_grid(its, {}, float(scale), holes.empty() ? 0.1f * float(offset) : band, band);
     if (!grid)
         return {};
+    for (const indexed_triangle_set &hole : holes)
+        if (openvdb::FloatGrid::Ptr sub = mesh_to_grid(hole, {}, float(scale), band, band))
+            openvdb::tools::csgDifference(*grid, *sub);
     grid = redistance_grid(*grid, -(offset + closing), band, band);
     indexed_triangle_set cavity = grid_to_mesh(*grid, closing, 0.05);
     if (its_volume(cavity) > 0.)
@@ -88,9 +116,7 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
 
     const Transform3d inst = obj.instances[instance]->get_matrix();
     std::vector<std::pair<ModelVolume *, indexed_triangle_set>> done;
-    sla::HollowingConfig cfg;
-    cfg.min_thickness = wall;
-    cfg.closing_distance = std::min(0.5, wall / 2.);
+    const double closing = std::min(0.5, wall / 2.);
     const auto t0 = std::chrono::steady_clock::now();
     for (ModelVolume *vol : obj.volumes) {
         if (!vol->is_model_part())
@@ -103,28 +129,16 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
         // OpenVDB signs by flood fill, so an inside-out part still voxelizes; keep the outer shell wound outward.
         if (its_volume(its) < 0.)
             its_flip_triangles(its);
-        const double area = surface_area(its);
-        const bool   meet = shells_meet(its);
-        // The engine's own path also cuts away what lies inside the cavity. It splits outer faces without their neighbours
-        // (open edges) and collapses edges slowly, so only shells that meet take it, on a coarser grid.
-        const double scale = voxels_per_mm(area, wall, meet ? 1e5 : 3e5);
-        BOOST_LOG_TRIVIAL(warning) << "hollow: part of " << area << " mm2, " << scale << " voxels per mm" << (meet ? ", shells meet" : "");
-        indexed_triangle_set out;
-        if (meet) {
-            cfg.quality = (scale - 3.5) / 4.5; // generate_interior: 3.5 + 4.5 * quality voxels per mm
-            TriangleMesh mesh(std::move(its));
-            const size_t before = mesh.its.indices.size();
-            arena.execute([&] { sla::hollow_mesh(mesh, cfg, sla::hfRemoveInsideTriangles); });
-            if (mesh.its.indices.size() <= before)
-                continue; // too thin for this wall: nothing to carve out
-            out = std::move(mesh.its);
-        } else {
-            const indexed_triangle_set cavity = arena.execute([&] { return cavity_of(its, cfg, scale); });
-            if (cavity.indices.empty())
-                continue;
-            out = std::move(its);
-            its_merge(out, cavity);
-        }
+        const bool meet = shells_meet(its);
+        if (meet)
+            its = joined(its);
+        const double area = surface_area(its), scale = voxels_per_mm(area, wall, 3e5);
+        BOOST_LOG_TRIVIAL(warning) << "hollow: part of " << area << " mm2, " << scale << " voxels per mm" << (meet ? ", shells joined" : "");
+        const indexed_triangle_set cavity = arena.execute([&] { return cavity_of(its, wall, closing, scale); });
+        if (cavity.indices.empty())
+            continue; // too thin for this wall: nothing to carve out
+        indexed_triangle_set out = std::move(its);
+        its_merge(out, cavity);
         its_merge_vertices(out);
         its_transform(out, full.inverse());
         // Leaving a mirrored copy's frame turns the winding round; the slicer wants the part's own mesh wound outward.
