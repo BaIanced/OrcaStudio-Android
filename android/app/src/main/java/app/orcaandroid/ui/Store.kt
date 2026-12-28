@@ -27,23 +27,18 @@ internal fun Selection.within(scene: Scene): Selection? {
 private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
     // The tower is an array, which equals only itself.
-    return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
+    return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
         o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null) })
     }
 }
 
 /**
- * Whether plate [index] was edited between two scenes with as many plates. The scene gives a hand-placed tower's place kept
- * on the bed, so that place also changes with the size of its box, which comes from the rest: only a move of a box that
- * stays as large is an edit.
+ * Whether plate [index] was edited between two scenes with as many plates. The place where a hand-placed tower stands also
+ * changes with its size and brim, which come from the rest: only another place to put it is an edit.
  */
-private fun plateEdited(before: Scene, after: Scene, index: Int): Boolean {
-    if (before.printOn(index, tower = false) != after.printOn(index, tower = false)) return true
-    val a = before.plates.getOrNull(index)?.wipeTower
-    val b = after.plates.getOrNull(index)?.wipeTower
-    fun Scene.boxSize() = plates.getOrNull(index)?.tower?.let { it.getOrNull(2) to it.getOrNull(3) }
-    return a != b && (a == null || b == null || before.boxSize() == after.boxSize())
-}
+private fun plateEdited(before: Scene, after: Scene, index: Int): Boolean =
+    before.printOn(index, tower = false) != after.printOn(index, tower = false) ||
+        before.plates.getOrNull(index)?.wipeTowerSet != after.plates.getOrNull(index)?.wipeTowerSet
 
 /** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
 private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }

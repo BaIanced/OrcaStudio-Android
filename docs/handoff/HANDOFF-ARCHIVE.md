@@ -5309,3 +5309,11 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - PASS memory: one full plate graphics 413-419 MB, PSS peak 1187 MB; with a medium second plate loaded graphics 529 MB. Measure <-> Slice / Cancel and small slices fine.
 - Found: app killed (signal 9, probably low memory) slicing a 60x60x300 mm block at 0.08 mm, about 3750 layers; "doesn't fit" card stale after a change of the printable height; "more" arrow covers the plate number on the Slice button (older than r689).
 - Not run: GL context loss, too-many-moves card A-B-A, pushed-back tower, memory growth over mesh reloads.
+
+## 2026-12-28 SHIELD test of r690: small card, arrow, mesh memory
+- Hidden display, keys and MCP; shots were in the session's temp folder.
+- PASS "doesn't fit" card (30x30x270 mm block): stays after another print setting, goes when the printable height is raised. The separate "Slicing plate 1 failed" card stays then.
+- PASS "more" arrow no longer covers the plate number (two plates, before and after a slice); D-pad Slice -> arrow -> back works.
+- PASS graphics memory over 8 re-uploads of a painted mesh (204,160 triangles): flat (nvmap alternates about 152 / 171 MB).
+- Pushed-back prime tower: PASS when its box grows (error card stays); FAIL when only the brim grows (3 -> 12 mm, same box, pushed 201.5 -> 192.9: the card went). Cause: the place was compared after the engine had clamped it. Fix: the scene also gives the place as set by hand (`wipe_tower_set`), and only that counts as an edit (unit test).
+- Not run: real GL context loss (the context survived STOPPED; a trim request was rejected; a density change makes a new renderer, and everything was drawn again), too-many-moves card A-B-A (limit about 480 MB not reachable within the memory rule).

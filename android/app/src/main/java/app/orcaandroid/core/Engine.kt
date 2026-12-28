@@ -480,6 +480,7 @@ class Engine(private val cacheDir: File) {
                     }.orEmpty(),
                     wipeTower = wt?.let { it[0] to it[1] },
                     tower = p.optJSONArray("tower")?.floats(),
+                    wipeTowerSet = p.optJSONArray("wipe_tower_set")?.floats()?.let { it[0] to it[1] },
                 )
             } },
             objects = o.getJSONArray("objects").let { a -> List(a.length()) { i ->

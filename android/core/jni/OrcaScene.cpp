@@ -945,6 +945,8 @@ json OrcaEngine::scene_json()
             const bool boxed = p < m_tower_boxes.size() && m_tower_boxes[p];
             plates[p]["wipe_tower"] = {boxed ? m_tower_boxes[p]->x : m_plates[p].wipe_tower_x,
                                        boxed ? m_tower_boxes[p]->y : m_plates[p].wipe_tower_y};
+            // The raw value too: only an edit of the tower changes it, while the box also moves with the brim and the like.
+            plates[p]["wipe_tower_set"] = {m_plates[p].wipe_tower_x, m_plates[p].wipe_tower_y};
         }
         if (p < m_tower_boxes.size() && m_tower_boxes[p])
             plates[p]["tower"] = {m_tower_boxes[p]->x, m_tower_boxes[p]->y, m_tower_boxes[p]->width, m_tower_boxes[p]->depth, m_tower_boxes[p]->height};

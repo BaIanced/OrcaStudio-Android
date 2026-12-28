@@ -154,15 +154,20 @@ class SliceStateForSceneTest {
     }
 
     @Test fun theErrorGoesWithAMovedTowerButNotWithOneKeptOnTheBed() {
-        fun Scene.tower(at: Pair<Float, Float>?, width: Float) = withPlate(2) { it.copy(wipeTower = at, tower = floatArrayOf(at?.first ?: 150f, at?.second ?: 150f, width, 30f, 10f)) }
+        fun Scene.tower(at: Pair<Float, Float>?, width: Float, set: Pair<Float, Float>? = at) = withPlate(2) { it.copy(wipeTower = at, wipeTowerSet = set, tower = floatArrayOf(at?.first ?: 150f, at?.second ?: 150f, width, 30f, 10f)) }
         val placed = before.tower(160f to 100f, 30f)
         fun error(from: Scene, to: Scene) = sliced.forScene(from, to, 1).sliceError
         assertNull(error(placed, edited { it.tower(150f to 100f, 30f) }))
         assertNull(error(before, edited { it.tower(160f to 100f, 30f) }))
         assertNull(error(placed, edited { it.tower(null, 30f) }))
         // A wider box, pushed back from the edge.
-        assertEquals(2 to "failed", error(placed, edited { it.tower(150f to 100f, 40f) }))
-        assertEquals(setOf(0, 1), sliced.forScene(placed, edited { it.tower(150f to 100f, 40f) }, 1).results.keys)
+        assertEquals(2 to "failed", error(placed, edited { it.tower(150f to 100f, 40f, set = 160f to 100f) }))
+        // A wider brim pushes a box that stays as large; the plate's result is still outdated.
+        val pushed = edited { it.tower(150f to 100f, 30f, set = 160f to 100f) }
+        assertEquals(2 to "failed", error(placed, pushed))
+        assertEquals(setOf(0, 1), sliced.forScene(placed, pushed, 1).results.keys)
+        // Moved by hand while the box also grew.
+        assertNull(error(placed, edited { it.tower(140f to 100f, 40f) }))
     }
 
     @Test fun theFitNoticeGoesWithItsCopysPose() {

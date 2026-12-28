@@ -142,6 +142,8 @@ data class Plate(
     val wipeTower: Pair<Float, Float>?,
     /** The prime tower box as drawn and sliced: x, y, width, depth, height in plate mm; null when the plate prints none. */
     val tower: FloatArray? = null,
+    /** Where the tower was put by hand, before the engine keeps it on the bed and off the objects ([wipeTower]). */
+    val wipeTowerSet: Pair<Float, Float>? = null,
 )
 
 data class Instance(

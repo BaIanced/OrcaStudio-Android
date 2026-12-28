@@ -445,6 +445,7 @@ class EngineTest {
         assertEquals(4, engine.flushMatrix().size)
         s = engine.setWipeTower(0, 30f to 200f)
         assertEquals(30f, s.plates[0].wipeTower!!.first, 0.1f)
+        assertEquals(30f to 200f, s.plates[0].wipeTowerSet)
         val (r, gcode) = slice()
         assertTrue("no tool change", gcode.contains("T1"))
         assertTrue("no prime tower", gcode.contains("; FEATURE: Prime tower") || gcode.contains(";TYPE:Prime tower") || r.roles.any { it.role == 17 })
