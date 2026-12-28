@@ -5283,3 +5283,6 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 
 ## 2026-12-27 Merge
 - PR #109 -> main 6f3dc6d5 (user's go-ahead): vertex rays and blitz 25 (parts over the bed's edge, preview memory, Klipper Skip object, Moonraker/OctoPrint/PrusaLink fixes, round beds, stale slices, MCP plate coordinates). PR checks passed. Prerelease run 52093732260.
+
+## 2026-12-27 Pruned from the handoff
+- **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`; in main): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers".
