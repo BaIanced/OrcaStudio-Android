@@ -174,3 +174,30 @@ Next, in this order:
    Attribute setup: PlateRenderer.drawExtrusions; the role tag must arrive in PATH_VS as the same number (role + 32 * (label + 1), up to 191, fits a byte).
    Compare shots before / after.
 4. Fallback: the existing NO_MEMORY card before the upload when the estimate passes a share of the device's RAM.
+
+### Step 1 result (2026-12-27, SHIELD, native test programs in D:/build/b26-gles, app not started, app code not changed)
+
+One 215 MB STATIC buffer, one run each unless noted; MB; nvmap = graphics memory, heap = native heap (59 without a copy):
+
+| Upload | nvmap after upload | heap while the buffer lives |
+|---|---|---|
+| glBufferSubData, 4 MB steps (as the app does now) | 234 | 274 |
+| glBufferData with the data | 234 | 274 |
+| glMapBufferRange WRITE + INVALIDATE_RANGE | 226-230 | 59 |
+| same map, but one 60-byte pad written by glBufferSubData | 296 (with FBO 63) | 274 |
+| same map, pads mapped too | 296 (with FBO 63) | 59 |
+
+- **Any glBufferSubData on the buffer, even 60 bytes, brings a heap copy of the whole buffer** until it is deleted. So fillBuffer AND both pads
+  in uploadPadded must map. An empty glBufferData first (reused name) is harmless. glFinish makes no difference to the copy.
+- Map gave about 200 MB more available memory at 215 MB (990 against 771) and was not slower.
+- Worse, don't use: map on a DYNAMIC buffer (stays mapped, memory left after delete), MAP_UNSYNCHRONIZED (heap 274, rss 538).
+- 14 buffers of 16 MB instead of one: no gain.
+- App-like drawing (4x MSAA 1080p FBO, instanced boxes, 10 attributes) adds about 100 MB nvmap in the first frames at 215 MB, 35-40 at 100 MB;
+  about that much stays after the buffer is deleted. Cause not known.
+- **Not explained:** the app's GL is about 3.3-3.7 x the file, the test about 1.6 x beyond its FBO. Mapping removes the heap copy, not this.
+  Suspects, unchecked: the same plate uploaded twice (Viewport.kt:905-922 has separate effects for setPreview and setPreviewExtras; extras are
+  all results whose key != previewPlate), travel buffers, render targets.
+- Untested: the map path in the app, a map at 431 MB, and any phone / Chromebook GPU.
+
+Rerun: `PAD=60 PADMAP=1 EMPTY=1 /data/local/tmp/gq map static 215 215` (as root by adb; sources gm.c, ga.c, gp.c, gq.c; outputs run1-4.txt).
+App memory timeline of a run: `python D:/build/b25/shield2/tl.py new-qtr`.
