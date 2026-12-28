@@ -927,12 +927,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         return o to (obj.instances.getOrNull(c) ?: throw ToolError("Object ${o + 1} has no copy ${c + 1}"))
     }
 
-    /** Runs engine operation [op] and adopts its scene (one undo step in the app). */
-    private suspend fun plateOp(summary: String, busy: Int? = null, op: suspend () -> Scene) {
+    /** Runs engine operation [op] and adopts its scene (one undo step in the app); [commits] as in [Store.applyScene]. */
+    private suspend fun plateOp(summary: String, busy: Int? = null, commits: Int = 0, op: suspend () -> Scene) {
         if (busy != null) store.update { it.copy(chrome = it.chrome.copy(busy = store.str(busy))) }
         try {
             val scene = op()
-            withContext(Dispatchers.Main.immediate) { store.applyScene(scene) }
+            withContext(Dispatchers.Main.immediate) { store.applyScene(scene, commits = commits) }
         } finally {
             if (busy != null) store.update { it.copy(chrome = it.chrome.copy(busy = null)) }
         }
@@ -973,13 +973,16 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         withContext(NonCancellable + Dispatchers.Main.immediate) { runCatching { store.applyScene(store.engine.undo()) } }
     }
 
-    /** Runs engine operation [op], adopts its scene (one undo step in the app) and returns what it changed. */
-    private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, op: suspend () -> Scene): String {
+    /**
+     * Runs engine operation [op], adopts its scene (one undo step in the app) and returns what it changed. [commits] as in
+     * [Store.applyScene]: only for edits the scene shows in full, never for one that changes a mesh.
+     */
+    private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, commits: Int = 0, op: suspend () -> Scene): String {
         val before = plateState()
         // [tagObj]: its design tag goes first, and comes back when [op] fails.
         val dropped = tagObj != null && dropTag(tagObj)
         try {
-            plateOp(summary, busy, op)
+            plateOp(summary, busy, commits, op)
         } catch (e: Throwable) {
             if (dropped) undoTag()
             throw e
@@ -1003,7 +1006,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val turns = rot != null || scale != null
         val r = rot?.f()
         val f = scale?.let { it.f() * 0.01f }
-        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref") {
+        // Turned and moved: the try and its undo are commits too.
+        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", commits = if (pos != null && turns) 3 else 1) {
             if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
             else withContext(NonCancellable) {
                 // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
@@ -1036,7 +1040,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private suspend fun autoOrient(args: JSONObject): String {
         val o = if (args.has("object")) copyOf(args).first else -1
-        return plateEdit(if (o < 0) "oriented all objects" else "oriented object ${o + 1}", R.string.orienting) { store.engine.autoOrient(o) }
+        return plateEdit(if (o < 0) "oriented all objects" else "oriented object ${o + 1}", R.string.orienting, commits = 1) { store.engine.autoOrient(o) }
     }
 
     private suspend fun checkMesh(args: JSONObject): String {
@@ -1223,14 +1227,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val (o, inst) = copyOf(args)
         val copies = if (args.has("copies")) args.optInt("copies", 0) else 1
         if (copies !in 1..100) throw ToolError("copies must be 1..100")
-        return plateEdit("added $copies cop${if (copies == 1) "y" else "ies"} of object ${o + 1}") { store.engine.duplicate(listOf(o to inst.index), copies) }
+        return plateEdit("added $copies cop${if (copies == 1) "y" else "ies"} of object ${o + 1}", commits = 1) { store.engine.duplicate(listOf(o to inst.index), copies) }
     }
 
     private suspend fun arrange(args: JSONObject): String {
         val all = args.optBoolean("all")
         val plate = if (args.has("plate")) args.optInt("plate") - 1 else store.value.workspace.activePlate
         if (!all && store.value.workspace.scene.plates.getOrNull(plate) == null) throw ToolError("No plate ${plate + 1}")
-        return plateEdit(if (all) "arranged all plates" else "arranged plate ${plate + 1}", R.string.arranging) {
+        return plateEdit(if (all) "arranged all plates" else "arranged plate ${plate + 1}", R.string.arranging, commits = 1) {
             store.engine.arrange(if (all) -1 else plate)
         }
     }
@@ -1244,7 +1248,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (!reset && !(x.isFinite() && y.isFinite())) throw ToolError("x and y must be numbers")
         val spot = sceneCtl.towerSpot(plate, x to y)
         val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to ${spot.first}, ${spot.second}"
-        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else spot) }
+        val reply = plateEdit(summary, commits = 1) { store.engine.setWipeTower(plate, if (reset) null else spot) }
         val t = store.value.workspace.scene.plates.getOrNull(plate)?.tower
         // A tower that moved is in the diff; otherwise say where it is, or why there is none.
         if (t != null && "prime tower of plate ${plate + 1}:" in reply) return reply

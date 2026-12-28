@@ -90,11 +90,12 @@ internal fun UiState.withoutOutdatedResults(old: UiState): UiState {
     return copy(slicing = slicing.copy(results = slicing.results.filterKeys { !workspace.scene.plates.getOrNull(it)?.bedType.isNullOrEmpty() }))
 }
 
-/** The printer's height limit is not part of the scene: another one makes the "doesn't fit" notice of [old] outdated. */
+/** The printer's height limit is not part of the scene: another one makes the "doesn't fit" notice and the slice error of [old] outdated (it may be the cure). */
 internal fun UiState.withoutOutdatedFit(old: UiState): UiState {
-    if (slicing.fitIssue == null || slicing.fitIssue !== old.slicing.fitIssue || device === old.device) return this
+    if (slicing.fitIssue == null && slicing.sliceError == null || device === old.device) return this
     fun DeviceState.height() = setup?.maxHeight to overrides[PresetType.PRINTER]?.get("printable_height")
-    return if (device.height() == old.device.height()) this else copy(slicing = slicing.copy(fitIssue = null))
+    return if (device.height() == old.device.height()) this else copy(slicing = slicing.copy(
+        fitIssue = slicing.fitIssue.takeIf { it !== old.slicing.fitIssue }, sliceError = slicing.sliceError.takeIf { it !== old.slicing.sliceError }))
 }
 
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */

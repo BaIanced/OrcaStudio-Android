@@ -194,4 +194,22 @@ class SliceStateForSceneTest {
         val fresh = issue.copy(name = "e")
         assertEquals(fresh, height("250").let { it.copy(slicing = it.slicing.copy(fitIssue = fresh)) }.withoutOutdatedFit(old).slicing.fitIssue)
     }
+
+    @Test fun theErrorGoesWithAnotherHeightLimit() {
+        val old = state(before).let { it.copy(slicing = it.slicing.copy(fitIssue = null, sliceError = 2 to "failed")) }
+        fun with(type: PresetType, key: String, value: String) = old.copy(device = old.device.copy(overrides = mapOf(type to mapOf(key to value))))
+        val higher = with(PresetType.PRINTER, "printable_height", "350")
+        assertNull(higher.withoutOutdatedFit(old).slicing.sliceError)
+        assertEquals(2 to "failed", with(PresetType.PRINT, "wall_loops", "3").withoutOutdatedFit(old).slicing.sliceError)
+        // A slice that failed with the new limit counts.
+        val fresh = 1 to "failed again"
+        assertEquals(fresh, higher.copy(slicing = higher.slicing.copy(sliceError = fresh)).withoutOutdatedFit(old).slicing.sliceError)
+    }
+
+    /** Turned and moved in one edit through MCP: a try, its undo and the edit itself. */
+    @Test fun anEditOfThreeCommitsKeepsOtherPlatesResults() {
+        val moved = edited { s -> s.withCopy(0) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }.copy(meshVersion = before.meshVersion + 3)
+        assertEquals(setOf(1, 2), sliced.forScene(before, moved, 3).results.keys)
+        assertEquals(emptySet<Int>(), sliced.forScene(before, moved, 1).results.keys)
+    }
 }

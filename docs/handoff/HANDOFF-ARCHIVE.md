@@ -5317,3 +5317,9 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - PASS graphics memory over 8 re-uploads of a painted mesh (204,160 triangles): flat (nvmap alternates about 152 / 171 MB).
 - Pushed-back prime tower: PASS when its box grows (error card stays); FAIL when only the brim grows (3 -> 12 mm, same box, pushed 201.5 -> 192.9: the card went). Cause: the place was compared after the engine had clamped it. Fix: the scene also gives the place as set by hand (`wipe_tower_set`), and only that counts as an edit (unit test).
 - Not run: real GL context loss (the context survived STOPPED; a trim request was rejected; a density change makes a new renderer, and everything was drawn again), too-many-moves card A-B-A (limit about 480 MB not reachable within the memory rule).
+
+## 2026-12-28 SHIELD retest of r691: error card and pushed prime tower fixed
+- Hidden display, MCP; two plates, two filaments. 7837576c.
+- PASS: the error card stays when the brim (3 -> 12) or the rib length (15) pushes a hand-placed tower; goes on a real move (also while pushed) and when it is set back to automatic (MCP `prime_tower` reset, not the panel's bin button).
+- PASS: a hand-placed tower slices in three cases, the G-code tower follows the shown place, including the push.
+- Not run: drag, X/Y fields, bin button, undo of a tower move, other printers than the A1.
