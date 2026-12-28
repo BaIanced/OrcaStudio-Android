@@ -91,18 +91,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.getValue
@@ -205,7 +210,8 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
     // Measured: the top bar moves below a camera hole it can't sit beside (CutoutRow).
     var bars by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize().padding(8.dp).onSizeChanged { containerSize = it }) {
+    var inOverlay by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().padding(8.dp).onSizeChanged { containerSize = it }.onFocusChanged { inOverlay = it.hasFocus }) {
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().onSizeChanged { bars = with(density) { it.height.toDp() } },
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TopBar(state, vm, view, viewButtons = !column, onHandle = onHandle)
@@ -227,21 +233,28 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             }
         }
         GuideWatch(state, vm, view)
-        // Right from the tool column (D-pad): to Cancel while a slice runs; else never onto the 3D view, which shows no focus.
+        // Right from the tool column (D-pad): to an open tool card, else to Slice / Cancel. Compose's own search takes the
+        // full-height panel divider instead. Left from there goes back to the same tool, or to the filmstrip when it shows.
         val sliceFocus = remember { FocusRequester() }
+        val toolFocus = remember { FocusRequester() }
         val focusManager = LocalFocusManager.current
         val toSliceKeys = Modifier.onKeyEvent {
-            if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionRight || it.isCtrlPressed || it.isAltPressed || it.isMetaPressed) false
-            else if ((state.slicing.slice as? SliceStatus.Running)?.background != false &&
-                focusManager.moveFocus(FocusDirection.Right) && PlateView.active?.get()?.hasFocus() != true) true
-            else runCatching { sliceFocus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)
+            if (!it.isPlainDown(Key.DirectionRight)) false
+            else {
+                toolFocus.saveFocusedChild()
+                val waiting = (state.slicing.slice as? SliceStatus.Running)?.background == false
+                val moved = !waiting && state.workspace.tool != Tool.None && focusManager.moveFocus(FocusDirection.Right)
+                moved && inOverlay || sliceFocus.requestFocus(FocusDirection.Enter) || moved
+            }
         }
+        val backToTools = { column && !filmstrip && (toolFocus.restoreFocusedChild() || toolFocus.requestFocus(FocusDirection.Enter)) }
         if (column) {
             // Below the top bar (and the banners): the column scrolls instead of covering the plate selector.
             val top = maxOf(bars + 12.dp, 60.dp + (if (state.workspace.calibration != null) 50.dp else 0.dp) + (if (state.showSelectionBanner) 50.dp else 0.dp))
             val scroll = rememberScrollState()
             Box(Modifier.align(Alignment.TopStart).padding(top = top, bottom = if (filmstrip) 64.dp else 0.dp)) {
-                Column(toSliceKeys.verticalFocusScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // toolFocus after the scroll: save/restore only sees the direct children of its group.
+                Column(toSliceKeys.verticalFocusScroll(scroll).focusRequester(toolFocus).focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ViewButtons(state, vm, view, rail = true, undoRedo = state.room == null)
                     HorizontalDivider(Modifier.width(48.dp).padding(horizontal = 8.dp))
                     // The focus room has its own toolbar (RoomToolbar) in place of these.
@@ -300,10 +313,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         if (stripWithSlice) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = if (column) 60.dp else 0.dp)) {
             if (maxWidth >= 360.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.weight(1f)) }
-                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier.focusRequester(sliceFocus))
+                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, backToTools)
             } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.fillMaxWidth()) }
-                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier.focusRequester(sliceFocus))
+                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, backToTools)
             }
         } else if (filmstrip) PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.align(Alignment.BottomStart).padding(bottom = 120.dp)) }
         // The layer height graph is tall: on wide layouts it sits at the right edge (like the desktop's)
@@ -350,8 +363,8 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         if (edge && wide && !editing) ShortcutDock(state, vm, view, vertical = true,
             Modifier.align(Alignment.BottomEnd).padding(bottom = if (sculpt != null) 136.dp else 72.dp, end = if (state.chrome.edgeMenuLeft) 0.dp
                 else ViewDefaults.edgeHandleTouch(state.chrome.edgeHandleWidth, state.chrome.edgeHandleHeight).first.dp))
-        if (ViewDefaults.SLICE_FLOATING) FloatingSlice(state, vm, containerSize)
-        else if (!stripWithSlice && !sliceOnGrip) SliceButton(state, vm, Modifier.align(Alignment.BottomEnd).focusRequester(sliceFocus))
+        if (ViewDefaults.SLICE_FLOATING) FloatingSlice(state, vm, containerSize, sliceFocus, backToTools)
+        else if (!stripWithSlice && !sliceOnGrip) SliceButton(state, vm, Modifier.align(Alignment.BottomEnd), sliceFocus, backToTools)
         // Setup problems (first case: a filament slot of the wrong type): tap opens the panel at the offending setting.
         val problems = state.setupProblems()
         if (problems.isNotEmpty() && !rightPanel) {
@@ -928,7 +941,7 @@ fun GripSliceButton(state: UiState, vm: AppViewModel, modifier: Modifier = Modif
  * fractions of the free room (like the view cube), so it stays put across rotation; default bottom right.
  */
 @Composable
-private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSize) {
+private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSize, focus: FocusRequester, back: () -> Boolean) {
     val spot = state.chrome.sliceSpot
     var size by remember { mutableStateOf(IntSize.Zero) }
     var live by remember { mutableStateOf<Offset?>(null) }
@@ -961,7 +974,7 @@ private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSi
                     },
                     onDragCancel = { live = null },
                 )
-            })
+            }, focus, back)
     }
 }
 
@@ -978,11 +991,25 @@ internal fun SliceRunning(running: SliceStatus.Running, vm: AppViewModel) {
     ) { Text(stringResource(R.string.cancel)) }
 }
 
+/** A press of [key] without Ctrl, Alt or Meta. */
+private fun KeyEvent.isPlainDown(key: Key) =
+    type == KeyEventType.KeyDown && this.key == key && !isCtrlPressed && !isAltPressed && !isMetaPressed
+
+/** Slice, or progress and Cancel while a slice runs. [focus] requests its focus; [back] takes Left from it (false: not handled). */
 @Composable
-private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
+private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
+                        focus: FocusRequester = remember { FocusRequester() }, back: () -> Boolean = { false }) {
     val running = state.slicing.slice as? SliceStatus.Running
-    if (running != null && !running.background) {
-        Surface(modifier.width(260.dp), shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp) {
+    val waiting = running != null && !running.background
+    // Focused and used by key: then the focus follows when Slice and Cancel swap (else it jumps to the navigation).
+    var keyed by remember { mutableStateOf(false) }
+    val refocus = remember(waiting) { keyed }
+    androidx.compose.runtime.LaunchedEffect(waiting) { if (refocus && focus.requestFocus(FocusDirection.Enter)) keyed = true }
+    val keys = modifier.focusRequester(focus).onFocusChanged { if (!it.hasFocus) keyed = false }
+        .onPreviewKeyEvent { keyed = true; false }
+        .onKeyEvent { it.isPlainDown(Key.DirectionLeft) && back() }
+    if (running != null && waiting) {
+        Surface(keys.width(260.dp), shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SliceRunning(running, vm)
             }
@@ -1002,11 +1029,14 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier) {
         // A plate too dense to slice by itself (AUTO_SLICE_MAX_TRIANGLES) waits for the tap.
         val waitsForTap = result == null && running == null && state.slicing.autoSlice &&
             !mayStartSlice(plateTriangles(state.workspace.scene, state.workspace.activePlate), manual = false)
-        Box(modifier) {
+        var focused by remember { mutableStateOf(false) }
+        // The same ring as on Cancel, for keys only.
+        val ring = if (focused && keyed) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, FloatingActionButtonDefaults.extendedFabShape) else Modifier
+        Box(keys) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
                 onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
-                modifier = Modifier.semantics {
+                modifier = Modifier.onFocusChanged { focused = it.isFocused }.then(ring).semantics {
                     contentDescription = when {
                         auto == null -> label
                         auto.busy -> "$label, ${auto.text}"
