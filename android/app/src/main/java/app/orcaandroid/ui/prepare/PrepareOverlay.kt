@@ -188,7 +188,7 @@ import app.orcaandroid.ui.components.showPlate
 
 /** Controls over the 3D view on the Prepare screen. */
 @Composable
-fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boolean) {
+fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boolean, fromPanel: FocusWay = remember { FocusWay() }) {
     // The paint shop has its own bar and dock around the 3D view (PaintShop.kt): no plate tools over it.
     if (state.inPaintShop) return
     // The Build workspace edits the design's shapes: the plate tools would act on the whole object.
@@ -248,6 +248,8 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             }
         }
         val backToTools = { column && !filmstrip && (toolFocus.restoreFocusedChild() || toolFocus.requestFocus(FocusDirection.Enter)) }
+        // Left from the panel divider: to Slice / Cancel, without one to the tools.
+        androidx.compose.runtime.SideEffect { fromPanel.enter = { sliceFocus.requestFocus(FocusDirection.Enter) || backToTools() } }
         if (column) {
             // Below the top bar (and the banners): the column scrolls instead of covering the plate selector.
             val top = maxOf(bars + 12.dp, 60.dp + (if (state.workspace.calibration != null) 50.dp else 0.dp) + (if (state.showSelectionBanner) 50.dp else 0.dp))
@@ -978,21 +980,21 @@ private fun BoxScope.FloatingSlice(state: UiState, vm: AppViewModel, area: IntSi
     }
 }
 
-/** Progress and Cancel of a slice the user waits for. */
+/** Progress and Cancel of a slice the user waits for; [cancel] goes on the Cancel button. */
 @Composable
-internal fun SliceRunning(running: SliceStatus.Running, vm: AppViewModel) {
+internal fun SliceRunning(running: SliceStatus.Running, vm: AppViewModel, cancel: Modifier = Modifier) {
     Text(if (running.busy) running.text else "${running.text} · ${running.percent} %", style = MaterialTheme.typography.bodySmall, maxLines = 2)
     if (running.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     else LinearProgressIndicator(progress = { running.percent / 100f }, modifier = Modifier.fillMaxWidth())
     // A thick ring when a key focuses it: the default tint doesn't show on a TV.
     var focused by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = vm.slicing::cancelSlice, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+    OutlinedButton(onClick = vm.slicing::cancelSlice, modifier = cancel.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else ButtonDefaults.outlinedButtonBorder(true),
     ) { Text(stringResource(R.string.cancel)) }
 }
 
 /** A press of [key] without Ctrl, Alt or Meta. */
-private fun KeyEvent.isPlainDown(key: Key) =
+internal fun KeyEvent.isPlainDown(key: Key) =
     type == KeyEventType.KeyDown && this.key == key && !isCtrlPressed && !isAltPressed && !isMetaPressed
 
 /** Slice, or progress and Cancel while a slice runs. [focus] requests its focus; [back] takes Left from it (false: not handled). */
@@ -1032,11 +1034,15 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
         var focused by remember { mutableStateOf(false) }
         // The same ring as on Cancel, for keys only.
         val ring = if (focused && keyed) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, FloatingActionButtonDefaults.extendedFabShape) else Modifier
+        // Right from the button to its "more" arrow, Left back: they overlap, so the default search skips the arrow.
+        val fab = remember { FocusRequester() }
+        val more = remember { FocusRequester() }
         Box(keys) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
                 onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
-                modifier = Modifier.onFocusChanged { focused = it.isFocused }.then(ring).semantics {
+                modifier = Modifier.focusRequester(fab).onFocusChanged { focused = it.isFocused }
+                    .onKeyEvent { multi && it.isPlainDown(Key.DirectionRight) && more.requestFocus(FocusDirection.Enter) }.then(ring).semantics {
                     contentDescription = when {
                         auto == null -> label
                         auto.busy -> "$label, ${auto.text}"
@@ -1062,7 +1068,8 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
                 },
             )
             if (multi) {
-                IconButton(onClick = { menu = true }, modifier = Modifier.align(Alignment.TopEnd).size(48.dp)) { Icon(Icons.Default.ExpandMore, stringResource(R.string.slice_more)) }
+                IconButton(onClick = { menu = true }, modifier = Modifier.align(Alignment.TopEnd).focusRequester(more)
+                    .onKeyEvent { it.isPlainDown(Key.DirectionLeft) && fab.requestFocus(FocusDirection.Enter) }.focusRing().size(48.dp)) { Icon(Icons.Default.ExpandMore, stringResource(R.string.slice_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.slice_all)) }, onClick = { menu = false; vm.slicing.sliceAll() })
                 }

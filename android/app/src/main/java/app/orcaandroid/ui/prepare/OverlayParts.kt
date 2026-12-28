@@ -2,6 +2,9 @@ package app.orcaandroid.ui.prepare
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -114,6 +117,18 @@ fun Tip(label: String, content: @Composable () -> Unit) {
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) { content() }
+}
+
+/** Where a D-pad key goes from the panel divider into the controls over the 3D view: they set [enter] (false: nothing to focus). */
+class FocusWay {
+    var enter: () -> Boolean = { false }
+}
+
+/** A thick ring on a round button while it has the focus: the default tint doesn't show on a TV. */
+@Composable
+internal fun Modifier.focusRing(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    return onFocusChanged { focused = it.isFocused }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
 }
 
 /**
