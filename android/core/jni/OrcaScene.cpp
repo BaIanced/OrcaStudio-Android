@@ -1344,6 +1344,35 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
     return commit();
 }
 
+// The turn orientation::orient(ModelInstance *) would give this copy, judged by its own mesh [raw]. The engine's looks at the
+// merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
+static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw)
+{
+    orientation::OrientParams params;
+    params.progressind = [](unsigned, std::string) {}; // called unchecked
+    orientation::OrientMeshs items(1);
+    items.front().overhang_angle = 60.; // OrientParams::ASCENT's default, as orient(ModelInstance *) uses it
+    items.front().mesh           = raw;
+    inst.transform_mesh(&items.front().mesh, true);
+    orientation::orient(items, {}, params);
+    return items.front().rotation_matrix;
+}
+
+static void orient_copies(ModelObject &obj)
+{
+    const TriangleMesh raw = obj.raw_mesh();
+    if (raw.empty())
+        return;
+    std::vector<std::pair<Matrix3d, Matrix3d>> done; // a copy's matrix without its place -> the turn found for it
+    for (ModelInstance *inst : obj.instances) {
+        const Matrix3d pose = inst->get_transformation().get_matrix_no_offset().linear();
+        auto it = std::find_if(done.begin(), done.end(), [&](const auto &d) { return d.first.isApprox(pose, 1e-9); });
+        if (it == done.end())
+            it = done.emplace(done.end(), pose, orient_turn(*inst, raw));
+        inst->rotate(it->second);
+    }
+}
+
 json OrcaEngine::auto_orient(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1368,8 +1397,7 @@ json OrcaEngine::auto_orient(int object)
             obj->invalidate_bounding_box();
     };
     for (ModelObject *obj : objects) {
-        for (ModelInstance *inst : obj->instances)
-            orientation::orient(inst);
+        orient_copies(*obj);
         drop_to_bed(*obj);
     }
     const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
@@ -1520,7 +1548,7 @@ std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &p
     if (auto f = attempt("turn", r0))
         return f;
     const Geometry::Transformation keep = inst.get_transformation();
-    orientation::orient(&inst);
+    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh()));
     const Matrix3d oriented = Geometry::rotation_transform(inst.get_rotation()).linear();
     inst.set_transformation(keep);
     if (auto f = attempt("orient", oriented))

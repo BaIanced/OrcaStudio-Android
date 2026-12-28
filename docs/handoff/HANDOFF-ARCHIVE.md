@@ -5356,3 +5356,12 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Found: calls that change nothing (same setting value, a tray sync that only names the tray) dropped all slice results.
 - Fixed after r695 (untested on a device): settings, preset and filament changes drop the slices only when a slicing setting differs; an auto-orient that turns nothing puts the exact old poses back without an undo step (native); the drawn build volume follows the edited printable height.
 - Closed, no change (2026-12-28, read in the source): before slicing, a rib-wall tower has a square brim slab. The desktop does the same (`load_wipe_tower_preview`: body cube of the ribs' bounding box plus an outline that knows rectangle and cone only); a lobed slab would hide under the square body.
+
+## 2026-12-28 SHIELD test of r696: slices kept, second auto-orient, build volume
+- Hidden display, MCP and D-pad, A1 profile; 8133bf0e. All points PASS, no crash or ANR.
+- PASS: both plates keep their results and G-code md5 after the same layer height, printable height, slot colour, override or slot count, after picking the current process preset again and after filament syncs that changed nothing; a real change drops both.
+- PASS: an auto-orient that turns nothing answers "unchanged", keeps slices and transforms and adds no undo step (redo stays); a real one drops only the plates it turns, undo / redo right.
+- PASS: the drawn build volume follows an edited height (256, 100, 400, reset).
+- Not run: picking the current filament or printer preset again in the UI.
+- Found: auto-orient of an object with several copies turned differently left copies standing. The engine's `orient(ModelInstance*)` judges the merged mesh of all copies. Fixed after r696 (r698, native, not run yet): `orient_turn` judges each copy by its own mesh; the fit fix uses it too.
+- The MCP texts of `view_set`, `view_screenshot`, `view_state` said they show Prepare; an open Preview stays (intended), texts corrected.

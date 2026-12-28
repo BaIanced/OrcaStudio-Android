@@ -259,7 +259,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(emptyList(), "plate" to p("integer", "Plate number; default the active plate"))) { sliceResult(it) },
         Tool("view_set", "View: sets the 3D view of the plate (not the design editor): a preset view or camera angles, the " +
             "section view cut and the 3D look. Given fields change, others stay. Returns the camera and what is on. " +
-            "Shows the Prepare tab's 3D view first (the design editor stays open behind it). To look at a part from a side, " +
+            "Shows the 3D view first (an open Preview stays; the design editor stays open behind it). To look at a part from a side, " +
             "give a preset view with object: fit always uses the iso angles.",
             obj(emptyList(),
                 "view" to p("string", "iso, top, front, left, right, bottom, rear or fit (frames the plate from the iso angles)"),
@@ -276,7 +276,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "projection" to p("string", "perspective or orthographic (the user's setting, also in the app's View menu)"))) { viewSet(it) },
         Tool("view_screenshot", "Read: a PNG of the plate's 3D view as drawn now (no buttons or panels), after a short wait " +
             "for the last view change. Costs far more than text: use view_state, plate_describe or view_set's reply when " +
-            "they answer it. Shows the Prepare tab's 3D view first.",
+            "they answer it. Shows the 3D view first (Prepare, or Preview if that is open).",
             obj(emptyList(), "size" to p("integer", "Longer side in px, 256..1280; default 720"))) { viewShot(it) },
         Tool("tuning_get", "Read: the feel knobs (measure loupe, steered camera: zoom, speeds, smoothing), one line each: " +
             "key = value unit [min..max], with the default when changed. Same values as More > Tuning.", obj()) {
@@ -301,7 +301,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera (positions in mm as view_set's target, on the active plate), interaction mode and tool, the " +
             "selection, and where each plate, object copy and prime tower is on screen (screen px: left,top width x height; " +
             "tapping a box's centre hits it unless something covers it), marked when off or partly off the view. Far " +
-            "cheaper than view_screenshot. Shows the Prepare tab's 3D view first.", obj()) { viewReport() },
+            "cheaper than view_screenshot. Shows the 3D view first (Prepare, or Preview if that is open).", obj()) { viewReport() },
         Tool("object_select", "View: selects one copy of an object on the plate's 3D view, as a tap on it would (outline, box, " +
             "tool kept), or with clear true selects nothing. Nothing on the plate changes. Replies with the selection.",
             obj(emptyList(), *COPY, "clear" to p("boolean", "true = select nothing"))) { args ->
