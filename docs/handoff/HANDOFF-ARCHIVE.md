@@ -5355,3 +5355,4 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Not run: File menu Save, the file picker, a project made for another printer.
 - Found: calls that change nothing (same setting value, a tray sync that only names the tray) dropped all slice results.
 - Fixed after r695 (untested on a device): settings, preset and filament changes drop the slices only when a slicing setting differs; an auto-orient that turns nothing puts the exact old poses back without an undo step (native); the drawn build volume follows the edited printable height.
+- Closed, no change (2026-12-28, read in the source): before slicing, a rib-wall tower has a square brim slab. The desktop does the same (`load_wipe_tower_preview`: body cube of the ribs' bounding box plus an outline that knows rectangle and cone only); a lobed slab would hide under the square body.

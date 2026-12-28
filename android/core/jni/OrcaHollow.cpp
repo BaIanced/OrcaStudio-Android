@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <stdexcept>
 
 #include <boost/log/trivial.hpp>
@@ -19,6 +20,26 @@
 namespace orca {
 
 using namespace Slic3r;
+
+static double surface_area(const indexed_triangle_set &its)
+{
+    double area = 0.;
+    for (const auto &t : its.indices) {
+        const Vec3d a = its.vertices[t[0]].cast<double>();
+        area += 0.5 * (its.vertices[t[1]].cast<double>() - a).cross(its.vertices[t[2]].cast<double>() - a).norm();
+    }
+    return area;
+}
+
+// The cavity's raw mesh has about two triangles per voxel of surface, and simplifying it takes most of the time. A
+// large part gets a coarser grid: about a million surface voxels, but never fewer than two voxels per wall.
+// Quality 0.5 = 5.75 voxels per mm (generate_interior: 3.5 + 4.5 * quality); below 3.5 per mm it is negative.
+static double quality_for(double area, double wall)
+{
+    const double by_area = std::sqrt(1e6 / std::max(area, 1.));
+    const double voxels_per_mm = std::min(5.75, std::max(by_area, 2. / wall));
+    return (voxels_per_mm - 3.5) / 4.5;
+}
 
 json OrcaEngine::hollow_object(int object, int instance, double wall)
 {
@@ -38,7 +59,6 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
     std::vector<std::pair<ModelVolume *, indexed_triangle_set>> done;
     sla::HollowingConfig cfg;
     cfg.min_thickness = wall;
-    cfg.quality = 0.5;
     cfg.closing_distance = std::min(0.5, wall / 2.);
     const auto t0 = std::chrono::steady_clock::now();
     for (ModelVolume *vol : obj.volumes) {
@@ -52,6 +72,8 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
         // OpenVDB signs by flood fill, so an inside-out part still voxelizes; keep the outer shell wound outward.
         if (its_volume(its) < 0.)
             its_flip_triangles(its);
+        cfg.quality = quality_for(surface_area(its), wall);
+        BOOST_LOG_TRIVIAL(warning) << "hollow: part of " << surface_area(its) << " mm2, quality " << cfg.quality;
         TriangleMesh mesh(std::move(its));
         const size_t before = mesh.its.indices.size();
         arena.execute([&] { sla::hollow_mesh(mesh, cfg, sla::hfRemoveInsideTriangles); });
