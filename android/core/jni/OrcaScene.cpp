@@ -297,10 +297,10 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     const BoundingBox outline = get_extents(first_layer);
     const double bulge = std::max({0., unscaled(outline.max.x()) - fp.width, unscaled(outline.max.y()) - fp.depth, -unscaled(outline.min.x()), -unscaled(outline.min.y())});
     const double margin = WIPE_TOWER_MARGIN + fp.brim_width + bulge;
-    Polygon brim;
+    std::shared_ptr<const Polygon> brim;
     if (fp.brim_width > 0.)
         if (const Polygons grown = offset(first_layer, float(scale_(fp.brim_width))); !grown.empty())
-            brim = grown.front();
+            brim = std::make_shared<const Polygon>(grown.front());
     const PlateInfo &pi = m_plates[plate];
     auto at = [plate](const char *key, const DynamicPrintConfig &c) {
         const auto *o = c.option<ConfigOptionFloats>(key);
@@ -846,8 +846,8 @@ void OrcaEngine::write_mesh()
         tower.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
         emit(tower, -2.f - float(p), 99.f);
         // Its brim, a slab one first layer high (visual only), as on the desktop (load_wipe_tower_preview).
-        if (!t.brim.empty()) {
-            TriangleMesh slab = WipeTower::its_make_rib_brim(t.brim, 0.2f);
+        if (t.brim) {
+            TriangleMesh slab = WipeTower::its_make_rib_brim(*t.brim, 0.2f);
             slab.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
             emit(slab, -2.f - float(p), 99.f);
         }
