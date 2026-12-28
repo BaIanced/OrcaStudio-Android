@@ -142,6 +142,28 @@ class SliceStateForSceneTest {
         assertEquals(2 to "failed", sliced.forScene(before, edited { s -> s.withPlate(2) { it.copy(tower = floatArrayOf(1f, 1f, 30f, 30f, 12f)) } }, 1).sliceError)
     }
 
+    @Test fun theErrorGoesWithPaintOrANewMeshOnlyFromTheirTools() {
+        val painted = edited { it.copy(paintVersion = 4) }
+        assertNull(sliced.forScene(before, painted, 1, shaping = true).sliceError)
+        assertNull(sliced.forScene(before, edited(), shaping = true).sliceError)
+        // A move of a painted object on another plate raises the paint version too.
+        assertEquals(2 to "failed", sliced.forScene(before, painted, 1).sliceError)
+        // Nothing done yet.
+        assertEquals(2 to "failed", sliced.forScene(before, before.copy(), shaping = true).sliceError)
+    }
+
+    @Test fun theErrorGoesWithAMovedTowerButNotWithOneKeptOnTheBed() {
+        fun Scene.tower(at: Pair<Float, Float>?, width: Float) = withPlate(2) { it.copy(wipeTower = at, tower = floatArrayOf(at?.first ?: 150f, at?.second ?: 150f, width, 30f, 10f)) }
+        val placed = before.tower(160f to 100f, 30f)
+        fun error(from: Scene, to: Scene) = sliced.forScene(from, to, 1).sliceError
+        assertNull(error(placed, edited { it.tower(150f to 100f, 30f) }))
+        assertNull(error(before, edited { it.tower(160f to 100f, 30f) }))
+        assertNull(error(placed, edited { it.tower(null, 30f) }))
+        // A wider box, pushed back from the edge.
+        assertEquals(2 to "failed", error(placed, edited { it.tower(150f to 100f, 40f) }))
+        assertEquals(setOf(0, 1), sliced.forScene(placed, edited { it.tower(150f to 100f, 40f) }, 1).results.keys)
+    }
+
     @Test fun theFitNoticeGoesWithItsCopysPose() {
         val issue = FitIssue(3, 0, "d", listOf(300f, 10f, 10f), listOf(200f, 200f, 200f), null)
         fun next(change: (Scene) -> Scene) = sliced.copy(fitIssue = issue).forScene(before, edited(change = change), 1).fitIssue

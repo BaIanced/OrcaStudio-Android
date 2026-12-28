@@ -170,6 +170,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
                     }
                     // As a slice error, so Slice all stops here too.
                     SliceEnd.GIVE_UP -> {
+                        failed = true
                         store.update { it.copy(slicing = it.slicing.copy(sliceError = plate to store.str(R.string.slicing_interrupted))) }
                         return
                     }
@@ -187,7 +188,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 else if (it.chrome.screen != Screen.PREVIEW || it.slicing.previewPlate == plate) it.copy(slicing = it.slicing.copy(previewPlate = plate,
                     preview = it.slicing.preview.showingAll(result.layers.lastIndex)))
                 else it
-                shown.copy(slicing = shown.slicing.copy(results = it.slicing.results + (plate to result), sliceDelta = delta ?: it.slicing.sliceDelta?.takeIf { d -> d.plate != plate }))
+                shown.copy(slicing = shown.slicing.copy(results = it.slicing.results + (plate to result), sliceError = it.slicing.sliceError?.takeIf { (p) -> p != plate }, sliceDelta = delta ?: it.slicing.sliceDelta?.takeIf { d -> d.plate != plate }))
             }
             parseToolChanges(plate, result)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -203,6 +204,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // On the 3D view (Notices), not in a dialog: a dialog window could open out of sight (Quest panel, user 2026-10-19).
             // The failure a user cancel makes is not an error (user 2026-10-28): no badge.
             android.util.Log.w("OrcaSlice", "slice failed", e)
+            failed = true
             if (!userCancelled) store.update { it.copy(slicing = it.slicing.copy(sliceError = plate to (e.message ?: e.toString()))) }
             // Any failure: say which object is too big and offer a turn / lay that fits. Not only on "inside the
             // print volume": an oversized object often fails first on the prime tower spot (WSA r524, 2026-11-04).
@@ -304,8 +306,10 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 // Asked per plate: an edit made meanwhile drops the results it touches. The system may have cleared the cache.
                 if (store.value.slicing.results[p]?.let { File(it.gcodeFile).exists() } == true) continue
                 sliced = true
+                failed = false
                 slice(p).join()
-                if (store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
+                // Not only the error card: an edit made since the failure may have taken it away.
+                if (failed || store.value.chrome.error != null || store.value.slicing.sliceError != null || userCancelled) break
             }
             if (!sliced) {
                 val s = store.value
@@ -322,6 +326,9 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     /** True while [sliceAll] runs: the progress, and with it the foreground service, stays between its plates. */
     private var batch = false
+
+    /** A slice the user waited for failed: what stops [sliceAll]. */
+    @Volatile private var failed = false
 
     /** Set by [cancelSlice] while a slice or Slice all runs (cleared when the next one starts), so the failure the cancel causes raises no error badge and Slice all stops. */
     @Volatile private var userCancelled = false
