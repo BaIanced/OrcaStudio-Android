@@ -826,10 +826,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 ?: names.indexOfFirst { it.lowercase().startsWith(want) && want.isNotEmpty() }.takeIf { it >= 0 }
                 ?: throw ToolError("scheme must be one of: ${names.joinToString()}")
         } else null
-        if (store.value.slicing.previewPlate != plate) {
-            slicing.setPreviewPlate(plate)
-            sceneCtl.revealPlate.tryEmit(plate) // no one is at the camera here; a tap on the plate chip leaves it alone (user, 2026-10-15)
-        }
+        if (store.value.slicing.previewPlate != plate) slicing.setPreviewPlate(plate)
+        // No one is at the camera here (a plate in view stays put); a tap on the plate chip leaves it alone (user, 2026-10-15).
+        sceneCtl.revealPlate.tryEmit(plate)
         val cur = store.value.slicing.preview
         var lo = if (args.has("layer_from")) args.optInt("layer_from") - 1 else cur.layerLow
         var hi = if (args.has("layer_to")) args.optInt("layer_to") - 1 else cur.layerHigh
@@ -1033,6 +1032,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val o = if (args.has("object")) copyOf(args).first else -1
         if (args.optBoolean("fix")) {
             if (o < 0) throw ToolError("fix needs an object")
+            if (store.engine.fitCheck(o).isEmpty()) return "Object ${o + 1} already fits the printer; nothing changed."
             return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting) { store.engine.fitToPrinter(o) }
         }
         val issues = store.engine.fitCheck(o)

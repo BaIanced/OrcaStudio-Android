@@ -829,15 +829,8 @@ void OrcaEngine::write_mesh()
     // filament, a translucent box at the tower position, prime_tower_width square and as tall as
     // the plate's objects (the real depth is only known after slicing). Selection id -2 - plate
     // never matches a selection (the renderer highlights and drags one tower by it); type 99 is drawn by the translucent pass.
-    DynamicPrintConfig config;
-    try {
-        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
-            config = selection_config();
-    } catch (const std::exception &) {
-    }
-    m_tower_boxes.assign(m_plates.size(), std::nullopt);
+    m_tower_boxes = tower_boxes();
     for (size_t p = 0; p < m_plates.size(); ++p) {
-        m_tower_boxes[p] = tower_box(config, int(p));
         if (!m_tower_boxes[p])
             continue;
         const TowerBox &t = *m_tower_boxes[p];
@@ -1014,11 +1007,40 @@ json OrcaEngine::commit()
     return scene_json();
 }
 
+std::vector<std::optional<OrcaEngine::TowerBox>> OrcaEngine::tower_boxes()
+{
+    DynamicPrintConfig config;
+    try {
+        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
+            config = selection_config();
+    } catch (const std::exception &) {
+    }
+    std::vector<std::optional<TowerBox>> boxes(m_plates.size());
+    for (size_t p = 0; p < boxes.size(); ++p)
+        boxes[p] = tower_box(config, int(p));
+    return boxes;
+}
+
 // --- Public scene API ------------------------------------------------------------------------
 
 json OrcaEngine::scene()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    return commit();
+}
+
+json OrcaEngine::refresh_towers()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const auto same = [](const std::optional<TowerBox> &a, const std::optional<TowerBox> &b) {
+        if (!a || !b)
+            return !a && !b;
+        return a->x == b->x && a->y == b->y && a->width == b->width && a->depth == b->depth && a->height == b->height && a->clash == b->clash &&
+               !a->brim == !b->brim && (!a->brim || a->brim->points == b->brim->points);
+    };
+    const std::vector<std::optional<TowerBox>> now = tower_boxes();
+    if (std::equal(now.begin(), now.end(), m_tower_boxes.begin(), m_tower_boxes.end(), same))
+        return json::object();
     return commit();
 }
 
@@ -1530,12 +1552,17 @@ json OrcaEngine::fit_to_printer(int object)
     const FitBed bed = fit_bed(bed_config());
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
-    for (size_t ii = 0; ii < obj.instances.size(); ++ii)
-        if (const auto fit = find_fit(*obj.instances[ii], pts, bed); fit && fit->kind != "none")
+    bool hopeless = false;
+    for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
+        const auto fit = find_fit(*obj.instances[ii], pts, bed);
+        if (!fit)
+            hopeless = true;
+        else if (fit->kind != "none")
             fixes.emplace_back(ii, fit->rotation);
+    }
     obj.invalidate_bounding_box();
     if (fixes.empty())
-        throw std::runtime_error("No turn or lay makes this object fit the printer");
+        throw std::runtime_error(hopeless ? "No turn or lay makes this object fit the printer" : "This object already fits the printer");
     push_undo();
     const std::array<double, 4> rect = bed_rect();
     for (const auto &[ii, rotation] : fixes) {

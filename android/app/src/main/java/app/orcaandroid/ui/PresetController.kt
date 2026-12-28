@@ -168,6 +168,14 @@ class PresetController(private val store: Store, private val device: DeviceContr
         store.update { it.copy(device = it.device.copy(presetValues = values)) }
         syncSelection()
         refreshOptionStates()
+        refreshTowers()
+    }
+
+    /** Redraws the prime towers if the settings just sent changed them. Not while a tool may hold mesh or paint changes it has not committed. */
+    private suspend fun refreshTowers() {
+        val tool = store.value.workspace.tool
+        if (tool is Tool.Sculpt || tool is Tool.MeshEdit || tool is Tool.Paint) return
+        engine.refreshTowers()?.let { store.applyScene(it, dirty = false) }
     }
 
     /** Sends the current preset selection and edits to the engine (needed before slicing etc.). */
@@ -456,6 +464,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
         store.update { it.withOverrides(type, slot, edit) }
         syncSelection()
         refreshOptionStates()
+        refreshTowers()
     }
 
     /** Shows filament slot [slot] in the settings editor (its values become [AppState.presetValues]). */

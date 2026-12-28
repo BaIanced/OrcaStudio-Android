@@ -5335,3 +5335,12 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - PASS: the error card stays after a wall-loops change; both cards go with another printable height; a new failure after that shows its card and it stays.
 - Not run: MCP `mesh_edit` cut.
 - Found: the fit check used the preset's printable height, not the edited one (said 256 mm at 300 while the slice passed). Fixed after r692: `bed_config()` puts the edited `printable_area` / `printable_height` on the preset for `fit_check` and `fit_to_printer`.
+
+## 2026-12-28 SHIELD test of r694: brim before slicing, edited printable height, preview_set
+- Hidden display, MCP, A1 profile; d7b4920a. No crash.
+- PASS: the fit check and its fix follow the edited printable height (270 mm block: too tall at 256, fits at 300, named with 260 at 260, laid down by the fix) and area (150 mm bar on 100 x 100); a reset restores both.
+- PASS: the brim slab is right once the tower is drawn (none at 0, narrow at 3, wide at 10, auto at -1) and moves with the tower. FAIL: a change of `prime_tower_brim_width` alone left the old slab until the tower moved: a settings edit never rewrote the scene mesh.
+- PASS: `preview_set` to a far plate frames it, a plate in view stays put. FAIL: with that plate already previewed and the camera elsewhere, the camera stayed.
+- Found: `fit_check` fix on an object that already fits answered "No turn or lay makes this object fit the printer".
+- The printed brim of a rib-wall tower is lobed, the slab before slicing square (the outline estimate knows rectangle and cone only).
+- Fixed after r694 (untested on a device): native `refreshTowers` rewrites the mesh when the sent settings change a tower, called after every settings or preset change (not while sculpt, mesh edit or paint is open); opening a project takes the scene after its settings are sent; `preview_set` always asks for the plate; the fix says that the object already fits.
