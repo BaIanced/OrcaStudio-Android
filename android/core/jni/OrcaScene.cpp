@@ -293,9 +293,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
         return std::nullopt;
     // The brim and a cone base stick out of the body box; the real footprint must lie on the bed (PartPlate.cpp
     // estimate_wipe_tower_polygon). Without the depth a tower near the far edge failed with "partially outside".
-    const BoundingBox outline = get_extents(estimate_wipe_tower_first_layer_outline(config, resolve_wipe_tower_type(config), fp.width, fp.depth, height));
+    const Polygon first_layer = estimate_wipe_tower_first_layer_outline(config, resolve_wipe_tower_type(config), fp.width, fp.depth, height);
+    const BoundingBox outline = get_extents(first_layer);
     const double bulge = std::max({0., unscaled(outline.max.x()) - fp.width, unscaled(outline.max.y()) - fp.depth, -unscaled(outline.min.x()), -unscaled(outline.min.y())});
     const double margin = WIPE_TOWER_MARGIN + fp.brim_width + bulge;
+    Polygon brim;
+    if (fp.brim_width > 0.)
+        if (const Polygons grown = offset(first_layer, float(scale_(fp.brim_width))); !grown.empty())
+            brim = grown.front();
     const PlateInfo &pi = m_plates[plate];
     auto at = [plate](const char *key, const DynamicPrintConfig &c) {
         const auto *o = c.option<ConfigOptionFloats>(key);
@@ -378,7 +383,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     };
     const bool clash0 = clashes(x0, y0);
     if (!clash0 && on_bed(x0, y0) && (pi.has_wipe_tower_pos || !excluded(x0, y0)))
-        return TowerBox{x0, y0, fp.width, fp.depth, height};
+        return TowerBox{x0, y0, fp.width, fp.depth, height, brim};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
     double best = 1e30, bx = x0, by = y0;
@@ -397,7 +402,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     // No spot clear of the zones: one clear of the objects, and validation reports the zone.
     if (best >= 1e30 && !excluded_polys.empty() && (clash0 || !on_bed(x0, y0)))
         search(false);
-    TowerBox box{bx, by, fp.width, fp.depth, height};
+    TowerBox box{bx, by, fp.width, fp.depth, height, brim};
     // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
     box.clash = clash0 && best >= 1e30;
     return box;
@@ -840,6 +845,12 @@ void OrcaEngine::write_mesh()
         TriangleMesh tower = make_cube(t.width, t.depth, t.height);
         tower.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
         emit(tower, -2.f - float(p), 99.f);
+        // Its brim, a slab one first layer high (visual only), as on the desktop (load_wipe_tower_preview).
+        if (!t.brim.empty()) {
+            TriangleMesh slab = WipeTower::its_make_rib_brim(t.brim, 0.2f);
+            slab.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
+            emit(slab, -2.f - float(p), 99.f);
+        }
     }
     f.close();
     // A cut file (full storage) must not replace the good one.
@@ -1482,7 +1493,7 @@ json OrcaEngine::fit_check(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
-    const FitBed bed = fit_bed(m_bundle->printers.get_selected_preset().config);
+    const FitBed bed = fit_bed(bed_config());
     json out = json::array();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1516,7 +1527,7 @@ json OrcaEngine::fit_to_printer(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     ModelObject &obj = object_at(object);
-    const FitBed bed = fit_bed(m_bundle->printers.get_selected_preset().config);
+    const FitBed bed = fit_bed(bed_config());
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
     for (size_t ii = 0; ii < obj.instances.size(); ++ii)

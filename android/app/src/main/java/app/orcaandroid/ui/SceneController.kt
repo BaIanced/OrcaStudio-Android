@@ -475,7 +475,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         setWipeTower(plate, TowerPlace.start(s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: FloatArray(0)))
     }
 
-    /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
+    /** Plates an undo/redo or MCP `preview_set` asks the view to bring on screen (the viewport frames it unless it is already in view). */
     val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
 
     /** What stands on each plate: object names with their copies' places, to tell which plates an undo/redo changed. */

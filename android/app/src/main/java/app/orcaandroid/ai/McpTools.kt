@@ -826,7 +826,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 ?: names.indexOfFirst { it.lowercase().startsWith(want) && want.isNotEmpty() }.takeIf { it >= 0 }
                 ?: throw ToolError("scheme must be one of: ${names.joinToString()}")
         } else null
-        if (store.value.slicing.previewPlate != plate) slicing.setPreviewPlate(plate)
+        if (store.value.slicing.previewPlate != plate) {
+            slicing.setPreviewPlate(plate)
+            sceneCtl.revealPlate.tryEmit(plate) // no one is at the camera here; a tap on the plate chip leaves it alone (user, 2026-10-15)
+        }
         val cur = store.value.slicing.preview
         var lo = if (args.has("layer_from")) args.optInt("layer_from") - 1 else cur.layerLow
         var hi = if (args.has("layer_to")) args.optInt("layer_to") - 1 else cur.layerHigh

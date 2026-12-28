@@ -5323,3 +5323,15 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - PASS: the error card stays when the brim (3 -> 12) or the rib length (15) pushes a hand-placed tower; goes on a real move (also while pushed) and when it is set back to automatic (MCP `prime_tower` reset, not the panel's bin button).
 - PASS: a hand-placed tower slices in three cases, the G-code tower follows the shown place, including the push.
 - Not run: drag, X/Y fields, bin button, undo of a tower move, other printers than the A1.
+
+## 2026-12-28 Prime tower: G-code past the shown box is upstream behaviour (closed, no fix)
+- Measured in r691: the lower layers' ribs reach 1.5 mm (x) / 2.3 mm (y) past the shown box on the low side, about 1.7 mm on the high side, shrinking about 0.4 mm per layer; upper layers start at the configured place.
+- Source: `generate_support_wall_new` / `generate_rib_polygon` (WipeTower.cpp) with `m_rib_offset` taken from layer 0's wall; no patch of ours touches WipeTower. The desktop's box before slicing is the same body cube. Not measured on the desktop itself.
+- The one difference to the desktop was its brim slab: added to `write_mesh()` (type 99, same id as the tower). The drag box stays the body only.
+
+## 2026-12-28 SHIELD test of r692: slice results kept through MCP edits, error card
+- Hidden display, MCP; three plates. cffe40b1.
+- PASS: move, turn, turn+move, duplicate, arrange, auto-orient, prime tower move and reset drop only the edited plate's slice result; the others keep the same summary and G-code md5, and a new slice matches the new pose. Hollow and undo drop all three (nothing stale). Edits that change nothing (arrange, tower, move) keep all.
+- PASS: the error card stays after a wall-loops change; both cards go with another printable height; a new failure after that shows its card and it stays.
+- Not run: MCP `mesh_edit` cut.
+- Found: the fit check used the preset's printable height, not the edited one (said 256 mm at 300 while the slice passed). Fixed after r692: `bed_config()` puts the edited `printable_area` / `printable_height` on the preset for `fit_check` and `fit_to_printer`.
