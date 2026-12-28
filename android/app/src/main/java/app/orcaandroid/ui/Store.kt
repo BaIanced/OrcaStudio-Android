@@ -7,6 +7,7 @@ import app.orcaandroid.R
 import app.orcaandroid.container
 import app.orcaandroid.core.PrintHistory
 import app.orcaandroid.core.FitIssue
+import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
 import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
@@ -92,6 +93,13 @@ internal fun UiState.withoutOutdatedResults(old: UiState): UiState {
     if (device.allowMixedTemps != old.device.allowMixedTemps) return copy(slicing = slicing.copy(results = emptyMap()))
     if (device.setup?.defaultBedType == old.device.setup?.defaultBedType) return this
     return copy(slicing = slicing.copy(results = slicing.results.filterKeys { !workspace.scene.plates.getOrNull(it)?.bedType.isNullOrEmpty() }))
+}
+
+/** The printer's height limit is not part of the scene: another one makes the "doesn't fit" notice of [old] outdated. */
+internal fun UiState.withoutOutdatedFit(old: UiState): UiState {
+    if (slicing.fitIssue == null || slicing.fitIssue !== old.slicing.fitIssue || device === old.device) return this
+    fun DeviceState.height() = setup?.maxHeight to overrides[PresetType.PRINTER]?.get("printable_height")
+    return if (device.height() == old.device.height()) this else copy(slicing = slicing.copy(fitIssue = null))
 }
 
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
@@ -198,7 +206,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun update(transform: (UiState) -> UiState) = state.update { s ->
         transform(s).let { if (it.workspace.resizeFor != null && !it.workspace.resizing) it.copy(workspace = it.workspace.copy(resizeFor = null)) else it }
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
-            .withoutOutdatedResults(s)
+            .withoutOutdatedResults(s).withoutOutdatedFit(s)
     }
 
     /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */

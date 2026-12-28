@@ -1,6 +1,7 @@
 package app.orcaandroid.ui
 
 import app.orcaandroid.core.FitIssue
+import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Instance
 import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerRange
@@ -173,5 +174,19 @@ class SliceStateForSceneTest {
         assertNull(next { it.copy(plateWidth = 400f) })
         assertEquals(issue, next { s -> s.withCopy(3) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } })
         assertEquals(issue, next { s -> s.withCopy(0) { it.copy(scale = Vec3(2f, 2f, 2f)) } })
+    }
+
+    @Test fun theFitNoticeGoesWithAnotherHeightLimit() {
+        val issue = FitIssue(3, 0, "d", listOf(10f, 10f, 300f), listOf(200f, 200f, 200f), null)
+        val old = state(before).let { it.copy(slicing = it.slicing.copy(fitIssue = issue)) }
+        fun next(change: (DeviceState) -> DeviceState) = old.copy(device = change(old.device))
+        fun height(mm: String) = next { it.copy(overrides = mapOf(PresetType.PRINTER to mapOf("printable_height" to mm))) }
+        assertNull(next { it.copy(setup = setup.copy(maxHeight = 350f)) }.withoutOutdatedFit(old).slicing.fitIssue)
+        assertNull(height("350").withoutOutdatedFit(old).slicing.fitIssue)
+        assertNull(old.withoutOutdatedFit(height("350")).slicing.fitIssue)
+        assertEquals(issue, next { it.copy(overrides = mapOf(PresetType.PRINT to mapOf("wall_loops" to "3"))) }.withoutOutdatedFit(old).slicing.fitIssue)
+        // A check made with the new limit counts.
+        val fresh = issue.copy(name = "e")
+        assertEquals(fresh, height("250").let { it.copy(slicing = it.slicing.copy(fitIssue = fresh)) }.withoutOutdatedFit(old).slicing.fitIssue)
     }
 }

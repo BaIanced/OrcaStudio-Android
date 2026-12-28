@@ -1050,15 +1050,18 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
                     }
                 },
                 text = {
-                    if (result == null && waitsForTap) Column {
-                        Text(label)
-                        Text(stringResource(R.string.slice_large_model), style = MaterialTheme.typography.labelSmall)
-                    }
-                    else if (result == null) Text(label)
-                    else Column {
-                        Text(label)
-                        Text(sliceStats(result.printTimeSeconds, result.filamentGrams,
-                            state.slicing.sliceDelta?.takeIf { it.plate == state.workspace.activePlate }), style = MaterialTheme.typography.labelSmall)
+                    // The "more" arrow lies over the end of the button: keep the text clear of it.
+                    Box(Modifier.padding(end = if (multi) 28.dp else 0.dp)) {
+                        if (result == null && waitsForTap) Column {
+                            Text(label)
+                            Text(stringResource(R.string.slice_large_model), style = MaterialTheme.typography.labelSmall)
+                        }
+                        else if (result == null) Text(label)
+                        else Column {
+                            Text(label)
+                            Text(sliceStats(result.printTimeSeconds, result.filamentGrams,
+                                state.slicing.sliceDelta?.takeIf { it.plate == state.workspace.activePlate }), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 },
                 icon = {
