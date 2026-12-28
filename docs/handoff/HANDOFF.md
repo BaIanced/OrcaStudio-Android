@@ -1,4 +1,4 @@
-# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-11-12)
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-27)
 
 Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
@@ -27,7 +27,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r680. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r682. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
 - Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
@@ -35,7 +35,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Now: very large slice on a 3 GB device.** `NOTES-b25-shield.md` section 5, step 1 done: glBufferSubData (even the 60-byte pads) makes the driver keep a heap copy of the whole buffer, a mapped write doesn't. b0652c63 maps all large uploads and logs them (logcat OrcaRender "uploaded"); compiled, untested on a device. Do: r682 (run 52211043811) on SHIELD, D:/build/b25/shield2 `run.py <name> 300 0.08 2 [250|500|1000]` (z %: quarter/half/full, check against runs/) + shots; same plate logged twice?
+- **Now: very large slice on a 3 GB device.** `NOTES-b25-shield.md` section 5, "r682 in the app": mapped uploads removed the heap copy (half: 415 -> 225 MB), one upload per slice, but the full model is still killed: 244 driver blocks of 2 MB (500 MB at half) appear in the ~15 s after the upload, cause unknown. Find it (plan and harness at the end of that section), then packed record, then the NO_MEMORY card.
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -71,7 +71,6 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-
 - **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
 
-Next step: install r682 on SHIELD, measure quarter/half/full against r679/r680 and read the upload log -> OPUS (medium)
+Next step: find what fills the 244 x 2 MB driver blocks after the toolpath upload (count them over time in the app, then in D:/build/b26-gles gq) -> OPUS (medium)

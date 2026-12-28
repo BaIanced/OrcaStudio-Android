@@ -201,3 +201,33 @@ One 215 MB STATIC buffer, one run each unless noted; MB; nvmap = graphics memory
 
 Rerun: `PAD=60 PADMAP=1 EMPTY=1 /data/local/tmp/gq map static 215 215` (as root by adb; sources gm.c, ga.c, gp.c, gq.c; outputs run1-4.txt).
 App memory timeline of a run: `python D:/build/b25/shield2/tl.py new-qtr`.
+
+### r682 in the app (2026-12-27, SHIELD, mapped uploads, commit b0652c63)
+
+Cube 60 x 60 mm, 0.08 mm, gyroid; peaks in MB; one run each:
+
+| Run | Result | PSS | RSS | native heap | GL |
+|---|---|---|---|---|---|
+| r680 quarter, 2 slices | pass | 691 | 880 | 430 | 459 |
+| r682 quarter, 2 slices | pass | 718 | 880 | 495 | 459 |
+| r680 half | killed 22 s after the first slice reply | 1058 | 978 | 603 | 792 |
+| r682 half, 2 slices | pass | 988 | 1257 | 650 | 812 |
+| r682 full | killed 22 s after the first slice reply | 1218 | 1200 | 995 | 798, still rising |
+
+- **The heap copy is gone in the app:** half with the preview loaded: heap 415 -> 225, PSS about 710 -> 530. Full: heap 235-290 (r679: 647-729).
+  Peaks don't show it, because they fall in the slicing phase. Survival of half varies (r679 passed 3 of 3), so one r680 kill proves little.
+- **The full model still dies**, now from graphics memory.
+- **Second upload ruled out:** the log shows the toolpaths uploaded once per slice (quarter 106 MB, half 215 MB, full 432 MB).
+- **Graphics memory keeps growing after the upload:** half 456 -> 804 over about 15 s, then flat.
+- Allocation list, half settled (`/sys/kernel/debug/nvmap/iovmm/allocations`, 846 MB in total): the toolpath buffer once (210 MB) and
+  **244 blocks of 2 MB (500 MB)**; the rest is small. So it is neither render targets nor a second toolpath buffer.
+  What fills the blocks is unknown. How many exist before the preview loads was not measured.
+  Guess, untested: the driver takes them while drawing (drawExtrusions sets 10 instanced attributes per 16384-segment chunk).
+- Look: quarter preview at layers 99/311/599 matches the earlier shots by eye (shots/r682cmp.png). shots.py asks for hi, then hi-1; the earlier
+  shots caught the frame before, so their label is one layer higher. Not a pixel comparison: the infill density differs too.
+- Untested: r682 on phone / Chromebook GPUs.
+
+Next: count the 2 MB blocks over time, first in the app (before the slice, after the upload, while drawing), then in gq with the app's chunked
+draw. Vary one thing at a time: chunk size, attributes per draw, one VAO per chunk, number of frames. Then the packed record (step 3) and the card (step 4).
+Harness: `one.sh <name> <z%> [passes]` (run + upload log), `sum2.py <names>`, `alloc.sh` (block list over time, never run: push it with MSYS_NO_PATHCONV=1).
+h.py start_vd() fails here: start the display with `TARGET=shield bash ~/orca-android-tools/orca-vd.sh start` from Git Bash. backup() first, restore() after.
