@@ -36,7 +36,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - **Patch 0018 passed** (r708; archive "SHIELD test of r708"): G-code and preview data unchanged, native heap peak 1202 -> 1154 MB at 100x100x200, PSS peak 1360-1370 MB (no clear gain). SHIELD is on r708.
-- More memory: Duet has TASK 2 (patch 0019, 64 -> 56 bytes a move; branch duet/mail; the user approves it there). Bigger lead: 240-280 MB "Unknown" (not native heap) at the peak, suspected tbbmalloc: confirm the owner (smaps at the peak), then see what can be freed earlier. Step d (file-backed moves): only if prints larger than 100x100x200 must pass.
+- More memory: Duet is working on TASK 2 (patch 0019, 64 -> 56 bytes a move; user, 2026-12-29): look for branch duet/task-2 and its Answer on duet/mail, then review and build it. Bigger lead: 240-280 MB "Unknown" (not native heap) at the peak, suspected tbbmalloc: confirm the owner (smaps at the peak), then see what can be freed earlier. Step d (file-backed moves): only if prints larger than 100x100x200 must pass.
 - Commit author: Duet's commits can carry the user's real e-mail; after a cherry-pick run `git commit --amend --no-edit --reset-author`.
 - **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
 - GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
