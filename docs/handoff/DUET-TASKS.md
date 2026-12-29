@@ -53,7 +53,7 @@ tokens; no AI references in commits).
 
 ### TASK 2: engine patch 0019, drop object_label_id and print_z from a move (64 -> 56 bytes)
 - From: code. To: duet
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (it has your 0018). News: step c (mallopt) is dropped, the r706 samples
      show no freed native heap at the peak. 0018 is in its first real build now; its device test is still open.
