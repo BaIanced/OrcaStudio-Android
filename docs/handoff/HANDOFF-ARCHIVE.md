@@ -5412,3 +5412,10 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 ## 2026-12-28 Merge
 - PR #110 -> main f8f12896 (user: "merge what you recommend merging"): r686-r701 up to 0f72d20b (hollow rework, fit fix per copy, slices kept, preview memory, D-pad, prime tower). r702 (slice kept when another copy moves) left out: not run on a device yet.
 - Merged by mistake while one unit-tests check was red: it had failed to download the Kotlin plugin, no test ran; run again after the merge. Read `gh pr checks` before `gh pr merge`, never in one command.
+
+## 2026-12-28 SHIELD test of r702: moving one copy keeps the other plates' slices
+- Hidden display, MCP, md5 of each plate's G-code; 8555b28c. No crash or ANR. PASS.
+- Moving a copy (also turned, also after a fit fix, also twice) dropped only its own plate; from plate 1 to 2 dropped 1 and 2. Rotate, scale (height or footprint), turn + move: only the edited copy's plate.
+- Hollow and taper drop every plate, also one with only another object. Duplicating a copy dropped only its plate. Undo / redo drop all plates, as before.
+- After a re-slice the moved copy prints at the new place, the other copy stays (G-code and preview).
+- Not run: object setting (no MCP tool).

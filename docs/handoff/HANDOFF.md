@@ -27,14 +27,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## Next task
 - **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r701 tested, all passed; r702 = slice kept when another copy moves. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r702 tested, all passed (slice kept when another copy moves). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); only r702 is not on main yet. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
+- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); r702 (8555b28c) is verified but not on main: offer it. r704 (01a524e5) = less memory in the G-code export, engine patches 0015 + 0016 (NOTES-b20-moves.md): not run yet. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: SHIELD check of r702 (moving one copy keeps the slices of plates with other copies of the object, drops its own) -> SONNET (medium)
+Next step: SHIELD compare r702 and r704: same G-code apart from date and ID lines, lower memory peak -> SONNET (medium)
