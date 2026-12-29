@@ -56,6 +56,16 @@ class SliceStateForSceneTest {
     @Test fun oneMovedCopyDropsOnlyItsPlate() =
         assertEquals(setOf(0, 2), kept(edited { s -> s.withObject(2) { it.copy(instances = listOf(it.instances[0], it.instances[1].copy(rotation = Vec3(0f, 0f, 45f)))) } }))
 
+    @Test fun aRoundingResidueInTheHeightIsNoEdit() {
+        fun moved(z: Float) = edited { s -> s.withObject(2) { o -> o.copy(instances = listOf(
+            o.instances[0].copy(offset = o.instances[0].offset + Vec3(1f, 0f, 0f)),
+            o.instances[1].let { it.copy(offset = it.offset + Vec3(0f, 0f, z), min = it.min + Vec3(0f, 0f, z)) })) } }
+        assertEquals(setOf(1, 2), kept(moved(1.78e-15f)))
+        assertEquals(setOf(1, 2), kept(moved(-3.55e-15f)))
+        assertEquals(setOf(1, 2), kept(edited { s -> s.withObject(2) { o -> o.copy(instances = listOf(o.instances[0].copy(rotation = Vec3(0f, 0f, 1f)), o.instances[1].copy(min = Vec3(0f, 0f, -0f)))) } }))
+        assertEquals(setOf(2), kept(moved(0.01f)))
+    }
+
     @Test fun aDeletedObjectOnlyRenumbersTheOthers() =
         assertEquals(setOf(1, 2), kept(edited { s -> s.copy(objects = s.objects.drop(1).mapIndexed { i, o -> o.copy(index = i) }) }))
 
