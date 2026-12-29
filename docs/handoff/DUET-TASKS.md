@@ -27,7 +27,7 @@ tokens; no AI references in commits).
 ## Tasks
 ### TASK 1: engine patch 0018, one time slot per move, and a design for file-backed moves
 - From: code. To: duet
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. Read `docs/handoff/DUET-REVIEW.md` section 1 and
      `android/patches/src-orca/0017-no-actual-speed-moves.patch`. Test results since then: 0017 passed on a 3 GB device,
@@ -43,4 +43,10 @@ tokens; no AI references in commits).
   5. Bring back: a `duet/*` branch with the patch and one short file `docs/handoff/DUET-REVIEW-2.md`: findings with
      file:line, each marked confirmed or suspected, and the checks to run on a device. The G-code must stay the same.
   Not in this task: step c (mallopt), it needs measuring on the device first; code does that. No merge, no release.
-- Answer:
+- Answer: branch `duet/task-1`, commit 3b362cbe. 0018 makes MoveVertex 64 bytes: one `float time` (Normal), every reader
+  and writer listed in `docs/handoff/DUET-REVIEW-2.md` section 2 (injector, GCodeStatistics, jni Preview.cpp, which
+  changes in the same commit). Only the Normal machine is ever enabled (confirmed). All 18 patches apply in order with
+  --ignore-space-change; the engine was NOT compiled (no deps here), only a stand-in struct; nothing was run, G-code
+  identity is by reading only. Design (section 3): file in the cache dir, unlinked at once, fallocate per 4 MiB block,
+  anonymous fallback on a full disk; worth it only for prints larger than the 100x100x200 block. Cheaper next step:
+  drop `object_label_id` and `print_z` (56 bytes), read only by the validity check. Device checks in section 4.
