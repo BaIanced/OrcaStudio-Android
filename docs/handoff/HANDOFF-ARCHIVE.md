@@ -5425,3 +5425,8 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - 60x60x200 mm at 0.08: export peak 1200-1216 -> 960-1004 MB PSS, slice call 66-71 -> 55 s (cause of the time not known). Whole-run peak 1176-1205 MB, now while the preview loads.
 - 60x60x300 mm at 0.08: r702 killed at 1431 MB, r704 finished twice (peak 1255 MB, 87-90 s).
 - Not run: two-nozzle printer with pre-heating, opening a saved G-code file, cancel during export, belt printer.
+
+## 2026-12-28 SHIELD test of r704, part 2: largest block, cancel, preview peak
+- 100x100x200 mm, 0.1 mm, gyroid 15 %: killed twice in the G-code export (PSS 1456-1468 MB, native heap 961-1042 MB; low memory is inferred).
+- Cancel twice during the export of 60x60x200, then slice again in the same session: PASS. G-code same apart from the object label ids, which count up within a session (r702 too).
+- Preview loading, three runs: peak 1157-1209 MB PSS, settled 944-964. At the peak 397-428 MB is the memory-mapped `extrusions.bin` (inferred from size and time), 380 graphics (no overshoot), 263-347 native heap. Export end to reply: native heap about 780 -> 207 MB.

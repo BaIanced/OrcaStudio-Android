@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: memory peak while the preview loads after a very large slice (r704: about 1200 MB, 420 of it graphics) -> OPUS (medium)
+Next step: merge r702 + r704 (01a524e5) once the user says so -> SONNET (medium)
