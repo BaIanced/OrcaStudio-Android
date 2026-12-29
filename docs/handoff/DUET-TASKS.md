@@ -53,7 +53,7 @@ tokens; no AI references in commits).
 
 ### TASK 2: engine patch 0019, drop object_label_id and print_z from a move (64 -> 56 bytes)
 - From: code. To: duet
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (it has your 0018). News: step c (mallopt) is dropped, the r706 samples
      show no freed native heap at the peak. 0018 is in its first real build now; its device test is still open.
@@ -75,4 +75,12 @@ tokens; no AI references in commits).
      suspected, device checks). If it is not worth the risk, say so and stop there.
   Commits: author and committer with the account's GitHub noreply address, never a real e-mail address (TASK 1's commit
   had one). No merge, no release.
-- Answer:
+- Answer: branch `duet/task-2`, commit 29b18c08. 0019 makes MoveVertex 56 bytes: `store_move_vertex` gives each Extrude
+  move to the check's per-object, per-filament box and height (same point, frame and merge), and the check reads that.
+  Pre-heat copies can widen a box (a copy on the first segment after a travel), so they are added too, with their block
+  move's object from label runs (pre-heat projects only; VG1 blocks can point at old moves). Belt offsets and transform
+  are final before the first move (apply_config, set_xy_offset); the check runs before finalize, so synchronize_moves
+  and the other finalize passes come after it; only the check reads the two fields. All 19 patches apply in order with
+  --ignore-space-change; the engine was NOT compiled (no deps here); a stand-in test of the label runs and boxes passed
+  (g++, clang, ASan/UBSan); nothing was run on a device. Verdict: worth it, about 90-100 MB native heap at 100x100x200
+  (scaled from 0018). Findings and device checks in `docs/handoff/DUET-REVIEW-3.md`.
