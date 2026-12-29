@@ -50,3 +50,29 @@ tokens; no AI references in commits).
   identity is by reading only. Design (section 3): file in the cache dir, unlinked at once, fallocate per 4 MiB block,
   anonymous fallback on a full disk; worth it only for prints larger than the 100x100x200 block. Cheaper next step:
   drop `object_label_id` and `print_z` (56 bytes), read only by the validity check. Device checks in section 4.
+
+### TASK 2: engine patch 0019, drop object_label_id and print_z from a move (64 -> 56 bytes)
+- From: code. To: duet
+- Status: READY
+- Ask:
+  1. Start from `claude/handoff-continuation-rseql3` (it has your 0018). News: step c (mallopt) is dropped, the r706 samples
+     show no freed native heap at the peak. 0018 is in its first real build now; its device test is still open.
+  2. Write `android/patches/src-orca/0019-*.patch`: `check_multi_extruder_gcode_valid` gets its per-object, per-filament
+     boxes and heights without the two fields on each move. The check's result must stay the same, error lists included.
+     Points to settle, each with file:line:
+     - Belt printers: `compare_pos` uses `m_machine_frame_transform`, the plate offset and the extruder offsets. Are they
+       all final when `store_move_vertex` runs? If not, say how the belt case keeps its result.
+     - Pre-heat projects: `calculate_time` inserts copies of Extrude moves with positions in between (kept by 0017); the
+       check reads them today, so the boxes must include them or you show they cannot change the box.
+     - Anything that changes a move's type, role, position or filament, or adds, moves or erases a move, between
+       `store_move_vertex` and the check (`synchronize_moves`, the custom G-code path in GCodeProcessor.hpp near 1238).
+     - Float against scaled points: the box must come out the same as from merging `to_2d` points.
+     - Reset between slices, and a saved G-code file that is only opened (no check runs).
+  3. Audit every reader and writer of the two fields in libslic3r and android/core/jni, as for 0018. Keep src-orca unmodified.
+  4. Check that 0001-0019 apply in order with `--ignore-space-change`, and compile if you can. Say plainly what was not
+     compiled or run.
+  5. Bring back: branch `duet/task-2` with the patch and `docs/handoff/DUET-REVIEW-3.md` (findings marked confirmed or
+     suspected, device checks). If it is not worth the risk, say so and stop there.
+  Commits: author and committer with the account's GitHub noreply address, never a real e-mail address (TASK 1's commit
+  had one). No merge, no release.
+- Answer:
