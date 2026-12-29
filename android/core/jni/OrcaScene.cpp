@@ -1634,15 +1634,21 @@ json OrcaEngine::fit_to_printer(int object)
             inst->set_offset(inst->get_offset() + Vec3d(o[0] + (rect[0] + rect[2]) / 2 - c.x(), o[1] + (rect[1] + rect[3]) / 2 - c.y(), 0.));
             obj.invalidate_bounding_box();
         };
+        // On the same spot: the shapes seen from above, with 1 mm between them. The boxes of turned copies meet sooner.
+        const auto touching = [&](ModelObject &other, size_t i) {
+            const Polygon a = obj.convex_hull_2d(inst->get_matrix()), b = other.convex_hull_2d(other.instances[i]->get_matrix());
+            return a.size() < 3 || b.size() < 3 || overlaps(offset(a, float(scale_(1.))), Polygons{b});
+        };
         const auto blocked = [&](int target, bool any) {
-            const BoundingBoxf3 mine = obj.instance_bounding_box(ii);
+            BoundingBoxf3 mine = obj.instance_bounding_box(ii);
+            mine.offset(1.);
             for (ModelObject *other : m_model->objects)
                 for (size_t i = 0; i < other->instances.size(); ++i) {
                     if (other->instances[i] == inst)
                         continue;
                     const BoundingBoxf3 box = other->instance_bounding_box(i);
                     if (any ? plate_at(box.center(), m_plates.size(), rect) == target :
-                              box.min.x() < mine.max.x() && box.max.x() > mine.min.x() && box.min.y() < mine.max.y() && box.max.y() > mine.min.y())
+                              box.min.x() < mine.max.x() && box.max.x() > mine.min.x() && box.min.y() < mine.max.y() && box.max.y() > mine.min.y() && touching(*other, i))
                         return true;
                 }
             return false;

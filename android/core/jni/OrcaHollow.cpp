@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
+#include <unordered_map>
 
 #include <boost/log/trivial.hpp>
 #include <sys/system_properties.h>
@@ -56,6 +57,30 @@ static bool shells_meet(const indexed_triangle_set &its)
     return false;
 }
 
+// Edges of the mesh: open ones miss a triangle on one side, shared ones join more than two triangles (two shells with a
+// common edge or face).
+struct EdgeCheck { bool open = false, shared = false; };
+
+static EdgeCheck check_edges(const indexed_triangle_set &its)
+{
+    std::unordered_map<uint64_t, std::pair<int, int>> edges; // triangles running along the edge upwards and downwards
+    edges.reserve(its.indices.size() * 3 / 2);
+    for (const auto &t : its.indices)
+        for (int i = 0; i < 3; ++i) {
+            const uint32_t a = uint32_t(t[i]), b = uint32_t(t[(i + 1) % 3]);
+            if (a == b)
+                continue;
+            auto &count = edges[uint64_t(std::min(a, b)) << 32 | std::max(a, b)];
+            ++(a < b ? count.first : count.second);
+        }
+    EdgeCheck res;
+    for (const auto &[edge, count] : edges) {
+        res.open |= count.first != count.second;
+        res.shared |= count.first + count.second > 2;
+    }
+    return res;
+}
+
 // One solid from shells that may run through each other. A cavity the part already has (a shell wound inward) stays one.
 static indexed_triangle_set joined(const indexed_triangle_set &its)
 {
@@ -64,13 +89,43 @@ static indexed_triangle_set joined(const indexed_triangle_set &its)
     try {
         MeshBoolean::self_union(mesh);
         its_merge_vertices(mesh.its);
-        ok = !mesh.its.indices.empty() && its_num_open_edges(mesh.its) == 0 && its_volume(mesh.its) > 0.;
+        ok = !mesh.its.indices.empty() && !check_edges(mesh.its).open && its_volume(mesh.its) > 0.;
     } catch (const std::exception &e) {
         BOOST_LOG_TRIVIAL(warning) << "hollow: union failed: " << e.what();
     }
     if (!ok)
         throw std::runtime_error("Can't hollow this part: its shells run through each other and could not be joined into one solid");
     return std::move(mesh.its);
+}
+
+// The level set of a solid with cavities, [band] voxels wide on both sides. mesh_to_grid() skips shells wound inward and
+// signs by flood fill from outside, so each shell gets its own grid. A shell is smaller than the one around it: from large
+// to small, solids inside cavities come out right too.
+static openvdb::FloatGrid::Ptr level_set(const indexed_triangle_set &its, double scale, float band)
+{
+    std::vector<std::pair<double, indexed_triangle_set>> shells;
+    for (indexed_triangle_set &shell : its_split(its))
+        if (const double volume = its_volume(shell); std::abs(volume) >= EPSILON)
+            shells.emplace_back(volume, std::move(shell));
+    std::stable_sort(shells.begin(), shells.end(), [](const auto &a, const auto &b) { return std::abs(a.first) > std::abs(b.first); });
+    openvdb::FloatGrid::Ptr grid;
+    for (auto &[volume, shell] : shells) {
+        if (volume < 0.) {
+            if (!grid)
+                continue;
+            its_flip_triangles(shell);
+        }
+        openvdb::FloatGrid::Ptr sub = mesh_to_grid(shell, {}, float(scale), band, band);
+        if (!sub)
+            continue;
+        if (!grid)
+            grid = sub;
+        else if (volume < 0.)
+            openvdb::tools::csgDifference(*grid, *sub);
+        else
+            openvdb::tools::csgUnion(*grid, *sub);
+    }
+    return grid;
 }
 
 // The cavity surface, wound inward; empty when the part is too thin. The steps of sla::generate_interior, but OpenVDB
@@ -80,20 +135,27 @@ static indexed_triangle_set cavity_of(const indexed_triangle_set &its, double wa
 {
     const double offset = scale * wall, closing = scale * closing_distance;
     const float  band   = 1.1f * float(offset + closing);
-    // mesh_to_grid() skips shells wound inward: cavities the part already has. The new wall goes around them too.
-    std::vector<indexed_triangle_set> holes;
-    for (indexed_triangle_set &shell : its_split(its))
-        if (its_volume(shell) < -EPSILON) {
-            its_flip_triangles(shell);
-            holes.push_back(std::move(shell));
-        }
-    openvdb::FloatGrid::Ptr grid = mesh_to_grid(its, {}, float(scale), holes.empty() ? 0.1f * float(offset) : band, band);
+    const std::vector<indexed_triangle_set> shells = its_split(its);
+    openvdb::FloatGrid::Ptr grid;
+    if (std::any_of(shells.begin(), shells.end(), [](const indexed_triangle_set &shell) { return its_volume(shell) < -EPSILON; })) {
+        // Cavities the part already has: the new wall goes around them too. redistance_grid() would fill them.
+        grid = level_set(its, scale, band);
+        if (!grid)
+            return {};
+        indexed_triangle_set inner = grid_to_mesh(*grid, -(offset + closing), 0.);
+        if (inner.indices.empty())
+            return {};
+        if (its_volume(inner) < 0.)
+            its_flip_triangles(inner);
+        grid = level_set(inner, scale, band);
+    } else {
+        grid = mesh_to_grid(its, {}, float(scale), 0.1f * float(offset), band);
+        if (!grid)
+            return {};
+        grid = redistance_grid(*grid, -(offset + closing), band, band);
+    }
     if (!grid)
         return {};
-    for (const indexed_triangle_set &hole : holes)
-        if (openvdb::FloatGrid::Ptr sub = mesh_to_grid(hole, {}, float(scale), band, band))
-            openvdb::tools::csgDifference(*grid, *sub);
-    grid = redistance_grid(*grid, -(offset + closing), band, band);
     indexed_triangle_set cavity = grid_to_mesh(*grid, closing, 0.05);
     if (its_volume(cavity) > 0.)
         its_flip_triangles(cavity);
@@ -129,9 +191,20 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
         // OpenVDB signs by flood fill, so an inside-out part still voxelizes; keep the outer shell wound outward.
         if (its_volume(its) < 0.)
             its_flip_triangles(its);
-        const bool meet = shells_meet(its);
-        if (meet)
+        its_merge_vertices(its);
+        const bool      meet  = shells_meet(its);
+        const EdgeCheck edges = check_edges(its);
+        if (meet) {
+            // The union drops a shell with a hole in its surface without a word.
+            if (edges.open)
+                throw std::runtime_error("Can't hollow this part: its shells run through each other and the mesh has holes. Repair the mesh first");
             its = joined(its);
+        } else if (edges.shared && !edges.open) {
+            // Shells with a common face or edge. When they can't be joined, the layers still come out right.
+            try {
+                its = joined(its);
+            } catch (const std::exception &) {}
+        }
         const double area = surface_area(its), scale = voxels_per_mm(area, wall, 3e5);
         BOOST_LOG_TRIVIAL(warning) << "hollow: part of " << area << " mm2, " << scale << " voxels per mm" << (meet ? ", shells joined" : "");
         const indexed_triangle_set cavity = arena.execute([&] { return cavity_of(its, wall, closing, scale); });

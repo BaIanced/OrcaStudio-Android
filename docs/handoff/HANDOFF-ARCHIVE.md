@@ -5389,3 +5389,13 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Auto-orient of mirrored copies PASS (same pose as unmirrored; second run unchanged).
 - Fit fix: other plate keeps its slice PASS. Undo and redo of it drop the slices of every plate. FAIL, two copies too tall: both land on the bed centre, inside each other. Fixed after r699 (native, not run yet): a copy that would touch something there goes to an empty or new plate.
 - Not run: the fit notice and its button in the UI, auto-orient of all objects at once.
+
+## 2026-12-28 SHIELD test of r700: hollow with several shells, fit fix of several copies
+- Hidden display, MCP, A1 profile; 0272e84b. No crash or ANR.
+- PASS, crossing shells: two crossing boxes wall 2 (14.4 s, 425 MB peak PSS, 2 shells, 0 open edges, wall 1.776-2.243, layers right), box inside a box (31.5 s, 501 MB), two L prisms whose boxes overlap (24 s, 454 MB), two spheres of 99840 triangles (49 s, 611 MB; 6 self-intersecting pairs, wall 1.900-2.045). Undo / redo identical. Plain cube and mirrored part as in r699. Too thin on a second hollow: message, no undo step.
+- FAIL, 40 mm cube hollowed with wall 4, then wall 1: says Done, but 3 shells instead of 4, negative volume, the old cavity printed as a solid core. Cause (read in the source): OpenVDB's level set rebuild signs by flood fill from outside, which fills an enclosed cavity again. Fixed after r700 (native, not run yet): every shell gets its own grid, largest first, joined or subtracted.
+- FAIL, crossing boxes with one triangle missing: the open box vanishes without a word (`self_union` drops it). After r700: an error that asks for a mesh repair (native, not run yet).
+- FAIL in the mesh, two boxes with a common face: 140 self-intersecting pairs, 5 edges with more than two triangles, layers right. Vertices merge on load, so it counted as one shell. After r700 such shells are joined too (native, not run yet).
+- Fit fix PASS: no overlaps, every plate slices, undo / redo right; three copies use plates 1, 3 and 4; an empty plate is used first. Two flaws: turned copies went to new plates although only their bounding boxes met (after r700: outlines seen from above, 1 mm apart; native, not run yet), and a new plate dropped every slice (after r700: new plates keep the others; unit tests green).
+- Undo / redo drops every plate's slice for any edit: by design (commits 0), not special to the fit fix.
+- Not run: the fit notice and its button in the UI, undo of the failed hollow cases.

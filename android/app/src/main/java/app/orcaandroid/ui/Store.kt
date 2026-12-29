@@ -52,10 +52,11 @@ private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.
  * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
  * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
  * happened between the two scenes: every commit counts the mesh version up by one, and changed paint the paint version.
+ * New plates come last, so they leave the others alone; with a plate gone, a number may mean another plate.
  */
 private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = commits > 0 && (after === before ||
     after.meshVersion == before.meshVersion + commits && after.paintVersion == before.paintVersion &&
-    after.plates.size == before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
+    after.plates.size >= before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
     !after.calibrationActive && !before.calibrationActive)
 
 /**

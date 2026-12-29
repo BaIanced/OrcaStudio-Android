@@ -105,8 +105,12 @@ class SliceStateForSceneTest {
         assertEquals(setOf(0, 1, 2), old.copy(device = old.device.copy(preferMyFilaments = !old.device.preferMyFilaments)).withoutOutdatedResults(old).slicing.results.keys)
     }
 
-    @Test fun anotherPlateCountDropsAll() {
-        for (count in listOf(2, 4)) assertEquals(emptySet<Int>(), kept(edited { it.copy(plates = plates(count)) }))
+    @Test fun aPlateGoneDropsAll() {
+        assertEquals(emptySet<Int>(), kept(edited { it.copy(plates = plates(2)) }))
+    }
+
+    @Test fun aNewPlateKeepsTheOthers() {
+        assertEquals(setOf(0, 1, 2), kept(edited { it.copy(plates = plates(4)) }))
     }
 
     @Test fun thePreviewLeavesADeletedPlate() {
