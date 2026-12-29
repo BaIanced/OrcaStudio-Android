@@ -9,6 +9,7 @@ import app.orcaandroid.core.PrintHistory
 import app.orcaandroid.core.FitIssue
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
+import app.orcaandroid.core.Vec3
 import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** The selection as far as [scene] still has it: a copy that is gone gives the object's last one, a part that is gone the object. */
 internal fun Selection.within(scene: Scene): Selection? {
@@ -23,12 +25,15 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
+/** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
+private fun Vec3.flat() = copy(z = (z * 1e4f).roundToInt() / 1e4f)
+
 /** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). */
 private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
     // The tower is an array, which equals only itself.
     return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
-        o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null) })
+        o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null, offset = it.offset.flat(), min = it.min.flat()) })
     }
 }
 

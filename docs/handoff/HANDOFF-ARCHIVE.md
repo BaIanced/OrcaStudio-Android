@@ -5399,3 +5399,34 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Fit fix PASS: no overlaps, every plate slices, undo / redo right; three copies use plates 1, 3 and 4; an empty plate is used first. Two flaws: turned copies went to new plates although only their bounding boxes met (after r700: outlines seen from above, 1 mm apart; native, not run yet), and a new plate dropped every slice (after r700: new plates keep the others; unit tests green).
 - Undo / redo drops every plate's slice for any edit: by design (commits 0), not special to the fit fix.
 - Not run: the fit notice and its button in the UI, undo of the failed hollow cases.
+
+## 2026-12-28 SHIELD test of r701: hollowing twice, shells with a common face, fit fix keeps slices
+- Hidden display, MCP, A1 profile; 0f72d20b. No crash or ANR. All fixes after r700 PASS.
+- Hollow a hollow part: 40 mm cube wall 4 (43 s, 509 MB peak PSS), then wall 1 (38 s, 560 MB): 4 shells, 15532 mm3 (nominal 15664), 0 open edges, no solid core, undo / redo identical. Walls 10, 3, 0.8 in a row: 8 shells, 18001 mm3, sliced, layers right; slowest step 77 s, 607 MB; 3 faces thinner than 0.4 mm, smallest wall about 0.69 for 0.8. The app's limit is 0.8..10 mm.
+- Crossing boxes with a triangle missing: the error asks for a repair, mesh unchanged, no undo step. Two boxes with a common face: 13 s, 2 shells, 6820 mm3, wall 2.000-2.223, clean.
+- No regressions: 20 mm cube 7.6 s, too thin on a second hollow, mirrored part, crossing boxes, box in a box (32 s).
+- Fit fix: turned copies stay on their plate when their outlines don't meet, three copies use plates 1, 3 and 4, a sliced plate keeps its slice when plates are added.
+- Moving one copy dropped the slices of plates with other copies of the object: reproduced without the fit fix. Measured: putting the object on the bed again changes the other copies' lowest z by about 1e-15 mm. Cause (read in the source): `Scene.printOn` compared the heights exactly. Fixed after r701: heights compare at 1e-4 mm (unit tests green, not run on a device yet).
+- Not run: repair and hollow again (no MCP repair tool), the fit button in the UI.
+
+## 2026-12-28 Merge
+- PR #110 -> main f8f12896 (user: "merge what you recommend merging"): r686-r701 up to 0f72d20b (hollow rework, fit fix per copy, slices kept, preview memory, D-pad, prime tower). r702 (slice kept when another copy moves) left out: not run on a device yet.
+- Merged by mistake while one unit-tests check was red: it had failed to download the Kotlin plugin, no test ran; run again after the merge. Read `gh pr checks` before `gh pr merge`, never in one command.
+
+## 2026-12-28 SHIELD test of r702: moving one copy keeps the other plates' slices
+- Hidden display, MCP, md5 of each plate's G-code; 8555b28c. No crash or ANR. PASS.
+- Moving a copy (also turned, also after a fit fix, also twice) dropped only its own plate; from plate 1 to 2 dropped 1 and 2. Rotate, scale (height or footprint), turn + move: only the edited copy's plate.
+- Hollow and taper drop every plate, also one with only another object. Duplicating a copy dropped only its plate. Undo / redo drop all plates, as before.
+- After a re-slice the moved copy prints at the new place, the other copy stays (G-code and preview).
+- Not run: object setting (no MCP tool).
+
+## 2026-12-28 SHIELD test of r704: less memory in the G-code export (engine patches 0015, 0016)
+- 01a524e5 against r702, two runs each: G-code identical apart from the date line, times and filament too. Overhangs, copies, identical and different objects, normal and tree support, raft, prime tower, smooth timelapse, spiral vase, by object, re-slices in one session. No crash or ANR.
+- 60x60x200 mm at 0.08: export peak 1200-1216 -> 960-1004 MB PSS, slice call 66-71 -> 55 s (cause of the time not known). Whole-run peak 1176-1205 MB, now while the preview loads.
+- 60x60x300 mm at 0.08: r702 killed at 1431 MB, r704 finished twice (peak 1255 MB, 87-90 s).
+- Not run: two-nozzle printer with pre-heating, opening a saved G-code file, cancel during export, belt printer.
+
+## 2026-12-28 SHIELD test of r704, part 2: largest block, cancel, preview peak
+- 100x100x200 mm, 0.1 mm, gyroid 15 %: killed twice in the G-code export (PSS 1456-1468 MB, native heap 961-1042 MB; low memory is inferred).
+- Cancel twice during the export of 60x60x200, then slice again in the same session: PASS. G-code same apart from the object label ids, which count up within a session (r702 too).
+- Preview loading, three runs: peak 1157-1209 MB PSS, settled 944-964. At the peak 397-428 MB is the memory-mapped `extrusions.bin` (inferred from size and time), 380 graphics (no overshoot), 263-347 native heap. Export end to reply: native heap about 780 -> 207 MB.

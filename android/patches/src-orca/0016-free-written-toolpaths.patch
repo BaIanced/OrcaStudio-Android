@@ -1,0 +1,75 @@
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index 199856d..2316e3d 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -116,6 +116,7 @@
+ #include "SVG.hpp"
+ 
+ #include <tbb/parallel_for.h>
++#include <oneapi/tbb/scalable_allocator.h>
+ #include <vector>
+ #include "calib.hpp"
+ #include "libslic3r_version.h"
+@@ -5418,6 +5419,23 @@ static bool overhang_fan_enabled(const PrintConfig &config, bool cooling_markers
+     return cooling_markers && any_enabled(config.enable_overhang_bridge_fan);
+ }
+ 
++// Frees the toolpaths that by-layer printing no longer needs once `layers` are written: a finished print has them all
++// twice, here and as preview moves. The objects' layer below stays, as the overhang estimators measure its footprint and
++// the pipeline already works on the layers above. Slices, islands and curled lines stay too, travels need them.
++static void free_written_toolpaths(const std::vector<GCode::LayerToPrint> &layers)
++{
++    for (const GCode::LayerToPrint &layer : layers) {
++        if (layer.object_layer != nullptr && layer.object_layer->lower_layer != nullptr)
++            if (const Layer *written = layer.object_layer->lower_layer->lower_layer; written != nullptr)
++                for (LayerRegion *region : written->regions()) {
++                    region->perimeters.clear();
++                    region->fills.clear();
++                }
++        if (layer.support_layer != nullptr)
++            const_cast<SupportLayer *>(layer.support_layer)->support_fills.clear();
++    }
++}
++
+ // Process all layers of all objects (non-sequential mode) with a parallel pipeline:
+ // Generate G-code, run the filters (vase mode, cooling buffer), run the G-code analyser
+ // and export G-code into file.
+@@ -5451,7 +5469,14 @@ void GCode::process_layers(
+             check_placeholder_parser_failed();
+             print.throw_if_canceled();
+             m_extrusion_quality_estimator.set_precomputed_layers(std::move(precomputed.overhang_layers));
+-            return this->process_layer(print, layer.second, layer_tools, &layer == &layers_to_print.back(), &print_object_instances_ordering, tool_ordering.get_most_used_extruder(), size_t(-1));
++            LayerResult result = this->process_layer(print, layer.second, layer_tools, &layer == &layers_to_print.back(), &print_object_instances_ordering, tool_ordering.get_most_used_extruder(), size_t(-1));
++            if (print.free_toolpaths_on_export() && !print.config().belt_printer.value) {
++                free_written_toolpaths(layer.second);
++                // The allocator keeps freed points for reuse, but the preview moves come from another one.
++                if (precomputed.index % 100 == 99 || precomputed.index + 1 == layers_to_print.size())
++                    scalable_allocation_command(TBBMALLOC_CLEAN_ALL_BUFFERS, nullptr);
++            }
++            return result;
+         });
+     const auto spiral_mode = tbb::make_filter<LayerResult, LayerResult>(slic3r_tbb_filtermode::serial_in_order,
+         [&spiral_mode = *this->m_spiral_vase.get(), &layers_to_print](LayerResult in) -> LayerResult {
+diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
+index ae664d6..3f939a0 100644
+--- a/src/libslic3r/Print.hpp
++++ b/src/libslic3r/Print.hpp
+@@ -1100,6 +1100,10 @@ public:
+     // Exports G-code into a file name based on the path_template, returns the file path of the generated G-code file.
+     // If preview_data is not null, the preview_data is filled in for the G-code visualization (not used by the command line Slic3r).
+     std::string         export_gcode(const std::string& path_template, GCodeProcessorResult* result, ThumbnailsGeneratorCallback thumbnail_cb = nullptr);
++    // Lets export_gcode() free the toolpaths of each layer once they are written (not by object, not on belt printers).
++    // For a Print that is exported once and not used after that.
++    void                set_free_toolpaths_on_export(bool free) { m_free_toolpaths_on_export = free; }
++    bool                free_toolpaths_on_export() const { return m_free_toolpaths_on_export; }
+     //return 0 means successful
+     int                 export_cached_data(const std::string& dir_path, bool with_space=false) override;
+     int                 load_cached_data(const std::string& directory) override;
+@@ -1678,6 +1682,7 @@ private:
+     // Estimated print time, filament consumed.
+     PrintStatistics                         m_print_statistics;
+     bool                                    m_support_used {false};
++    bool                                    m_free_toolpaths_on_export {false};
+     bool                                    m_precise_z_height_overridden {false};
+     StatisticsByExtruderCount               m_statistics_by_extruder_count;
+ 
