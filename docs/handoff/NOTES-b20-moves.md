@@ -1,7 +1,7 @@
 # Memory of the G-code moves (blitz 20, MOVES)
 
 `GCodeProcessorResult::moves` holds one `MoveVertex` per G-code move and sets the memory peak of a large slice.
-Four patches to `GCodeProcessor.hpp/.cpp`, in this order; `android/core/jni` needs no change.
+Patches to `GCodeProcessor.hpp/.cpp` (0011-0015) and `GCode.cpp` + `Print.hpp` (0016), in this order; `OrcaEngine.cpp` turns 0016 on.
 
 | Patch | Change | Per move or line |
 |---|---|---|
@@ -9,10 +9,16 @@ Four patches to `GCodeProcessor.hpp/.cpp`, in this order; `android/core/jni` nee
 | 0012-move-vertex-68-bytes | Seven fields that only the desktop viewer reads are gone; `internal_only` moves into a freed byte | 96 -> 68 B |
 | 0013-moves-in-blocks | `moves` is a `boost::container::deque` with blocks of 65536 moves (4.25 MiB) | no old + new array at growth |
 | 0014-no-line-ends-small-line-map | `lines_ends` stays empty (only the desktop G-code window reads it); the line map uses 32-bit ids | 8 -> 0 B and 16 -> 8 B |
+| 0015-g1-times-in-blocks | `g1_times_cache` is a deque with blocks of 65536 lines, like `moves` | no old + new array at growth |
+| 0016-free-written-toolpaths | While a by-layer print is exported, each object layer drops its walls and fills two layers later, a support layer at once | the toolpaths are no longer there twice |
 
 Fields removed in 0012: `cp_color_id` (1 B), `actual_feedrate`, `travel_dist`, `pressure_advance`, `acceleration`, `jerk`,
 `layer_duration` (4 B each). `internal_only` took 4 B with padding and now sits in the byte of `cp_color_id`: 24 + 4 = 28 B.
 No kept field changed its type, so no value lost precision. A `static_assert` holds the size at 68.
+
+0016 waits two layers because the overhang estimators read the walls and fills of the layer below, in a parallel stage that is
+already ahead of the writer. Not for by-object printing or belt printers. The Print must not be exported again afterwards
+(`slice()` uses a local one). 0015 and 0016 are not compiled or run yet (2026-12-28); estimate for 60x60x200 mm at 7.2 M moves: about 1000 -> 810 MB.
 
 ## Expected peak (calculated, not measured)
 

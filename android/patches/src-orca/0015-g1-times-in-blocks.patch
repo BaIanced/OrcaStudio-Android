@@ -1,0 +1,55 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 32c7e55..cce0851 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -418,7 +418,7 @@ void GCodeProcessor::TimeMachine::reset()
+     prev.reset();
+     gcode_time.reset();
+     blocks = std::vector<TimeBlock>();
+-    g1_times_cache = std::vector<G1LinesCacheItem>();
++    g1_times_cache = G1LinesCache();
+     first_layer_time = 0.0f;
+     prepare_time = 0.0f;
+     m_additional_time_buffer.clear();
+@@ -765,7 +765,7 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
+                 std::nullopt
+             });
+         }
+-        g1_times_cache.push_back({ block.g1_line_id, block.remaining_internal_g1_lines, float(time) });
++        g1_times_cache.push_back(G1LinesCacheItem{ block.g1_line_id, block.remaining_internal_g1_lines, float(time) });
+         // update times for remaining time to printer stop placeholders
+         auto it_stop_time = std::lower_bound(stop_times.begin(), stop_times.end(), block.g1_line_id,
+             [](const StopTime& t, unsigned int value) { return t.g1_line_id < value; });
+@@ -1468,7 +1468,7 @@ void GCodeProcessor::run_post_process()
+     };
+ 
+     // Iterators for the normal and silent cached time estimate entry recently processed, used by process_line_G1.
+-    auto g1_times_cache_it = Slic3r::reserve_vector<std::vector<TimeMachine::G1LinesCacheItem>::const_iterator>(m_time_processor.machines.size());
++    auto g1_times_cache_it = Slic3r::reserve_vector<TimeMachine::G1LinesCache::const_iterator>(m_time_processor.machines.size());
+     for (const auto& machine : m_time_processor.machines)
+         g1_times_cache_it.emplace_back(machine.g1_times_cache.begin());
+ 
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index f562296..c86e9c0 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -884,6 +884,10 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+                 float elapsed_time;
+             };
+ 
++            // In blocks: a vector copies itself to grow, which doubles its memory right when the most is in use.
++            using G1LinesCache = boost::container::deque<G1LinesCacheItem, void,
++                boost::container::deque_options<boost::container::block_size<65536u>>::type>;
++
+             struct ActualSpeedMove
+             {
+                 unsigned int move_id{ 0 };
+@@ -929,7 +933,7 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             State prev;
+             CustomGCodeTime gcode_time;
+             std::vector<TimeBlock> blocks;
+-            std::vector<G1LinesCacheItem> g1_times_cache;
++            G1LinesCache g1_times_cache;
+             float first_layer_time;
+             std::vector<ActualSpeedMove> actual_speed_moves;
+             //BBS: prepare stage time before print model, including start gcode time and mostly same with start gcode time

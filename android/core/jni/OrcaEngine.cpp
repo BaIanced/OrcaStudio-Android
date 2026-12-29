@@ -753,6 +753,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     try {
         print.process();
         release_free_heap(); // the G-code export is the memory peak: start it without the slicing leftovers
+        print.set_free_toolpaths_on_export(true); // exported once: each layer written drops its toolpaths (patch 0016)
         gcode_path = print.export_gcode(gcode_out, &result, thumbnails);
     } catch (const CanceledException &) {
         set_running(nullptr);
