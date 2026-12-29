@@ -5452,3 +5452,8 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - G-code against r704: the 16 regression slices (overhang, copies, supports, raft, tower, smooth timelapse, vase, by object, re-slices) and 60x60x200 are identical apart from date lines, and in one file the object label ids (they count up within a session). Times and filament the same. No crash or ANR.
 - Not run: H2D / two-nozzle project with pre-heating (the case where the vertices stay), 60x60x300, how the preview looks (screenshots of the two support cases taken, not looked at).
 - Harness kept in `~/orca-android-tools/shield-slice` (`inst706.py` install, `go.py` backup + hidden display, `run.py <build> <pass> [case]`, `mem.py <build> <name> <z%> [xy%] [layer]`, `t706.py` compare, `end.py` restore); r704 G-code in its `g/`.
+
+## 2026-12-29 H2D pre-heat: r704 against r706 (patch 0017)
+- H2D 0.4, two PLA filaments, one per nozzle (filament_map 2,1), prime tower, enable_pre_heating 1, 230 layers, 111 tool-change lines. Two slices per build: G-code identical apart from the date line, slice result text the same, 213 injected pre-cool / pre-heat lines in each. No crash or ANR.
+- Harness: `h2d.py <build> <pass>...` with `in/h2d.3mf` (the printer comes from the 3mf, not from the app's saved choice). SHIELD left on r706, app data restored.
+- Not run: 60x60x300, other pre-heat printers (H2C, X2D), how the preview looks.

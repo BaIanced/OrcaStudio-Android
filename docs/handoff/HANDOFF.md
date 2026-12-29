@@ -1,4 +1,4 @@
-# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-27)
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-29)
 
 Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
@@ -35,9 +35,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD (r688, r689; r702 and r704 are on main). 100x100x200 mm needs patch 0017. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
-- **Patch 0017** (less move memory; `DUET-REVIEW.md`): r706 (run 52458956544, on SHIELD) passed there, archive "SHIELD test of r706": G-code same as r704, 100x100x200 mm now finishes (r704: killed; margin thin). Left: an H2D pre-heat project on r704 and r706, G-code must be the same (APKs in D:/build/r704 and r706; harness `~/orca-android-tools/shield-slice`; `inst.py` installs r704, `inst706.py` r706). Then ask the user about the merge to main. More memory: review steps b, c, d.
-- GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
+- Large slices and D-pad to Slice / Cancel: passed on SHIELD; leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
+- **Patch 0017** (less move memory; r706, run 52458956544, on SHIELD): all checks passed, H2D pre-heat G-code included (archive "SHIELD test of r706" and "H2D pre-heat"). **Waiting: the user's OK to merge to main.** 100x100x200 mm finishes, margin thin.
+- More memory: Duet has TASK 1 (patch 0018 = review step b, design for step d; branch duet/mail). When it answers, verify here: CI build, then SHIELD. Step c (mallopt) stays here: first compare Native Heap Pss with Heap Alloc near layer 1100 of 100x100x200 on r706 (`mem.py r706 NAME 1000 500 0.1`).
+- **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
+- GitHub checked 2026-12-27: issues #96, #97, #100 wait for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -72,4 +74,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: H2D pre-heat G-code, r704 against r706 on SHIELD -> OPUS (medium)
+Next step: review step c on SHIELD, native heap Pss against Alloc on r706 -> OPUS (medium)
