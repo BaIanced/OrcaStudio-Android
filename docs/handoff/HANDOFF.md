@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #109 (6f3dc6d5, 2026-12-27 = r680's code: blitz 25; list: archive "2026-12-27 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #110 (f8f12896, 2026-12-28 = r701's code; list: archive "2026-12-28 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -34,7 +34,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); r686-r702 are not on main yet (user asked 2026-12-28, no answer). Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
+- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); only r702 is not on main yet. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".

@@ -5408,3 +5408,7 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Fit fix: turned copies stay on their plate when their outlines don't meet, three copies use plates 1, 3 and 4, a sliced plate keeps its slice when plates are added.
 - Moving one copy dropped the slices of plates with other copies of the object: reproduced without the fit fix. Measured: putting the object on the bed again changes the other copies' lowest z by about 1e-15 mm. Cause (read in the source): `Scene.printOn` compared the heights exactly. Fixed after r701: heights compare at 1e-4 mm (unit tests green, not run on a device yet).
 - Not run: repair and hollow again (no MCP repair tool), the fit button in the UI.
+
+## 2026-12-28 Merge
+- PR #110 -> main f8f12896 (user: "merge what you recommend merging"): r686-r701 up to 0f72d20b (hollow rework, fit fix per copy, slices kept, preview memory, D-pad, prime tower). r702 (slice kept when another copy moves) left out: not run on a device yet.
+- Merged by mistake while one unit-tests check was red: it had failed to download the Kotlin plugin, no test ran; run again after the merge. Read `gh pr checks` before `gh pr merge`, never in one command.
