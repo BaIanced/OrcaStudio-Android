@@ -33,9 +33,10 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD (r688, r689; r702 and r704 are on main). 100x100x200 mm is still killed in the export. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
-- **Patch 0017** (less move memory, from Duet; `DUET-REVIEW.md`, archive "Duet review 1 checked") is in the newest work-branch build, untested. On SHIELD against r704: G-code identical (A1 block, and an H2D pre-heat project), 60x60x200 at 0.08 export peak (r704: 960-1004 MB PSS), 100x100x200 at 0.1 gyroid 15 % (r704: killed). Method: archive "SHIELD test of r704", NOTES-b20-moves.md. If still killed: review steps b, c, d.
+- **Patch 0017** (less move memory, from Duet; `DUET-REVIEW.md`, archive "Duet review 1 checked") is in work-branch build run 52458956544 (check it passed), untested. On SHIELD against r704: G-code identical (A1 block, and an H2D pre-heat project), 60x60x200 at 0.08 export peak (r704: 960-1004 MB PSS), 100x100x200 at 0.1 gyroid 15 % (r704: killed). Method: archive "SHIELD test of r704", NOTES-b20-moves.md. If still killed: review steps b, c, d.
 - GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
