@@ -209,7 +209,6 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
     FloatWriter travels(dir + "/travels.bin");
     FloatWriter markers(dir + "/markers.bin");
 
-    constexpr size_t NORMAL = size_t(PrintEstimatedStatistics::ETimeMode::Normal);
     size_t n_extrusions = 0, n_travels = 0, n_markers = 0;
     json   layers = json::array();
     unsigned int current_layer = UINT_MAX;
@@ -268,7 +267,7 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
             layer_time    = 0.f;
             layer_z       = m.position.z();
         }
-        const float t = m.time[NORMAL];
+        const float t = m.time; // the Normal time, the only one a move keeps (patch 0018)
         layer_time += t;
 
         switch (m.type) {
