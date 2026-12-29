@@ -5419,3 +5419,9 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Hollow and taper drop every plate, also one with only another object. Duplicating a copy dropped only its plate. Undo / redo drop all plates, as before.
 - After a re-slice the moved copy prints at the new place, the other copy stays (G-code and preview).
 - Not run: object setting (no MCP tool).
+
+## 2026-12-28 SHIELD test of r704: less memory in the G-code export (engine patches 0015, 0016)
+- 01a524e5 against r702, two runs each: G-code identical apart from the date line, times and filament too. Overhangs, copies, identical and different objects, normal and tree support, raft, prime tower, smooth timelapse, spiral vase, by object, re-slices in one session. No crash or ANR.
+- 60x60x200 mm at 0.08: export peak 1200-1216 -> 960-1004 MB PSS, slice call 66-71 -> 55 s (cause of the time not known). Whole-run peak 1176-1205 MB, now while the preview loads.
+- 60x60x300 mm at 0.08: r702 killed at 1431 MB, r704 finished twice (peak 1255 MB, 87-90 s).
+- Not run: two-nozzle printer with pre-heating, opening a saved G-code file, cancel during export, belt printer.

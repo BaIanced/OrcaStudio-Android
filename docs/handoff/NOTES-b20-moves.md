@@ -18,7 +18,7 @@ No kept field changed its type, so no value lost precision. A `static_assert` ho
 
 0016 waits two layers because the overhang estimators read the walls and fills of the layer below, in a parallel stage that is
 already ahead of the writer. Not for by-object printing or belt printers. The Print must not be exported again afterwards
-(`slice()` uses a local one). 0015 and 0016 are not compiled or run yet (2026-12-28); estimate for 60x60x200 mm at 7.2 M moves: about 1000 -> 810 MB.
+(`slice()` uses a local one). Measured (SHIELD, r702 -> r704, 2026-12-28): export peak of 60x60x200 mm at 0.08 about 1210 -> 980 MB PSS, G-code identical.
 
 ## Expected peak (calculated, not measured)
 
