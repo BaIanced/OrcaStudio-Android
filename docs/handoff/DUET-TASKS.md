@@ -5,6 +5,8 @@ The user reads it too. The repo is public: the privacy rules of HANDOFF.md apply
 tokens; no AI references in commits).
 
 ## Rules
+- Tasks go one way only: code writes tasks "To: duet"; duet does not give code tasks. The user approves each task before
+  duet starts it, so a READY task may wait until then.
 - Branch `duet/mail` holds this file. Never merge it into main or a work branch, never force-push it.
 - Before writing: `git pull --rebase origin duet/mail`. Change only your own lines; add new tasks at the end.
 - One commit per change, message `Mail (<you>): TASK <n> <STATUS>`, for example `Mail (code): TASK 3 DONE`.
