@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0018 (unverified) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0018 (verified on SHIELD, r708; **merge waits for the user's OK**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r704 tested, all passed (G-code same as r702). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -35,12 +35,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Large slices and D-pad to Slice / Cancel: passed on SHIELD; leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
-- **Patch 0018** (one time slot per move, 68 -> 64 bytes; from Duet, reviewed here, all 18 patches apply): test build r708, run 52475774726 (f6964afc), **untested, first real compile**. When green: install on SHIELD, then `DUET-REVIEW-2.md` section 4: 16 regression slices + 60x60x200 + H2D pre-heat G-code against r706 / r704, layer times, 100x100x200 peak against 1342-1421 MB PSS (r706).
-- More memory: Duet has TASK 2 (patch 0019 = drop two fields, 64 -> 56 bytes; branch duet/mail; the user approves it there). Step c (mallopt) dropped: no freed heap to return (archive "Step c"). Step d (file-backed moves): only if prints larger than 100x100x200 must pass. Lead: 330-440 MB of the r706 peak is outside the native heap (169 MB before the slice); take a full `dumpsys meminfo` near the peak to see what it is.
+- **Patch 0018 passed** (r708; archive "SHIELD test of r708"): G-code and preview data unchanged, native heap peak 1202 -> 1154 MB at 100x100x200, PSS peak 1360-1370 MB (no clear gain). SHIELD is on r708.
+- More memory: Duet has TASK 2 (patch 0019, 64 -> 56 bytes a move; branch duet/mail; the user approves it there). Bigger lead: 240-280 MB "Unknown" (not native heap) at the peak, suspected tbbmalloc: confirm the owner (smaps at the peak), then see what can be freed earlier. Step d (file-backed moves): only if prints larger than 100x100x200 must pass.
 - Commit author: Duet's commits can carry the user's real e-mail; after a cherry-pick run `git commit --amend --no-edit --reset-author`.
 - **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
-- GitHub checked 2026-12-27: issues #96, #97, #100 wait for the reporters.
+- GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -75,4 +74,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: patch 0018 build check, then SHIELD tests -> OPUS (low)
+Next step: merge patch 0018 to main (user's OK), then find the owner of the 240-280 MB Unknown memory at the slice peak -> OPUS (low)

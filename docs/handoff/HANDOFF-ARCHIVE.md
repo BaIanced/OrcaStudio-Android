@@ -5467,3 +5467,12 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 
 ## 2026-12-29 Duet TASK 1 checked: patch 0018
 - Reviewed here: 0001-0018 apply in order on the pinned OrcaSlicer with CI's flags; no reader of `time[...]` on a move is left in libslic3r or android/core/jni (comments only); `normal` in GCodeStatistics.cpp is still used. Not compiled here.
+
+## 2026-12-29 SHIELD test of r708: patch 0018 (one time slot per move, 68 -> 64 bytes)
+- Build run 52475774726 (f6964afc) green: first real compile. G-code identical apart from date lines, and slice result (print time, time per line type) the same, against r704: 16 regression slices, H2D pre-heat, 60x60x200. Against r706: H2D pre-heat and tree support, where extrusions.bin, travels.bin and markers.bin are also byte-identical.
+- 100x100x200 mm, two runs: peak 1370 and 1360 MB PSS (r706: 1421 and 1342), so no gain visible in the peak within run-to-run spread; native heap peak 1202 -> 1154 MB in both. Slice call 126 and 132 s (r706: 128 and 116). The two r708 G-codes are the same; no r706 file was kept to compare with.
+- 60x60x200 mm, one run: export peak 862 -> 845 MB PSS, native heap 662 -> 641 MB, slice call 49 -> 43 s; whole-run peak 975 MB, after the reply.
+- No crash of the app. One ANR in Google Play services (16:05, during the first 100x100x200 run), not in the app.
+- Not run: time per single layer (sent to the app, but no screen or tool shows it), statistics JSON, 60x60x300, how the preview looks.
+- Memory outside the native heap at the 100x100x200 peak: "Unknown" 238 and 282 MB, all other categories small (EGL 20 MB; GL not in this dump). At the start of the slice Unknown is under 4 MB. Suspected, not confirmed: tbbmalloc (polygons and toolpaths use `tbb::scalable_allocator`, `Point.hpp:72`), which patch 0016 already cleans during the export.
+- Harness: `inst708.py`, `t708.py`, `snap.py <build> <name>` (keeps cache/out); `sample.sh` now records every meminfo category; logs in `runs/r708_all.log`. SHIELD left on r708, app data restored.
