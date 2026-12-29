@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #111 (f4642b26, 2026-12-28 = r704's code; list: archive "2026-12-28 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #112 (2638fc99, 2026-12-29 = r706's code, patch 0017; list: archive "2026-12-29 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0018 (unverified) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r704 tested, all passed (G-code same as r702). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
@@ -36,8 +36,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - Large slices and D-pad to Slice / Cancel: passed on SHIELD; leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
-- **Patch 0017** (less move memory; r706, run 52458956544, on SHIELD): all checks passed, H2D pre-heat G-code included (archive "SHIELD test of r706" and "H2D pre-heat"). **Waiting: the user's OK to merge to main.** 100x100x200 mm finishes, margin thin.
-- More memory: Duet has TASK 1 (patch 0018 = review step b, design for step d; branch duet/mail). When it answers, verify here: CI build, then SHIELD. Step c (mallopt) stays here: first compare Native Heap Pss with Heap Alloc near layer 1100 of 100x100x200 on r706 (`mem.py r706 NAME 1000 500 0.1`).
+- **Patch 0018** (one time slot per move, 68 -> 64 bytes; from Duet, reviewed here, all 18 patches apply): test build r708, run 52475774726 (f6964afc), **untested, first real compile**. When green: install on SHIELD, then `DUET-REVIEW-2.md` section 4: 16 regression slices + 60x60x200 + H2D pre-heat G-code against r706 / r704, layer times, 100x100x200 peak against 1342-1421 MB PSS (r706).
+- More memory: Duet has TASK 2 (patch 0019 = drop two fields, 64 -> 56 bytes; branch duet/mail; the user approves it there). Step c (mallopt) dropped: no freed heap to return (archive "Step c"). Step d (file-backed moves): only if prints larger than 100x100x200 must pass. Lead: 330-440 MB of the r706 peak is outside the native heap (169 MB before the slice); take a full `dumpsys meminfo` near the peak to see what it is.
+- Commit author: Duet's commits can carry the user's real e-mail; after a cherry-pick run `git commit --amend --no-edit --reset-author`.
 - **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
 - GitHub checked 2026-12-27: issues #96, #97, #100 wait for the reporters.
 ## User decisions
@@ -74,4 +75,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: review step c on SHIELD, native heap Pss against Alloc on r706 -> OPUS (medium)
+Next step: patch 0018 build check, then SHIELD tests -> OPUS (low)

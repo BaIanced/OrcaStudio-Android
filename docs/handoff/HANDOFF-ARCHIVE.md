@@ -5457,3 +5457,13 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - H2D 0.4, two PLA filaments, one per nozzle (filament_map 2,1), prime tower, enable_pre_heating 1, 230 layers, 111 tool-change lines. Two slices per build: G-code identical apart from the date line, slice result text the same, 213 injected pre-cool / pre-heat lines in each. No crash or ANR.
 - Harness: `h2d.py <build> <pass>...` with `in/h2d.3mf` (the printer comes from the 3mf, not from the app's saved choice). SHIELD left on r706, app data restored.
 - Not run: 60x60x300, other pre-heat printers (H2C, X2D), how the preview looks.
+
+## 2026-12-29 Merge: r706 to main (PR #112)
+- Main = 2638fc99: patch 0017 (no actual-speed vertices in the move list unless pre-heating is on), docs. Verified: "SHIELD test of r706" and "H2D pre-heat" above.
+
+## 2026-12-29 Step c (mallopt purge) dropped, from the r706 samples
+- 100x100x200 mm, both r706 runs (`r706_m100a/b.samples`): native heap Pss is 2-29 MB below Heap Alloc from the first export samples to the end of the preview write (at the PSS peak 1011 against 1017 MB and 900 against 909 MB), Heap Free 10-25 MB. Freed memory is not held back, so `mallopt(M_PURGE, 0)` has nothing to return. Only after the reply (preview loading, 0.9-1.0 GB PSS) is the gap 5-77 MB.
+- At the peak 410 and 442 MB of PSS is outside the native heap (169 MB before the slice). Not looked into.
+
+## 2026-12-29 Duet TASK 1 checked: patch 0018
+- Reviewed here: 0001-0018 apply in order on the pinned OrcaSlicer with CI's flags; no reader of `time[...]` on a move is left in libslic3r or android/core/jni (comments only); `normal` in GCodeStatistics.cpp is still used. Not compiled here.
