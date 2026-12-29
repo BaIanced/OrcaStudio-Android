@@ -1,0 +1,308 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 10284c4..711541a 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -2984,65 +2984,10 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+ 
+     m_result.limit_filament_maps.resize(filament_map.size(), 0);
+ 
+-    auto to_2d = [](const Vec3d &pos) -> Point {
+-        Point ps(scale_(pos.x()), scale_(pos.y()));
+-        return ps;
+-    };
+-
+-    // Belt-printer post-gcode shear/scale/post_remap is applied as the final
+-    // step of BeltKinematics::to_machine, so MoveVertex.position is
+-    // in the printer's machine frame.  Undo it here so the XY area check
+-    // operates in the build-volume frame that printable_area is defined in
+-    // (the height checks below are skipped on belt printers).  For non-belt printers
+-    // (is_active() == false) apply_inverse is identity and behaviour is
+-    // unchanged from before.
+-    const bool machine_frame_active = m_machine_frame_transform.is_active();
+-    auto compare_pos = [&](const GCodeProcessorResult::MoveVertex &move) -> Vec3d {
+-        Vec3d pos = move.position.cast<double>();
+-        if (!machine_frame_active)
+-            return pos;
+-        Vec3d extruder_off = Vec3d::Zero();
+-        if (size_t(move.extruder_id) < m_extruder_offsets.size())
+-            extruder_off = m_extruder_offsets[move.extruder_id].cast<double>();
+-        // Strip plate + extruder offsets to recover the raw machine-frame
+-        // coordinate that was emitted into the G-code (see store_move_vertex).
+-        Vec3d machine(pos.x() - m_x_offset - extruder_off.x(),
+-                      pos.y() - m_y_offset - extruder_off.y(),
+-                      pos.z() - extruder_off.z() + m_z_offset);
+-        Vec3d build = m_machine_frame_transform.apply_inverse(machine);
+-        // Re-apply plate offset so the result matches plate_printable_poly,
+-        // which is translated by plate_offset below.
+-        return Vec3d(build.x() + m_x_offset, build.y() + m_y_offset, build.z());
+-    };
+-
+-    struct GCodePosInfo
+-    {
+-        // Android (OrcaStudio patch 0011): only the box of the points is needed. Keeping every extrusion point
+-        // (16 bytes each, three copies at once below) was the memory peak of a large slice.
+-        BoundingBox pos;
+-        float  max_print_z;
+-        float  max_print_z_custom;
+-    };
+-    std::map<int, std::map<int, GCodePosInfo>> gcode_path_pos; // object_id, filament_id, pos
+-    for (const GCodeProcessorResult::MoveVertex &move : m_result.moves) {
+-        // sometimes, the start line extrude was outside the edge of plate a little, this is allowed, so do not include into the gcode_path_pos
+-        if (move.type == EMoveType::Extrude /* && move.extrusion_role != ExtrusionRole::erFlush || move.type == EMoveType::Travel*/) {
+-            const Vec3d cp = compare_pos(move);
+-            // For belt printers we read Z from the inverse-transformed position
+-            // (post-origin-snap, pre-machine-frame).  Otherwise keep the
+-            // original print_z source (the slicer's layer-Z comment) so
+-            // non-belt behaviour is bit-for-bit unchanged.
+-            const float z_for_height = machine_frame_active ? float(cp.z()) : move.print_z;
+-            if (move.extrusion_role == ExtrusionRole::erCustom) {
+-                gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z_custom =
+-                    std::max(gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z_custom, z_for_height);
+-            } else {
+-                gcode_path_pos[move.object_label_id][int(move.extruder_id)].pos.merge(to_2d(cp));
+-                gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z = std::max(gcode_path_pos[move.object_label_id][int(move.extruder_id)].max_print_z,
+-                                                                                                   z_for_height);
+-            }
+-        }
+-    }
++    // Android (OrcaStudio patch 0019): the boxes and heights per object and filament are gathered as the moves are
++    // stored (add_check_point), with the same points, the same frame and the same order-free merge as the loop over
++    // the moves that was here.
++    const std::map<int, std::map<int, CheckPathInfo>> &gcode_path_pos = m_check_path_pos; // object_id, filament_id, pos
+ 
+     bool valid = true;
+     Point plate_offset = Point(scale_(m_x_offset), scale_(m_y_offset));
+@@ -3075,7 +3020,7 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+ 
+     for (auto obj_iter = gcode_path_pos.begin(); obj_iter != gcode_path_pos.end(); ++obj_iter) {
+         int                                object_label_id = obj_iter->first;
+-        const std::map<int, GCodePosInfo> &path_pos        = obj_iter->second;
++        const std::map<int, CheckPathInfo> &path_pos       = obj_iter->second;
+         for (auto iter = path_pos.begin(); iter != path_pos.end(); ++iter) {
+             int extruder_id = filament_map[iter->first] - 1;
+             // A filament map entry of 0 names no extruder, and the errors below are listed under the
+@@ -3163,6 +3108,98 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+     return valid;
+ }
+ 
++// Android (OrcaStudio patch 0019): the point check_multi_extruder_gcode_valid compares, as it computed it from a move.
++// Belt-printer post-gcode shear/scale/post_remap is applied as the final step of BeltKinematics::to_machine, so a move's
++// position is in the printer's machine frame. Undo it so the XY area check operates in the build-volume frame that
++// printable_area is defined in (the height checks are skipped on belt printers). For non-belt printers
++// (is_active() == false) this is the position itself. The transform and the plate, extruder and Z offsets are set by
++// apply_config and set_xy_offset before the first move is stored and do not change until the check.
++Vec3d GCodeProcessor::check_compare_pos(const Vec3f &position, unsigned char extruder_id) const
++{
++    Vec3d pos = position.cast<double>();
++    if (!m_machine_frame_transform.is_active())
++        return pos;
++    Vec3d extruder_off = Vec3d::Zero();
++    if (size_t(extruder_id) < m_extruder_offsets.size())
++        extruder_off = m_extruder_offsets[extruder_id].cast<double>();
++    // Strip plate + extruder offsets to recover the raw machine-frame
++    // coordinate that was emitted into the G-code (see store_move_vertex).
++    Vec3d machine(pos.x() - m_x_offset - extruder_off.x(),
++                  pos.y() - m_y_offset - extruder_off.y(),
++                  pos.z() - extruder_off.z() + m_z_offset);
++    Vec3d build = m_machine_frame_transform.apply_inverse(machine);
++    // Re-apply plate offset so the result matches plate_printable_poly,
++    // which is translated by plate_offset in the check.
++    return Vec3d(build.x() + m_x_offset, build.y() + m_y_offset, build.z());
++}
++
++// An Extrude move's share of the validity check. Custom extrusions only fed a height that nothing reads, and an entry
++// with no point was skipped, so they add nothing.
++void GCodeProcessor::add_check_point(int object_label_id, unsigned char filament_id, ExtrusionRole role,
++                                     const Vec3f &position, std::optional<float> print_z)
++{
++    if (role == ExtrusionRole::erCustom)
++        return;
++    const Vec3d cp = check_compare_pos(position, filament_id);
++    // For belt printers Z is read from the inverse-transformed position (post-origin-snap, pre-machine-frame).
++    // Otherwise it is the slicer's layer-Z comment.
++    const bool machine_frame_active = m_machine_frame_transform.is_active();
++    if (m_check_path_last == nullptr || m_check_path_last_object != object_label_id ||
++        m_check_path_last_filament != int(filament_id)) {
++        m_check_path_last          = &m_check_path_pos[object_label_id][int(filament_id)];
++        m_check_path_last_object   = object_label_id;
++        m_check_path_last_filament = int(filament_id);
++    }
++    CheckPathInfo &info = *m_check_path_last;
++    info.pos.merge(Point(scale_(cp.x()), scale_(cp.y())));
++    if (machine_frame_active)
++        info.max_print_z = std::max(info.max_print_z, float(cp.z()));
++    else if (print_z.has_value())
++        info.max_print_z = std::max(info.max_print_z, *print_z);
++}
++
++int GCodeProcessor::move_label(size_t move_id) const
++{
++    auto it = std::upper_bound(m_move_label_runs.begin(), m_move_label_runs.end(), move_id,
++                               [](size_t id, const std::pair<size_t, int> &run) { return id < run.first; });
++    return it == m_move_label_runs.begin() ? -1 : std::prev(it)->second;
++}
++
++// The move move_id was appended with this label id.
++void GCodeProcessor::push_move_label(size_t move_id, int object_label_id)
++{
++    if (m_move_label_runs.empty() ? object_label_id != -1 : m_move_label_runs.back().second != object_label_id)
++        m_move_label_runs.emplace_back(move_id, object_label_id);
++}
++
++// The move move_id was erased: the later moves move down one.
++void GCodeProcessor::erase_move_label(size_t move_id)
++{
++    for (auto it = m_move_label_runs.rbegin(); it != m_move_label_runs.rend() && it->first > move_id; ++it)
++        --it->first;
++    // A run that held only the erased move now starts where the next one does.
++    auto it = std::lower_bound(m_move_label_runs.begin(), m_move_label_runs.end(), move_id,
++                               [](const std::pair<size_t, int> &run, size_t id) { return run.first < id; });
++    if (it != m_move_label_runs.end() && it->first == move_id && std::next(it) != m_move_label_runs.end() &&
++        std::next(it)->first == move_id)
++        it = m_move_label_runs.erase(it);
++    // Neighbours with the same id are one run.
++    if (it != m_move_label_runs.end()) {
++        const int before = it == m_move_label_runs.begin() ? -1 : std::prev(it)->second;
++        if (it->second == before)
++            m_move_label_runs.erase(it);
++    }
++}
++
++void GCodeProcessor::reset_check_paths()
++{
++    m_check_path_pos.clear();
++    m_check_path_last = nullptr;
++    m_check_path_last_object   = 0;
++    m_check_path_last_filament = 0;
++    std::vector<std::pair<size_t, int>>().swap(m_move_label_runs);
++}
++
+ void GCodeProcessor::apply_config(const PrintConfig& config)
+ {
+     m_parser.apply_config(config);
+@@ -3890,6 +3927,7 @@ void GCodeProcessor::reset()
+     m_filament_pre_cooling_temp = { 0 };
+     m_filament_preheat_temperature_delta.clear();
+     m_enable_pre_heating = false;
++    reset_check_paths();
+     m_handle_hotend_as_extruder = false;
+     m_has_filament_switcher = false;
+ 
+@@ -5587,6 +5625,11 @@ void GCodeProcessor::process_G1(const std::array<std::optional<double>, 4>& axes
+             m_extruded_last_z = m_end_position[Z];
+         // The queued blocks of the moves after the erased one follow them down the list.
+         if (const std::optional<size_t> erased = m_options_z_corrector.update(m_height)) {
++            // Android (OrcaStudio patch 0019): the erased move went to the back of the list.
++            if (m_enable_pre_heating) {
++                push_move_label(m_result.moves.size(), move_label(*erased));
++                erase_move_label(*erased);
++            }
+             for (TimeMachine& machine : m_time_processor.machines) {
+                 for (TimeBlock& block : machine.blocks) {
+                     if (block.move_id > *erased)
+@@ -8003,10 +8046,14 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type,
+         m_fan_speed,
+         m_extruder_temps[filament_id],
+         0.0f, // time (patch 0018: Normal only)
+-        std::max<unsigned int>(1, m_layer_id) - 1,
+-        m_object_label_id,
+-        m_print_z
++        std::max<unsigned int>(1, m_layer_id) - 1
+     });
++    // Android (OrcaStudio patch 0019): the validity check's share of the move, in place of its label id and print z.
++    if (type == EMoveType::Extrude)
++        add_check_point(m_object_label_id, static_cast<unsigned char>(filament_id), m_extrusion_role,
++                        m_result.moves.back().position, m_print_z);
++    if (m_enable_pre_heating)
++        push_move_label(m_result.moves.size() - 1, m_object_label_id);
+ 
+     if (type == EMoveType::Seam) {
+         m_seams_count++;
+@@ -8563,8 +8610,13 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+         const GCodeProcessorResult::MoveVertex block_move = moves[--read];
+         moves[--write] = block_move;
+         m_actual_speed_id_map.emplace_back(block_id, (unsigned int)write);
++        // Android (OrcaStudio patch 0019): the copies are Extrude moves of their block move's object and filament,
++        // which the validity check read like any other move. read is the block move's index before the insertion.
++        const int block_label = (block_move.type == EMoveType::Extrude) ? move_label(read) : -1;
+         for (; entry > 0 && actual_speed_moves[entry - 1].position.has_value(); --entry) {
+             const TimeMachine::ActualSpeedMove& it = actual_speed_moves[entry - 1];
++            if (block_move.type == EMoveType::Extrude)
++                add_check_point(block_label, block_move.extruder_id, block_move.extrusion_role, *it.position, std::nullopt);
+             GCodeProcessorResult::MoveVertex new_move = block_move;
+             new_move.time = 0.0f;
+             new_move.position = *it.position;
+@@ -8583,6 +8635,18 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+ 
+     // synchronize blocks' move_ids with after moves for actual speed insertion
+     std::reverse(m_actual_speed_id_map.begin(), m_actual_speed_id_map.end());
++    // Android (OrcaStudio patch 0019): a label run starts at its first move's first copy, after the copies of the
++    // blocks before that move (as OptionsZCorrector::on_moves_inserted shifts its move).
++    if (inserted_actual_speed_moves_count > 0 && !m_actual_speed_id_map.empty()) {
++        for (auto run = m_move_label_runs.rbegin(); run != m_move_label_runs.rend() && run->first > m_actual_speed_id_map.front().first; ++run) {
++            auto it = std::lower_bound(m_actual_speed_id_map.begin(), m_actual_speed_id_map.end(), run->first,
++                                       [](const std::pair<unsigned int, unsigned int>& entry, size_t id) { return entry.first < id; });
++            if (it != m_actual_speed_id_map.begin()) {
++                --it;
++                run->first += it->second - it->first;
++            }
++        }
++    }
+     for (size_t i = 0; i < static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count); ++i) {
+         for (GCodeProcessor::TimeBlock& block : m_time_processor.machines[i].blocks) {
+             auto it = std::lower_bound(m_actual_speed_id_map.begin(), m_actual_speed_id_map.end(), block.move_id,
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index bfe7945..5a5163a 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -267,14 +267,12 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             // (TimeProcessor::reset), so a Stealth slot would always be 0; one float less is 4 bytes per move.
+             float time{ 0.0f }; // s
+             unsigned int layer_id{ 0 };
+-
+-            //BBS
+-            int  object_label_id{-1};
+-            float print_z{0.0f};
++            // Android (OrcaStudio patch 0019): no object label id and print z. Only the validity check read them, and
++            // GCodeProcessor now gathers its boxes and heights as the moves are stored (add_check_point): 8 bytes less.
+ 
+             float volumetric_rate() const { return feedrate * mm3_per_mm; }
+         };
+-        static_assert(sizeof(MoveVertex) == 64, "MoveVertex grew: a large slice stores more than 100 million of them");
++        static_assert(sizeof(MoveVertex) == 56, "MoveVertex grew: a large slice stores more than 100 million of them");
+ 
+         struct SliceWarning {
+             int         level;                  // 0: normal tips, 1: warning; 2: error
+@@ -1431,6 +1429,32 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+         // Of a belt print, the linear part of its G-code back-transform, for the boxes of the masses.
+         std::optional<Matrix3d> m_belt_linear;
+ 
++        // Android (OrcaStudio patch 0019): what check_multi_extruder_gcode_valid reads of the Extrude moves, gathered as
++        // they are stored instead of from an object label id and a print z on every move. Per object label id and
++        // filament: the box of the moves' points as the check compares them, and the highest print z. The check runs
++        // before finalize(), so it sees the moves stored up to then and the actual speed copies inserted up to then.
++        struct CheckPathInfo
++        {
++            BoundingBox pos;
++            float       max_print_z{ 0.0f };
++        };
++        std::map<int, std::map<int, CheckPathInfo>> m_check_path_pos; // object label id, filament id
++        CheckPathInfo *m_check_path_last{ nullptr };                  // the entry of the last point (map nodes stay put)
++        int            m_check_path_last_object{ 0 };
++        int            m_check_path_last_filament{ 0 };
++        // Pre-heat projects only (the only ones that keep actual speed copies): the object label id of the moves, as
++        // runs (first move index, id); moves before the first run have -1. A copy takes its block move's id, so the
++        // runs follow the moves through the copies' insertion and the options Z corrector's erase.
++        std::vector<std::pair<size_t, int>> m_move_label_runs;
++        Vec3d check_compare_pos(const Vec3f &position, unsigned char extruder_id) const;
++        // print_z empty: the point's height is already counted (a copy has its block move's print z).
++        void add_check_point(int object_label_id, unsigned char filament_id, ExtrusionRole role, const Vec3f &position,
++                             std::optional<float> print_z);
++        int  move_label(size_t move_id) const;
++        void push_move_label(size_t move_id, int object_label_id);
++        void erase_move_label(size_t move_id);
++        void reset_check_paths();
++
+         unsigned int m_line_id;
+         unsigned int m_last_line_id;
+         float m_feedrate; // mm/s
