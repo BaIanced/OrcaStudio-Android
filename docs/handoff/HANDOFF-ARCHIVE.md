@@ -5430,3 +5430,8 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - 100x100x200 mm, 0.1 mm, gyroid 15 %: killed twice in the G-code export (PSS 1456-1468 MB, native heap 961-1042 MB; low memory is inferred).
 - Cancel twice during the export of 60x60x200, then slice again in the same session: PASS. G-code same apart from the object label ids, which count up within a session (r702 too).
 - Preview loading, three runs: peak 1157-1209 MB PSS, settled 944-964. At the peak 397-428 MB is the memory-mapped `extrusions.bin` (inferred from size and time), 380 graphics (no overshoot), 263-347 native heap. Export end to reply: native heap about 780 -> 207 MB.
+
+## 2026-12-28 Merge: r702 + r704 to main (PR #111, f4642b26), and Duet
+- User: "yes do the recommended thing". All checks green before the merge. In it: slices kept when one copy moves; engine patches 0015 and 0016.
+- User wants usage offloaded to Claude Duet: "i have 500 / week credit" (end date noted earlier: 2027-01-08, not for Claude Code). First job given as a prompt: review patches 0011-0016 and find what holds memory at 100x100x200 mm; result on branch duet/review-1 in DUET-REVIEW.md, or pasted by the user. Verify its findings in the code before using them.
+- Next Duet jobs: bug review of the app by area, unit tests where bugs turn up, designs for assemble cut suggestion and connectors.
