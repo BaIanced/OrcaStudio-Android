@@ -1,0 +1,18 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index e311bfbb..3d6cf677 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -8518,6 +8518,13 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+         if (static_cast<PrintEstimatedStatistics::ETimeMode>(i) == PrintEstimatedStatistics::ETimeMode::Normal)
+             actual_speed_moves = std::move(machine.actual_speed_moves);
+     }
++    // Android (OrcaStudio patch 0017): no actual-speed vertices. They split a move where it stops accelerating or
++    // starts braking, for the desktop's actual speed view, and cost 68 bytes each. They take no time and carry
++    // their move's line and feedrate, so the times, the M73 lines and the preview's speeds stay the same. The
++    // pre-heat injector reads them, though (its heating M104 can follow one, i.e. their move's line instead of
++    // the line before), so they stay when it may run.
++    if (!m_enable_pre_heating)
++        actual_speed_moves.clear();
+ 
+     // actual_speed_moves holds, per block in move order, the moves to insert before the block's move and then an
+     // entry without a position for that move; positioned entries after the last such entry are dropped.

@@ -5437,3 +5437,11 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Next Duet jobs: bug review of the app by area, unit tests where bugs turn up, designs for assemble cut suggestion and connectors.
 - Duet, later the same day: Fable did not work there (user: "i guess it requires billing api credits"). The review prompt now asks for a fresh Opus subagent at extra-high effort, then a second one that tries to disprove each bug. Same branch and file.
 - Open at the clear: main's app build (run 52449143253) was still running; check that it passed and the prerelease came out.
+
+## 2026-12-28 Duet review 1 checked; patch 0017 in a test build
+- main's app build (run 52449143253) passed, prerelease r705 published (not installed or tested).
+- Duet's push failed (403, repo not authorized for its session); the user downloaded the files. Later the user: "ok i connected my github and added orcastudio to duet" (a push from there is untested).
+- `DUET-REVIEW.md`: no confirmed bug in patches 0011-0016 (Duet's reading; not re-read here). Main memory holder at 100x100x200 mm: `GCodeProcessorResult::moves` (sizes are its estimates).
+- Patch 0017 (no actual-speed vertices unless pre-heating is on) checked here in the patched source: vertices have time 0; with none inserted the block ids stay right (`+ 0`) and `OptionsZCorrector` is a no-op; `actual_feedrate` is already gone from MoveVertex; the only reader that depends on them is the pre-heat injector, where they stay. `toolpath_outside` is not set by the bed check, so nothing on Android reads that check.
+- Expected preview change: fewer extrusion segments, and fewer wipe markers (the vertices on wipe moves were written as markers).
+- The review's steps b (one time slot), c (mallopt purge), d (file-backed move blocks) are not checked or started.
