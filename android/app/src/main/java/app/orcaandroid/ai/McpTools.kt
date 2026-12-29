@@ -259,7 +259,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(emptyList(), "plate" to p("integer", "Plate number; default the active plate"))) { sliceResult(it) },
         Tool("view_set", "View: sets the 3D view of the plate (not the design editor): a preset view or camera angles, the " +
             "section view cut and the 3D look. Given fields change, others stay. Returns the camera and what is on. " +
-            "Shows the Prepare tab's 3D view first (the design editor stays open behind it). To look at a part from a side, " +
+            "Shows the 3D view first (an open Preview stays; the design editor stays open behind it). To look at a part from a side, " +
             "give a preset view with object: fit always uses the iso angles.",
             obj(emptyList(),
                 "view" to p("string", "iso, top, front, left, right, bottom, rear or fit (frames the plate from the iso angles)"),
@@ -276,7 +276,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 "projection" to p("string", "perspective or orthographic (the user's setting, also in the app's View menu)"))) { viewSet(it) },
         Tool("view_screenshot", "Read: a PNG of the plate's 3D view as drawn now (no buttons or panels), after a short wait " +
             "for the last view change. Costs far more than text: use view_state, plate_describe or view_set's reply when " +
-            "they answer it. Shows the Prepare tab's 3D view first.",
+            "they answer it. Shows the 3D view first (Prepare, or Preview if that is open).",
             obj(emptyList(), "size" to p("integer", "Longer side in px, 256..1280; default 720"))) { viewShot(it) },
         Tool("tuning_get", "Read: the feel knobs (measure loupe, steered camera: zoom, speeds, smoothing), one line each: " +
             "key = value unit [min..max], with the default when changed. Same values as More > Tuning.", obj()) {
@@ -301,7 +301,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("view_state", "Read: what the plate's 3D view shows now, as text: camera (positions in mm as view_set's target, on the active plate), interaction mode and tool, the " +
             "selection, and where each plate, object copy and prime tower is on screen (screen px: left,top width x height; " +
             "tapping a box's centre hits it unless something covers it), marked when off or partly off the view. Far " +
-            "cheaper than view_screenshot. Shows the Prepare tab's 3D view first.", obj()) { viewReport() },
+            "cheaper than view_screenshot. Shows the 3D view first (Prepare, or Preview if that is open).", obj()) { viewReport() },
         Tool("object_select", "View: selects one copy of an object on the plate's 3D view, as a tap on it would (outline, box, " +
             "tool kept), or with clear true selects nothing. Nothing on the plate changes. Replies with the selection.",
             obj(emptyList(), *COPY, "clear" to p("boolean", "true = select nothing"))) { args ->
@@ -827,6 +827,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 ?: throw ToolError("scheme must be one of: ${names.joinToString()}")
         } else null
         if (store.value.slicing.previewPlate != plate) slicing.setPreviewPlate(plate)
+        // No one is at the camera here (a plate in view stays put); a tap on the plate chip leaves it alone (user, 2026-10-15).
+        sceneCtl.revealPlate.tryEmit(plate)
         val cur = store.value.slicing.preview
         var lo = if (args.has("layer_from")) args.optInt("layer_from") - 1 else cur.layerLow
         var hi = if (args.has("layer_to")) args.optInt("layer_to") - 1 else cur.layerHigh
@@ -927,12 +929,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         return o to (obj.instances.getOrNull(c) ?: throw ToolError("Object ${o + 1} has no copy ${c + 1}"))
     }
 
-    /** Runs engine operation [op] and adopts its scene (one undo step in the app). */
-    private suspend fun plateOp(summary: String, busy: Int? = null, op: suspend () -> Scene) {
+    /** Runs engine operation [op] and adopts its scene (one undo step in the app); [commits] as in [Store.applyScene]. */
+    private suspend fun plateOp(summary: String, busy: Int? = null, commits: Int = 0, op: suspend () -> Scene) {
         if (busy != null) store.update { it.copy(chrome = it.chrome.copy(busy = store.str(busy))) }
         try {
             val scene = op()
-            withContext(Dispatchers.Main.immediate) { store.applyScene(scene) }
+            withContext(Dispatchers.Main.immediate) { store.applyScene(scene, commits = commits) }
         } finally {
             if (busy != null) store.update { it.copy(chrome = it.chrome.copy(busy = null)) }
         }
@@ -973,13 +975,16 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         withContext(NonCancellable + Dispatchers.Main.immediate) { runCatching { store.applyScene(store.engine.undo()) } }
     }
 
-    /** Runs engine operation [op], adopts its scene (one undo step in the app) and returns what it changed. */
-    private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, op: suspend () -> Scene): String {
+    /**
+     * Runs engine operation [op], adopts its scene (one undo step in the app) and returns what it changed. [commits] as in
+     * [Store.applyScene]: only for edits the scene shows in full, never for one that changes a mesh.
+     */
+    private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, commits: Int = 0, op: suspend () -> Scene): String {
         val before = plateState()
         // [tagObj]: its design tag goes first, and comes back when [op] fails.
         val dropped = tagObj != null && dropTag(tagObj)
         try {
-            plateOp(summary, busy, op)
+            plateOp(summary, busy, commits, op)
         } catch (e: Throwable) {
             if (dropped) undoTag()
             throw e
@@ -1003,7 +1008,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val turns = rot != null || scale != null
         val r = rot?.f()
         val f = scale?.let { it.f() * 0.01f }
-        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref") {
+        // Turned and moved: the try and its undo are commits too.
+        return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", commits = if (pos != null && turns) 3 else 1) {
             if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
             else withContext(NonCancellable) {
                 // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
@@ -1026,7 +1032,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val o = if (args.has("object")) copyOf(args).first else -1
         if (args.optBoolean("fix")) {
             if (o < 0) throw ToolError("fix needs an object")
-            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting) { store.engine.fitToPrinter(o) }
+            if (store.engine.fitCheck(o).isEmpty()) return "Object ${o + 1} already fits the printer; nothing changed."
+            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
         }
         val issues = store.engine.fitCheck(o)
         if (issues.isEmpty()) return "Everything fits the printer."
@@ -1036,7 +1043,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
 
     private suspend fun autoOrient(args: JSONObject): String {
         val o = if (args.has("object")) copyOf(args).first else -1
-        return plateEdit(if (o < 0) "oriented all objects" else "oriented object ${o + 1}", R.string.orienting) { store.engine.autoOrient(o) }
+        return plateEdit(if (o < 0) "oriented all objects" else "oriented object ${o + 1}", R.string.orienting, commits = 1) { store.engine.autoOrient(o) }
     }
 
     private suspend fun checkMesh(args: JSONObject): String {
@@ -1223,14 +1230,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val (o, inst) = copyOf(args)
         val copies = if (args.has("copies")) args.optInt("copies", 0) else 1
         if (copies !in 1..100) throw ToolError("copies must be 1..100")
-        return plateEdit("added $copies cop${if (copies == 1) "y" else "ies"} of object ${o + 1}") { store.engine.duplicate(listOf(o to inst.index), copies) }
+        return plateEdit("added $copies cop${if (copies == 1) "y" else "ies"} of object ${o + 1}", commits = 1) { store.engine.duplicate(listOf(o to inst.index), copies) }
     }
 
     private suspend fun arrange(args: JSONObject): String {
         val all = args.optBoolean("all")
         val plate = if (args.has("plate")) args.optInt("plate") - 1 else store.value.workspace.activePlate
         if (!all && store.value.workspace.scene.plates.getOrNull(plate) == null) throw ToolError("No plate ${plate + 1}")
-        return plateEdit(if (all) "arranged all plates" else "arranged plate ${plate + 1}", R.string.arranging) {
+        return plateEdit(if (all) "arranged all plates" else "arranged plate ${plate + 1}", R.string.arranging, commits = 1) {
             store.engine.arrange(if (all) -1 else plate)
         }
     }
@@ -1244,7 +1251,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (!reset && !(x.isFinite() && y.isFinite())) throw ToolError("x and y must be numbers")
         val spot = sceneCtl.towerSpot(plate, x to y)
         val summary = if (reset) "reset the prime tower of plate ${plate + 1}" else "moved the prime tower of plate ${plate + 1} to ${spot.first}, ${spot.second}"
-        val reply = plateEdit(summary) { store.engine.setWipeTower(plate, if (reset) null else spot) }
+        val reply = plateEdit(summary, commits = 1) { store.engine.setWipeTower(plate, if (reset) null else spot) }
         val t = store.value.workspace.scene.plates.getOrNull(plate)?.tower
         // A tower that moved is in the diff; otherwise say where it is, or why there is none.
         if (t != null && "prime tower of plate ${plate + 1}:" in reply) return reply

@@ -293,9 +293,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
         return std::nullopt;
     // The brim and a cone base stick out of the body box; the real footprint must lie on the bed (PartPlate.cpp
     // estimate_wipe_tower_polygon). Without the depth a tower near the far edge failed with "partially outside".
-    const BoundingBox outline = get_extents(estimate_wipe_tower_first_layer_outline(config, resolve_wipe_tower_type(config), fp.width, fp.depth, height));
+    const Polygon first_layer = estimate_wipe_tower_first_layer_outline(config, resolve_wipe_tower_type(config), fp.width, fp.depth, height);
+    const BoundingBox outline = get_extents(first_layer);
     const double bulge = std::max({0., unscaled(outline.max.x()) - fp.width, unscaled(outline.max.y()) - fp.depth, -unscaled(outline.min.x()), -unscaled(outline.min.y())});
     const double margin = WIPE_TOWER_MARGIN + fp.brim_width + bulge;
+    std::shared_ptr<const Polygon> brim;
+    if (fp.brim_width > 0.)
+        if (const Polygons grown = offset(first_layer, float(scale_(fp.brim_width))); !grown.empty())
+            brim = std::make_shared<const Polygon>(grown.front());
     const PlateInfo &pi = m_plates[plate];
     auto at = [plate](const char *key, const DynamicPrintConfig &c) {
         const auto *o = c.option<ConfigOptionFloats>(key);
@@ -378,7 +383,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     };
     const bool clash0 = clashes(x0, y0);
     if (!clash0 && on_bed(x0, y0) && (pi.has_wipe_tower_pos || !excluded(x0, y0)))
-        return TowerBox{x0, y0, fp.width, fp.depth, height};
+        return TowerBox{x0, y0, fp.width, fp.depth, height, brim};
     const double lo_x = bed[0] + margin, hi_x = std::max(lo_x, bed[2] - fp.width - margin);
     const double lo_y = bed[1] + margin, hi_y = std::max(lo_y, bed[3] - fp.depth - margin);
     double best = 1e30, bx = x0, by = y0;
@@ -397,7 +402,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     // No spot clear of the zones: one clear of the objects, and validation reports the zone.
     if (best >= 1e30 && !excluded_polys.empty() && (clash0 || !on_bed(x0, y0)))
         search(false);
-    TowerBox box{bx, by, fp.width, fp.depth, height};
+    TowerBox box{bx, by, fp.width, fp.depth, height, brim};
     // A tower too large for the bed shape but clear of the objects is not a clash: validation reports it as outside.
     box.clash = clash0 && best >= 1e30;
     return box;
@@ -824,15 +829,8 @@ void OrcaEngine::write_mesh()
     // filament, a translucent box at the tower position, prime_tower_width square and as tall as
     // the plate's objects (the real depth is only known after slicing). Selection id -2 - plate
     // never matches a selection (the renderer highlights and drags one tower by it); type 99 is drawn by the translucent pass.
-    DynamicPrintConfig config;
-    try {
-        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
-            config = selection_config();
-    } catch (const std::exception &) {
-    }
-    m_tower_boxes.assign(m_plates.size(), std::nullopt);
+    m_tower_boxes = tower_boxes();
     for (size_t p = 0; p < m_plates.size(); ++p) {
-        m_tower_boxes[p] = tower_box(config, int(p));
         if (!m_tower_boxes[p])
             continue;
         const TowerBox &t = *m_tower_boxes[p];
@@ -840,6 +838,12 @@ void OrcaEngine::write_mesh()
         TriangleMesh tower = make_cube(t.width, t.depth, t.height);
         tower.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
         emit(tower, -2.f - float(p), 99.f);
+        // Its brim, a slab one first layer high (visual only), as on the desktop (load_wipe_tower_preview).
+        if (t.brim) {
+            TriangleMesh slab = WipeTower::its_make_rib_brim(*t.brim, 0.2f);
+            slab.translate(float(origin[0] + t.x), float(origin[1] + t.y), 0.f);
+            emit(slab, -2.f - float(p), 99.f);
+        }
     }
     f.close();
     // A cut file (full storage) must not replace the good one.
@@ -945,6 +949,8 @@ json OrcaEngine::scene_json()
             const bool boxed = p < m_tower_boxes.size() && m_tower_boxes[p];
             plates[p]["wipe_tower"] = {boxed ? m_tower_boxes[p]->x : m_plates[p].wipe_tower_x,
                                        boxed ? m_tower_boxes[p]->y : m_plates[p].wipe_tower_y};
+            // The raw value too: only an edit of the tower changes it, while the box also moves with the brim and the like.
+            plates[p]["wipe_tower_set"] = {m_plates[p].wipe_tower_x, m_plates[p].wipe_tower_y};
         }
         if (p < m_tower_boxes.size() && m_tower_boxes[p])
             plates[p]["tower"] = {m_tower_boxes[p]->x, m_tower_boxes[p]->y, m_tower_boxes[p]->width, m_tower_boxes[p]->depth, m_tower_boxes[p]->height};
@@ -1001,11 +1007,40 @@ json OrcaEngine::commit()
     return scene_json();
 }
 
+std::vector<std::optional<OrcaEngine::TowerBox>> OrcaEngine::tower_boxes()
+{
+    DynamicPrintConfig config;
+    try {
+        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
+            config = selection_config();
+    } catch (const std::exception &) {
+    }
+    std::vector<std::optional<TowerBox>> boxes(m_plates.size());
+    for (size_t p = 0; p < boxes.size(); ++p)
+        boxes[p] = tower_box(config, int(p));
+    return boxes;
+}
+
 // --- Public scene API ------------------------------------------------------------------------
 
 json OrcaEngine::scene()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    return commit();
+}
+
+json OrcaEngine::refresh_towers()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const auto same = [](const std::optional<TowerBox> &a, const std::optional<TowerBox> &b) {
+        if (!a || !b)
+            return !a && !b;
+        return a->x == b->x && a->y == b->y && a->width == b->width && a->depth == b->depth && a->height == b->height && a->clash == b->clash &&
+               !a->brim == !b->brim && (!a->brim || a->brim->points == b->brim->points);
+    };
+    const std::vector<std::optional<TowerBox>> now = tower_boxes();
+    if (std::equal(now.begin(), now.end(), m_tower_boxes.begin(), m_tower_boxes.end(), same))
+        return json::object();
     return commit();
 }
 
@@ -1309,19 +1344,73 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
     return commit();
 }
 
+// The turn orientation::orient(ModelInstance *) would give this copy, judged by its own mesh [raw]. The engine's looks at the
+// merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
+static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw)
+{
+    orientation::OrientParams params;
+    params.progressind = [](unsigned, std::string) {}; // called unchecked
+    orientation::OrientMeshs items(1);
+    items.front().overhang_angle = 60.; // OrientParams::ASCENT's default, as orient(ModelInstance *) uses it
+    items.front().mesh           = raw;
+    inst.transform_mesh(&items.front().mesh, true);
+    // A mirrored copy leaves the mesh inside out, so its undersides would count as tops.
+    if (inst.get_transformation().get_matrix_no_offset().linear().determinant() < 0.)
+        items.front().mesh.flip_triangles();
+    orientation::orient(items, {}, params);
+    return items.front().rotation_matrix;
+}
+
+static void orient_copies(ModelObject &obj)
+{
+    const TriangleMesh raw = obj.raw_mesh();
+    if (raw.empty())
+        return;
+    std::vector<std::pair<Matrix3d, Matrix3d>> done; // a copy's matrix without its place -> the turn found for it
+    for (ModelInstance *inst : obj.instances) {
+        const Matrix3d pose = inst->get_transformation().get_matrix_no_offset().linear();
+        auto it = std::find_if(done.begin(), done.end(), [&](const auto &d) { return d.first.isApprox(pose, 1e-9); });
+        if (it == done.end())
+            it = done.emplace(done.end(), pose, orient_turn(*inst, raw));
+        inst->rotate(it->second);
+    }
+}
+
 json OrcaEngine::auto_orient(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (object >= 0)
-        object_at(object); // throws on a bad index, before the undo step
-    push_undo();
+        object_at(object); // throws on a bad index
+    std::vector<ModelObject *> objects;
+    std::vector<std::pair<ModelInstance *, Geometry::Transformation>> poses;
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
             continue;
-        ModelObject *obj = m_model->objects[oi];
-        for (ModelInstance *inst : obj->instances)
-            orientation::orient(inst);
+        objects.push_back(m_model->objects[oi]);
+        for (ModelInstance *inst : objects.back()->instances)
+            poses.emplace_back(inst, inst->get_transformation());
+    }
+    const auto swap_poses = [&] {
+        for (auto &[inst, pose] : poses) {
+            const Geometry::Transformation other = inst->get_transformation();
+            inst->set_transformation(pose);
+            pose = other;
+        }
+        for (ModelObject *obj : objects)
+            obj->invalidate_bounding_box();
+    };
+    for (ModelObject *obj : objects) {
+        orient_copies(*obj);
         drop_to_bed(*obj);
+    }
+    const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
+        return (p.first->get_transformation().get_matrix().matrix() - p.second.get_matrix().matrix()).cwiseAbs().maxCoeff() > 1e-5;
+    });
+    // The old poses back: for the undo step, or for good when nothing turned (rounding would drop the plate's slice).
+    swap_poses();
+    if (moved) {
+        push_undo();
+        swap_poses();
     }
     return commit();
 }
@@ -1462,7 +1551,7 @@ std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &p
     if (auto f = attempt("turn", r0))
         return f;
     const Geometry::Transformation keep = inst.get_transformation();
-    orientation::orient(&inst);
+    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh()));
     const Matrix3d oriented = Geometry::rotation_transform(inst.get_rotation()).linear();
     inst.set_transformation(keep);
     if (auto f = attempt("orient", oriented))
@@ -1480,7 +1569,7 @@ json OrcaEngine::fit_check(int object)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
-    const FitBed bed = fit_bed(m_bundle->printers.get_selected_preset().config);
+    const FitBed bed = fit_bed(bed_config());
     json out = json::array();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1514,15 +1603,20 @@ json OrcaEngine::fit_to_printer(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     ModelObject &obj = object_at(object);
-    const FitBed bed = fit_bed(m_bundle->printers.get_selected_preset().config);
+    const FitBed bed = fit_bed(bed_config());
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
-    for (size_t ii = 0; ii < obj.instances.size(); ++ii)
-        if (const auto fit = find_fit(*obj.instances[ii], pts, bed); fit && fit->kind != "none")
+    bool hopeless = false;
+    for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
+        const auto fit = find_fit(*obj.instances[ii], pts, bed);
+        if (!fit)
+            hopeless = true;
+        else if (fit->kind != "none")
             fixes.emplace_back(ii, fit->rotation);
+    }
     obj.invalidate_bounding_box();
     if (fixes.empty())
-        throw std::runtime_error("No turn or lay makes this object fit the printer");
+        throw std::runtime_error(hopeless ? "No turn or lay makes this object fit the printer" : "This object already fits the printer");
     push_undo();
     const std::array<double, 4> rect = bed_rect();
     for (const auto &[ii, rotation] : fixes) {
@@ -1532,10 +1626,49 @@ json OrcaEngine::fit_to_printer(int object)
         t.set_rotation(Geometry::extract_euler_angles(rotation));
         inst->set_transformation(t);
         obj.invalidate_bounding_box();
-        // Centre the copy on its plate, where the fit was measured.
-        const auto o = origin_of(plate, m_plates.size(), rect);
-        const Vec3d c = obj.instance_bounding_box(ii).center();
-        inst->set_offset(inst->get_offset() + Vec3d(o[0] + (rect[0] + rect[2]) / 2 - c.x(), o[1] + (rect[1] + rect[3]) / 2 - c.y(), 0.));
+        // Centre the copy, where the fit was measured: on its plate, or on an empty one when something is in the way
+        // there (another copy this fix has just centred, too).
+        const auto centre_on = [&](int target) {
+            const auto  o = origin_of(target, m_plates.size(), rect);
+            const Vec3d c = obj.instance_bounding_box(ii).center();
+            inst->set_offset(inst->get_offset() + Vec3d(o[0] + (rect[0] + rect[2]) / 2 - c.x(), o[1] + (rect[1] + rect[3]) / 2 - c.y(), 0.));
+            obj.invalidate_bounding_box();
+        };
+        // On the same spot: the shapes seen from above, with 1 mm between them. The boxes of turned copies meet sooner.
+        const auto touching = [&](ModelObject &other, size_t i) {
+            const Polygon a = obj.convex_hull_2d(inst->get_matrix()), b = other.convex_hull_2d(other.instances[i]->get_matrix());
+            return a.size() < 3 || b.size() < 3 || overlaps(offset(a, float(scale_(1.))), Polygons{b});
+        };
+        const auto blocked = [&](int target, bool any) {
+            BoundingBoxf3 mine = obj.instance_bounding_box(ii);
+            mine.offset(1.);
+            for (ModelObject *other : m_model->objects)
+                for (size_t i = 0; i < other->instances.size(); ++i) {
+                    if (other->instances[i] == inst)
+                        continue;
+                    const BoundingBoxf3 box = other->instance_bounding_box(i);
+                    if (any ? plate_at(box.center(), m_plates.size(), rect) == target :
+                              box.min.x() < mine.max.x() && box.max.x() > mine.min.x() && box.min.y() < mine.max.y() && box.max.y() > mine.min.y() && touching(*other, i))
+                        return true;
+                }
+            return false;
+        };
+        const Vec3d before = inst->get_offset();
+        centre_on(plate);
+        if (blocked(plate, false)) {
+            int spare = 0;
+            while (spare < int(m_plates.size()) && blocked(spare, true))
+                ++spare;
+            if (spare == int(m_plates.size()) && m_plates.size() < MAX_PLATES) {
+                const size_t old_count = m_plates.size();
+                m_plates.push_back({});
+                relayout(old_count, m_layout_rect);
+            }
+            if (spare < int(m_plates.size()))
+                centre_on(spare);
+            else
+                inst->set_offset(before); // no plate left: turned where it stood
+        }
         obj.invalidate_bounding_box();
     }
     drop_to_bed(obj);

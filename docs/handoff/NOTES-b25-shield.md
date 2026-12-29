@@ -154,3 +154,172 @@ Where the focus went is not known.
    size limit), or show the "too large for the graphics memory" card before uploading when the size passes a share of device RAM.
 2. Then find what still holds about 700 MB of native heap with the preview loaded.
 3. Cancel on a TV: give it initial focus or a focus route (and check where RIGHT from the toolbar goes).
+
+## 5. Where the 3.7 x may come from (code read 2026-12-27, r680; nothing measured or changed yet)
+
+- extrusions.bin is 15 floats (60 bytes) a segment and is uploaded 1:1 (PlateRenderer.uploadPadded), once per preview as far as read.
+  One copy is 1.0 x, so the other 2.7 x is not explained by the app's own buffer sizes.
+- Slope from section 4's figures: GL quarter about 450 MB, half about 800 MB, for about 107 MB more file: about 3.3 x, so it is not mostly fixed render targets.
+- Native heap on NEW goes 229 -> 416 (half) when the preview loads: about one file size. Guess: a driver copy in the heap. Untested.
+- UPLOAD_STEP is 1 Mi floats (4 MB), glFinish every 64 MB (PlateRenderer.kt:54-55). Travels are uploaded too (24 bytes each), their share was not measured.
+
+Next, in this order:
+1. Small native GLES 3 program (NDK in D:/android_sdk/ndk, run by adb on SHIELD, pbuffer, nothing on screen): one 215 MB buffer; read nvmap and
+   native heap after glBufferData(null), after the SubData steps, after glFinish, after a first instanced draw. Compare: SubData against
+   glMapBufferRange (unsynchronized / invalidate), STATIC against DYNAMIC / STREAM, one buffer against 16-32 MB buffers. No CI build needed.
+   If one way stays near 1 x, use it: that is the biggest win and the look cannot change.
+2. Also rule out a second upload of the same plate (extras, setPreview called twice): log the uploads.
+3. Then a packed GPU record, 60 -> 40 bytes: P0, P1, height as floats (joints and layer edges need them exact); width, speed, fan, temperature,
+   rate as half floats; role + label and extruder as bytes. The G-code line column stays in the file only (Buffers.gcodeLine reads the mapping).
+   Attribute setup: PlateRenderer.drawExtrusions; the role tag must arrive in PATH_VS as the same number (role + 32 * (label + 1), up to 191, fits a byte).
+   Compare shots before / after.
+4. Fallback: the existing NO_MEMORY card before the upload when the estimate passes a share of the device's RAM.
+
+### Step 1 result (2026-12-27, SHIELD, native test programs in D:/build/b26-gles, app not started, app code not changed)
+
+One 215 MB STATIC buffer, one run each unless noted; MB; nvmap = graphics memory, heap = native heap (59 without a copy):
+
+| Upload | nvmap after upload | heap while the buffer lives |
+|---|---|---|
+| glBufferSubData, 4 MB steps (as the app does now) | 234 | 274 |
+| glBufferData with the data | 234 | 274 |
+| glMapBufferRange WRITE + INVALIDATE_RANGE | 226-230 | 59 |
+| same map, but one 60-byte pad written by glBufferSubData | 296 (with FBO 63) | 274 |
+| same map, pads mapped too | 296 (with FBO 63) | 59 |
+
+- **Any glBufferSubData on the buffer, even 60 bytes, brings a heap copy of the whole buffer** until it is deleted. So fillBuffer AND both pads
+  in uploadPadded must map. An empty glBufferData first (reused name) is harmless. glFinish makes no difference to the copy.
+- Map gave about 200 MB more available memory at 215 MB (990 against 771) and was not slower.
+- Worse, don't use: map on a DYNAMIC buffer (stays mapped, memory left after delete), MAP_UNSYNCHRONIZED (heap 274, rss 538).
+- 14 buffers of 16 MB instead of one: no gain.
+- App-like drawing (4x MSAA 1080p FBO, instanced boxes, 10 attributes) adds about 100 MB nvmap in the first frames at 215 MB, 35-40 at 100 MB;
+  about that much stays after the buffer is deleted. Cause not known.
+- **Not explained:** the app's GL is about 3.3-3.7 x the file, the test about 1.6 x beyond its FBO. Mapping removes the heap copy, not this.
+  Suspects, unchecked: the same plate uploaded twice (Viewport.kt:905-922 has separate effects for setPreview and setPreviewExtras; extras are
+  all results whose key != previewPlate), travel buffers, render targets.
+- Untested: the map path in the app, a map at 431 MB, and any phone / Chromebook GPU.
+
+Rerun: `PAD=60 PADMAP=1 EMPTY=1 /data/local/tmp/gq map static 215 215` (as root by adb; sources gm.c, ga.c, gp.c, gq.c; outputs run1-4.txt).
+App memory timeline of a run: `python D:/build/b25/shield2/tl.py new-qtr`.
+
+### r682 in the app (2026-12-27, SHIELD, mapped uploads, commit b0652c63)
+
+Cube 60 x 60 mm, 0.08 mm, gyroid; peaks in MB; one run each:
+
+| Run | Result | PSS | RSS | native heap | GL |
+|---|---|---|---|---|---|
+| r680 quarter, 2 slices | pass | 691 | 880 | 430 | 459 |
+| r682 quarter, 2 slices | pass | 718 | 880 | 495 | 459 |
+| r680 half | killed 22 s after the first slice reply | 1058 | 978 | 603 | 792 |
+| r682 half, 2 slices | pass | 988 | 1257 | 650 | 812 |
+| r682 full | killed 22 s after the first slice reply | 1218 | 1200 | 995 | 798, still rising |
+
+- **The heap copy is gone in the app:** half with the preview loaded: heap 415 -> 225, PSS about 710 -> 530. Full: heap 235-290 (r679: 647-729).
+  Peaks don't show it, because they fall in the slicing phase. Survival of half varies (r679 passed 3 of 3), so one r680 kill proves little.
+- **The full model still dies**, now from graphics memory.
+- **Second upload ruled out:** the log shows the toolpaths uploaded once per slice (quarter 106 MB, half 215 MB, full 432 MB).
+- **Graphics memory keeps growing after the upload:** half 456 -> 804 over about 15 s, then flat.
+- Allocation list, half settled (`/sys/kernel/debug/nvmap/iovmm/allocations`, 846 MB in total): the toolpath buffer once (210 MB) and
+  **244 blocks of 2 MB (500 MB)**; the rest is small. So it is neither render targets nor a second toolpath buffer.
+  What fills the blocks is unknown. How many exist before the preview loads was not measured.
+  Guess, untested: the driver takes them while drawing (drawExtrusions sets 10 instanced attributes per 16384-segment chunk).
+- Look: quarter preview at layers 99/311/599 matches the earlier shots by eye (shots/r682cmp.png). shots.py asks for hi, then hi-1; the earlier
+  shots caught the frame before, so their label is one layer higher. Not a pixel comparison: the infill density differs too.
+- Untested: r682 on phone / Chromebook GPUs.
+
+Next: count the 2 MB blocks over time, first in the app (before the slice, after the upload, while drawing), then in gq with the app's chunked
+draw. Vary one thing at a time: chunk size, attributes per draw, one VAO per chunk, number of frames. Then the packed record (step 3) and the card (step 4).
+Harness: `one.sh <name> <z%> [passes]` (run + upload log), `sum2.py <names>`, `alloc.sh` (block list over time, never run: push it with MSYS_NO_PATHCONV=1).
+h.py start_vd() fails here: start the display with `TARGET=shield bash ~/orca-android-tools/orca-vd.sh start` from Git Bash. backup() first, restore() after.
+
+### What the 2 MB blocks are (2026-12-27, SHIELD, native test D:/build/b26-gles gr, one 215 MB buffer, app not started)
+
+| Variant | 2 MB blocks | nvmap MB | rss MB | frame ms |
+|---|---|---|---|---|
+| app's chunked draw, 60 frames | 41 after frame 1, 57 from frame 20 on | 395 | 196 | 460 |
+| 1024 segments per draw | 55 | 391 | 192 | 467 |
+| 262144 segments per draw | 57 | 395 | 196 | 458 |
+| 4 attributes instead of 10 | 57 | 395 | 196 | 451 |
+| 3 indices per instance instead of 36 | 4 | 289 | 90 | 322 |
+| **glFinish every 16 draws** | **6** | **293** | **94** | **461** |
+
+- The blocks hold work the GPU hasn't drawn yet. Chunk size and attribute count don't matter; how far the CPU runs ahead does.
+  They stay after the buffer is deleted (180 MB nvmap kept, 78 MB with the wait).
+- Inferred: driver commands, about 4 bytes per instance. Also inferred, not measured: the app's 244 blocks have the same cause.
+- Fix in drawExtrusions: glFinish after every 16 x 16384 segments, only when GL_RENDERER contains "Tegra". Tested in r683, below.
+  Other GPUs keep the old path: a mid-frame wait is probably expensive on tiled ones (not measured).
+
+### r683 in the app: the wait works, the full model passes (2026-12-27, SHIELD, run 52216770731)
+
+Same cube; peaks in MB:
+
+| Run | Result | PSS | RSS | native heap | GL | 2 MB blocks |
+|---|---|---|---|---|---|---|
+| r682 half | pass | 904 | 824 | 603 | 800 | 5 after the upload, 241 after 16 s of drawing |
+| r683 half | pass | 955 | 888 | 674 | 350 | 4-15 |
+| r682 full (earlier) | killed 22 s after the reply | 1218 | 1200 | 995 | 798, rising | - |
+| r683 full | pass | 1245 | 1224 | 995 | 552 | 5-15 |
+| r683 full, 2 slices in a row | pass, same process | 1326 | 1288 | 1045 | 592 | - |
+
+- Three full-model slices, no kill. The blocks grow only once drawing starts, so the native test's cause holds in the app.
+- PSS and heap peaks come from the slicing phase, which this change doesn't touch; that is now the limit (heap about 1 GB while slicing).
+- Look: half at layers 100 and 312, r682 against r683, same by eye.
+- Not measured: frame time in the app (native test: unchanged), touch feel, a plate larger than this one.
+- Harness: `two.sh <name> <z%> <count seconds>` = one.sh plus the block count over time (cnt.sh; prep.py first, done.py after).
+
+### Packed record, 60 -> 40 bytes (step 3, coded 2026-12-27, NOT yet run on any device; CI run 52234924805 passed, use the newer 52243398578)
+
+- PackedExtrusions.kt packs while uploading, straight into the mapped buffer (4 MB steps, same glFinish rhythm); the file keeps its 15 floats.
+  Layout: P0, P1, height floats; width, speed, fan, temperature, rate half floats; role tag and extruder bytes. Shaders not changed.
+- The colour range is rounded to half floats too: otherwise a plate with one width everywhere would leave the bottom colour of the scale.
+- Expected, not measured: the toolpath buffer goes 432 -> 288 MB (full), 215 -> 143 (half), 106 -> 71 (quarter).
+- Unit tests pass (1221, 3 new: every half float, rounding, field positions).
+- Blocked: the TV was awake and in use, the phone not connected.
+
+Device check, in this order (TV asleep; r683 must still be installed for the "before" shots):
+1. In D:/build/b25/shield2: `python -I prep.py`, start the display, `bash one.sh r683-q2 250 1`, then `python -I sch.py r683` (new: all 8 colour
+   schemes plus a low layer, never run yet). Check that the shots show the Preview.
+2. Install the new build with `adb install -r`, `prep.py` must not run twice (backup exists), display again, `one.sh new-q 250 1`, `sch.py new`.
+   Compare by pixels; half rounding may move a colour by one step, joints and edges must not move.
+3. `two.sh new-half 500 90` and `two.sh new-full 1000 150` against r683 (GL 350 and 552 MB). Upload time: log line "toolpaths uploaded ... ms"
+   (r683 did not log it).
+4. `python -I done.py`, then write the results here.
+
+### Too many moves for this device: refused before the upload (coded 2026-12-27, 765e0ced, NOT yet run on any device)
+
+- Limit: total RAM / 6, about 480 MB on SHIELD (432 MB of toolpaths ran in r683). It counts the packed toolpaths, travels and markers
+  of the selected plate and the other sliced plates together. The sixth is an estimate; more than 432 MB was never measured.
+- Selected plate over the limit: nothing uploaded, card `preview_device_memory`. The others are freed when the selected one needs
+  the room and come back as far as they fit; one that doesn't fit is only logged ("another plate's toolpaths not shown"), no card.
+- 1223 unit tests pass (2 new: byte count, the 432 MB case stays allowed). The renderer's order of freeing and uploading has no test.
+
+Device check, after the packed record's steps:
+1. Full model on one plate: must still show (about 288 MB expected), no card.
+2. The same model sliced on two plates: together over the limit, so only the selected one shows, with the log line. Switch plates:
+   the other one must appear, and no kill.
+3. The card itself needs one plate over 480 MB packed; the known larger model dies in the G-code generation. Without such a plate
+   use a debug build with a lower limit, and say so in the result.
+
+### Toolpaths leave the GPU while a slice runs (2026-12-28, native test on SHIELD; the fix is NOT yet run in the app)
+
+r686 and r687 were killed while a second full plate, or the same one again, was sliced: native heap about 1 GB plus 405-425 MB of
+graphics memory, PSS 1321-1374 MB. The same slice with only the 102-117 MB baseline passes at 1240-1270 MB. That it was a low-memory
+kill is inferred.
+
+Native GL test (D:/build/b26-gles, run7.sh and run8.sh; one 292 MB buffer, nvmap MB, 66 MB without it):
+
+| What | Before -> after |
+|---|---|
+| glBufferData(0) with draws in flight, then 3 frames and 2 s | 372 -> 372 |
+| the same, then a new upload into the same buffer | 372 -> 664 |
+| glDeleteBuffers with draws in flight, then frames, 1 s, glFinish (two buffers) | 664 -> 660 |
+| glFinish, then glDeleteBuffers (two buffers) | 660 -> 368 |
+| glFinish (8 ms), then glBufferData(0) | 372 -> 78 |
+
+- Storage released while the GPU still draws from it stays, whichever call releases it, until a later release made while the GPU is
+  idle. r687 showed the same: 697 MB after a plate switch, 417-421 MB while slicing again.
+- Fix: glFinish before every release of toolpaths. On devices with up to 4 GB the toolpaths of all plates also leave while any slice
+  runs (also a background one) and come back after it, unless they are small (RAM / 64). The models show meanwhile.
+- 4 GB and RAM / 64 are estimates. Other buffers uploaded again in use (models, paint) may leak the same way; not looked at.
+- App check: `python -I mem_check.py <name>` in D:/build/b25/shield2, between prep.py and done.py. It prints PASS or FAIL per check.
+  It needs 2366 MB free on /data to keep 1 GB free (477 MB per full plate, up to 412 more while slicing again); 1727 MB were free.

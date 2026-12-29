@@ -2,9 +2,11 @@ package app.orcaandroid.render
 
 import androidx.annotation.StringRes
 import app.orcaandroid.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -43,6 +45,7 @@ enum class PreviewProblem(@StringRes val text: Int) {
     TOO_LARGE(R.string.preview_too_large),
     MISSING(R.string.preview_missing),
     NO_MEMORY(R.string.preview_no_memory),
+    DEVICE_MEMORY(R.string.preview_device_memory),
     UNREADABLE(R.string.preview_unreadable),
 }
 
@@ -51,6 +54,9 @@ class PreviewLoad(val data: PreviewData?, val problem: PreviewProblem?, val deta
 
 /** The three preview buffers of one slice result. */
 class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData) {
+    /** What the renderer's buffers for this preview take, in bytes. */
+    val graphicsBytes: Long = extrusions.count.toLong() * PackedExtrusions.BYTES + 4L * (travels.count.toLong() * TRAVEL_STRIDE + markers.count.toLong() * MARKER_STRIDE)
+
     companion object {
         const val EXTRUSION_STRIDE = 15
         const val TRAVEL_STRIDE = 6
@@ -63,7 +69,23 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
          */
         const val MAX_BYTES = Int.MAX_VALUE.toLong()
 
-        /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadPadded). */
+        /**
+         * The most graphics memory the toolpaths may take on a device with [ram] bytes: a sixth. Graphics memory is ordinary RAM
+         * here, and past its share Android kills the app instead of the driver reporting an error. On a 3 GB device this is about
+         * 480 MB; 430 MB of toolpaths ran there, more was never measured.
+         */
+        fun graphicsLimit(ram: Long): Long = ram / 6
+
+        /**
+         * Whether [bytes] of toolpaths leave the graphics memory of a device with [ram] bytes while a slice runs. On a 3 GB
+         * device a full plate's slice alone ended at 1240 to 1270 MB; with 290 MB of toolpaths beside it Android killed the
+         * app at 1320 to 1370 MB. So up to 4 GB (not measured there) only small ones stay; larger devices keep them all.
+         */
+        fun leaveForSlice(bytes: Long, ram: Long): Boolean = ram <= SMALL_RAM && bytes > ram / 64
+
+        private const val SMALL_RAM = 4L shl 30
+
+        /** Records of [stride] floats that fit, with the renderer's two dummy records around them (uploadExtrusions). */
         fun maxRecords(stride: Int, maxBytes: Long = MAX_BYTES): Long = maxBytes / (4L * stride) - 2
 
         /** Whether a file of [bytes] can be shown; a cut-off last record does not count, as in [FloatData.load]. */
@@ -78,9 +100,16 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
 
         fun clearProblems() { _problems.value = emptyMap() }
 
-        /** Null when the preview cannot be shown; [problems] then says why. */
-        fun load(dir: String): PreviewData? {
-            val load = read(dir)
+        /** The toolpaths left the graphics memory for a running slice ([leaveForSlice]); the renderer sets it, Preview says so. */
+        val awayForSlice = MutableStateFlow(false)
+
+        /**
+         * Null when the preview cannot be shown; [problems] then says why. Reads on [Dispatchers.IO]. Cancelled during the read
+         * it records nothing: the plate may have been chosen again meanwhile, and what that load found has to stay.
+         * [reader] is for the tests.
+         */
+        suspend fun load(dir: String, reader: (String) -> PreviewLoad = { read(it) }): PreviewData? {
+            val load = withContext(Dispatchers.IO) { reader(dir) }
             if (load.problem != null) android.util.Log.w("OrcaRender", "preview not loaded: ${load.problem}, ${load.detail}")
             record(dir, load.problem)
             return load.data

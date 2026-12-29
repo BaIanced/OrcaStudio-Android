@@ -1,4 +1,4 @@
-# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-11-12)
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-27)
 
 Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
@@ -12,8 +12,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
-  yourself; **main merges / releases need the user**. Offer a merge when a batch is verified.
-- Android main = PR #108 (f2dde7a9, 2026-12-26 = r673's code: faster preview, layer status, Bambuddy tab, nozzle strips, window drag, realistic plates; list: archive "2026-12-26 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+  yourself; **main merges / releases need the user**. Offer a merge once verified.
+- Android main = PR #109 (6f3dc6d5, 2026-12-27 = r680's code: blitz 25; list: archive "2026-12-27 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,16 +25,17 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`** over main: vertex rays (PASS) and blitz 25 (`PLAN-BLITZ-25.md`; archive "2026-12-27 Blitz 25"): Klipper/OctoPrint/PrusaLink fixes, round beds, stale slices, preview memory, Klipper Skip object, parts over the bed's edge. Merge needs the user's yes. Open: backlog "Blitz 25 leftovers".
-- Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user). Plan 21 is done.
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; has r680. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
-- **Blitz 8 updater (wound down): `PLAN-BLITZ-8.md` Run log.**
-- Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
+- **Work branch `claude/handoff-continuation-rseql3`** = main + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r700 tested (hollowing twice, crossing shells with a missing triangle failed; fixes in r701). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
 - BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); r686-r701 are not on main yet (user asked 2026-12-28, no answer). Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
+- GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -69,7 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-
-- **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers". Merge needs the user's yes.
-
-Next step: ask for the merge if not done, then "[Opus] Very large slice on a 3 GB device" in the backlog -> OPUS (medium)
+Next step: SHIELD check of r701 (hollow: a part hollowed twice, crossing boxes with a missing triangle, shared face, plain cube; fit fix with turned copies, slices kept when it adds a plate) -> SONNET (medium)

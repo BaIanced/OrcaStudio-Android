@@ -502,6 +502,23 @@ void OrcaEngine::set_selection(const std::string &print, const json &filaments, 
     m_sel_overrides = overrides.is_object() ? overrides : json::object();
 }
 
+DynamicPrintConfig OrcaEngine::bed_config() const
+{
+    DynamicPrintConfig config = m_bundle->printers.get_selected_preset().config;
+    for (const char *key : {"printable_area", "printable_height"}) {
+        const auto edit = m_sel_overrides.find(key);
+        if (edit == m_sel_overrides.end())
+            continue;
+        DynamicPrintConfig parsed = config; // an invalid value keeps the preset's own; slicing reports it
+        try {
+            parsed.set_deserialize_strict(key, option_value(*edit));
+            config = std::move(parsed);
+        } catch (const std::exception &) {
+        }
+    }
+    return config;
+}
+
 DynamicPrintConfig OrcaEngine::selection_config()
 {
     require_printer();

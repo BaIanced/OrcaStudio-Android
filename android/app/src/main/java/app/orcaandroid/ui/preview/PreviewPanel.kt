@@ -52,7 +52,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -108,7 +114,16 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
         if (result == null) {
             val running = state.slicing.slice as? SliceStatus.Running
             // Slicing (also a repeat after a setting changed meanwhile): the 3D view's Slice button shows this only on Prepare.
-            if (running?.background == false) SliceRunning(running, vm)
+            val waiting = running?.background == false
+            // Used by key: the focus follows when Slice and Cancel swap, as on Prepare (SliceButton). Not to a finished
+            // result: a second OK could start a print there.
+            val focus = remember { FocusRequester() }
+            var keyed by remember { mutableStateOf(false) }
+            val refocus = remember(waiting) { keyed }
+            LaunchedEffect(waiting) { if (refocus && focus.requestFocus(FocusDirection.Enter)) keyed = true }
+            val follow = Modifier.focusRequester(focus).onFocusChanged { if (!it.hasFocus) keyed = false }
+                .onPreviewKeyEvent { keyed = true; false }
+            if (running != null && waiting) SliceRunning(running, vm, follow)
             else Text(stringResource(if (state.workspace.scene.isEmpty) R.string.no_objects_hint else R.string.not_sliced), style = MaterialTheme.typography.bodyMedium)
             // G4: the background slice of this plate shows up here by itself; Slice makes it a normal one.
             running?.takeIf { it.background && it.plate == state.slicing.previewPlate }?.let {
@@ -116,8 +131,12 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
                 if (it.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else LinearProgressIndicator(progress = { it.percent / 100f }, modifier = Modifier.fillMaxWidth())
             }
-            if (!state.workspace.scene.isEmpty && !state.slicing.isSlicing) Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }) {
-                Text(stringResource(R.string.slice_plate_n, state.slicing.previewPlate + 1))
+            if (!state.workspace.scene.isEmpty && !state.slicing.isSlicing) {
+                var focused by remember { mutableStateOf(false) }
+                Button(onClick = { vm.slicing.slice(state.slicing.previewPlate) }, modifier = follow.onFocusChanged { focused = it.isFocused },
+                    border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null) {
+                    Text(stringResource(R.string.slice_plate_n, state.slicing.previewPlate + 1))
+                }
             }
             OutlinedButton(onClick = { vm.setScreen(Screen.PREPARE) }) { Text(stringResource(R.string.tab_prepare)) }
             return@Column

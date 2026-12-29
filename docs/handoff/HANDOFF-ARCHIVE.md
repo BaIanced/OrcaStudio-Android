@@ -5280,3 +5280,122 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - SHIELD r676 vs r679 (NOTES-b25-shield.md section 4): native heap 685 -> 228 MB while the preview is written, slices faster (53-56 vs 60-70 s), both out-of-memory messages PASS. 60x60x200 mm is still killed while the preview loads (3/3 old, 4/4 new); 100x100x200 mm is killed while slicing on both. 60x60x100 + reslice: old killed 2/2, new survived 3/3.
 - Found by the phone check, fixed: a part across the bed's edge was silently left out of the slice (e90e9a0d, Slice now stops and names it). Coloured specks in the r677 preview: likely fix 79b7f6ea, specks were not seen on r679 either, so unverified.
 - e90e9a0d PASS on SHIELD r680 (CI 52090286690, D:/build/b25/shield2/edge.py): copy across the right edge and copy 280 mm tall -> Slice fails and names the object; copy fully off the plate -> only the inside copy is sliced; both inside before and after -> normal slice and preview. Settings and session restored.
+
+## 2026-12-27 Merge
+- PR #109 -> main 6f3dc6d5 (user's go-ahead): vertex rays and blitz 25 (parts over the bed's edge, preview memory, Klipper Skip object, Moonraker/OctoPrint/PrusaLink fixes, round beds, stale slices, MCP plate coordinates). PR checks passed. Prerelease run 52093732260.
+
+## 2026-12-27 Pruned from the handoff
+- **Blitz 16** (r629, 50310d30, `PLAN-BLITZ-16.md`; in main): message bar by Tab, D-pad scrolling in the Prepare panel, files held during AI confirmations, raft height in by-object arrange: PASS on SHIELD. Not run / limits: backlog "Blitz 16 leftovers".
+
+## 2026-12-28 SHIELD check of r686 / r687 (hidden display, scripts and shots in D:/build/b25/shield2)
+- PASS packed record (r686 against r683): same picture in all colour schemes (mean pixel difference up to 0.058) except Temperature, where a constant 220 now gives one flat colour instead of specks (inferred: float noise before, all values equal now). Peaks: half model 955 -> 862 MB, graphics 350 -> 279; full model (7.19 M segments) 1245 -> 1197 MB, graphics 552 -> 419.
+- PASS limit RAM / 6: two full plates shown, second one left out with a log line, switching plates 1/2/1 no kill (r687, plate 2 = copy of plate 1's files).
+- PASS stale cards (5546bcba): slice error and "doesn't fit" go after scaling back.
+- PASS 39eeaaaf: a plate left out comes back after a cancelled re-slice, not before (padded file, cancel by service intent). Fast A-B-A switch at 0.15 s keeps the card.
+- FAIL, now in the backlog: kill on a second full slice, kill on re-slicing a full plate in Preview, D-pad Right to Cancel.
+- Not run: Left from Cancel, Cancel by keys in Preview, card with a real plate over the limit, A-B-A at 0.5 s.
+
+## 2026-12-28 SHIELD retest of r688: both failures fixed
+- PASS 4d357521 (toolpaths leave graphics memory during a slice): two full plates in a row twice, full plate + re-slice in Preview + cancelled re-slice twice; same process throughout. Graphics memory while slicing 128-138 MB (r687: 417-421), highest 427 (r687: 697), back to 419-425 afterwards. PSS peaks 1205-1310 MB; one re-slice was 10 MB over the script's own 1300 limit (slicer heap 1044 MB, graphics 130), the app went on normally.
+- After a cancelled re-slice the plate has no toolpaths: intended, the old result is dropped when a slice starts (`SliceController.kt:130`).
+- PASS a27c2c58 (D-pad): Measure -> Slice -> divider -> settings, Left back to Measure, OK swaps focus Slice <-> Cancel, also with a slice started elsewhere; Cancel in Preview by keys works too (Right x4, Up from the rail). No "FocusRequester is not initialized" in the logs kept (none kept for the divider presses).
+- PASS small slice, Preview and back.
+
+## 2026-12-28 SHIELD retest of r689: preview note, D-pad gaps, Slice all
+- Hidden display, keys and MCP; shots were in the session's temp folder. fe04b6df, c8870cce, 3f026d88.
+- PASS: note while the toolpaths are away for a slice of another plate, toolpaths drawn again after it; the same after a cancelled slice.
+- PASS D-pad: divider -> Slice (ring) -> tools; in Preview divider -> layer up / plate chip / side rail; Slice -> "more" arrow -> "Slice all" menu and back; in Preview "Slice plate n" <-> Cancel; after a finished slice focus is on the rail, not on print.
+- PASS Slice all stops at a failed plate; with edits around the failure plate 3 never started in 2 tries (whether an edit hit the exact check is not observable). A successful slice clears the plate's error card.
+- PASS memory: one full plate graphics 413-419 MB, PSS peak 1187 MB; with a medium second plate loaded graphics 529 MB. Measure <-> Slice / Cancel and small slices fine.
+- Found: app killed (signal 9, probably low memory) slicing a 60x60x300 mm block at 0.08 mm, about 3750 layers; "doesn't fit" card stale after a change of the printable height; "more" arrow covers the plate number on the Slice button (older than r689).
+- Not run: GL context loss, too-many-moves card A-B-A, pushed-back tower, memory growth over mesh reloads.
+
+## 2026-12-28 SHIELD test of r690: small card, arrow, mesh memory
+- Hidden display, keys and MCP; shots were in the session's temp folder.
+- PASS "doesn't fit" card (30x30x270 mm block): stays after another print setting, goes when the printable height is raised. The separate "Slicing plate 1 failed" card stays then.
+- PASS "more" arrow no longer covers the plate number (two plates, before and after a slice); D-pad Slice -> arrow -> back works.
+- PASS graphics memory over 8 re-uploads of a painted mesh (204,160 triangles): flat (nvmap alternates about 152 / 171 MB).
+- Pushed-back prime tower: PASS when its box grows (error card stays); FAIL when only the brim grows (3 -> 12 mm, same box, pushed 201.5 -> 192.9: the card went). Cause: the place was compared after the engine had clamped it. Fix: the scene also gives the place as set by hand (`wipe_tower_set`), and only that counts as an edit (unit test).
+- Not run: real GL context loss (the context survived STOPPED; a trim request was rejected; a density change makes a new renderer, and everything was drawn again), too-many-moves card A-B-A (limit about 480 MB not reachable within the memory rule).
+
+## 2026-12-28 SHIELD retest of r691: error card and pushed prime tower fixed
+- Hidden display, MCP; two plates, two filaments. 7837576c.
+- PASS: the error card stays when the brim (3 -> 12) or the rib length (15) pushes a hand-placed tower; goes on a real move (also while pushed) and when it is set back to automatic (MCP `prime_tower` reset, not the panel's bin button).
+- PASS: a hand-placed tower slices in three cases, the G-code tower follows the shown place, including the push.
+- Not run: drag, X/Y fields, bin button, undo of a tower move, other printers than the A1.
+
+## 2026-12-28 Prime tower: G-code past the shown box is upstream behaviour (closed, no fix)
+- Measured in r691: the lower layers' ribs reach 1.5 mm (x) / 2.3 mm (y) past the shown box on the low side, about 1.7 mm on the high side, shrinking about 0.4 mm per layer; upper layers start at the configured place.
+- Source: `generate_support_wall_new` / `generate_rib_polygon` (WipeTower.cpp) with `m_rib_offset` taken from layer 0's wall; no patch of ours touches WipeTower. The desktop's box before slicing is the same body cube. Not measured on the desktop itself.
+- The one difference to the desktop was its brim slab: added to `write_mesh()` (type 99, same id as the tower). The drag box stays the body only.
+
+## 2026-12-28 SHIELD test of r692: slice results kept through MCP edits, error card
+- Hidden display, MCP; three plates. cffe40b1.
+- PASS: move, turn, turn+move, duplicate, arrange, auto-orient, prime tower move and reset drop only the edited plate's slice result; the others keep the same summary and G-code md5, and a new slice matches the new pose. Hollow and undo drop all three (nothing stale). Edits that change nothing (arrange, tower, move) keep all.
+- PASS: the error card stays after a wall-loops change; both cards go with another printable height; a new failure after that shows its card and it stays.
+- Not run: MCP `mesh_edit` cut.
+- Found: the fit check used the preset's printable height, not the edited one (said 256 mm at 300 while the slice passed). Fixed after r692: `bed_config()` puts the edited `printable_area` / `printable_height` on the preset for `fit_check` and `fit_to_printer`.
+
+## 2026-12-28 SHIELD test of r694: brim before slicing, edited printable height, preview_set
+- Hidden display, MCP, A1 profile; d7b4920a. No crash.
+- PASS: the fit check and its fix follow the edited printable height (270 mm block: too tall at 256, fits at 300, named with 260 at 260, laid down by the fix) and area (150 mm bar on 100 x 100); a reset restores both.
+- PASS: the brim slab is right once the tower is drawn (none at 0, narrow at 3, wide at 10, auto at -1) and moves with the tower. FAIL: a change of `prime_tower_brim_width` alone left the old slab until the tower moved: a settings edit never rewrote the scene mesh.
+- PASS: `preview_set` to a far plate frames it, a plate in view stays put. FAIL: with that plate already previewed and the camera elsewhere, the camera stayed.
+- Found: `fit_check` fix on an object that already fits answered "No turn or lay makes this object fit the printer".
+- The printed brim of a rib-wall tower is lobed, the slab before slicing square (the outline estimate knows rectangle and cone only).
+- Fixed after r694 (untested on a device): native `refreshTowers` rewrites the mesh when the sent settings change a tower, called after every settings or preset change (not while sculpt, mesh edit or paint is open); opening a project takes the scene after its settings are sent; `preview_set` always asks for the plate; the fix says that the object already fits.
+
+## 2026-12-28 SHIELD test of r695: tower redraw, fit fix, preview_set
+- Hidden display, MCP and D-pad, A1 profile; 982b9d7d. All points PASS, no crash or ANR.
+- PASS: the unsliced prime tower redraws by itself on brim 3 / 0 / 3 / 10, off / on, a reset, and two -> one -> two filaments. The width does nothing with the default rib wall (greyed out); with a rectangle wall 60 / 20 / 35 redrew.
+- PASS: a project opened by VIEW intent (brim 10, two plates, tower at 70,180) shows the right slab at once; select, move and undo work.
+- PASS: read calls keep both plates' results, a real brim edit drops them, and the next slice has the new brim in its G-code.
+- PASS: the `fit_check` fix on a fitting object changes nothing and says so; a 300 mm bar is turned 36 degrees, a 270 mm tall one laid down, a 400 mm cube fails unchanged.
+- PASS: `preview_set` to the plate already previewed brings the camera back to it; in view, the camera stays.
+- Not run: File menu Save, the file picker, a project made for another printer.
+- Found: calls that change nothing (same setting value, a tray sync that only names the tray) dropped all slice results.
+- Fixed after r695 (untested on a device): settings, preset and filament changes drop the slices only when a slicing setting differs; an auto-orient that turns nothing puts the exact old poses back without an undo step (native); the drawn build volume follows the edited printable height.
+- Closed, no change (2026-12-28, read in the source): before slicing, a rib-wall tower has a square brim slab. The desktop does the same (`load_wipe_tower_preview`: body cube of the ribs' bounding box plus an outline that knows rectangle and cone only); a lobed slab would hide under the square body.
+
+## 2026-12-28 SHIELD test of r696: slices kept, second auto-orient, build volume
+- Hidden display, MCP and D-pad, A1 profile; 8133bf0e. All points PASS, no crash or ANR.
+- PASS: both plates keep their results and G-code md5 after the same layer height, printable height, slot colour, override or slot count, after picking the current process preset again and after filament syncs that changed nothing; a real change drops both.
+- PASS: an auto-orient that turns nothing answers "unchanged", keeps slices and transforms and adds no undo step (redo stays); a real one drops only the plates it turns, undo / redo right.
+- PASS: the drawn build volume follows an edited height (256, 100, 400, reset).
+- Not run: picking the current filament or printer preset again in the UI.
+- Found: auto-orient of an object with several copies turned differently left copies standing. The engine's `orient(ModelInstance*)` judges the merged mesh of all copies. Fixed after r696 (r698, native, not run yet): `orient_turn` judges each copy by its own mesh; the fit fix uses it too.
+- The MCP texts of `view_set`, `view_screenshot`, `view_state` said they show Prepare; an open Preview stays (intended), texts corrected.
+
+## 2026-12-28 SHIELD test of r697 and r698: hollow, auto-orient of copies, fit fix
+- Hidden display, MCP, A1 profile; r697 = 714ad71d, r698 = cb07f251. No crash.
+- Hollow, 20 mm cube, 2 mm wall: PASS (8000 -> 3923 mm3, 1256 triangles, 23 s, about 494 MB PSS). Uses more filament than the solid cube (4.48 against 3.70 g): the cavity gets its own walls.
+- Hollow, 80 x 40 x 4 mm box, 1 mm wall: 533 s (720 s in r692; the grid is the same, reason for the difference unknown). Walls 1.00-1.08 mm and volume right, but FAIL mesh: 196 open edges, 368 self-intersecting pairs, all open edges on the bottom face.
+- Hollow, 100 mm cube, 2 mm wall: FAIL, no result after 19 minutes, 1.08 GB peak, stopped.
+- G-code cavity and undo / redo right for the cube and the box.
+- Cause of the time (read in the source): `generate_interior` ends in `its_quadric_edge_collapse`, which has no limit on triangles per vertex; on flat faces all errors tie at 0, so single vertices gather huge fans and the time grows with the square of the triangle count. The voxel grid is not the main cost.
+- Cause of the open edges (read in the source): `remove_inside_triangles` splits outer faces near the cavity without splitting their neighbours. It is only needed when shells of one part run through each other.
+- Changed after r698 (r699, native, not run yet): a part whose shells don't meet gets the cavity straight from OpenVDB (adaptive meshing, about 300k surface voxels) and keeps its outer mesh; shells that meet still take the engine's path, on a coarser grid (about 100k).
+- Auto-orient PASS: copies turned differently, three standing copies, a single copy, four copies with a mirrored and a scaled one; a second run says "unchanged" and keeps slices and undo. Fit fix with one of three copies too tall PASS, the others stay.
+- Found: a mirrored copy got another, worse pose (440 against 600 mm2 on the bed) than the same copy unmirrored: its mesh came out inside-out. Fixed after r698 (`orient_turn`, native, not run yet).
+- FAIL: the fit fix dropped the slice of a plate it did not touch. Fixed after r698 (`commits = 1` as for auto-orient, compiled, not run yet).
+- Not run: the fit notice and its button in the UI, two copies that both need the fix, auto-orient of all objects at once.
+
+## 2026-12-28 SHIELD test of r699: hollow, mirrored orient, fit fix
+- Hidden display, MCP, A1 profile; 077d2a22. No crash or ANR.
+- Hollow, one shell PASS: outer triangles unchanged, 2 shells, 0 open edges, cavity wound inward. 20 mm cube wall 2: 7.6 s, 3926 mm3 (r698: 23 s); 80 x 40 x 4 mm wall 1: 17.2 s, wall 1.000-1.265 (r698: 533 s); 100 mm cube wall 2: 19.4 s, wall 1.990-2.447 (r698: no result in 19 minutes); 50 mm sphere wall 2: 39.2 s, wall 2.000-2.130, 4 self-intersecting pairs and 9 turned-over slivers (0.49 mm2). Peak PSS 459-524 MB.
+- Slices without warnings; 100 mm cube solid 3h51m / 241.5 g, hollow 2h48m / 130.8 g.
+- Mirrored, unevenly scaled T part PASS, 17.5 s, wall 1.81-2.29 for 2 (about 2 % of the cavity under 1.9, near inner corners). Too thin PASS (message, no undo step). Undo / redo PASS.
+- FAIL, two crossing boxes in one part: 22 shells, 516 open edges, "No warnings" but wrong layers. The engine's own path (`sla::hollow_mesh`), probably always so. Fixed after r699 (native, not run yet): shells that meet are joined first (`MeshBoolean::self_union`), then the same OpenVDB cavity for every part; cavities the part already has get a wall too; a part that can't be joined gives an error.
+- Auto-orient of mirrored copies PASS (same pose as unmirrored; second run unchanged).
+- Fit fix: other plate keeps its slice PASS. Undo and redo of it drop the slices of every plate. FAIL, two copies too tall: both land on the bed centre, inside each other. Fixed after r699 (native, not run yet): a copy that would touch something there goes to an empty or new plate.
+- Not run: the fit notice and its button in the UI, auto-orient of all objects at once.
+
+## 2026-12-28 SHIELD test of r700: hollow with several shells, fit fix of several copies
+- Hidden display, MCP, A1 profile; 0272e84b. No crash or ANR.
+- PASS, crossing shells: two crossing boxes wall 2 (14.4 s, 425 MB peak PSS, 2 shells, 0 open edges, wall 1.776-2.243, layers right), box inside a box (31.5 s, 501 MB), two L prisms whose boxes overlap (24 s, 454 MB), two spheres of 99840 triangles (49 s, 611 MB; 6 self-intersecting pairs, wall 1.900-2.045). Undo / redo identical. Plain cube and mirrored part as in r699. Too thin on a second hollow: message, no undo step.
+- FAIL, 40 mm cube hollowed with wall 4, then wall 1: says Done, but 3 shells instead of 4, negative volume, the old cavity printed as a solid core. Cause (read in the source): OpenVDB's level set rebuild signs by flood fill from outside, which fills an enclosed cavity again. Fixed after r700 (native, not run yet): every shell gets its own grid, largest first, joined or subtracted.
+- FAIL, crossing boxes with one triangle missing: the open box vanishes without a word (`self_union` drops it). After r700: an error that asks for a mesh repair (native, not run yet).
+- FAIL in the mesh, two boxes with a common face: 140 self-intersecting pairs, 5 edges with more than two triangles, layers right. Vertices merge on load, so it counted as one shell. After r700 such shells are joined too (native, not run yet).
+- Fit fix PASS: no overlaps, every plate slices, undo / redo right; three copies use plates 1, 3 and 4; an empty plate is used first. Two flaws: turned copies went to new plates although only their bounding boxes met (after r700: outlines seen from above, 1 mm apart; native, not run yet), and a new plate dropped every slice (after r700: new plates keep the others; unit tests green).
+- Undo / redo drops every plate's slice for any edit: by design (commits 0), not special to the fit fix.
+- Not run: the fit notice and its button in the UI, undo of the failed hollow cases.

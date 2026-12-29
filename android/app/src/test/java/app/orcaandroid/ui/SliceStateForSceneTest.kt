@@ -1,5 +1,7 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.core.FitIssue
+import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Instance
 import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerRange
@@ -103,8 +105,12 @@ class SliceStateForSceneTest {
         assertEquals(setOf(0, 1, 2), old.copy(device = old.device.copy(preferMyFilaments = !old.device.preferMyFilaments)).withoutOutdatedResults(old).slicing.results.keys)
     }
 
-    @Test fun anotherPlateCountDropsAll() {
-        for (count in listOf(2, 4)) assertEquals(emptySet<Int>(), kept(edited { it.copy(plates = plates(count)) }))
+    @Test fun aPlateGoneDropsAll() {
+        assertEquals(emptySet<Int>(), kept(edited { it.copy(plates = plates(2)) }))
+    }
+
+    @Test fun aNewPlateKeepsTheOthers() {
+        assertEquals(setOf(0, 1, 2), kept(edited { it.copy(plates = plates(4)) }))
     }
 
     @Test fun thePreviewLeavesADeletedPlate() {
@@ -125,5 +131,97 @@ class SliceStateForSceneTest {
             assertEquals(2, next.previewPlate)
             assertEquals(2 to "failed", next.sliceError)
         }
+    }
+
+    private fun Scene.withCopy(obj: Int, change: (Instance) -> Instance) = withObject(obj) { o -> o.copy(instances = o.instances.map(change)) }
+
+    @Test fun theErrorGoesWhenItsPlateIsEdited() {
+        assertNull(sliced.forScene(before, edited { s -> s.withCopy(3) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }, 1).sliceError)
+        // An undo tells nothing of what it did, but the scene shows it.
+        assertNull(sliced.forScene(before, edited { s -> s.withCopy(3) { it.copy(scale = Vec3(2f, 2f, 2f)) } }).sliceError)
+        assertNull(sliced.forScene(before, edited { s -> s.withPlate(2) { it.copy(bedType = "Textured PEI Plate") } }, 1).sliceError)
+    }
+
+    @Test fun theErrorStaysWhenAnotherPlateIsEdited() {
+        assertEquals(2 to "failed", sliced.forScene(before, edited { s -> s.withCopy(0) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }, 1).sliceError)
+        assertEquals(2 to "failed", sliced.forScene(before, edited { s -> s.withPlate(2) { it.copy(tower = floatArrayOf(1f, 1f, 30f, 30f, 12f)) } }, 1).sliceError)
+    }
+
+    @Test fun theErrorGoesWithPaintOrANewMeshOnlyFromTheirTools() {
+        val painted = edited { it.copy(paintVersion = 4) }
+        assertNull(sliced.forScene(before, painted, 1, shaping = true).sliceError)
+        assertNull(sliced.forScene(before, edited(), shaping = true).sliceError)
+        // A move of a painted object on another plate raises the paint version too.
+        assertEquals(2 to "failed", sliced.forScene(before, painted, 1).sliceError)
+        // Nothing done yet.
+        assertEquals(2 to "failed", sliced.forScene(before, before.copy(), shaping = true).sliceError)
+    }
+
+    @Test fun theErrorGoesWithAMovedTowerButNotWithOneKeptOnTheBed() {
+        fun Scene.tower(at: Pair<Float, Float>?, width: Float, set: Pair<Float, Float>? = at) = withPlate(2) { it.copy(wipeTower = at, wipeTowerSet = set, tower = floatArrayOf(at?.first ?: 150f, at?.second ?: 150f, width, 30f, 10f)) }
+        val placed = before.tower(160f to 100f, 30f)
+        fun error(from: Scene, to: Scene) = sliced.forScene(from, to, 1).sliceError
+        assertNull(error(placed, edited { it.tower(150f to 100f, 30f) }))
+        assertNull(error(before, edited { it.tower(160f to 100f, 30f) }))
+        assertNull(error(placed, edited { it.tower(null, 30f) }))
+        // A wider box, pushed back from the edge.
+        assertEquals(2 to "failed", error(placed, edited { it.tower(150f to 100f, 40f, set = 160f to 100f) }))
+        // A wider brim pushes a box that stays as large; the plate's result is still outdated.
+        val pushed = edited { it.tower(150f to 100f, 30f, set = 160f to 100f) }
+        assertEquals(2 to "failed", error(placed, pushed))
+        assertEquals(setOf(0, 1), sliced.forScene(placed, pushed, 1).results.keys)
+        // Moved by hand while the box also grew.
+        assertNull(error(placed, edited { it.tower(140f to 100f, 40f) }))
+    }
+
+    @Test fun theFitNoticeGoesWithItsCopysPose() {
+        val issue = FitIssue(3, 0, "d", listOf(300f, 10f, 10f), listOf(200f, 200f, 200f), null)
+        fun next(change: (Scene) -> Scene) = sliced.copy(fitIssue = issue).forScene(before, edited(change = change), 1).fitIssue
+        assertNull(next { s -> s.withCopy(3) { it.copy(scale = Vec3(0.5f, 0.5f, 0.5f)) } })
+        assertNull(next { s -> s.withCopy(3) { it.copy(rotation = Vec3(0f, 0f, 45f)) } })
+        assertNull(next { it.copy(objects = it.objects.dropLast(1)) })
+        assertNull(next { it.copy(plateWidth = 400f) })
+        assertEquals(issue, next { s -> s.withCopy(3) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } })
+        assertEquals(issue, next { s -> s.withCopy(0) { it.copy(scale = Vec3(2f, 2f, 2f)) } })
+    }
+
+    @Test fun theFitNoticeGoesWithAnotherHeightLimit() {
+        val issue = FitIssue(3, 0, "d", listOf(10f, 10f, 300f), listOf(200f, 200f, 200f), null)
+        val old = state(before).let { it.copy(slicing = it.slicing.copy(fitIssue = issue)) }
+        fun next(change: (DeviceState) -> DeviceState) = old.copy(device = change(old.device))
+        fun height(mm: String) = next { it.copy(overrides = mapOf(PresetType.PRINTER to mapOf("printable_height" to mm))) }
+        assertNull(next { it.copy(setup = setup.copy(maxHeight = 350f)) }.withoutOutdatedFit(old).slicing.fitIssue)
+        assertNull(height("350").withoutOutdatedFit(old).slicing.fitIssue)
+        assertNull(old.withoutOutdatedFit(height("350")).slicing.fitIssue)
+        assertEquals(issue, next { it.copy(overrides = mapOf(PresetType.PRINT to mapOf("wall_loops" to "3"))) }.withoutOutdatedFit(old).slicing.fitIssue)
+        // A check made with the new limit counts.
+        val fresh = issue.copy(name = "e")
+        assertEquals(fresh, height("250").let { it.copy(slicing = it.slicing.copy(fitIssue = fresh)) }.withoutOutdatedFit(old).slicing.fitIssue)
+    }
+
+    @Test fun theEditedHeightLimitCounts() {
+        val device = state(before).device
+        fun height(mm: String) = device.copy(overrides = mapOf(PresetType.PRINTER to mapOf("printable_height" to mm))).printHeight()
+        assertEquals(setup.maxHeight, device.copy(setup = setup).printHeight(), 0f)
+        assertEquals(350f, height("350"), 0f)
+        assertEquals(0f, DeviceState().printHeight(), 0f)
+    }
+
+    @Test fun theErrorGoesWithAnotherHeightLimit() {
+        val old = state(before).let { it.copy(slicing = it.slicing.copy(fitIssue = null, sliceError = 2 to "failed")) }
+        fun with(type: PresetType, key: String, value: String) = old.copy(device = old.device.copy(overrides = mapOf(type to mapOf(key to value))))
+        val higher = with(PresetType.PRINTER, "printable_height", "350")
+        assertNull(higher.withoutOutdatedFit(old).slicing.sliceError)
+        assertEquals(2 to "failed", with(PresetType.PRINT, "wall_loops", "3").withoutOutdatedFit(old).slicing.sliceError)
+        // A slice that failed with the new limit counts.
+        val fresh = 1 to "failed again"
+        assertEquals(fresh, higher.copy(slicing = higher.slicing.copy(sliceError = fresh)).withoutOutdatedFit(old).slicing.sliceError)
+    }
+
+    /** Turned and moved in one edit through MCP: a try, its undo and the edit itself. */
+    @Test fun anEditOfThreeCommitsKeepsOtherPlatesResults() {
+        val moved = edited { s -> s.withCopy(0) { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) } }.copy(meshVersion = before.meshVersion + 3)
+        assertEquals(setOf(1, 2), sliced.forScene(before, moved, 3).results.keys)
+        assertEquals(emptySet<Int>(), sliced.forScene(before, moved, 1).results.keys)
     }
 }

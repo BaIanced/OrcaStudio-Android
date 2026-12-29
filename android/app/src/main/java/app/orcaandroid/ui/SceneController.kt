@@ -306,7 +306,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun fitToPrinter(issue: FitIssue) {
         store.update { it.copy(slicing = it.slicing.copy(fitIssue = null)) }
         if (store.value.workspace.scene.objects.getOrNull(issue.obj)?.name != issue.name) { store.checkFit(); return }
-        store.sceneOp(store.str(R.string.orienting)) { engine.fitToPrinter(issue.obj) }
+        store.sceneOp(store.str(R.string.orienting), commits = 1) { engine.fitToPrinter(issue.obj) }
     }
 
     fun split(toParts: Boolean) = selection?.let { sel ->
@@ -475,7 +475,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         setWipeTower(plate, TowerPlace.start(s.workspace.scene.plates.getOrNull(plate)?.tower, s.device.setup?.bed ?: FloatArray(0)))
     }
 
-    /** Plates an undo/redo asks the view to bring on screen (the viewport frames it unless it is already in view). */
+    /** Plates an undo/redo or MCP `preview_set` asks the view to bring on screen (the viewport frames it unless it is already in view). */
     val revealPlate = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4)
 
     /** What stands on each plate: object names with their copies' places, to tell which plates an undo/redo changed. */

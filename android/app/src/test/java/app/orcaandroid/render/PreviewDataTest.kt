@@ -1,5 +1,8 @@
 package app.orcaandroid.render
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +14,8 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class PreviewDataTest {
     private val strides = listOf(PreviewData.EXTRUSION_STRIDE, PreviewData.TRAVEL_STRIDE, PreviewData.MARKER_STRIDE)
@@ -99,10 +104,49 @@ class PreviewDataTest {
         // load() of a good preview, all the way.
         val good = folder()
         PreviewData.record(good, PreviewProblem.MISSING)
-        assertNotNull(PreviewData.load(good))
+        assertNotNull(runBlocking { PreviewData.load(good) })
         assertEquals(setOf("plate_1"), PreviewData.problems.value.keys)
         PreviewData.clearProblems()
         assertTrue(PreviewData.problems.value.isEmpty())
+    }
+
+    // Plates A, B, A in quick succession: the first load of A ends after the second one was drawn and refused.
+    @Test fun `a cancelled load does not clear the problem found since`() = runBlocking {
+        PreviewData.clearProblems()
+        val dir = folder()
+        val reading = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val first = launch(Dispatchers.Default) {
+            PreviewData.load(dir) { reading.countDown(); go.await(); PreviewData.read(it) }
+        }
+        assertTrue(reading.await(10, TimeUnit.SECONDS))
+        first.cancel()
+        PreviewData.record(dir, PreviewProblem.DEVICE_MEMORY)
+        go.countDown()
+        first.join()
+        assertEquals(PreviewProblem.DEVICE_MEMORY, PreviewData.problems.value[dir])
+        PreviewData.clearProblems()
+    }
+
+    @Test fun `the graphics bytes count the packed record, travels and markers`() {
+        val data = PreviewData.read(folder(extrusions = 3, travels = 2, markers = 1)).data!!
+        assertEquals(3L * 40 + 2 * 24 + 16, data.graphicsBytes)
+    }
+
+    @Test fun `the largest preview that ran on a 3 GB device stays allowed`() {
+        assertTrue(PreviewData.graphicsLimit(2_900_000_000) > 432_000_000)
+    }
+
+    @Test fun `toolpaths leave for a slice only on a small device and only when they are big`() {
+        val fullPlate = 292_000_000L
+        assertTrue(PreviewData.leaveForSlice(fullPlate, 3_088_814_076))
+        assertTrue(PreviewData.leaveForSlice(fullPlate, 3_900_000_000))
+        assertFalse(PreviewData.leaveForSlice(fullPlate, 5_600_000_000))
+        assertFalse(PreviewData.leaveForSlice(4 * fullPlate, 11_500_000_000))
+        assertFalse(PreviewData.leaveForSlice(20_000_000, 3_088_814_076))
+        assertFalse(PreviewData.leaveForSlice(0, 3_088_814_076))
+        // The memory of the device is unknown.
+        assertFalse(PreviewData.leaveForSlice(fullPlate, Long.MAX_VALUE))
     }
 
     @Test fun `every problem has its own text`() {

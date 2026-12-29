@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
+import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.CutoutRow
@@ -49,6 +51,17 @@ import app.orcaandroid.ui.components.showPlate
 import java.io.File
 import java.util.Locale
 import app.orcaandroid.ui.prepare.Tip
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import app.orcaandroid.ui.prepare.FocusWay
+import app.orcaandroid.ui.prepare.focusRing
 
 /** Colour schemes of the preview, in PreviewStyle.scheme order. */
 internal val SCHEMES = listOf(
@@ -58,19 +71,35 @@ internal val SCHEMES = listOf(
 
 /** Plate / scheme selection on top, layer and move sliders at the bottom of the preview. */
 @Composable
-fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boolean) {
+fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boolean, fromPanel: FocusWay = remember { FocusWay() }) {
     val result = state.slicing.shownResult
+    // Left from the panel divider: to the layer buttons, else the open plate's chip, else past the 3D view (no visible focus).
+    val layerFocus = remember { FocusRequester() }
+    val chipFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    SideEffect {
+        fromPanel.enter = {
+            layerFocus.requestFocus(FocusDirection.Enter) || chipFocus.requestFocus(FocusDirection.Enter) ||
+                focusManager.moveFocus(FocusDirection.Left) && (view?.hasFocus() != true || focusManager.moveFocus(FocusDirection.Left))
+        }
+    }
     Box(Modifier.fillMaxSize().padding(8.dp)) {
         // In fullscreen portrait the bar can sit beside the camera hole (CutoutRow).
         CutoutRow(Modifier.align(Alignment.TopStart), minStart = 96.dp, start = {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.slicing.external != null) {
-                    AssistChip(onClick = vm.slicing::closeExternal, label = { Text(File(state.slicing.external.gcodeFile).name, maxLines = 1) },
+                    var focused by remember { mutableStateOf(false) }
+                    AssistChip(onClick = vm.slicing::closeExternal, modifier = Modifier.focusRequester(chipFocus).onFocusChanged { focused = it.isFocused },
+                        border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else AssistChipDefaults.assistChipBorder(true), label = { Text(File(state.slicing.external.gcodeFile).name, maxLines = 1) },
                         trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.close), Modifier.size(16.dp)) })
                 } else if (state.workspace.scene.plates.size > 1) {
                     state.workspace.scene.plates.forEach { p ->
+                        val open = p.index == state.slicing.previewPlate
+                        var focused by remember { mutableStateOf(false) }
                         FilterChip(
-                            selected = p.index == state.slicing.previewPlate,
+                            selected = open,
+                            modifier = (if (open) Modifier.focusRequester(chipFocus) else Modifier).onFocusChanged { focused = it.isFocused },
+                            border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else FilterChipDefaults.filterChipBorder(true, open),
                             onClick = { vm.slicing.pickPreviewPlate(p.index); view?.showPlate(p.index) },
                             label = { Text(stringResource(R.string.plate_n, p.index + 1) + if (state.slicing.results.containsKey(p.index)) " ✓" else "") },
                         )
@@ -80,8 +109,19 @@ fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         }) {
             if (result != null) SchemeButton(state, vm)
         }
-        if (result != null && result.layers.isNotEmpty()) {
-            LayerSliders(state, vm, Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth()))
+        Column(Modifier.align(Alignment.BottomCenter), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            val away by PreviewData.awayForSlice.collectAsState()
+            val problems by PreviewData.problems.collectAsState()
+            // Not with the "Preview not shown" card: that plate's toolpaths don't come back.
+            if (away && result != null && result.previewDir !in problems) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text(stringResource(R.string.preview_away), Modifier.widthIn(max = 480.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (result != null && result.layers.isNotEmpty()) {
+                LayerSliders(state, vm, if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth(), layerFocus)
+            }
         }
     }
 }
@@ -105,7 +145,7 @@ private fun SchemeButton(state: UiState, vm: AppViewModel) {
 }
 
 @Composable
-private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier) {
+private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier, focus: FocusRequester) {
     val result = state.slicing.shownResult ?: return
     val layers = result.layers
     val p = state.slicing.preview
@@ -121,10 +161,10 @@ private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier) {
                     stringResource(R.string.layer_of, hi + 1, layers.size) + "  ·  %.2f mm".format(Locale.ROOT, layers[hi].z),
                     Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                 )
-                Tip(stringResource(R.string.layer_down)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi - 1).coerceAtLeast(lo), moveEnd = null) } }, Modifier.size(48.dp)) {
+                Tip(stringResource(R.string.layer_down)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi - 1).coerceAtLeast(lo), moveEnd = null) } }, Modifier.focusRing().size(48.dp)) {
                     Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.layer_down))
                 } }
-                Tip(stringResource(R.string.layer_up)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi + 1).coerceAtMost(last), moveEnd = null) } }, Modifier.size(48.dp)) {
+                Tip(stringResource(R.string.layer_up)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi + 1).coerceAtMost(last), moveEnd = null) } }, Modifier.focusRequester(focus).focusRing().size(48.dp)) {
                     Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.layer_up))
                 } }
             }

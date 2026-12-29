@@ -6,6 +6,8 @@ import androidx.annotation.StringRes
 import app.orcaandroid.R
 import app.orcaandroid.container
 import app.orcaandroid.core.PrintHistory
+import app.orcaandroid.core.FitIssue
+import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
 import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
@@ -21,39 +23,61 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
-/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. */
-private fun Scene.printOn(index: Int): List<Any?>? {
+/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). */
+private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
     // The tower is an array, which equals only itself.
-    return listOf(plate.copy(tower = null), plate.tower?.toList()) + objectsOn(index).map { o ->
+    return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
         o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null) })
     }
 }
 
+/**
+ * Whether plate [index] was edited between two scenes with as many plates. The place where a hand-placed tower stands also
+ * changes with its size and brim, which come from the rest: only another place to put it is an edit.
+ */
+private fun plateEdited(before: Scene, after: Scene, index: Int): Boolean =
+    before.printOn(index, tower = false) != after.printOn(index, tower = false) ||
+        before.plates.getOrNull(index)?.wipeTowerSet != after.plates.getOrNull(index)?.wipeTowerSet
+
 /** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
 private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }
+
+/** What decides whether the copy of [issue] fits the printer; null when it is gone. */
+private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.obj)?.let { o ->
+    o.instances.getOrNull(issue.instance)?.let { listOf(o.name, it.rotation, it.scale, it.mirror, it.size) }
+}
 
 /**
  * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
  * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
  * happened between the two scenes: every commit counts the mesh version up by one, and changed paint the paint version.
+ * New plates come last, so they leave the others alone; with a plate gone, a number may mean another plate.
  */
 private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = commits > 0 && (after === before ||
     after.meshVersion == before.meshVersion + commits && after.paintVersion == before.paintVersion &&
-    after.plates.size == before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
+    after.plates.size >= before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
     !after.calibrationActive && !before.calibrationActive)
 
 /**
  * The slicing state for the scene [after] an edit of [before]. A result stays only when [commits] says that the scene shows
  * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists. The last
  * error goes when its plate number may mean another plate: with a plate gone, or one more (an undone delete puts it back in
- * its old place) and other work on that number.
+ * its old place) and other work on that number; also when its plate was edited, as the edit may be the cure. With [shaping]
+ * (paint, sculpt or mesh edit in hand) a new mesh or paint version is such an edit too: the scene doesn't tell which plate
+ * it was on. The "doesn't fit" notice goes when its copy is another one or has another size or pose, or the bed another
+ * size; a move doesn't make it fit.
  */
-internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0): SliceState = copy(
+internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0, shaping: Boolean = false): SliceState = copy(
     results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> before.printOn(p).let { it != null && it == after.printOn(p) } }
         else emptyMap(),
     previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
-    sliceError = sliceError?.takeIf { (p) -> after.plates.size == before.plates.size || after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p) },
+    sliceError = sliceError?.takeIf { (p) ->
+        if (shaping && (after.meshVersion != before.meshVersion || after.paintVersion != before.paintVersion)) false
+        else if (after.plates.size == before.plates.size) !plateEdited(before, after, p)
+        else after.plates.size > before.plates.size && after.workOn(p) == before.workOn(p)
+    },
+    fitIssue = fitIssue?.takeIf { after.poseOf(it) == before.poseOf(it) && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth },
 )
 
 /**
@@ -65,6 +89,14 @@ internal fun UiState.withoutOutdatedResults(old: UiState): UiState {
     if (device.allowMixedTemps != old.device.allowMixedTemps) return copy(slicing = slicing.copy(results = emptyMap()))
     if (device.setup?.defaultBedType == old.device.setup?.defaultBedType) return this
     return copy(slicing = slicing.copy(results = slicing.results.filterKeys { !workspace.scene.plates.getOrNull(it)?.bedType.isNullOrEmpty() }))
+}
+
+/** The printer's height limit is not part of the scene: another one makes the "doesn't fit" notice and the slice error of [old] outdated (it may be the cure). */
+internal fun UiState.withoutOutdatedFit(old: UiState): UiState {
+    if (slicing.fitIssue == null && slicing.sliceError == null || device === old.device) return this
+    fun DeviceState.height() = setup?.maxHeight to overrides[PresetType.PRINTER]?.get("printable_height")
+    return if (device.height() == old.device.height()) this else copy(slicing = slicing.copy(
+        fitIssue = slicing.fitIssue.takeIf { it !== old.slicing.fitIssue }, sliceError = slicing.sliceError.takeIf { it !== old.slicing.sliceError }))
 }
 
 /** A running slice would not stop in time for an edit (the toast was shown): a cancellation, so [Store.launch] ends quietly. */
@@ -171,7 +203,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun update(transform: (UiState) -> UiState) = state.update { s ->
         transform(s).let { if (it.workspace.resizeFor != null && !it.workspace.resizing) it.copy(workspace = it.workspace.copy(resizeFor = null)) else it }
             .let { if (it.workspace.rotateFor != null && !it.workspace.rotating) it.copy(workspace = it.workspace.copy(rotateFor = null)) else it }
-            .withoutOutdatedResults(s)
+            .withoutOutdatedResults(s).withoutOutdatedFit(s)
     }
 
     /** Without [args] the text is taken as it is: formatting it would fail on a plain "%". */
@@ -296,7 +328,9 @@ class Store(val app: Application, val scope: CoroutineScope) {
         s.copy(
             workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
             // With these tools open the engine may hold mesh changes it has not committed: the edit's commit would take them along.
-            slicing = s.slicing.forScene(s.workspace.scene, scene, if (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit) 0 else commits),
+            slicing = (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit).let { mesh ->
+                s.slicing.forScene(s.workspace.scene, scene, if (mesh) 0 else commits, shaping = mesh || s.workspace.tool is Tool.Paint)
+            },
         )
     }
 

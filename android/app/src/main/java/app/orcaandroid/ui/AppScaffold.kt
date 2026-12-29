@@ -2,6 +2,8 @@ package app.orcaandroid.ui
 
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import app.orcaandroid.ui.prepare.isPlainDown
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.isMetaPressed
@@ -369,6 +371,7 @@ private fun Workspace(state: UiState, vm: AppViewModel, wide: Boolean) {
         if (state.chrome.panelTucked) vm.setPanelTucked(false)
     }
     val room = state.room
+    val fromPanel = remember { app.orcaandroid.ui.prepare.FocusWay() }
     val viewport: @Composable (Modifier) -> Unit = { m ->
         Box(m.then(app.orcaandroid.ui.components.roomFrame(room))) {
             Viewport(state, vm, onView = { plateView = it }, modifier = Modifier.fillMaxSize().steadyThroughGlide()
@@ -377,8 +380,8 @@ private fun Workspace(state: UiState, vm: AppViewModel, wide: Boolean) {
             val base = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
                 androidx.compose.ui.unit.Density(base.density * state.chrome.overlayScale, base.fontScale)) {
-                if (state.chrome.screen == Screen.PREPARE) Themed(Region.PREPARE_TOOLS) { PrepareOverlay(state, vm, plateView, wide) }
-                else Themed(Region.PREVIEW_TOOLS) { PreviewOverlay(state, vm, plateView, wide) }
+                if (state.chrome.screen == Screen.PREPARE) Themed(Region.PREPARE_TOOLS) { PrepareOverlay(state, vm, plateView, wide, fromPanel) }
+                else Themed(Region.PREVIEW_TOOLS) { PreviewOverlay(state, vm, plateView, wide, fromPanel) }
             }
             // Below the top tool row, centered.
             app.orcaandroid.ui.components.Notices(state, vm, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
@@ -393,13 +396,14 @@ private fun Workspace(state: UiState, vm: AppViewModel, wide: Boolean) {
         if (room != null) app.orcaandroid.ui.prepare.RoomBar(room, state, vm, plateView)
         if (state.workspace.focus != null && state.chrome.screen == Screen.PREPARE) app.orcaandroid.ui.prepare.RoomToolbar(state, vm)
         app.orcaandroid.ui.prepare.FreezeDialog(state, vm)
-        Box(Modifier.weight(1f).fillMaxWidth()) { WorkspaceBody(state, vm, wide, shop, viewport, plateView) }
+        Box(Modifier.weight(1f).fillMaxWidth()) { WorkspaceBody(state, vm, wide, shop, viewport, plateView, fromPanel) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop: Boolean, viewport: @Composable (Modifier) -> Unit, plateView: PlateView?) {
+private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop: Boolean, viewport: @Composable (Modifier) -> Unit, plateView: PlateView?,
+                          fromPanel: app.orcaandroid.ui.prepare.FocusWay) {
     val panelRegion = if (state.chrome.screen == Screen.PREPARE) Region.PREPARE_PANEL else Region.PREVIEW_PANEL
     val panel: @Composable () -> Unit = {
         if (state.chrome.screen == Screen.PREPARE) PreparePanel(state, vm, wide) else PreviewPanel(state, vm, wide)
@@ -460,6 +464,7 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
                     val shown = live ?: if (tuckedNow) 0.dp else stored
                     PanelEdge(
                         tucked = shown < PANEL_SNAP,
+                        onLeft = { fromPanel.enter() },
                         onClick = { vm.setPanelTucked(!tuckedNow) },
                         onDrag = { d -> live = ((live ?: shown) - d).coerceIn(0.dp, maxPanel) },
                         onDragEnd = { flick ->
@@ -649,14 +654,18 @@ private object ScadEditorSize {
     var height by mutableFloatStateOf(0f)
 }
 
-/** The settings panel's edge on wide layouts: drag to resize, tap to tuck the panel away or bring it back. */
+/**
+ * The settings panel's edge on wide layouts: drag to resize, tap to tuck the panel away or bring it back. [onLeft] takes the
+ * D-pad's Left (false: not handled); the default search ends on the 3D view, which shows no focus.
+ */
 @Composable
-private fun PanelEdge(tucked: Boolean, onClick: () -> Unit, onDrag: (androidx.compose.ui.unit.Dp) -> Unit, onDragEnd: (flick: Boolean?) -> Unit) {
+private fun PanelEdge(tucked: Boolean, onLeft: () -> Boolean, onClick: () -> Unit, onDrag: (androidx.compose.ui.unit.Dp) -> Unit, onDragEnd: (flick: Boolean?) -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { px -> onDrag(with(density) { px.toDp() }) }
     val label = stringResource(if (tucked) R.string.show_panel else R.string.tuck_panel)
     val speed = remember { FingerSpeed() }
     Surface(onClick = onClick, tonalElevation = 2.dp, modifier = Modifier.width(if (tucked) 32.dp else 20.dp).fillMaxHeight()
+        .onKeyEvent { it.isPlainDown(Key.DirectionLeft) && onLeft() }
         .trackFinger(speed)
         .draggable(drag, Orientation.Horizontal, onDragStopped = {
             val dps = with(density) { speed.release(vertical = false).toDp() }.value

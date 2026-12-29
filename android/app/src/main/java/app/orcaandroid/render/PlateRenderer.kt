@@ -50,6 +50,8 @@ private const val ACCUM_FRAMES = 32
 private const val ACCUM_REGIME = 1f
 /** Segments per instanced toolpath draw; the chunks go nearest-first for early depth rejection (drawExtrusions). */
 private const val EXTRUSION_CHUNK = 16384
+/** Tegra only: segments drawn between two waits for the GPU (PlateRenderer.drawExtrusions). */
+private const val TEGRA_DRAW_WAIT = 16 * EXTRUSION_CHUNK
 /** PlateRenderer.fillBuffer: floats per copy (4 MB), and floats between two waits for the GPU (64 MB). */
 private const val UPLOAD_STEP = 1 shl 20
 private const val UPLOAD_WAIT = 16 * UPLOAD_STEP
@@ -81,7 +83,7 @@ data class PreviewStyle(
  * A sliced plate shown whole beside the selected one: its toolpaths, plate origin and colour range for the current scheme.
  * [onNoMemory] is called on the GL thread, once per upload, when the toolpaths don't fit in the graphics memory.
  */
-class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>, val onNoMemory: (() -> Unit)? = null)
+class PreviewExtra(val data: PreviewData, val origin: FloatArray, val range: Pair<Float, Float>, val onNoMemory: ((PreviewProblem) -> Unit)? = null)
 
 /** Visible slice of the preview buffers: [start, end) per buffer. */
 data class PreviewRange(val extrusions: IntRange = IntRange.EMPTY, val travels: IntRange = IntRange.EMPTY, val markers: IntRange = IntRange.EMPTY)
@@ -167,7 +169,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     var density = 1f
     /** Plate whose prime tower (selection id -2 - plate) is being dragged, or -1: it takes the highlight and [dragOffset]. */
     var dragTower = -1
+    /** Also false while the toolpaths are away for a slice: the models show meanwhile. */
     var showPreview = false
+        get() = field && !toolpathsAway
     var previewOrigin = floatArrayOf(0f, 0f)
     var previewStyle = PreviewStyle()
     var previewRange = PreviewRange()
@@ -312,7 +316,21 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private val pendingPatches = ArrayList<app.orcaandroid.core.MeshPatch>()
     private var pendingPaint: FloatData? = null
     private var pendingPreview: PreviewData? = null
-    private var previewNoMemory: (() -> Unit)? = null
+    private var previewNoMemory: ((PreviewProblem) -> Unit)? = null
+    /** The most the toolpaths of all plates may take on the GPU, in bytes ([PreviewData.graphicsLimit]). */
+    @Volatile var graphicsLimit = Long.MAX_VALUE
+    /** What the selected plate's toolpaths take of it now. */
+    private var previewBytes = 0L
+    /** Another plate's toolpaths were left out for [graphicsLimit]: they are tried again after the next [setPreview]. */
+    private var extrasSkipped = false
+    /** The device's memory in bytes, for [PreviewData.leaveForSlice]. */
+    @Volatile var deviceRam = Long.MAX_VALUE
+    /** A slice runs, also one in the background. */
+    var sliceRuns = false
+    /** The toolpaths of all plates are off the GPU until the slice ends, to leave it the memory. */
+    private var toolpathsAway = false
+    /** The selected plate's toolpaths, uploaded again when they come back. */
+    private var selectedPreview: PreviewData? = null
     private var bedDirty = true
 
     private var meshVbo = 0; private var meshCount = 0
@@ -528,10 +546,16 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Live sculpt: changed triangles, copied into the scene buffer once the mesh they belong to is in it. */
     fun applyPatch(patch: app.orcaandroid.core.MeshPatch) { if (pendingPatches.size < 256) pendingPatches += patch }
     fun setGhost(data: FloatData?) { pendingGhost = data ?: FloatData(FloatData.directFloats(0), 8) }
-    fun setPaint(data: FloatData?) { pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8) }
+    fun setPaint(data: FloatData?) {
+        pendingPaint = data ?: FloatData(FloatData.directFloats(0), 8)
+        paintMesh = pendingPaint
+    }
+    /** The latest paint mesh, for the upload after a lost GL context. */
+    private var paintMesh: FloatData? = null
     /** The selected plate's toolpaths; [onNoMemory] as in [PreviewExtra]. */
-    fun setPreview(data: PreviewData?, onNoMemory: (() -> Unit)? = null) {
+    fun setPreview(data: PreviewData?, onNoMemory: ((PreviewProblem) -> Unit)? = null) {
         pendingPreview = data
+        selectedPreview = data
         previewNoMemory = onNoMemory
         // Also without new data: a new slice runs meanwhile and needs the memory. [upload] does it, where the GL context is current.
         previewStale = true
@@ -542,6 +566,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     /** The other sliced plates drawn whole beside the selected one (buffers are reused for unchanged data). */
     fun setPreviewExtras(list: List<PreviewExtra>) { extrasWanted = list; extrasDirty = true }
+    /** Tries the other plates that had no room again, once the selected one's toolpaths are gone for good. Not while a slice runs: it needs the memory. */
+    fun retrySkippedExtras() { if (extrasSkipped) extrasDirty = true }
 
     /** The plate under screen point (x, y), or null. */
     fun plateAt(x: Float, y: Float): Int? {
@@ -590,6 +616,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        tegra = glGetString(GL_RENDERER)?.contains("Tegra") == true
+        drawnSinceWait = 0
         glEnable(GL_DEPTH_TEST)
         meshProgram = program(Shaders.MESH_VS, Shaders.MESH_FS)
         lineProgram = program(Shaders.LINE_VS, Shaders.LINE_FS)
@@ -628,9 +656,16 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         supersampler.create { vs, fs -> program(vs, fs) }
         accumulator.create { vs, fs -> program(vs, fs) }
         superShown = null; accumShown = null
-        // A new EGL context lost all buffers; everything is uploaded again by the host.
+        // A new EGL context lost all buffers. The host sends nothing again, so what it sent last is uploaded once more (not
+        // the ghost and the live sculpt patches: the next edit brings those).
         bedDirty = true
+        if (pendingMesh == null) pendingMesh = sceneMesh
+        if (pendingPaint == null) pendingPaint = paintMesh
+        pendingPreview = selectedPreview
+        // Also a new activity's renderer: the last one may have gone while its toolpaths were away.
+        PreviewData.awayForSlice.value = toolpathsAway
         meshCount = 0; paintCount = 0; extrCount = 0; travelCount = 0; markerCount = 0
+        previewBytes = 0
         extraSlots.clear(); extrasDirty = true
     }
 
@@ -903,26 +938,55 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             if (upload > 10) android.util.Log.w("OrcaRender", "paint mesh upload $upload ms")
         }
         pendingGhost?.let { ghostCount = uploadFloats(ghostVbo, it); pendingGhost = null }
+        val away = sliceRuns && PreviewData.leaveForSlice((selectedPreview?.graphicsBytes ?: 0) + extrasWanted.sumOf { it.data.graphicsBytes }, deviceRam)
+        if (away != toolpathsAway) {
+            toolpathsAway = away
+            PreviewData.awayForSlice.value = away
+            if (away) previewStale = true else pendingPreview = selectedPreview
+            extrasDirty = true
+            android.util.Log.i("OrcaRender", if (away) "toolpaths leave for a slice" else "toolpaths come back after a slice")
+        }
         // The old toolpaths go before the new ones come: a big plate's take hundreds of MB, and both at once got the app
         // killed on a 3 GB device.
         if (extrasDirty) dropGoneExtras()
         if (previewStale) {
+            if (previewBytes > 0) waitToRelease()
             for (vbo in intArrayOf(extrVbo, travelVbo, markerVbo)) {
                 glBindBuffer(GL_ARRAY_BUFFER, vbo)
                 glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
             }
             extrCount = 0; travelCount = 0; markerCount = 0
+            previewBytes = 0
             previewStale = false
         }
-        pendingPreview?.let {
-            extrCount = uploadPadded(extrVbo, it.extrusions, PreviewData.EXTRUSION_STRIDE)
-            if (extrCount == 0 && it.extrusions.count > 0) previewNoMemory?.invoke()
-            travelCount = uploadFloats(travelVbo, it.travels)
-            markerCount = uploadFloats(markerVbo, it.markers)
+        // While they are away, both what is pending here and the others wait for the end of the slice.
+        pendingPreview?.takeUnless { away }?.let {
+            val bytes = it.graphicsBytes
+            // Refused before the driver is asked: on a small device it gives the memory, and Android then kills the app.
+            var problem = if (bytes > graphicsLimit) PreviewProblem.DEVICE_MEMORY else null
+            if (problem == null) {
+                // The selected plate goes before the others: they make room and come back below as far as they fit.
+                if (extraSlots.isNotEmpty() && bytes + extraSlots.sumOf { x -> x.data.graphicsBytes } > graphicsLimit) {
+                    waitToRelease()
+                    for (x in extraSlots) glDeleteBuffers(3, x.vbos, 0)
+                    extraSlots.clear()
+                    extraVersion++
+                    extrasDirty = true
+                }
+                extrCount = uploadExtrusions(extrVbo, it.extrusions)
+                if (extrCount == 0 && it.extrusions.count > 0) problem = PreviewProblem.NO_MEMORY
+            } else android.util.Log.w("OrcaRender", "toolpaths not shown: $bytes bytes, the limit is $graphicsLimit")
+            // Without the toolpaths no travels either: lines on their own look like a broken preview.
+            if (problem == null) {
+                travelCount = uploadFloats(travelVbo, it.travels)
+                markerCount = uploadFloats(markerVbo, it.markers)
+                previewBytes = bytes
+            } else previewNoMemory?.invoke(problem)
+            if (extrasSkipped) extrasDirty = true
             previewVersion++
             pendingPreview = null
         }
-        if (extrasDirty) { syncExtras(); extrasDirty = false }
+        if (extrasDirty && !away) { syncExtras(); extrasDirty = false }
         if (bedDirty) {
             val lines = bedLines()
             glBindBuffer(GL_ARRAY_BUFFER, bedVbo)
@@ -1009,9 +1073,18 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         meshVersion++
     }
 
-    /** Frees the buffers of the [extraSlots] that are no longer in [extrasWanted]. */
+    /**
+     * Before toolpaths are released. The Tegra driver doesn't give back storage that the GPU still draws from, whether it goes
+     * by glBufferData or glDeleteBuffers: 292 MB stayed through later frames, a pause and a later glFinish, until something
+     * else was released. After this wait they went at once.
+     */
+    private fun waitToRelease() { glFinish(); drawnSinceWait = 0 }
+
+    /** Frees the buffers of the [extraSlots] that are no longer in [extrasWanted], or of all while they are away for a slice. */
     private fun dropGoneExtras() {
-        val gone = extraSlots.filter { o -> extrasWanted.none { it.data === o.data } }
+        val gone = extraSlots.filter { o -> toolpathsAway || extrasWanted.none { it.data === o.data } }
+        if (gone.isEmpty()) return
+        waitToRelease()
         for (o in gone) { glDeleteBuffers(3, o.vbos, 0); extraVersion++ }
         extraSlots.removeAll(gone.toSet())
     }
@@ -1019,6 +1092,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Makes [extraSlots] (after [dropGoneExtras]) match [extrasWanted]: new data is uploaded, a kept one just takes its new origin / range. */
     private fun syncExtras() {
         val keep = ArrayList<ExtraSlot>()
+        extrasSkipped = false
+        // Kept ones count from the start, also those further down the list.
+        var used = previewBytes + extraSlots.sumOf { it.data.graphicsBytes }
         for (e in extrasWanted) {
             val old = extraSlots.firstOrNull { it.data === e.data }
             if (old != null) {
@@ -1027,14 +1103,23 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
                 keep += old
                 continue
             }
+            val bytes = e.data.graphicsBytes
+            if (used + bytes > graphicsLimit) {
+                // No card: it would be about a plate that is not the selected one. Selected, it gets the room.
+                extrasSkipped = true
+                android.util.Log.w("OrcaRender", "another plate's toolpaths not shown: $used + $bytes bytes, the limit is $graphicsLimit")
+                continue
+            }
+            used += bytes
             val ids = IntArray(3)
             glGenBuffers(3, ids, 0)
-            val counts = intArrayOf(
-                uploadPadded(ids[0], e.data.extrusions, PreviewData.EXTRUSION_STRIDE),
-                0, 0)
-            if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke()
-            counts[1] = uploadFloats(ids[1], e.data.travels)
-            counts[2] = uploadFloats(ids[2], e.data.markers)
+            val counts = intArrayOf(uploadExtrusions(ids[0], e.data.extrusions), 0, 0)
+            // As for the selected plate: no travels without the toolpaths.
+            if (counts[0] == 0 && e.data.extrusions.count > 0) e.onNoMemory?.invoke(PreviewProblem.NO_MEMORY)
+            else {
+                counts[1] = uploadFloats(ids[1], e.data.travels)
+                counts[2] = uploadFloats(ids[2], e.data.markers)
+            }
             keep += ExtraSlot(e.data, ids, counts, e.origin, e.range)
             extraVersion++
         }
@@ -1047,48 +1132,77 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, data.data.position(0), GL_STATIC_DRAW)
         } else {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, null, GL_STATIC_DRAW)
-            fillBuffer(0, data.data)
+            fillBuffer(data.data)
+            android.util.Log.i("OrcaRender", "uploaded: buffer $vbo, ${data.data.limit() * 4L} bytes")
         }
         return data.count
     }
 
     /**
-     * Copies [data] into the bound buffer from byte [offset] on, in steps: a driver may keep its own copy of what one call
-     * hands over until the GPU has taken it, and for a big preview in one call that was hundreds of MB once more. The wait
-     * every [UPLOAD_WAIT] floats lets it free those copies.
+     * Copies [data] into the bound buffer, in steps: a driver may keep its own copy of what one call hands over until the
+     * GPU has taken it, and for a big preview in one call that was hundreds of MB once more. The wait every [UPLOAD_WAIT]
+     * floats lets it free those copies.
      */
-    private fun fillBuffer(offset: Int, data: FloatBuffer) {
+    private fun fillBuffer(data: FloatBuffer) {
         val n = data.limit()
         for (at in 0 until n step UPLOAD_STEP) {
             val step = minOf(UPLOAD_STEP, n - at)
-            glBufferSubData(GL_ARRAY_BUFFER, offset + at * 4, step * 4, data.position(at))
+            writeBuffer(at * 4, step * 4) { to ->
+                val part = data.duplicate()
+                part.limit(at + step).position(at)
+                to.asFloatBuffer().put(part)
+            }
             if ((at + step) % UPLOAD_WAIT == 0) glFinish()
         }
-        data.position(0)
     }
 
     /**
-     * [data] between two far-away dummy records, so the toolpath shader can read each segment's
-     * neighbours (previous / next record) from the same buffer to mitre the joints.
+     * Has [fill] write [bytes] bytes of the bound buffer from byte [offset] on. Mapped, because one glBufferSubData, even of
+     * 60 bytes, makes the Tegra driver keep a copy of the whole buffer in the heap for as long as the buffer lives.
+     * glBufferSubData stays the way out when the driver doesn't map or lost the mapped data ([fill] then runs again).
+     */
+    private fun writeBuffer(offset: Int, bytes: Int, fill: (ByteBuffer) -> Unit) {
+        val to = glMapBufferRange(GL_ARRAY_BUFFER, offset, bytes, GL_MAP_WRITE_BIT or GL_MAP_INVALIDATE_RANGE_BIT) as? ByteBuffer
+        if (to != null) {
+            fill(to.order(ByteOrder.nativeOrder()))
+            if (glUnmapBuffer(GL_ARRAY_BUFFER)) return
+        }
+        val copy = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+        fill(copy)
+        glBufferSubData(GL_ARRAY_BUFFER, offset, bytes, copy.position(0))
+    }
+
+    /**
+     * The toolpaths of [data] as [PackedExtrusions] between two far-away dummy records, so the toolpath shader can read each
+     * segment's neighbours (previous / next record) from the same buffer to mitre the joints.
      * Returns 0 (nothing to draw) when the graphics memory is too small; [vbo] is then empty but stays usable.
      */
-    private fun uploadPadded(vbo: Int, data: FloatData, stride: Int): Int {
-        val bytes = data.data.limit() * 4
-        val pad = stride * 4
-        val far = floats(FloatArray(stride) { -1e6f })
+    private fun uploadExtrusions(vbo: Int, data: FloatData): Int {
+        val start = android.os.SystemClock.elapsedRealtime()
+        val record = PackedExtrusions.BYTES
+        val bytes = data.count * record
         // Older errors out of the queue, so the check below only sees this allocation (bounded: a lost context may keep reporting).
         for (i in 0 until 8) if (glGetError() == GL_NO_ERROR) break
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, bytes + 2 * pad, null, GL_STATIC_DRAW)
+        glBufferData(GL_ARRAY_BUFFER, bytes + 2 * record, null, GL_STATIC_DRAW)
         if (glGetError() == GL_OUT_OF_MEMORY) {
             // Frees the storage and keeps the name: extrVbo is made once per surface and the next preview uploads into it.
             glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
             android.util.Log.w("OrcaRender", "toolpaths not shown: no graphics memory for ${data.count} segments ($bytes bytes)")
             return 0
         }
-        glBufferSubData(GL_ARRAY_BUFFER, 0, pad, far)
-        fillBuffer(pad, data.data)
-        glBufferSubData(GL_ARRAY_BUFFER, pad + bytes, pad, far.position(0))
+        val far = { to: ByteBuffer -> repeat(record / 4) { to.putFloat(-1e6f) } }
+        writeBuffer(0, record, far)
+        val packer = PackedExtrusions(data.data)
+        val step = UPLOAD_STEP * 4 / record
+        for (at in 0 until data.count step step) {
+            val n = minOf(step, data.count - at)
+            writeBuffer((at + 1) * record, n * record) { packer.pack(at, n, it.asIntBuffer()) }
+            if ((at / step + 1) % (UPLOAD_WAIT / UPLOAD_STEP) == 0) glFinish()
+        }
+        writeBuffer(record + bytes, record, far)
+        if (bytes > UPLOAD_STEP * 4) android.util.Log.i("OrcaRender",
+            "toolpaths uploaded: buffer $vbo, ${data.count} segments, $bytes bytes, ${android.os.SystemClock.elapsedRealtime() - start} ms")
         return data.count
     }
 
@@ -1893,6 +2007,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (s != null) glUniform4fv(loc(program, "uSection"), 1, s, 0)
     }
 
+    private var tegra = false
+    private var drawnSinceWait = 0
+
     private fun drawExtrusions(vbo: Int, count: Int, origin: FloatArray, extrusions: IntRange, valueRange: Pair<Float, Float>) {
         val style = previewStyle
         // Extrusions: one instanced box per segment.
@@ -1905,7 +2022,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glUniform3f(loc(prog, "uOrigin"), origin[0], origin[1], 0f)
             glUniform1i(loc(prog, "uScheme"), style.scheme)
             glUniform1i(loc(prog, "uHidden"), style.hiddenRoles)
-            glUniform2f(loc(prog, "uRange"), valueRange.first, valueRange.second)
+            val value = PackedExtrusions.value(style.scheme)
+            // Rounded like the values: with one width everywhere, the range is a point, and a value rounded off it turned red.
+            val (low, high) = if (value.type == GL_HALF_FLOAT) PackedExtrusions.rounded(valueRange.first) to PackedExtrusions.rounded(valueRange.second) else valueRange
+            glUniform2f(loc(prog, "uRange"), low, high)
             glUniform1f(loc(prog, "uPxScale"), pxScale * regimeScale)
             val eye = camera.eye()
             glUniform3f(loc(prog, "uEye"), eye.x, eye.y, eye.z)
@@ -1919,11 +2039,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0)
             glVertexAttribPointer(1, 3, GL_FLOAT, false, 24, 12)
             glBindBuffer(GL_ARRAY_BUFFER, vbo)
-            val stride = PreviewData.EXTRUSION_STRIDE * 4
-            val valueColumn = when (style.scheme) { 1 -> 9; 2 -> 8; 3 -> 7; 4 -> 10; 5 -> 11; 6 -> 12; 7 -> 13; else -> 6 }
+            val stride = PackedExtrusions.BYTES
+            val p0 = PackedExtrusions.P0
+            val p1 = PackedExtrusions.P1
             // aP0, aP1, aRole, aWidth, aHeight, aValue, then the previous and next segments' ends
-            val attribs = listOf(2 to (3 to 0), 3 to (3 to 12), 4 to (1 to 24), 5 to (1 to 28), 6 to (1 to 32), 7 to (1 to valueColumn * 4),
-                8 to (3 to -stride), 9 to (3 to 12 - stride), 10 to (3 to stride), 11 to (3 to stride + 12))
+            val attribs = listOf(2 to p0, 3 to p1, 4 to PackedExtrusions.ROLE, 5 to PackedExtrusions.WIDTH, 6 to PackedExtrusions.HEIGHT, 7 to value,
+                8 to p0.shifted(-stride), 9 to p1.shifted(-stride), 10 to p0.shifted(stride), 11 to p1.shifted(stride))
             for ((a, _) in attribs) { glEnableVertexAttribArray(a); glVertexAttribDivisor(a, 1) }
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, boxIbo)
             // Segments are stored bottom layer first. Drawn in that order from above, every layer lands in front of the
@@ -1938,11 +2059,17 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val boxCount = if (section != null) boxIndexCount else boxOutsideCount
             for (c in chunks) {
                 val n = minOf(EXTRUSION_CHUNK, last - c)
-                // Record 0 of the buffer is padding (uploadPadded), so segment i is record i + 1.
+                // Record 0 of the buffer is padding (uploadExtrusions), so segment i is record i + 1.
                 val base = (c + 1) * stride
-                for ((a, fmt) in attribs) glVertexAttribPointer(a, fmt.first, GL_FLOAT, false, stride, base + fmt.second)
+                for ((a, f) in attribs) glVertexAttribPointer(a, f.size, f.type, false, stride, base + f.offset)
                 glUniform1i(loc(prog, "uFirst"), c)
                 glDrawElementsInstanced(GL_TRIANGLES, boxCount, GL_UNSIGNED_SHORT, 0, n)
+                // The Tegra driver writes commands for every instance and takes 2 MB blocks, never given back, for all that
+                // the GPU hasn't drawn yet: 500 MB on a big plate. Tegra only: tiled GPUs would likely pay a lot for a mid-frame wait (not measured).
+                if (tegra) {
+                    drawnSinceWait += n
+                    if (drawnSinceWait >= TEGRA_DRAW_WAIT) { glFinish(); drawnSinceWait = 0 }
+                }
             }
             glCullFace(GL_BACK)
             glDisable(GL_CULL_FACE)

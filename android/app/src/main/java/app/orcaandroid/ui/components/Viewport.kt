@@ -61,10 +61,12 @@ import app.orcaandroid.render.TowerBox
 import app.orcaandroid.render.ViewColors
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.Screen
+import app.orcaandroid.ui.SliceStatus
 import app.orcaandroid.ui.buildObject
 import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.isolated
 import app.orcaandroid.ui.measureLockColor
+import app.orcaandroid.ui.printHeight
 import app.orcaandroid.ui.Selection
 import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.UiState
@@ -148,10 +150,10 @@ private fun loupeInset(x: Float, y: Float, w: Float, h: Float, density: Float): 
 }
 private const val LOUPE_GRAB_EXACT_DP = 12f
 
-/** The toolpaths of the preview in [dir] don't fit in the graphics memory. Runs on the GL thread, once per upload. */
-private fun previewOutOfMemory(dir: String) {
-    android.util.Log.w("OrcaRender", "preview not shown, no graphics memory: $dir")
-    PreviewData.record(dir, app.orcaandroid.render.PreviewProblem.NO_MEMORY)
+/** The toolpaths of the preview in [dir] don't fit in the graphics memory ([problem]). Runs on the GL thread, once per upload. */
+private fun previewOutOfMemory(dir: String, problem: app.orcaandroid.render.PreviewProblem) {
+    android.util.Log.w("OrcaRender", "preview not shown, $problem: $dir")
+    PreviewData.record(dir, problem)
 }
 
 @Composable
@@ -902,10 +904,10 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         v.onGl { setPaint(paint) }
     }
     LaunchedEffect(v, result?.previewDir, result?.gcodeFile) {
-        val data = result?.let { withContext(Dispatchers.IO) { PreviewData.load(it.previewDir) } }
+        val data = result?.let { PreviewData.load(it.previewDir) }
         preview = data
         val dir = result?.previewDir
-        v.onGl { setPreview(data) { if (dir != null) previewOutOfMemory(dir) } }
+        v.onGl { setPreview(data) { if (dir != null) previewOutOfMemory(dir, it) } }
     }
     // The other sliced plates stay on screen next to the selected one (whole; the layer sliders drive the selected plate).
     val extraCache = remember { HashMap<String, PreviewData>() }
@@ -914,12 +916,22 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val list = extraKey.mapNotNull { (plate, dir, gcode) ->
             val r = state.slicing.results[plate] ?: return@mapNotNull null
             val data = extraCache["$dir|$gcode"]
-                ?: withContext(Dispatchers.IO) { PreviewData.load(dir) }?.also { extraCache["$dir|$gcode"] = it }
+                ?: PreviewData.load(dir)?.also { extraCache["$dir|$gcode"] = it }
                 ?: return@mapNotNull null
-            PreviewExtra(data, floatArrayOf(r.originX, r.originY), r.ranges[schemeKey(state.slicing.preview.scheme)] ?: (0f to 1f)) { previewOutOfMemory(dir) }
+            PreviewExtra(data, floatArrayOf(r.originX, r.originY), r.ranges[schemeKey(state.slicing.preview.scheme)] ?: (0f to 1f)) { previewOutOfMemory(dir, it) }
         }
         extraCache.keys.retainAll(extraKey.map { "${it.second}|${it.third}" }.toSet())
         v.onGl { setPreviewExtras(list) }
+    }
+    // A slice that was cancelled or failed leaves the selected plate without toolpaths: the others may fit now.
+    val nothingComing = result == null && state.slicing.slice == SliceStatus.Idle
+    LaunchedEffect(v, nothingComing) { if (nothingComing) v.onGl { retrySkippedExtras() } }
+    // Also a background slice: it needs the same memory. The pause spans the moment between two plates of Slice all, so the
+    // toolpaths don't come back only to leave again.
+    val sliceRuns = state.slicing.slice is SliceStatus.Running
+    LaunchedEffect(v, sliceRuns) {
+        if (!sliceRuns) delay(300)
+        v.onGl { this.sliceRuns = sliceRuns }
     }
     // Follow the active plate when it changes (a new plate, a deleted one), not only on a chip tap.
     var framedPlate by remember { mutableIntStateOf(-1) }
@@ -974,8 +986,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         listOf(s.minOf { it.min.x }, s.minOf { it.min.y }, s.minOf { it.min.z },
             s.maxOf { it.min.x + it.size.x }, s.maxOf { it.min.y + it.size.y }, s.maxOf { it.min.z + it.size.z })
     }
-    LaunchedEffect(v, focusBox, state.design.buildPrinter, setup?.maxHeight) {
-        val focus = focusBox?.toFloatArray(); val ghost = state.design.buildPrinter; val h = setup?.maxHeight ?: 0f
+    val printHeight = state.device.printHeight()
+    LaunchedEffect(v, focusBox, state.design.buildPrinter, printHeight) {
+        val focus = focusBox?.toFloatArray(); val ghost = state.design.buildPrinter; val h = printHeight
         v.onGl { buildFocus = focus; printerGhost = ghost; printerHeight = h }
     }
     LaunchedEffect(v, build != null, state.design.snapBuild, state.workspace.snapPrepare) { v.snapOn = if (build != null) state.design.snapBuild else state.workspace.snapPrepare }
