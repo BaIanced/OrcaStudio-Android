@@ -1,4 +1,4 @@
-# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-27)
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-29)
 
 Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #110 (f8f12896, 2026-12-28 = r701's code; list: archive "2026-12-28 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #111 (f4642b26, 2026-12-28 = r704's code; list: archive "2026-12-28 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -33,9 +33,13 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
 - Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Large slices on a 3 GB device and D-pad to Slice / Cancel: passed on SHIELD with r688 and r689 (archive "2026-12-28 SHIELD retest"); r702 (8555b28c, slice kept when another copy moves) and r704 (01a524e5, less memory in the G-code export, NOTES-b20-moves.md) are verified but not on main: offered, needs the user's OK. Leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
-- GitHub checked 2026-12-27: no new PRs or comments; issues #96, #97, #100 open, answered by us, waiting for the reporters.
+- Large slices and D-pad to Slice / Cancel: passed on SHIELD; leftovers: backlog "Blitz 19" and "Blitz 25 leftovers".
+- **Patch 0017** (less move memory; r706, run 52458956544, on SHIELD): all checks passed, H2D pre-heat G-code included (archive "SHIELD test of r706" and "H2D pre-heat"). **Waiting: the user's OK to merge to main.** 100x100x200 mm finishes, margin thin.
+- More memory: Duet has TASK 1 (patch 0018 = review step b, design for step d; branch duet/mail). When it answers, verify here: CI build, then SHIELD. Step c (mallopt) stays here: first compare Native Heap Pss with Heap Alloc near layer 1100 of 100x100x200 on r706 (`mem.py r706 NAME 1000 500 0.1`).
+- **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
+- GitHub checked 2026-12-27: issues #96, #97, #100 wait for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -63,11 +67,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
    MakerWorld handle, device models, tokens) in files, commits or PR text. Use placeholders. Run the
    privacy scan before every push (python is `python` on this PC):
    - Android: `python .claude/hooks/privacy_scan.py range "HEAD --not --remotes" . ':(exclude)src-orca'`
-9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise.
+9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise. Git author = the user's account with its GitHub noreply address, never "Claude" (user, 2026-12-29; set in .git/config; check `git config user.name` in new clones).
 10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
     design, after 2 failed tries), before starting or as soon as it shows (`/model` swap + `/next`).
 11. Efficiency (user, 2026-10-10): compile Kotlin locally before every push (reference); batch 2-4 changes per build;
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: merge r702 + r704 (01a524e5) once the user says so -> SONNET (medium)
+Next step: review step c on SHIELD, native heap Pss against Alloc on r706 -> OPUS (medium)

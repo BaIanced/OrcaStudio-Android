@@ -5430,3 +5430,30 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - 100x100x200 mm, 0.1 mm, gyroid 15 %: killed twice in the G-code export (PSS 1456-1468 MB, native heap 961-1042 MB; low memory is inferred).
 - Cancel twice during the export of 60x60x200, then slice again in the same session: PASS. G-code same apart from the object label ids, which count up within a session (r702 too).
 - Preview loading, three runs: peak 1157-1209 MB PSS, settled 944-964. At the peak 397-428 MB is the memory-mapped `extrusions.bin` (inferred from size and time), 380 graphics (no overshoot), 263-347 native heap. Export end to reply: native heap about 780 -> 207 MB.
+
+## 2026-12-28 Merge: r702 + r704 to main (PR #111, f4642b26), and Duet
+- User: "yes do the recommended thing". All checks green before the merge. In it: slices kept when one copy moves; engine patches 0015 and 0016.
+- User wants usage offloaded to Claude Duet: "i have 500 / week credit" (end date noted earlier: 2027-01-08, not for Claude Code). First job given as a prompt: review patches 0011-0016 and find what holds memory at 100x100x200 mm; result on branch duet/review-1 in DUET-REVIEW.md, or pasted by the user. Verify its findings in the code before using them.
+- Next Duet jobs: bug review of the app by area, unit tests where bugs turn up, designs for assemble cut suggestion and connectors.
+- Duet, later the same day: Fable did not work there (user: "i guess it requires billing api credits"). The review prompt now asks for a fresh Opus subagent at extra-high effort, then a second one that tries to disprove each bug. Same branch and file.
+- Open at the clear: main's app build (run 52449143253) was still running; check that it passed and the prerelease came out.
+
+## 2026-12-28 Duet review 1 checked; patch 0017 in a test build
+- main's app build (run 52449143253) passed, prerelease r705 published (not installed or tested).
+- Duet's push failed (403, repo not authorized for its session); the user downloaded the files. Later the user: "ok i connected my github and added orcastudio to duet" (a push from there is untested).
+- `DUET-REVIEW.md`: no confirmed bug in patches 0011-0016 (Duet's reading; not re-read here). Main memory holder at 100x100x200 mm: `GCodeProcessorResult::moves` (sizes are its estimates).
+- Patch 0017 (no actual-speed vertices unless pre-heating is on) checked here in the patched source: vertices have time 0; with none inserted the block ids stay right (`+ 0`) and `OptionsZCorrector` is a no-op; `actual_feedrate` is already gone from MoveVertex; the only reader that depends on them is the pre-heat injector, where they stay. `toolpath_outside` is not set by the bed check, so nothing on Android reads that check.
+- Expected preview change: fewer extrusion segments, and fewer wipe markers (the vertices on wipe moves were written as markers).
+- The review's steps b (one time slot), c (mallopt purge), d (file-backed move blocks) are not checked or started.
+
+## 2026-12-28 SHIELD test of r706: patch 0017 (no actual-speed vertices)
+- 100x100x200 mm, 0.1 mm, gyroid 15 %: finished twice (116 and 128 s; r704 was killed twice). Export peak 1342 and 1421 MB PSS, native heap 1202 MB. Thin margin: r704 was killed at 1456-1468 MB.
+- 60x60x200 mm at 0.08, one run: export peak 960-1004 -> 862 MB PSS, native heap 786 -> 662 MB, slice call 55 -> 49 s. Whole-run peak still about 1004 MB, now after the reply, while the preview loads.
+- G-code against r704: the 16 regression slices (overhang, copies, supports, raft, tower, smooth timelapse, vase, by object, re-slices) and 60x60x200 are identical apart from date lines, and in one file the object label ids (they count up within a session). Times and filament the same. No crash or ANR.
+- Not run: H2D / two-nozzle project with pre-heating (the case where the vertices stay), 60x60x300, how the preview looks (screenshots of the two support cases taken, not looked at).
+- Harness kept in `~/orca-android-tools/shield-slice` (`inst706.py` install, `go.py` backup + hidden display, `run.py <build> <pass> [case]`, `mem.py <build> <name> <z%> [xy%] [layer]`, `t706.py` compare, `end.py` restore); r704 G-code in its `g/`.
+
+## 2026-12-29 H2D pre-heat: r704 against r706 (patch 0017)
+- H2D 0.4, two PLA filaments, one per nozzle (filament_map 2,1), prime tower, enable_pre_heating 1, 230 layers, 111 tool-change lines. Two slices per build: G-code identical apart from the date line, slice result text the same, 213 injected pre-cool / pre-heat lines in each. No crash or ANR.
+- Harness: `h2d.py <build> <pass>...` with `in/h2d.3mf` (the printer comes from the 3mf, not from the app's saved choice). SHIELD left on r706, app data restored.
+- Not run: 60x60x300, other pre-heat printers (H2C, X2D), how the preview looks.
