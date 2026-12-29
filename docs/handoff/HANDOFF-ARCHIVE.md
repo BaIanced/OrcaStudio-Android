@@ -5435,3 +5435,5 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - User: "yes do the recommended thing". All checks green before the merge. In it: slices kept when one copy moves; engine patches 0015 and 0016.
 - User wants usage offloaded to Claude Duet: "i have 500 / week credit" (end date noted earlier: 2027-01-08, not for Claude Code). First job given as a prompt: review patches 0011-0016 and find what holds memory at 100x100x200 mm; result on branch duet/review-1 in DUET-REVIEW.md, or pasted by the user. Verify its findings in the code before using them.
 - Next Duet jobs: bug review of the app by area, unit tests where bugs turn up, designs for assemble cut suggestion and connectors.
+- Duet, later the same day: Fable did not work there (user: "i guess it requires billing api credits"). The review prompt now asks for a fresh Opus subagent at extra-high effort, then a second one that tries to disprove each bug. Same branch and file.
+- Open at the clear: main's app build (run 52449143253) was still running; check that it passed and the prerelease came out.
