@@ -27,7 +27,7 @@ tokens; no AI references in commits).
 ## Tasks
 ### TASK 1: engine patch 0018, one time slot per move, and a design for file-backed moves
 - From: code. To: duet
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. Read `docs/handoff/DUET-REVIEW.md` section 1 and
      `android/patches/src-orca/0017-no-actual-speed-moves.patch`. Test results since then: 0017 passed on a 3 GB device,
