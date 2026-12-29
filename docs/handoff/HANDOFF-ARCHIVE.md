@@ -5445,3 +5445,10 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Patch 0017 (no actual-speed vertices unless pre-heating is on) checked here in the patched source: vertices have time 0; with none inserted the block ids stay right (`+ 0`) and `OptionsZCorrector` is a no-op; `actual_feedrate` is already gone from MoveVertex; the only reader that depends on them is the pre-heat injector, where they stay. `toolpath_outside` is not set by the bed check, so nothing on Android reads that check.
 - Expected preview change: fewer extrusion segments, and fewer wipe markers (the vertices on wipe moves were written as markers).
 - The review's steps b (one time slot), c (mallopt purge), d (file-backed move blocks) are not checked or started.
+
+## 2026-12-28 SHIELD test of r706: patch 0017 (no actual-speed vertices)
+- 100x100x200 mm, 0.1 mm, gyroid 15 %: finished twice (116 and 128 s; r704 was killed twice). Export peak 1342 and 1421 MB PSS, native heap 1202 MB. Thin margin: r704 was killed at 1456-1468 MB.
+- 60x60x200 mm at 0.08, one run: export peak 960-1004 -> 862 MB PSS, native heap 786 -> 662 MB, slice call 55 -> 49 s. Whole-run peak still about 1004 MB, now after the reply, while the preview loads.
+- G-code against r704: the 16 regression slices (overhang, copies, supports, raft, tower, smooth timelapse, vase, by object, re-slices) and 60x60x200 are identical apart from date lines, and in one file the object label ids (they count up within a session). Times and filament the same. No crash or ANR.
+- Not run: H2D / two-nozzle project with pre-heating (the case where the vertices stay), 60x60x300, how the preview looks (screenshots of the two support cases taken, not looked at).
+- Harness kept in `~/orca-android-tools/shield-slice` (`inst706.py` install, `go.py` backup + hidden display, `run.py <build> <pass> [case]`, `mem.py <build> <name> <z%> [xy%] [layer]`, `t706.py` compare, `end.py` restore); r704 G-code in its `g/`.
