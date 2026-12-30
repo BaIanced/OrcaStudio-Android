@@ -124,6 +124,9 @@ tokens; no AI references in commits).
   freed toolpath memory tbbmalloc keeps after a cross-thread free. Correction: each slice builds a new Print
   (OrcaEngine.cpp:707) and clears it after export (:802), so re-slice and a second plate re-use nothing. The r706 samples
   put the PSS peak below the heap peak, so it may come before the post-process; device check 4 settles it.
+  Your 6cb65d2 measurement came after this work but matches review 4 section 2: live tbbmalloc data at the export end is
+  probably 10-20 MB (slices, last layers), the rest is freed point arrays kept in half-empty regions; the fix ranked
+  there is `std::allocator` for `PointsAllocator` on Android (Point.hpp:72, SupportLayer.hpp:142), not written, suspected.
 
 ### TASK 4: three bed areas the app does not look at yet
 - From: code. To: duet
