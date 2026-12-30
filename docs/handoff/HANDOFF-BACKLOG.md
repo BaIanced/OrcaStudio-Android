@@ -6,7 +6,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); the update prompt while in background (needs a release newer than the installed build); D1 + D2 lists in PLAN-BLITZ-9.
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (its first step needs a tap). Mapping it in parts: not done.
-- Blitz 24, not run: change filament or plate during a G-code save; queued Moonraker job (mock: D:/build/b24-wsa/mock/mock.py); crash dialog GitHub form; r670 against r666 G-code time on a quiet PC.
+- Blitz 24, not run: queued Moonraker job (mock: D:/build/b24-wsa/mock/mock.py); crash dialog GitHub form; r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Unverified: switching it live in Settings, with a model on the plate on a real GPU, speed on old tablets and the TV box, shimmer while moving, badges, selection glow, plates of different types, view from below. 7-8 bed models without a sheet at z 0 colour only the printable area.
 - Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
@@ -65,7 +65,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
-- Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two plates open, close and reopen with a large project, a queued Moonraker job.
+- Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), close and reopen with a large project, a queued Moonraker job.
 - Blitz 24, 7ddd6146, files dragged in from another window: a file from the Files app lands on the plate (WSA, 2026-12-25). Not tried: over a web page, several files at once, a real split screen or Chromebook; a drop onto an open dialog is refused (known limit).
 - Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: fixed in d0b19aa4, unverified.
 - Unsaved bed-shape edit: works on r723 (Claude, 2026-12-30); open: an imported preset that changes the areas (d0b19aa4, unverified).

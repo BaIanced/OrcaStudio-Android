@@ -5640,3 +5640,12 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 ## 2026-12-30 Merge of r724
 
 - User: "yes merge". PR #115 -> main 67bac7c8 (bed-shape edit, `.gcode.3mf` ids). The main build publishes the prerelease.
+
+## 2026-12-30 Build 724 on the phone (hidden display): changes during a G-code save
+- PASS two-plate project, plate 1 as `.gcode.3mf`: time, weight and ids are plate 1's.
+- Project with a 22 MB plate 1 (600 layers); the change was sent as soon as the export's working copy existed. The file is complete and is the slice that was on screen at SAVE:
+  - `.gcode.3mf`: PASS plate switch + slice of plate 2; PASS infill change + re-slice (md5 valid).
+  - `.gcode`: PASS plate switch + slice; PASS infill change + re-slice; PASS filament change (PLA to PETG) + re-slice.
+- FAIL `.gcode.3mf` with a re-slice started 5 s BEFORE Save was pressed in the file dialog: a 0-byte file stayed and no message came. Cause: the save launchers were part of the slice result's buttons, which are gone while slicing. Fix `SliceSavers.kt` (launchers live in AppScaffold), in the build after r725.
+- Not run: a re-slice that finishes while the file is being copied (the "sliced again" message).
+- Tools: `phone-r5/case.sh`, `gsave.sh <mode> <infill>`, `race.py`, `dlg.sh`.
