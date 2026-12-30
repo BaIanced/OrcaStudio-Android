@@ -1390,6 +1390,7 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
 static orientation::OrientParams orient_params()
 {
     orientation::OrientParams params;
+    params.parallel    = true; // as on the desktop; the other branch of _orient() never looks for the side to cool
     params.min_volume  = false;
     params.RELATIVE_F  = 20;
     params.CONTOUR_F   = 0.5f;
