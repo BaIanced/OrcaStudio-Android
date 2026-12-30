@@ -5540,3 +5540,8 @@ Next step: test the build with patch 0020, slice warnings and Duet tasks 4-5 on 
 ## 2026-12-29 Duet tasks 6 and 7 picked
 - Task 6 (4 commits, 47a98321..0661bc81) and task 7 (13 commits, 176837c5..1852d417) reviewed by reading, no problem found; cherry-picked without conflicts, author reset.
 - Local release Kotlin compile, resource merge and debug unit tests pass. Native part not compiled before build 714; nothing run on a device.
+
+## 2026-12-29 Three review 7 leftovers fixed (after build 714, not on a device yet)
+- `export_gcode` without a name: `McpExport.defaultGcodeName` turns "/", "\", ":" and control characters into "_". Unit test.
+- `object_fit_check` with fix: checks again afterwards and names the copies that still do not fit. Unit test for the text.
+- A new window waits for a closed window's last session save (`SessionFiles.lock`) before it loads the presets. By reading only; the race was suspected, never seen.
