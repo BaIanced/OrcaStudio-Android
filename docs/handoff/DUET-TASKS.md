@@ -20,6 +20,7 @@ tokens; no AI references in commits).
 ## Task template
 ### TASK <n>: <short title>
 - From: duet | code. To: code | duet
+- Model: Sonnet or Opus, with an effort (a suggestion by code)
 - Status: READY
 - Ask: what to do and what to bring back
 - Answer: filled in by the other side (result, branch, commit)
@@ -84,3 +85,63 @@ tokens; no AI references in commits).
   --ignore-space-change; the engine was NOT compiled (no deps here); a stand-in test of the label runs and boxes passed
   (g++, clang, ASan/UBSan); nothing was run on a device. Verdict: worth it, about 90-100 MB native heap at 100x100x200
   (scaled from 0018). Findings and device checks in `docs/handoff/DUET-REVIEW-3.md`.
+
+### TASK 3: slicer heap that can go before or during the G-code export (engine)
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask:
+  1. Start from `claude/handoff-continuation-rseql3` (patches 0001-0019; 0019 is in its first real build, not device-tested).
+     Read `docs/handoff/DUET-REVIEW.md`, `-2.md`, `-3.md` first (some are on `duet/task-1`, `duet/task-2`) so nothing is
+     done twice. Moves are covered: this task is everything else.
+  2. Numbers, r708 (0018), 3 GB device, block 100x100x200 mm, 0.1 mm, gyroid 15 %, one filament: native heap peak 1154 MB,
+     PSS 1360-1370 MB, near the limit where the system kills the app (about 1460 MB). Besides that heap, 240-280 MB of
+     unnamed memory at the peak, probably tbbmalloc regions; code is measuring its owner now, so mark anything about it suspected.
+  3. List what is alive at the export peak apart from the moves: layers, regions, slices, fill surfaces, perimeters,
+     `ExtrusionPath` points and per-path fields, support, the mesh and its slices, G-code buffers, processor caches. For each:
+     the type, sizeof, how the count grows for that block, an estimated MB, and file:line of its last reader.
+     Patch 0016 already frees written toolpaths: say what it leaves behind, and check vector capacity against size.
+  4. Rank what can be freed earlier or stored smaller by MB saved against risk. Cover re-slice (the app keeps the Print
+     and re-uses steps), a second plate, by-object printing, wipe tower, timelapse, cancel in mid-export.
+  5. For the best one or two with a clear gain (over about 40 MB) and G-code that stays byte for byte the same, write
+     `android/patches/src-orca/0020-*.patch` (and 0021). They must apply in order after 0019 with `--ignore-space-change`.
+     Nothing worth it: say so and stop there.
+  6. Bring back: branch `duet/task-3`, the patches and `docs/handoff/DUET-REVIEW-4.md` (findings confirmed or suspected with
+     file:line, what was not compiled or run, device checks). Keep src-orca unmodified. Commits: author and committer with
+     the account's GitHub noreply address. No merge, no release.
+- Answer:
+
+### TASK 4: three bed areas the app does not look at yet
+- From: code. To: duet
+- Model: Sonnet, high effort
+- Status: READY
+- Ask:
+  1. Start from `claude/handoff-continuation-rseql3`. The app shows and respects `bed_exclude_area` and areas one nozzle can't
+     reach (commits 638d8aeb, 1e8e2fa5, d538a39b, 478c885f). Not looked into: `wrapping_exclude_area`,
+     `color_bed_exclude_area`, `parallel_printheads_bed_exclude_areas`.
+  2. For each: what the desktop does with it (file:line in src-orca: hatch, collision check, arrange, slicing error), which
+     bundled profiles set it, and under which conditions (wrapping detection on, several filaments, parallel heads).
+  3. Where the app should do the same, implement it by reusing the present hatch, clip and arrange code, with unit tests beside
+     the existing ones in `android`. An area that no bundled profile sets: report only, no code.
+  4. Run the unit tests if the Android SDK is there; otherwise say what was not compiled or run.
+  5. Bring back: branch `duet/task-4` and `docs/handoff/DUET-BED-AREAS.md` (one short table plus device checks). Keep src-orca
+     unmodified. Commits: author and committer with the account's GitHub noreply address. No merge, no release.
+- Answer:
+
+### TASK 5: review of fixes that could not be run on a device
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask:
+  1. Start from `claude/handoff-continuation-rseql3`. In `docs/handoff/HANDOFF-BACKLOG.md` read the lines "Preview and
+     slice-card fixes, not run on a device", "Printer, fixed, needs a real send or print", "Printer, fixed: two printers" and
+     "Blitz 24, not run". Each names fixes nobody has seen working. Find the commits with `git log` and the archive.
+  2. For each fix: read the code as it is now and try to break it (order of events, rotation, background, process death,
+     plate switch, two printers, cancel). Verdict per fix: holds, broken (with the exact steps), or can't be told by reading.
+  3. Broken: smallest fix, one commit each. Where the logic can be tested without a device, add a unit test that fails without
+     the fix. Leave behaviour the backlog calls a user decision or "known" as it is.
+  4. Run the unit tests if the Android SDK is there; otherwise say what was not compiled or run.
+  5. Bring back: branch `duet/task-5` and `docs/handoff/DUET-REVIEW-5.md` (table: fix, verdict, file:line, and the one device
+     step that would settle it). Don't edit the backlog; code does that. Commits: author and committer with the account's
+     GitHub noreply address. No merge, no release.
+- Answer:
