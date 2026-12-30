@@ -285,6 +285,10 @@
     <string name="select_printers_text">Wähle deine Drucker und Düsengrößen. Nur die Profile der gewählten Hersteller werden installiert.</string>
     <string name="selecting_printer">Wähle Drucker…</string>
     <string name="send">Senden</string>
+    <string name="print_blocked">Diese Platte kann erst gedruckt oder gesendet werden, wenn die oben rot angezeigten Probleme behoben sind.</string>
+    <string name="sending_to">Wird an %1$s gesendet</string>
+    <string name="send_trays_waiting">Der Druck hat noch nicht begonnen: App öffnen und die Filamentfächer auswählen.</string>
+    <string name="send_trays_closed">Der Druck wurde nicht gestartet, weil die App geschlossen wurde, bevor die Filamentfächer ausgewählt waren. Bitte erneut slicen und drucken.</string>
     <string name="sent_to_printer">An den Drucker gesendet</string>
     <string name="serial_number">Seriennummer</string>
     <string name="set_position">Position setzen</string>

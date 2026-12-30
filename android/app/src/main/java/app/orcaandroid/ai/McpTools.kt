@@ -858,6 +858,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
                 appendLine("  ${ROLE_NAMES.getOrElse(it.role) { "?" }}: ${duration(it.time.toDouble())}, ${n(it.filamentG.toDouble())} g")
             }
             if (r.warnings.isEmpty()) append("No warnings.") else appendLine("Warnings:").also { r.warnings.take(15).forEach { w -> appendLine("  $w") } }
+            if (r.blockers.isNotEmpty()) append("The app does not print or send this plate until these are fixed: " + r.blockers.take(15).joinToString("; "))
         }.trimEnd()
     }
 

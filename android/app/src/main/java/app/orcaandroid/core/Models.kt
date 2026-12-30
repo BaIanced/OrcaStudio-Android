@@ -292,6 +292,8 @@ data class SliceResult(
      * Re-slicing replaces the whole result, which discards the old count with it.
      */
     val toolChanges: GcodeToolChanges.Result? = null,
+    /** Those of the [warnings] found in the finished G-code (off the plate, path conflicts): it must not be printed. */
+    val blockers: List<String> = emptyList(),
 )
 
 /**

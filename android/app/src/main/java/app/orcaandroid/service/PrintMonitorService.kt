@@ -1,5 +1,6 @@
 package app.orcaandroid.service
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -8,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -20,18 +22,22 @@ import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterAlert
 import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.ui.MainActivity
+import app.orcaandroid.ui.UploadState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Follows a print on the connected printer and shows its progress as a notification until the job
- * ends. Polls the printer host every few seconds; also offers pause/resume/cancel.
+ * ends. Polls the printer host every few seconds; also offers pause/resume/cancel. Before that it keeps the send to the
+ * printer going while the app is closed or the screen is off: one service for both, as Android starts none for a closed app.
  */
 class PrintMonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -45,12 +51,27 @@ class PrintMonitorService : Service() {
     private var failure: String? = null
     private var failureUntil = 0L
 
+    /** Shows the send; the monitor of an earlier print ([job]) goes on meanwhile. */
+    private var sendJob: Job? = null
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OrcaStudio:sending").apply { setReferenceCounted(false) }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStart = startId
         val printer = intent?.getStringExtra(EXTRA_PRINTER)
         when (intent?.action) {
+            ACTION_SEND -> {
+                startSending(printer.orEmpty())
+                return START_NOT_STICKY
+            }
+            ACTION_CANCEL_SEND -> {
+                application.container.cancelSend()
+                if (sendPrinter == null && job?.isActive != true) stopSelf(startId)
+                return START_NOT_STICKY
+            }
             ACTION_PAUSE, ACTION_RESUME, ACTION_CANCEL -> {
                 val action = when (intent.action) {
                     ACTION_PAUSE -> PrintHost.JobAction.PAUSE
@@ -64,19 +85,21 @@ class PrintMonitorService : Service() {
                     if (job?.isActive == true && host === used) showControlResult(action, result)
                     // No monitor runs: only this intent started the service, or the print ended after the tap, and this
                     // start, still on its way then, kept finish() from stopping the service.
-                    if (job?.isActive != true) stopSelf(startId)
+                    if (job?.isActive != true && sendPrinter == null) stopSelf(startId)
                 }
                 return START_NOT_STICKY
             }
         }
         val connection = printer?.let { application.container.settings.connection(it) }
         if (connection == null) {
-            stopSelf()
+            if (sendJob?.isActive != true) {
+                sendEnded()
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(printer, PrinterStatus(PrinterStatus.State.PRINTING)),
-                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+            toForeground(NOTIFICATION_ID, notification(printer, PrinterStatus(PrinterStatus.State.PRINTING)))
         } catch (e: IllegalStateException) {
             // Android 12+ may refuse this to a service it restarts while the app is in the background.
             if (flags and START_FLAG_REDELIVERY == 0) throw e
@@ -84,6 +107,7 @@ class PrintMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (sendJob?.isActive != true) sendEnded()
         job?.cancel()
         host?.close()
         // The result of the print before this one.
@@ -138,6 +162,57 @@ class PrintMonitorService : Service() {
         return START_REDELIVER_INTENT
     }
 
+    private fun toForeground(id: Int, notification: Notification) = ServiceCompat.startForeground(this, id, notification,
+        if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+
+    private fun startSending(printer: String) {
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        manager.cancel(SEND_RESULT_ID)
+        if (job?.isActive == true) toForeground(NOTIFICATION_ID, notification(shownPrinter, shown, currentFailure()))
+        else toForeground(SEND_ID, sendNotification(printer, 0f))
+        sendPrinter = printer
+        sendJob?.cancel()
+        sendJob = scope.launch {
+            application.container.upload.takeWhile { it is UploadState.Running }.conflate().collect {
+                wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                manager.notify(SEND_ID, sendNotification(printer, (it as UploadState.Running).progress))
+                delay(SEND_UPDATE_MS)
+            }
+            val next = watchNext
+            watchNext = null
+            // Stays in the foreground until that start arrives: Android would refuse it to a closed app.
+            if (next != null && runCatching { startService(monitorIntent(this@PrintMonitorService, next, true)) }.isSuccess) return@launch
+            sendEnded()
+            if (job?.isActive != true) {
+                ServiceCompat.stopForeground(this@PrintMonitorService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf(lastStart)
+            }
+        }
+    }
+
+    private fun sendEnded() {
+        sendPrinter = null
+        if (wakeLock.isHeld) wakeLock.release()
+        getSystemService(android.app.NotificationManager::class.java).cancel(SEND_ID)
+    }
+
+    private fun sendNotification(printer: String, progress: Float): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val cancel = PendingIntent.getService(this, 5, Intent(this, PrintMonitorService::class.java).setAction(ACTION_CANCEL_SEND), PendingIntent.FLAG_IMMUTABLE)
+        val percent = (progress * 100).toInt()
+        return NotificationCompat.Builder(this, OrcaApp.CHANNEL_PRINT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.sending_to, printer))
+            .setContentText("$percent %")
+            // The file is still being written, or the trays read.
+            .setProgress(100, percent, percent == 0)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(open)
+            .addAction(0, getString(R.string.cancel), cancel)
+            .build()
+    }
+
     private fun showControlResult(action: PrintHost.JobAction, result: Result<Boolean?>) {
         val name = getString(when (action) {
             PrintHost.JobAction.PAUSE -> R.string.pause
@@ -157,7 +232,9 @@ class PrintMonitorService : Service() {
     /** [last]: how this monitor's job ended, not the shared status, which the Device tab writes for the printer it shows. */
     private fun finish(printer: String, last: PrinterStatus?) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_RUNNING).apply()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        val sendingTo = sendPrinter
+        if (sendingTo == null) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        else toForeground(SEND_ID, sendNotification(sendingTo, (application.container.upload.value as? UploadState.Running)?.progress ?: 1f))
         // Keep a finished / stopped / failed result on the widget; anything else (monitor lost the printer) clears it.
         PrintWidget.publish(this, printer, last)
         val done = when (last?.state) {
@@ -175,7 +252,8 @@ class PrintMonitorService : Service() {
                     .setContentTitle(printer).setContentText(text).setContentIntent(open).setAutoCancel(true).build())
         }
         // Not when the next print has already asked for the service (startForegroundService): its start is still to come.
-        stopSelf(lastStart)
+        // Nor during a send, whose end stops it.
+        if (sendingTo == null) stopSelf(lastStart)
     }
 
     private fun alertText(a: PrinterAlert) = a.text ?: getString(R.string.printer_error_code, a.display)
@@ -220,6 +298,7 @@ class PrintMonitorService : Service() {
 
     override fun onDestroy() {
         running = false
+        sendEnded()
         scope.cancel()
         host?.close()
         super.onDestroy()
@@ -233,6 +312,10 @@ class PrintMonitorService : Service() {
         private const val NOTIFICATION_ID = 2
         private const val DONE_ID = 3
         private const val ALERT_ID = 4
+        private const val SEND_ID = 5
+        private const val SEND_RESULT_ID = 6
+        private const val SEND_UPDATE_MS = 1_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
         private const val FAILURE_MS = 30_000L
         private const val EXTRA_PRINTER = "printer"
         private const val EXTRA_AWAIT_START = "await_start"
@@ -242,10 +325,44 @@ class PrintMonitorService : Service() {
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_RESUME = "resume"
         private const val ACTION_CANCEL = "cancel"
+        private const val ACTION_SEND = "send"
+        private const val ACTION_CANCEL_SEND = "cancel_send"
+
+        /** The printer a send runs to while this service keeps it going; main thread only, as [watchNext]. */
+        private var sendPrinter: String? = null
+        /** The printer whose print the service follows once the send has ended. */
+        private var watchNext: String? = null
+
+        /** Keeps the app running for the send that [app.orcaandroid.AppContainer.upload] shows. The send goes on without it if Android refuses. */
+        fun startSend(context: Context, printer: String) {
+            sendPrinter = printer
+            runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, PrintMonitorService::class.java).setAction(ACTION_SEND).putExtra(EXTRA_PRINTER, printer))
+            }.onFailure { sendPrinter = null }
+        }
+
+        /** The send has started a print on [printer]: follows it. Call before the send's state changes. */
+        fun startAfterSend(context: Context, printer: String) {
+            if (sendPrinter != null) watchNext = printer
+            else runCatching { start(context, printer) }
+        }
+
+        /** Tells the user [text] about a send to [printer], unless the app is on the screen and shows it itself. */
+        fun notifyIfHidden(context: Context, printer: String, text: String) {
+            val me = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+            if (me.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            context.getSystemService(android.app.NotificationManager::class.java).notify(SEND_RESULT_ID,
+                NotificationCompat.Builder(context, OrcaApp.CHANNEL_PRINT).setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(printer).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setContentIntent(open).setAutoCancel(true).build())
+        }
 
         /** [awaitStart]: a print was just sent, so wait minutes for it to show; false ends soon on an idle printer. */
-        fun start(context: Context, printer: String, awaitStart: Boolean = true) = ContextCompat.startForegroundService(context,
-            Intent(context, PrintMonitorService::class.java).putExtra(EXTRA_PRINTER, printer).putExtra(EXTRA_AWAIT_START, awaitStart))
+        fun start(context: Context, printer: String, awaitStart: Boolean = true) = ContextCompat.startForegroundService(context, monitorIntent(context, printer, awaitStart))
+
+        private fun monitorIntent(context: Context, printer: String, awaitStart: Boolean) =
+            Intent(context, PrintMonitorService::class.java).putExtra(EXTRA_PRINTER, printer).putExtra(EXTRA_AWAIT_START, awaitStart)
 
         fun formatDuration(seconds: Double): String {
             val s = seconds.toLong()
