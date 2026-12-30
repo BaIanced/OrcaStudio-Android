@@ -5502,3 +5502,8 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Duet tasks 3-5 DONE. Patch 0020 (`duet/task-3`) read: readers of the cache item and line map converted correctly.
 - A/B second r708 run (m100e): died too at 45 s, PSS peak 1411 MB, heap 895. r708 now 0 of 2, r709 0 of 2 the same evening: patch 0019 cleared. The 100x100x200 block is simply at this TV's limit (MemAvailable 785-977 MB before the slice).
 - Build run 52648283206 (warnings only) cancelled; run 52649108551 = warnings + patch 0020 + Duet tasks 4-5.
+
+## 2026-12-29 100x100x200 on SHIELD, last A/B run (m100c on r709)
+r709 died again at 37.9 s (PSS 1427 MB, heap 884); r708 the same evening 2 of 2. At equal times r709's heap is 10-35 MB lower than
+r708 m100d. Baseline for patch 0020: heap about 860 MB at 28 s. Curves: `heap.py r708_m100d r708_m100e r709_m100c`.
+Duet tasks 6 (desktop gaps) and 7 (review of older fixes) posted READY.
