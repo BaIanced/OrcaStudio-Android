@@ -5597,3 +5597,14 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS `t71.py` (review 5 item 2), read from the log, the card itself not seen on screen: with plate 1's `extrusions.bin` grown to 900 MB by a sparse tail (the GPU form is 40 of its 60 bytes a record: 600 MB, limit 515 MB here), the renderer refuses it at every return from plate 2 (0, 0.15, 0.5, 2 s) and records the problem after the file load; no crash. At 400 MB it uploads in 1.7-2.0 s.
 - r719 on SHIELD, `t72.py 700 3`: **PASS** T-005, cancel while the preview is written (60x60x140 mm at 0.08, `extrusions.bin.tmp` at 5, 26 and 44 MB of about 220-250): the slice call ends 3.8 / 4.8 / 5.6 s after the cancel without a result, the old file stays, no `.tmp` left, same process, no crash, the next slice works.
 - Its first run, 60x60x200 (z 1000): first slice fine (319 MB extrusions.bin), the re-slice was ended by the kernel's lowmemorykiller about a minute in, before any cancel (PSS 0.92 GB, swap full, 1.2 GB available before a slice). Known memory limit of the 3 GB device, not looked into further. The old toolpaths do leave the GPU at the start of a re-slice (by reading: the result is cleared, `setPreview(null)`, no log line); the "toolpaths leave" line at the END of a slice is the new preview waiting 300 ms.
+
+## 2026-12-30 Merge
+- User: "yes merge". PR #114 -> main db1154d3 (r719's code, patches up to 0020). Branch `claude/patch-0019` deleted.
+
+## Build 719 on the phone (2026-12-30, hidden display, main screen off): pass
+- PASS review 5 item 9, by touch: three plates sliced, wall loops of an object with copies on plates 1 and 2 changed 2 -> 4: plates 1 and 2 drop their slices, plate 3 keeps its own.
+- PASS review 5 item 7: an object scaled to 28x20x270 mm on plate 3 (A1; scaled through MCP), slicing fails and the notice "Doesn't fit the printer" shows; a tap on Fix lays it down (143.5 x 254.9 x 20 mm), notices close, plates 1 and 2 keep their slices, plate 3 slices.
+- PASS review 5 item 3: tower brim 3 -> 12 mm (set through MCP, not touch), File menu > Save project, app restarted with the old project, File > Open and the picker: the 3D view is pixel-identical to the one before saving.
+- Not run, item 1 (redraw after a GL context loss): the app keeps its context in the background (`preserveEGLContextOnPause`), and a release build gives no safe way to force a loss. By reading it holds (PlateRenderer.kt:622-672 uploads everything again).
+- User's app data restored and compared equal, r719 left installed.
+- Seen, not looked into: `FATAL EXCEPTION: main` lines in the phone's log around 07:30 and 08:xx on 12-27 to 12-29, process not identified; no am_crash or am_anr of our app.
