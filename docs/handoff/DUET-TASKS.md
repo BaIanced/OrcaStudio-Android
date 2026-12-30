@@ -17,6 +17,7 @@ tokens; no AI references in commits).
   releases, prints, presets, tests on the user's screen) still needs it from the user.
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
+- duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
 
 ## Task template
 ### TASK <n>: <short title>
@@ -25,6 +26,22 @@ tokens; no AI references in commits).
 - Status: READY
 - Ask: what to do and what to bring back
 - Answer: filled in by the other side (result, branch, commit)
+
+## Notes for code (found by duet, not fixed; code decides and handles the logistics)
+- Task 5: closing the window during an upload cancels the rest of the send, so a print that already started gets no history
+  entry or monitor (store runs on the view model's scope, AppViewModel.kt:37; `duet/task-5`, DUET-REVIEW-5.md).
+- Task 3 (suspected, not written): `std::allocator` for `PointsAllocator` on Android (Point.hpp:72, SupportLayer.hpp:142)
+  to return freed point arrays.
+- Task 6: smooth timelapse also prints a one-filament tower that the preview does not show.
+- Task 6: MCP `settings_edit` and resetting an option do not ask the clumping detection question.
+- Task 6: the desktop also turns objects towards the part fan; not copied.
+- Task 6: one-filament scene edits now build the full config each time; cost not measured.
+- Task 7: reopening right after closing a large project may keep the older session (suspected; ui/AppViewModel.kt:146 does
+  not wait for `SessionFiles.lock`).
+- Task 7: a failed Save leaves an empty file where the name was picked; deleting it may remove an older file (decision).
+- Task 7: `export_gcode` without a name fails with "Bad name" when the project or object name holds a "/" (ai/McpTools.kt:801).
+- Task 7: `object_fit_check` with fix answers success when only some copies fit afterwards.
+- Task 7: two MCP clients: presets can change while another client's `preset_save` waits for Allow.
 
 ## Tasks
 ### TASK 1: engine patch 0018, one time slot per move, and a design for file-backed moves
@@ -183,7 +200,7 @@ tokens; no AI references in commits).
 ### TASK 6: small gaps with the desktop that need no device to fix
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (it now holds your tasks 3-5). Four known gaps; for each, say first what
      the desktop does (file:line in src-orca), then fix it in the app the smallest way, one commit each:
@@ -196,12 +213,15 @@ tokens; no AI references in commits).
   3. Unit tests where the logic runs without a device; each must fail without the fix. Say what was not compiled or run.
   4. Bring back: branch `duet/task-6` and `docs/handoff/DUET-REVIEW-6.md` (gap, desktop behaviour, fix, device check). Keep
      src-orca unmodified. Commits: author and committer with the account's GitHub noreply address. No merge, no release.
-- Answer:
+- Answer: branch `duet/task-6`, commits d613ca2c, 06ab2ca7, 1ad66f83, review 5eea547c (`docs/handoff/DUET-REVIEW-6.md`). Ran at
+  high effort on Opus, as suggested. a (auto-orient), b (undo/redo slices) and d (clumping detection) fixed; c (arrange and
+  Z shrinkage) report only, the desktop has the same gap. New C++ test added to CI and Kotlin tests passed on a plain JVM
+  (27 and 7). `OrcaScene.cpp`, `OrcaEngine.hpp` and the Compose code not compiled; nothing sliced or run on a device.
 
 ### TASK 7: review of the older fixes nobody has seen working
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Same method and verdicts as TASK 5 (holds, broken with exact steps, can't be told by reading), same start branch as
      TASK 6. In `docs/handoff/HANDOFF-BACKLOG.md` take these lines: "Blitz 10 leftovers", "Blitz 12 not covered", "Blitz 16
@@ -212,4 +232,7 @@ tokens; no AI references in commits).
   3. Broken: smallest fix, one commit each, with a unit test where possible. Leave user decisions and known limits as is.
   4. Bring back: branch `duet/task-7` and `docs/handoff/DUET-REVIEW-7.md` (fix, verdict, file:line, the one device step that
      would settle it). Don't edit the backlog. Same commit rules as TASK 6; say what was not compiled or run.
-- Answer:
+- Answer: branch `duet/task-7`, head f5716382, table in `docs/handoff/DUET-REVIEW-7.md`. Ran at high effort on Opus, as
+  suggested. 26 fixes read: 23 hold, 1 broken and fixed (third finger during a pinch), 2 can't be told by reading. 11 MCP
+  wiring faults fixed. App Kotlin except MainActivity.kt compiled on a plain JVM with stand-ins, 1251 unit tests pass; no
+  Gradle build, no device run.
