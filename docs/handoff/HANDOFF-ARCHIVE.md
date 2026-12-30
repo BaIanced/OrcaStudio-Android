@@ -5500,3 +5500,5 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - r708 put back over r709 (same data, same TV state), 100x100x200: m100d died at 31.2 s, PSS peak 1435 MB at 28 s, native heap 907, MemAvailable 839 MB before.
   r709 earlier the same evening: m100a, m100b died too. So today's TV state (or app data) is the cause, not patch 0019. Rest of the A/B: `shield-slice/runs/ab.log`.
 - Duet tasks 3-5 DONE. Patch 0020 (`duet/task-3`) read: readers of the cache item and line map converted correctly.
+- A/B second r708 run (m100e): died too at 45 s, PSS peak 1411 MB, heap 895. r708 now 0 of 2, r709 0 of 2 the same evening: patch 0019 cleared. The 100x100x200 block is simply at this TV's limit (MemAvailable 785-977 MB before the slice).
+- Build run 52648283206 (warnings only) cancelled; run 52649108551 = warnings + patch 0020 + Duet tasks 4-5.
