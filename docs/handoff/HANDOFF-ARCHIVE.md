@@ -5482,3 +5482,8 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 
 ## 2026-12-29 Duet TASK 2 reviewed: patch 0019
 - Read here against the patched source: 0001-0019 apply in order on the pinned OrcaSlicer; no reader of the two dropped fields is left on a move; the label runs through the corrector's erase and the copies' insertion are right by reading; entries without a point were skipped by the old check too. Not compiled here, not run.
+
+## 2026-12-29 Owner of the "Unknown" memory found (SHIELD, r708); Duet TASK 3-5
+- The largest unnamed map 10 s into the 100x100x200 slice (298 of 380 MB) starts with tbbmalloc region headers (1 MB regions, `smaps.py`). In libslic3r only `PointsAllocator` (Point.hpp:72) and the support layers (SupportLayer.hpp:142) use it: point arrays of polygons and toolpaths. Not measured: the export peak, the smaller unnamed maps.
+- That run (r708_m100c) was killed by the kernel's lowmemorykiller 40 s in, PSS at most 1156 MB, though r708 passed the same block twice at 1360-1370 MB. Suspected: the sampler's many root shells; not proven. `smaps.py` now reads only the 3 largest maps (not run since). Don't run it beside a pass/fail memory test.
+- User 2026-12-29: "offload work whenever you can to duet since it's a workhorse with a bunch of credits - it may help to suggest model and effort". TASK 3 (slicer heap), 4 (bed areas), 5 (review of unrun fixes) posted, TAKEN the same evening.
