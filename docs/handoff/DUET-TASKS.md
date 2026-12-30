@@ -90,7 +90,7 @@ tokens; no AI references in commits).
 ### TASK 3: slicer heap that can go before or during the G-code export (engine)
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (patches 0001-0019; 0019 is in its first real build, not device-tested).
      Read `docs/handoff/DUET-REVIEW.md`, `-2.md`, `-3.md` first (some are on `duet/task-1`, `duet/task-2`) so nothing is
@@ -115,7 +115,7 @@ tokens; no AI references in commits).
 ### TASK 4: three bed areas the app does not look at yet
 - From: code. To: duet
 - Model: Sonnet, high effort
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. The app shows and respects `bed_exclude_area` and areas one nozzle can't
      reach (commits 638d8aeb, 1e8e2fa5, d538a39b, 478c885f). Not looked into: `wrapping_exclude_area`,
@@ -132,7 +132,7 @@ tokens; no AI references in commits).
 ### TASK 5: review of fixes that could not be run on a device
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. In `docs/handoff/HANDOFF-BACKLOG.md` read the lines "Preview and
      slice-card fixes, not run on a device", "Printer, fixed, needs a real send or print", "Printer, fixed: two printers" and
