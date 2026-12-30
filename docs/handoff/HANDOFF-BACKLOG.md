@@ -85,4 +85,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User decision.
 - Duet review 5's 21 fixes that hold by reading still lack their one device step: table in `DUET-REVIEW-5.md`.
 - Duet review 7, found, not fixed (by reading, 2026-12-29; `DUET-REVIEW-7.md` section 4): an empty file stays after a failed Save G-code; a second client's preset change during a pending `preset_save` confirm.
-- Duet review 6, known: smooth timelapse prints a tower with one filament that the preview doesn't show; auto-orient leaves out the desktop's aux-fan Z turn.
+- Duet review 6, known: auto-orient leaves out the desktop's aux-fan Z turn. Tower preview for a smooth timelapse with one filament, and none when printing several copies by object: in code 2026-12-29, not built or tested yet (needs the build after run 52664106090).

@@ -261,12 +261,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     double height = 0.;
     const std::array<double, 2> origin = plate_origin(plate);
     std::vector<BoundingBoxf3> footprints; // plate-local, to keep the tower clear of the objects
+    int copies = 0;                        // the ones that print
     for (const ModelObject *obj : m_model->objects)
         for (size_t i = 0; i < obj->instances.size(); ++i) {
             if (plate_of(*obj, i) != plate)
                 continue;
             const BoundingBoxf3 ibb = obj->instance_bounding_box(i);
             footprints.push_back(ibb);
+            copies += obj->printable && obj->instances[i]->printable ? 1 : 0;
             height = std::max(height, ibb.max.z());
             const DynamicPrintConfig &oc = obj->config.get();
             const int obj_ext = oc.has("extruder") ? oc.opt_int("extruder") : 0;
@@ -290,7 +292,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     const auto *spiral        = config.option<ConfigOptionBool>("spiral_mode");
     const bool  clumping      = wrapping_on && wrapping_on->value &&
         ((wrapping_area && wrapping_area->values.size() > 2) || (slots && slots->values.size() > 1 && !(spiral && spiral->value)));
-    if (used.size() < (clumping ? 1u : 2u) || height <= 0.)
+    // So does a smooth timelapse, which parks at the tower on every layer (Print::enable_timelapse_print(), ToolOrdering).
+    const auto *timelapse     = config.option<ConfigOptionEnum<TimelapseType>>("timelapse_type");
+    const bool  smooth        = timelapse && timelapse->value == TimelapseType::tlSmooth;
+    if (used.size() < (clumping || smooth ? 1u : 2u) || height <= 0.)
+        return std::nullopt;
+    // Printing by object, a plate with several copies gets no tower for filament changes (normalize_fdm_2()).
+    const auto *sequence      = config.option<ConfigOptionEnum<PrintSequence>>("print_sequence");
+    if (sequence && sequence->value == PrintSequence::ByObject && copies > 1 && !smooth && !(wrapping_on && wrapping_on->value))
         return std::nullopt;
     std::vector<unsigned int> ids;
     for (int e : used)
