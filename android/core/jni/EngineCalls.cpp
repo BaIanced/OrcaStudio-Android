@@ -62,8 +62,7 @@ const std::unordered_map<std::string, Handler> &handlers()
         {"savePreset", [](OrcaEngine &e, const json &a) { return e.save_preset(a.at("type"), a.at("base"), a.at("name"), a.at("overrides")); }},
         {"deletePreset", [](OrcaEngine &e, const json &a) { return e.delete_preset(a.at("type"), a.at("name")); }},
         {"setSelection", [](OrcaEngine &e, const json &a) {
-             e.set_selection(a.at("print"), a.at("filaments"), a.value("overrides", json::object()));
-             return json{{"ok", true}};
+             return e.set_selection(a.at("print"), a.at("filaments"), a.value("overrides", json::object()));
          }},
         {"optionStates", [](OrcaEngine &e, const json &a) { return e.option_states(a.value("object", json())); }},
         {"loadCloudPresets", [](OrcaEngine &e, const json &a) { return e.load_cloud_presets(a.at("presets")); }},

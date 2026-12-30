@@ -38,6 +38,7 @@
 #include "AndroidPluginRuntime.hpp"
 #include "FlushVolumes.hpp"
 #include "Preview.hpp"
+#include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
 
 namespace orca {
@@ -213,6 +214,7 @@ json OrcaEngine::load_presets()
         m_bundle = std::move(bundle);
     }
     m_printer.clear();
+    m_bed_edit.reset();
 
     return {{"printers", printer_list_locked()}, {"errors", errors}};
 }
@@ -245,6 +247,10 @@ json OrcaEngine::printer_list_locked()
     return printers;
 }
 
+// Printer options that shape the bed.
+static constexpr const char *BED_KEYS[] = {"printable_area", "printable_height", "extruder_printable_area", "bed_exclude_area",
+                                           "wrapping_exclude_area"};
+
 json OrcaEngine::select_printer(const std::string &printer)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -263,7 +269,11 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
         m_bundle->printers.select_preset_by_name(printer, true);
         m_bundle->update_compatible(PresetSelectCompatibleType::Always);
     }
+    if (printer != m_printer) // another printer's bed edits are not this one's
+        for (const char *key : BED_KEYS)
+            m_sel_overrides.erase(key);
     m_printer = printer;
+    refresh_bed_edit();
     // Keep objects on their plates when the bed size changes. An empty scene too: a prime tower placed by hand outlives
     // the objects and moves along.
     if (m_model && bed_rect() != m_layout_rect)
@@ -271,22 +281,6 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     m_layout_rect = bed_rect();
 
     const DynamicPrintConfig &cfg  = m_bundle->printers.get_selected_preset().config;
-    json                      bed  = json::array();
-    if (const auto *area = cfg.option<ConfigOptionPoints>("printable_area"))
-        for (const Vec2d &p : area->values)
-            bed.push_back({p.x(), p.y()});
-    // bed_exclude_area: one polygon (outer ring + bridged inner rings), drawn by the renderer as a keep-out.
-    json bed_exclude = json::array();
-    if (const auto *area = cfg.option<ConfigOptionPoints>("bed_exclude_area"))
-        for (const Vec2d &p : area->values)
-            bed_exclude.push_back({p.x(), p.y()});
-    // wrapping_exclude_area: the clumping detection probe area (Bambu Lab H2D / H2D Pro / H2C / H2S / P2S); the app
-    // draws it only while the print's enable_wrapping_detection is on (upstream PartPlate::render).
-    json wrapping_exclude = json::array();
-    if (const auto *area = cfg.option<ConfigOptionPoints>("wrapping_exclude_area"); area && area->values.size() > 2)
-        for (const Vec2d &p : area->values)
-            wrapping_exclude.push_back({p.x(), p.y()});
-
     // Prefer the printer's declared defaults when they are compatible, else what update_compatible picked.
     std::string default_print = m_bundle->prints.get_selected_preset().name;
     if (const auto *opt = cfg.option<ConfigOptionString>("default_print_profile"))
@@ -306,16 +300,15 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
                 bed_types.push_back(name);
     const std::string default_bed_type = this->default_bed_type();
 
-    return {{"prints", compatible_names(m_bundle->prints)},
-            {"filaments", compatible_names(m_bundle->filaments)},
-            {"bed", bed},
-            {"bed_exclude", bed_exclude},
-            {"wrapping_exclude", wrapping_exclude},
-            {"max_height", cfg.opt_float("printable_height")},
-            {"default_print", default_print},
-            {"default_filament", default_filament},
-            {"bed_types", bed_types},
-            {"default_bed_type", default_bed_type}};
+    json out = bed_json();
+    out.update(json{{"prints", compatible_names(m_bundle->prints)},
+                    {"filaments", compatible_names(m_bundle->filaments)},
+                    {"max_height", cfg.opt_float("printable_height")},
+                    {"default_print", default_print},
+                    {"default_filament", default_filament},
+                    {"bed_types", bed_types},
+                    {"default_bed_type", default_bed_type}});
+    return out;
 }
 
 bool OrcaEngine::has_bed_types() const
@@ -495,7 +488,7 @@ json OrcaEngine::delete_preset(const std::string &type, const std::string &name)
     return select_printer_locked(printer);
 }
 
-void OrcaEngine::set_selection(const std::string &print, const json &filaments, const json &overrides)
+json OrcaEngine::set_selection(const std::string &print, const json &filaments, const json &overrides)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
@@ -509,23 +502,66 @@ void OrcaEngine::set_selection(const std::string &print, const json &filaments, 
     m_sel_print     = print;
     m_sel_filaments = filaments;
     m_sel_overrides = overrides.is_object() ? overrides : json::object();
+
+    const DynamicPrintConfig before = bed_config();
+    refresh_bed_edit();
+    const DynamicPrintConfig &after = bed_config();
+    bool changed = false;
+    for (const char *key : BED_KEYS) {
+        const ConfigOption *was = before.option(key), *is = after.option(key);
+        changed |= was && is ? *was != *is : was != is;
+    }
+    if (m_model && bed_rect() != m_layout_rect) {
+        relayout(m_plates.size(), m_layout_rect);
+        changed = true;
+    }
+    m_layout_rect = bed_rect();
+    json out = bed_json();
+    out["bed_changed"] = changed;
+    return out;
 }
 
-DynamicPrintConfig OrcaEngine::bed_config() const
+const DynamicPrintConfig &OrcaEngine::bed_config() const
 {
-    DynamicPrintConfig config = m_bundle->printers.get_selected_preset().config;
-    for (const char *key : {"printable_area", "printable_height"}) {
+    return m_bed_edit ? *m_bed_edit : m_bundle->printers.get_selected_preset().config;
+}
+
+void OrcaEngine::refresh_bed_edit()
+{
+    m_bed_edit.reset();
+    for (const char *key : BED_KEYS) {
         const auto edit = m_sel_overrides.find(key);
         if (edit == m_sel_overrides.end())
             continue;
-        DynamicPrintConfig parsed = config; // an invalid value keeps the preset's own; slicing reports it
+        DynamicPrintConfig parsed = bed_config(); // an invalid value keeps the preset's own; slicing reports it
         try {
             parsed.set_deserialize_strict(key, option_value(*edit));
-            config = std::move(parsed);
         } catch (const std::exception &) {
+            continue;
         }
+        const auto *area = parsed.option<ConfigOptionPoints>("printable_area");
+        if (area == nullptr || area->values.size() < 3 || std::abs(Polygon::new_scale(area->values).area()) < scale_(1.) * scale_(1.))
+            continue; // no bed left to lay plates out on
+        m_bed_edit = std::make_unique<DynamicPrintConfig>(std::move(parsed));
     }
-    return config;
+}
+
+json OrcaEngine::bed_json() const
+{
+    const DynamicPrintConfig &cfg = bed_config();
+    auto points = [&cfg](const char *key, size_t least) {
+        json out = json::array();
+        if (const auto *area = cfg.option<ConfigOptionPoints>(key); area && area->values.size() >= least)
+            for (const Vec2d &p : area->values)
+                out.push_back({p.x(), p.y()});
+        return out;
+    };
+    // bed_exclude_area: one polygon (outer ring + bridged inner rings), drawn by the renderer as a keep-out.
+    // wrapping_exclude_area: the clumping detection probe area (Bambu Lab H2D / H2D Pro / H2C / H2S / P2S); the app
+    // draws it only while the print's enable_wrapping_detection is on (upstream PartPlate::render).
+    return {{"bed", points("printable_area", 0)},
+            {"bed_exclude", points("bed_exclude_area", 0)},
+            {"wrapping_exclude", points("wrapping_exclude_area", 3)}};
 }
 
 DynamicPrintConfig OrcaEngine::selection_config()
@@ -705,12 +741,59 @@ static void add_gcode_problems(json &warnings, const GCodeProcessorResult &resul
     }
 }
 
+// The slice's info keeps the sliced model for its ids; the meshes would only take memory.
+struct DropMeshesOnExit
+{
+    std::shared_ptr<Model> model;
+    ~DropMeshesOnExit()
+    {
+        for (ModelObject *obj : model->objects)
+            obj->clear_volumes();
+    }
+};
+
 struct ReleaseFreeHeapOnExit
 {
     ~ReleaseFreeHeapOnExit() { release_free_heap(); }
 };
 
 } // namespace
+
+// As Plater::generate_first_layer_bbox(). The print has no plate offset here, so all boxes are in plate coordinates.
+static PlateBBoxData first_layer_boxes(Print &print, const PlateData &info, float first_layer_time, int plate)
+{
+    PlateBBoxData out;
+    out.is_seq_print     = print.config().print_sequence.value == PrintSequence::ByObject;
+    out.first_extruder   = int(print.get_tool_ordering().first_extruder());
+    out.bed_type         = bed_type_to_gcode_string(print.config().curr_bed_type.value);
+    out.first_layer_time = first_layer_time;
+    out.nozzle_diameter  = float(print.config().nozzle_diameter.get_at(size_t(std::max(out.first_extruder, 0))));
+    BoundingBoxf all;
+    const auto   add = [&out, &all](BBoxData &data, const BoundingBoxBase<Vec2d> &box) {
+        all.merge(box);
+        data.bbox = {box.min.x(), box.min.y(), box.max.x(), box.max.y()};
+        out.bbox_objs.push_back(data);
+    };
+    BBoxData data{};
+    for (PrintObject *obj : print.objects()) {
+        const BoundingBox box = obj->get_first_layer_bbox(data.area, data.layer_height, data.name);
+        data.area *= SCALING_FACTOR * SCALING_FACTOR;
+        data.id = int(obj->id().id);
+        add(data, unscaled(box));
+    }
+    if (print.has_wipe_tower())
+        if (const Points corners = print.first_layer_wipe_tower_corners(); corners.size() > 2) {
+            data.name = "wipe_tower";
+            data.id   = plate + 1000;
+            add(data, unscaled(BoundingBox(corners[0], corners[2])));
+        }
+    out.bbox_all = {all.min.x(), all.min.y(), all.max.x(), all.max.y()};
+    for (const FilamentInfo &f : info.slice_filaments_info) {
+        out.filament_ids.push_back(f.id);
+        out.filament_colors.push_back(f.color);
+    }
+    return out;
+}
 
 json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress)
 {
@@ -728,7 +811,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // Declared before the model, print and result, so it runs after they are gone: the next plate starts without their heap.
     ReleaseFreeHeapOnExit release_on_exit;
 
-    std::unique_ptr<Model> model = plate_model(plate);
+    const std::shared_ptr<Model> model = plate_model(plate);
+    const DropMeshesOnExit drop_meshes{model};
     if (model->objects.empty())
         throw std::runtime_error("This plate is empty");
 
@@ -843,7 +927,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     const PrintStatistics &stats = print.print_statistics();
     const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
     // What PartPlateList::store_to_3mf_structure records for a sliced plate.
-    auto info = std::make_shared<PlateData>();
+    const auto slice_info = std::make_shared<SliceInfo>();
+    PlateData *info       = &slice_info->plate;
     info->gcode_prediction        = std::to_string(int(normal.time));
     info->first_layer_time        = std::to_string(result.initial_layer_time);
     if (stats.total_weight != 0.) {
@@ -859,8 +944,17 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // Set above from the same two; a printer without plate types has none to name.
     if (!m_plates[plate].bed_type.empty() || !default_bed_type().empty())
         info->config.set_deserialize_strict("curr_bed_type", config.opt_serialize("curr_bed_type"));
-    describe_slice(*info, *model, config, colors);
-    m_slice_info[gcode_path] = {info, sliced_config};
+    info->timelapse_warning_code   = result.timelapse_warning_code;
+    info->limit_filament_maps      = result.limit_filament_maps;
+    info->layer_filaments          = result.layer_filaments;
+    info->filament_change_sequence = result.filament_change_sequence;
+    info->nozzle_change_sequence   = result.nozzle_change_sequence;
+    info->optimal_assignment       = result.optimal_assignment;
+    slice_info->config = sliced_config;
+    slice_info->model  = model;
+    describe_slice(*slice_info, colors);
+    slice_info->first_layer  = first_layer_boxes(print, *info, result.initial_layer_time, plate);
+    m_slice_info[gcode_path] = slice_info;
 
     // Print::cancel() is a no-op once process() returned, so Cancel during the preview is seen through m_interrupt.
     if (m_interrupt)

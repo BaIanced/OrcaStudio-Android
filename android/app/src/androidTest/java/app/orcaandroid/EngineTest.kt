@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -124,6 +125,26 @@ class EngineTest {
         engine.optionDefs(PresetType.PRINT).first { it.key == key }.enumValues
 
     // --- Presets and options -------------------------------------------------------------------------
+
+    /** An unsaved edit of the bed's outline reaches the bed and the plates; objects keep their place from the bed's centre. */
+    @Test
+    fun a00_unsavedBedEdit() = runBlocking<Unit> {
+        val printer = engine.printerList().first { it.name.startsWith("Voron 2.4 250") }.name
+        val setup = use(printer)
+        clear()
+        cube()
+        val before = engine.scene().objects[0].instances[0].offset
+        val fils = listOf(FilamentSlot(setup.defaultFilament, colors[0]))
+        val edited = engine.setSelection(setup.defaultPrint, fils, mapOf("printable_area" to "0x0,150x0,150x150,0x150"))
+        assertTrue(edited.changed)
+        assertEquals(listOf(0f, 0f, 150f, 0f, 150f, 150f, 0f, 150f), edited.bed.toList())
+        assertEquals(before.x - 50f, engine.scene().objects[0].instances[0].offset.x, 0.01f)
+        assertFalse(engine.setSelection(setup.defaultPrint, fils, mapOf("printable_area" to "0x0,150x0,150x150,0x150")).changed)
+        // A value that is no outline keeps the preset's own.
+        assertEquals(setup.bed.toList(), engine.setSelection(setup.defaultPrint, fils, mapOf("printable_area" to "0x0,1x0")).bed.toList())
+        assertEquals(before.x, engine.scene().objects[0].instances[0].offset.x, 0.01f)
+        clear()
+    }
 
     @Test
     fun a01_printersAndPresets() = runBlocking<Unit> {

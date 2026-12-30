@@ -46,6 +46,8 @@ struct indexed_triangle_set;
 
 namespace orca {
 
+struct SliceInfo; // SliceInfo.hpp
+
 using json       = nlohmann::json;
 using ProgressFn = std::function<void(int percent, const std::string &text)>;
 
@@ -400,8 +402,9 @@ public:
 
     // The presets and overrides used for slicing and the tools above. filaments:
     // [{ "name", "color" (optional, "#RRGGBB"), "overrides": {...} }]; overrides apply to the
-    // process and printer. Validates the preset names.
-    void set_selection(const std::string &print, const json &filaments, const json &overrides);
+    // process and printer. Validates the preset names. Returns bed_json() and "bed_changed": the edits changed the bed,
+    // so the scene has to be read again (objects keep their place relative to the bed centre).
+    json set_selection(const std::string &print, const json &filaments, const json &overrides);
 
     // Slices one plate with the current selection and exports G-code (with thumbnails) to
     // gcode_out. Preview data goes to preview_dir:
@@ -455,8 +458,12 @@ private:
     json select_printer_locked(const std::string &printer);
     json printer_list_locked();
     Slic3r::PresetCollection &collection(const std::string &type);
-    // The printer preset with the edited printable area and height, for the fit check.
-    Slic3r::DynamicPrintConfig bed_config() const;
+    // The selected printer preset with the unsaved edits of its bed (outline, height, keep-outs). Needs a printer.
+    const Slic3r::DynamicPrintConfig &bed_config() const;
+    // Rebuilds m_bed_edit from the selected printer preset and m_sel_overrides.
+    void refresh_bed_edit();
+    // The outlines the app draws: "bed", "bed_exclude", "wrapping_exclude".
+    json bed_json() const;
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
     OrientFor orient_for();
@@ -623,6 +630,7 @@ private:
     std::string                           m_sel_print;
     json                                  m_sel_filaments = json::array();
     json                                  m_sel_overrides = json::object();
+    std::unique_ptr<Slic3r::DynamicPrintConfig> m_bed_edit; // bed_config() while the bed has unsaved edits
     // Guards m_running_print so cancel() never touches a Print that slice() is destroying.
     std::mutex                            m_cancel_mutex;
     Slic3r::Print                        *m_running_print{nullptr};
@@ -631,13 +639,11 @@ private:
     // Counts cancel() calls. slice() and smooth_blend() read it before they wait for m_mutex, so a Cancel that comes
     // while they wait stops them, and one from before the call does not.
     std::atomic<unsigned>                 m_cancels{0};
-    // What each G-code file was sliced with, for its .gcode.3mf: time, weight, filaments, printer, plate type and
-    // thumbnail (slice_info.config, which printers and Bambu Handy read), and the full config. Filled by slice(); one
-    // file per plate. The selection may have changed since, so the export reads these and not the selection.
-    std::map<std::string, std::pair<std::shared_ptr<Slic3r::PlateData>, std::shared_ptr<const Slic3r::DynamicPrintConfig>>> m_slice_info;
-    // Adds the printer model, thumbnail and the used filaments' type, colour and id to a slice's info.
-    void describe_slice(Slic3r::PlateData &info, const Slic3r::Model &model, Slic3r::DynamicPrintConfig config,
-                        const std::vector<std::array<float, 3>> &colors);
+    // What each G-code file was sliced from and with, for its .gcode.3mf. Filled by slice(); one file per plate. The scene
+    // and the selection may have changed since, so the export reads these and not the current ones.
+    std::map<std::string, std::shared_ptr<SliceInfo>> m_slice_info;
+    // Adds the printer model, the images and the used filaments' type, colour and id to a slice's info.
+    void describe_slice(SliceInfo &info, const std::vector<std::array<float, 3>> &colors);
 };
 
 } // namespace orca

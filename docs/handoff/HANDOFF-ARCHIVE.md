@@ -5597,3 +5597,42 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS `t71.py` (review 5 item 2), read from the log, the card itself not seen on screen: with plate 1's `extrusions.bin` grown to 900 MB by a sparse tail (the GPU form is 40 of its 60 bytes a record: 600 MB, limit 515 MB here), the renderer refuses it at every return from plate 2 (0, 0.15, 0.5, 2 s) and records the problem after the file load; no crash. At 400 MB it uploads in 1.7-2.0 s.
 - r719 on SHIELD, `t72.py 700 3`: **PASS** T-005, cancel while the preview is written (60x60x140 mm at 0.08, `extrusions.bin.tmp` at 5, 26 and 44 MB of about 220-250): the slice call ends 3.8 / 4.8 / 5.6 s after the cancel without a result, the old file stays, no `.tmp` left, same process, no crash, the next slice works.
 - Its first run, 60x60x200 (z 1000): first slice fine (319 MB extrusions.bin), the re-slice was ended by the kernel's lowmemorykiller about a minute in, before any cancel (PSS 0.92 GB, swap full, 1.2 GB available before a slice). Known memory limit of the 3 GB device, not looked into further. The old toolpaths do leave the GPU at the start of a re-slice (by reading: the result is cleared, `setPreview(null)`, no log line); the "toolpaths leave" line at the END of a slice is the new preview waiting 300 ms.
+
+## 2026-12-30 Merge
+- User: "yes merge". PR #114 -> main db1154d3 (r719's code, patches up to 0020). Branch `claude/patch-0019` deleted.
+
+## Build 719 on the phone (2026-12-30, hidden display, main screen off): pass
+- PASS review 5 item 9, by touch: three plates sliced, wall loops of an object with copies on plates 1 and 2 changed 2 -> 4: plates 1 and 2 drop their slices, plate 3 keeps its own.
+- PASS review 5 item 7: an object scaled to 28x20x270 mm on plate 3 (A1; scaled through MCP), slicing fails and the notice "Doesn't fit the printer" shows; a tap on Fix lays it down (143.5 x 254.9 x 20 mm), notices close, plates 1 and 2 keep their slices, plate 3 slices.
+- PASS review 5 item 3: tower brim 3 -> 12 mm (set through MCP, not touch), File menu > Save project, app restarted with the old project, File > Open and the picker: the 3D view is pixel-identical to the one before saving.
+- Not run, item 1 (redraw after a GL context loss): the app keeps its context in the background (`preserveEGLContextOnPause`), and a release build gives no safe way to force a loss. By reading it holds (PlateRenderer.kt:622-672 uploads everything again).
+- User's app data restored and compared equal, r719 left installed.
+- `FATAL EXCEPTION: main` lines in the phone's log on 12-27 to 12-29: another app's service, not ours.
+- PASS round bed (FLSun Super Racer, 270 mm disc, two plates; added by touch, gone with the restore): bed and outline drawn round; a part wholly in the square's corner is listed "Off the plates"; a rim part stays on plate 1, also with its centre off the disc; a tap in plate 2's empty corner leaves plate 1 active, a tap on its disc activates it; the rim part stops the slice with "These objects lie across the edge of plate 1", moved inward the plate slices and the corner part does not block it.
+- PASS review 5 item 10 (Repair mesh by touch: long press on the object > Edit model > More shape tools; Hollow through MCP): Hollow gives the new text ("... Repair mesh does not close holes"), Repair mesh "Nothing to repair ... it does not close holes", Hollow again the same text, mesh unchanged (23 triangles).
+- A round `printable_area` in a 3MF is ignored: the app takes installed printers only, so a round-bed test needs a real round printer.
+- Main run 52708835083 passed and published prerelease android-v0.2.0-r720; the r719 app offers it as an update.
+
+## 2026-12-30 In-app update r719 -> r720 on the phone (hidden display)
+- PASS: banner with Download / Skip; Download ends at "Ready to install r720" (file size = release asset, checksum and signer check passed); Install shows the system prompt on the hidden display; Cancel returns to "Ready to install"; Install again installs r720 (installer = our app) and clears `cache/updates`; r720 opens with the project and offers no update. Not tested: the prompt while the app is in the background.
+- App data restored and compared (shared_prefs, files, cache/out).
+
+## 2026-12-30 Build 722 on the phone (hidden display): unsaved bed-shape edit
+- PASS `printable_area` 150x150 unsaved: 3D bed, grid and plate shrink, plate size 150, objects keep their offset from the bed centre; reset brings 256 and the old positions back.
+- PASS invalid value (`0x0,5x5`): the preset's bed is kept. PASS `bed_exclude_area` 60x60: hatched in 3D, slices without warnings.
+- PASS slice on the 150 bed with the objects over the edge: "No object lies completely inside the print volume".
+- FAIL 15x15 bed, then reset: both objects stay "Off the plates" (they were outside the only plate, so nothing moved them back). Fix `e8a8ca0f` in `relayout()`: with a single plate, objects beside it move along. In build 723, not yet seen on a device.
+- PASS preview of a two-filament plate: 100 colour changes, per-filament length and weight.
+- Not finished: saving `.gcode.3mf` with two filaments. The system picker opened with the right name, Save was not pressed (the main screen came on). App data restored and compared.
+
+## 2026-12-30 Build 723 on the phone (hidden display): tiny bed, two-filament .gcode.3mf
+- PASS 15x15 bed, then reset: both objects return to [110, 60] and [170, 60] on plate 1 (fix `e8a8ca0f`).
+- PASS `.gcode.3mf` with two filaments through the system picker: valid zip, md5 matches, 50 T0 / 52 T1, both filaments' length, weight and colour.
+- FAIL (found by reading that file): `identify_id` in `slice_info.config` was 205/226 while the G-code labels were 112/133. The export called `plate_model()` again, which makes new ids, so skip-object on a Bambu printer could not match. `plate_1.json`, `top_1.png` and `pick_1.png` were missing as well (desktop writes them).
+- Fix: `slice()` keeps the sliced model without its meshes, the first-layer boxes and the top/pick images in `SliceInfo.hpp`; the export reads those. Not yet seen on a device.
+- App data restored and compared; r723 stays installed.
+
+## 2026-12-30 Build 724 on the phone (hidden display): .gcode.3mf ids and plate files
+- PASS (fix `e9ef4117`, same two-filament plate): `identify_id` = G-code labels = `pick_1.png` colours (68/89; r723 had 205/226 against 112/133). `plate_1.json` boxes are right (objects 100-120/50-70 and 160-180/50-70, wipe tower), `top_1.png` and `pick_1.png` show both parts in place, zip and md5 valid. Skip-object on a real printer: not tested. Check script: `phone-r5/chk3mf.py`.
+- PASS two plates open, plate 2 saved (one object with two copies, one other object; both filaments): three ids, all equal in G-code, `slice_info.config` and pick image; times and weights are plate 2's. Not finished: plate 1 of the same project (the user took the phone), saves during a re-slice or plate change.
+- App data restored and compared; r724 stays installed.

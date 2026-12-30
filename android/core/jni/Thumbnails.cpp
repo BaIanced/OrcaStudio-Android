@@ -46,20 +46,18 @@ int filament_of(const ModelObject &obj, const ModelVolume &vol)
     return 0;
 }
 
-ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned height, const std::vector<std::array<float, 3>> &colors)
+namespace {
+
+// Where the image looks from, and its scale: pixels per mm at the final size and the camera-plane point in its centre.
+struct View
 {
-    ThumbnailData out;
-    if (width == 0 || height == 0)
-        return out;
-    out.set(width, height);
-    std::fill(out.pixels.begin(), out.pixels.end(), 0);
+    Vec3f forward, right, up;
+    float scale, cx, cy;
+};
 
-    // Camera: from the front-left, above the plate (like the desktop thumbnails).
-    const Vec3f forward = Vec3f(0.35f, 0.8f, -0.6f).normalized();
-    const Vec3f right   = forward.cross(Vec3f::UnitZ()).normalized();
-    const Vec3f up      = right.cross(forward).normalized();
-    const Vec3f light   = (Vec3f(-0.3f, -0.6f, 0.8f)).normalized();
-
+// The printable model parts, each in the colour color(object, instance, volume).
+template<class ColorFn> std::vector<Tri> printable_triangles(const Model &model, const ColorFn &color_of)
+{
     std::vector<Tri> tris;
     for (const ModelObject *obj : model.objects)
         for (const ModelInstance *inst : obj->instances) {
@@ -68,8 +66,7 @@ ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned heig
             for (const ModelVolume *vol : obj->volumes) {
                 if (!vol->is_model_part())
                     continue;
-                const int f = filament_of(*obj, *vol);
-                const std::array<float, 3> color = f < int(colors.size()) ? colors[f] : std::array<float, 3>{0.9f, 0.5f, 0.2f};
+                const std::array<float, 3> color = color_of(*obj, *inst, *vol);
                 const Transform3d trafo = inst->get_matrix() * vol->get_matrix();
                 const indexed_triangle_set &its = vol->mesh().its;
                 for (const Vec3i32 &t : its.indices)
@@ -78,21 +75,26 @@ ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned heig
                                     (trafo * its.vertices[t[2]].cast<double>()).cast<float>(), color});
             }
         }
-    if (tris.empty())
-        return out;
+    return tris;
+}
 
-    // Fit the projected model into the image with a margin; render at 2x for anti-aliasing.
-    const int ss = 2;
+auto filament_color(const std::vector<std::array<float, 3>> &colors)
+{
+    return [&colors](const ModelObject &obj, const ModelInstance &, const ModelVolume &vol) {
+        const int f = filament_of(obj, vol);
+        return f < int(colors.size()) ? colors[f] : std::array<float, 3>{0.9f, 0.5f, 0.2f};
+    };
+}
+
+// Draws [tris] into [out] (sized, transparent). [flat]: the exact colours, without light or anti-aliasing.
+void rasterize(ThumbnailData &out, const std::vector<Tri> &tris, const View &view, bool flat)
+{
+    const unsigned width = out.width, height = out.height;
+    const Vec3f &forward = view.forward, &right = view.right, &up = view.up;
+    const Vec3f light = (Vec3f(-0.3f, -0.6f, 0.8f)).normalized();
+    const int ss = flat ? 1 : 2; // rendered at 2x for anti-aliasing
     const int W = int(width) * ss, H = int(height) * ss;
-    float minx = std::numeric_limits<float>::max(), maxx = -minx, miny = minx, maxy = -minx;
-    for (const Tri &t : tris)
-        for (const Vec3f *p : {&t.a, &t.b, &t.c}) {
-            const float x = p->dot(right), y = p->dot(up);
-            minx = std::min(minx, x); maxx = std::max(maxx, x);
-            miny = std::min(miny, y); maxy = std::max(maxy, y);
-        }
-    const float scale = 0.9f * std::min(W / std::max(maxx - minx, 1e-3f), H / std::max(maxy - miny, 1e-3f));
-    const float cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+    const float scale = view.scale * ss, cx = view.cx, cy = view.cy;
     auto project = [&](const Vec3f &p) {
         return Vec3f(W / 2.f + (p.dot(right) - cx) * scale, H / 2.f + (p.dot(up) - cy) * scale, p.dot(forward));
     };
@@ -105,10 +107,10 @@ ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned heig
         if (n.squaredNorm() < 1e-12f)
             continue;
         n.normalize();
-        const float shade = 0.35f + 0.65f * std::abs(n.dot(light));
-        const unsigned char r = (unsigned char)std::clamp(t.color[0] * shade * 255.f, 0.f, 255.f);
-        const unsigned char g = (unsigned char)std::clamp(t.color[1] * shade * 255.f, 0.f, 255.f);
-        const unsigned char bl = (unsigned char)std::clamp(t.color[2] * shade * 255.f, 0.f, 255.f);
+        const float shade = flat ? 1.f : 0.35f + 0.65f * std::abs(n.dot(light));
+        const unsigned char r = (unsigned char)std::clamp(t.color[0] * shade * 255.f + (flat ? 0.5f : 0.f), 0.f, 255.f);
+        const unsigned char g = (unsigned char)std::clamp(t.color[1] * shade * 255.f + (flat ? 0.5f : 0.f), 0.f, 255.f);
+        const unsigned char bl = (unsigned char)std::clamp(t.color[2] * shade * 255.f + (flat ? 0.5f : 0.f), 0.f, 255.f);
 
         const int x0 = std::max(0, int(std::floor(std::min({a.x(), b.x(), c.x()}))));
         const int x1 = std::min(W - 1, int(std::ceil(std::max({a.x(), b.x(), c.x()}))));
@@ -153,6 +155,68 @@ ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned heig
             }
             o[3] = (unsigned char)(acc[3] / (ss * ss));
         }
+}
+
+ThumbnailData blank(unsigned width, unsigned height)
+{
+    ThumbnailData out;
+    if (width != 0 && height != 0) {
+        out.set(width, height);
+        std::fill(out.pixels.begin(), out.pixels.end(), 0);
+    }
+    return out;
+}
+
+} // namespace
+
+ThumbnailData render_thumbnail(const Model &model, unsigned width, unsigned height, const std::vector<std::array<float, 3>> &colors)
+{
+    ThumbnailData out = blank(width, height);
+    if (out.pixels.empty())
+        return out;
+    const std::vector<Tri> tris = printable_triangles(model, filament_color(colors));
+    if (tris.empty())
+        return out;
+
+    // Camera: from the front-left, above the plate (like the desktop thumbnails).
+    View view;
+    view.forward = Vec3f(0.35f, 0.8f, -0.6f).normalized();
+    view.right   = view.forward.cross(Vec3f::UnitZ()).normalized();
+    view.up      = view.right.cross(view.forward).normalized();
+    // Fit the projected model into the image with a margin.
+    float minx = std::numeric_limits<float>::max(), maxx = -minx, miny = minx, maxy = -minx;
+    for (const Tri &t : tris)
+        for (const Vec3f *p : {&t.a, &t.b, &t.c}) {
+            const float x = p->dot(view.right), y = p->dot(view.up);
+            minx = std::min(minx, x); maxx = std::max(maxx, x);
+            miny = std::min(miny, y); maxy = std::max(maxy, y);
+        }
+    view.scale = 0.9f * std::min(width / std::max(maxx - minx, 1e-3f), height / std::max(maxy - miny, 1e-3f));
+    view.cx    = (minx + maxx) / 2;
+    view.cy    = (miny + maxy) / 2;
+    rasterize(out, tris, view, false);
+    return out;
+}
+
+ThumbnailData render_plate_from_above(const Model &model, const Vec2d &min, const Vec2d &max, unsigned width, unsigned height,
+                                      const std::vector<std::array<float, 3>> *colors)
+{
+    ThumbnailData out = blank(width, height);
+    if (out.pixels.empty())
+        return out;
+    const std::vector<Tri> tris = colors ? printable_triangles(model, filament_color(*colors)) :
+        printable_triangles(model, [](const ModelObject &, const ModelInstance &inst, const ModelVolume &) {
+            const size_t id = inst.id().id;
+            return std::array<float, 3>{(id & 0xff) / 255.f, ((id >> 8) & 0xff) / 255.f, ((id >> 16) & 0xff) / 255.f};
+        });
+    View view;
+    view.forward = -Vec3f::UnitZ();
+    view.right   = Vec3f::UnitX();
+    view.up      = Vec3f::UnitY();
+    view.scale   = std::min(width / std::max(float(max.x() - min.x()), 1e-3f), height / std::max(float(max.y() - min.y()), 1e-3f));
+    view.cx      = float(min.x() + max.x()) / 2;
+    view.cy      = float(min.y() + max.y()) / 2;
+    rasterize(out, tris, view, !colors);
     return out;
 }
 

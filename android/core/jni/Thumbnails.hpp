@@ -27,4 +27,11 @@ int filament_of(const Slic3r::ModelObject &obj, const Slic3r::ModelVolume &vol);
 Slic3r::ThumbnailData render_thumbnail(const Slic3r::Model &model, unsigned width, unsigned height,
                                        const std::vector<std::array<float, 3>> &colors);
 
+// The plate seen straight from above, the whole bed (min to max, plate coordinates) fitted into the image: the desktop's
+// top view of a sliced plate. With [colors] the parts are shaded in their filament's colour (Metadata/top_N.png); without,
+// each instance is drawn in the plain colour of its id, r + g * 256 + b * 65536 (Metadata/pick_N.png), by which a printer's
+// screen finds the object to skip.
+Slic3r::ThumbnailData render_plate_from_above(const Slic3r::Model &model, const Slic3r::Vec2d &min, const Slic3r::Vec2d &max,
+                                              unsigned width, unsigned height, const std::vector<std::array<float, 3>> *colors);
+
 } // namespace orca

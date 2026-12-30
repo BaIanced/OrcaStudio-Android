@@ -241,7 +241,7 @@ std::array<double, 4> OrcaEngine::bed_rect() const
 {
     BoundingBoxf bed;
     if (m_bundle && !m_printer.empty())
-        for (const Vec2d &p : m_bundle->printers.get_selected_preset().config.option<ConfigOptionPoints>("printable_area")->values)
+        for (const Vec2d &p : bed_config().option<ConfigOptionPoints>("printable_area")->values)
             bed.merge(p);
     if (!bed.defined)
         return {0., 0., 200., 200.};
@@ -435,7 +435,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
 int OrcaEngine::plate_of(const ModelObject &obj, size_t instance) const
 {
     return plate_on_bed(obj, instance, m_plates.size(), bed_rect(),
-                        m_bundle && !m_printer.empty() ? &m_bundle->printers.get_selected_preset().config : nullptr);
+                        m_bundle && !m_printer.empty() ? &bed_config() : nullptr);
 }
 
 void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rect, const std::function<int(int)> &remap)
@@ -443,7 +443,11 @@ void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rec
     const std::array<double, 4> rect = bed_rect();
     for (ModelObject *obj : m_model->objects)
         for (size_t i = 0; i < obj->instances.size(); ++i) {
-            const int old_plate = plate_at(obj->instance_bounding_box(i).center(), old_count, old_rect);
+            int old_plate = plate_at(obj->instance_bounding_box(i).center(), old_count, old_rect);
+            // With one plate, an object beside it moves along too: one that a smaller bed left outside is back in its place
+            // when the larger bed returns.
+            if (old_plate < 0 && old_count == 1 && !remap && rect != old_rect)
+                old_plate = 0;
             if (old_plate < 0)
                 continue;
             const int new_plate = remap ? remap(old_plate) : old_plate;
@@ -1009,7 +1013,7 @@ json OrcaEngine::scene_json()
     // Multi-nozzle printers: the bed parts each nozzle can't reach, as [nozzle][ring][x0, y0, x1, y1, ...] in bed
     // coordinates (even-odd). Left out when every nozzle reaches the whole bed.
     if (m_bundle && !m_printer.empty()) {
-        const DynamicPrintConfig &printer = m_bundle->printers.get_selected_preset().config;
+        const DynamicPrintConfig &printer = bed_config();
         const auto *nozzles = printer.option<ConfigOptionFloats>("nozzle_diameter");
         const auto *shape   = printer.option<ConfigOptionPoints>("printable_area");
         const auto *areas   = printer.option<ConfigOptionPointsGroups>("extruder_printable_area");

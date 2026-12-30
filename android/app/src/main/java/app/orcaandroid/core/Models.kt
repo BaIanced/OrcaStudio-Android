@@ -69,6 +69,9 @@ data class PrinterSetup(
     val wrappingExclude: FloatArray = FloatArray(0),
 )
 
+/** The printer's outlines with its unsaved edits, as in [PrinterSetup]; [changed]: the edits sent last changed the bed, so the scene is outdated. */
+class BedShape(val bed: FloatArray, val exclude: FloatArray, val wrappingExclude: FloatArray, val changed: Boolean)
+
 /** Definition of one config option (libslic3r ConfigOptionDef). */
 data class OptionDef(
     val key: String,
