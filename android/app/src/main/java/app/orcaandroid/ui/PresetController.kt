@@ -595,9 +595,13 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 
     fun exportPreset(type: PresetType, target: Uri) = store.launch {
-        val path = engine.presetFile(type, store.value.device.presetName(type) ?: return@launch)
-        withContext(Dispatchers.IO) {
-            store.app.contentResolver.openOutputStream(target, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+        saveInto(store.app.contentResolver, target) {
+            // Two statements: a return out of saveInto from inside the call crashes the Kotlin compiler.
+            val name = store.value.device.presetName(type) ?: return@launch
+            val path = engine.presetFile(type, name)
+            withContext(Dispatchers.IO) {
+                store.app.contentResolver.openOutputStream(target, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+            }
         }
         store.toast(store.str(R.string.preset_exported))
     }
@@ -607,8 +611,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Writes the encrypted backup (settings, connections, user presets, Bambu login) to [target]. */
     fun exportBackup(target: Uri, passphrase: CharArray) = store.launch(store.str(R.string.backup_working)) {
         try {
-            withContext(Dispatchers.IO) {
-                store.app.contentResolver.openOutputStream(target, "wt")!!.use { AppBackup.export(store.app, it, passphrase) }
+            saveInto(store.app.contentResolver, target) {
+                withContext(Dispatchers.IO) {
+                    store.app.contentResolver.openOutputStream(target, "wt")!!.use { AppBackup.export(store.app, it, passphrase) }
+                }
             }
         } finally {
             passphrase.fill(' ')

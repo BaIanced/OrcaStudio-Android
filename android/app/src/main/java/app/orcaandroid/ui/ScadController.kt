@@ -1448,11 +1448,15 @@ class ScadController(private val store: Store) {
 
     /** Writes the source to a file the user picked; a shape design adds its shapes as a last comment line. */
     fun save(target: Uri) = store.launch {
-        val s = st ?: return@launch
-        val text = s.shapes?.let { s.source.trimEnd() + "\n\n$SHAPES_MARK" + it.encode() + "\n" } ?: s.source
-        withContext(Dispatchers.IO) {
-            store.app.contentResolver.openOutputStream(target, "wt")!!.use { it.write(text.toByteArray()) }
+        val s = st
+        saveInto(store.app.contentResolver, target) {
+            if (s == null) return@launch
+            val text = s.shapes?.let { s.source.trimEnd() + "\n\n$SHAPES_MARK" + it.encode() + "\n" } ?: s.source
+            withContext(Dispatchers.IO) {
+                store.app.contentResolver.openOutputStream(target, "wt")!!.use { it.write(text.toByteArray()) }
+            }
         }
+        if (s == null) return@launch
         val name = store.resources.displayName(target)
         // The file holds the code without the Customizer values.
         set { it.copy(name = name, saved = draftKey(s.source, ScadParam.encode(emptyMap()))) }

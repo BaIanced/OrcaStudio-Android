@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.webkit.MimeTypeMap
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * "Save as" whose MIME type follows from the suggested file name. Android's document provider keeps the extension of a
@@ -27,5 +30,19 @@ internal fun removeIfEmpty(resolver: android.content.ContentResolver, uri: andro
     runCatching {
         if (resolver.openInputStream(uri)?.use { it.read() == -1 } == true)
             android.provider.DocumentsContract.deleteDocument(resolver, uri)
+    }
+}
+
+/**
+ * Runs [save], which writes [target]. The system's file dialog has already made that file, so when [save] fails or returns
+ * out of its caller, the file goes again while it is empty.
+ */
+internal suspend inline fun saveInto(resolver: android.content.ContentResolver, target: android.net.Uri, save: () -> Unit) {
+    var done = false
+    try {
+        save()
+        done = true
+    } finally {
+        if (!done) withContext(NonCancellable + Dispatchers.IO) { removeIfEmpty(resolver, target) }
     }
 }

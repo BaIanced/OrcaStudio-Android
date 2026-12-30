@@ -5560,3 +5560,11 @@ Fixed after it (compiled and unit-tested in Kotlin, native part and device not y
 - Hollow, simplify, repair, blend, deform and mesh boolean from the UI dropped every plate's slice; plates without a copy of the object keep theirs now. The AI tools still drop all, on purpose (a failed edit leaves no scene to tell of its change).
 - A preview asked for while a render ran was lost: the job that ended still counted as running, so the request was queued again and never started. Found by reading, after `design_preview` answered "FAILED: Placed on the plate" on r714; whether this is the whole cause shows on the next build.
 - The preview shows the clumping tower with several slots and no probe area too (OrcaScene.cpp `tower_box`).
+
+## 2026-12-29 Build 716 on SHIELD (run 52664462623, 4afc9e48): pass, no crash
+Script `shield-slice/t68.py`. Data restored with `end.py`, r716 left installed.
+- Prime tower, preview and G-code agree: A1 with 2 slots + clumping has one, the same in spiral mode none; one slot + smooth timelapse has one; two colours, two copies: by layer one, by object none.
+- `design_preview` right after `shape_add` is OK three times in a row (failed on r714).
+- `export_gcode` of "a/b c" writes `a_b c.gcode`; the fit check names the copy that still does not fit.
+- `t67.py tools` pass.
+- Not run: hollow on plate 1 keeping the slices of plates 2 + 3 (UI only, unit test only).

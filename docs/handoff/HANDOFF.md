@@ -25,8 +25,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712 and r714 (patches 0019, 0020, Duet tasks 3-7) passed on SHIELD 2026-12-29**, r714 left installed, data restored. Archive "Build 714 on SHIELD" (also lists what was not run).
-- **Next build = 72fa7b26 (three review 7 leftovers) + three fixes after r714:** mesh edits keep other plates' slices, a preview asked for during a render is no longer lost, clumping tower in the preview with several slots. Check on SHIELD: `t67.py tools` (`design_preview` right after `shape_add` must say OK), A1 with 2 slots shows the tower, hollow on plate 1 keeps plates 2 + 3 (UI only, the AI tools drop all on purpose), `export_gcode` of a name with "/".
+- **r712, r714 and r716 (patches 0019, 0020, Duet tasks 3-7, tower preview fixes) passed on SHIELD 2026-12-29**, r716 left installed, data restored. Archive "Build 716 on SHIELD", "Build 714 on SHIELD" (also list what was not run).
+- **Next build = 7299bf3e + later commits:** a failed save leaves no empty file; `preset_save` stops when the preset changed while its question was open.
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Work branch = main + patches 0019, 0020 + slice warnings + Duet tasks 3-7 + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
@@ -71,5 +71,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Build run 52664462623 (4afc9e48, replaces the cancelled 52664106090) has all of it. Test script: `shield-slice/t68.py a1two smooth byobject names tools design`.
 Next step: next build green, then its SHIELD checks (list under "Next task") -> OPUS (low)
