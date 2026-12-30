@@ -5607,4 +5607,8 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS review 5 item 3: tower brim 3 -> 12 mm (set through MCP, not touch), File menu > Save project, app restarted with the old project, File > Open and the picker: the 3D view is pixel-identical to the one before saving.
 - Not run, item 1 (redraw after a GL context loss): the app keeps its context in the background (`preserveEGLContextOnPause`), and a release build gives no safe way to force a loss. By reading it holds (PlateRenderer.kt:622-672 uploads everything again).
 - User's app data restored and compared equal, r719 left installed.
-- Seen, not looked into: `FATAL EXCEPTION: main` lines in the phone's log around 07:30 and 08:xx on 12-27 to 12-29, process not identified; no am_crash or am_anr of our app.
+- `FATAL EXCEPTION: main` lines in the phone's log on 12-27 to 12-29: another app's service, not ours.
+- PASS round bed (FLSun Super Racer, 270 mm disc, two plates; added by touch, gone with the restore): bed and outline drawn round; a part wholly in the square's corner is listed "Off the plates"; a rim part stays on plate 1, also with its centre off the disc; a tap in plate 2's empty corner leaves plate 1 active, a tap on its disc activates it; the rim part stops the slice with "These objects lie across the edge of plate 1", moved inward the plate slices and the corner part does not block it.
+- PASS review 5 item 10 (Repair mesh by touch: long press on the object > Edit model > More shape tools; Hollow through MCP): Hollow gives the new text ("... Repair mesh does not close holes"), Repair mesh "Nothing to repair ... it does not close holes", Hollow again the same text, mesh unchanged (23 triangles).
+- A round `printable_area` in a 3MF is ignored: the app takes installed printers only, so a round-bed test needs a real round printer.
+- Main run 52708835083 passed and published prerelease android-v0.2.0-r720; the r719 app offers it as an update.

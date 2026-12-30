@@ -14,7 +14,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
 - Models tab, Thangs + Cults3D (added in 5faa795f, blitz 10): real sign-in and download on each site not confirmed in the log.
 - (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendor bed textures, debug knob and round 1 verdict (all MEH): archive "Backlog trim 2026-12-29".
-- (user 2026-12-13) Every listed printer bed: areas are in. Not checked: round-bed picks and corner parts; the clumping strip's hatch look, prime tower placement, OrangeStorm Giga, the same-printer pick in the UI. Hatch look (4 mm, grey) is a guess. "HD" plate scrape: not now (user 2026-12-13).
+- (user 2026-12-13) Every listed printer bed: areas are in. Not checked: the clumping strip's hatch look, prime tower placement, OrangeStorm Giga, the same-printer pick in the UI. Hatch look (4 mm, grey) is a guess. "HD" plate scrape: not now (user 2026-12-13).
 
 ## Core, waits on the UI direction
 - [Opus] Sculpt + symmetry: the gate feature (SIGNOFF S-05).
@@ -53,7 +53,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
-- Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test. Round-bed tower checked on a substitute round bed only.
+- Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test.
 
 ## Blitz 17/18 (2026-12-23) leftovers
 - Not run on a device: rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
@@ -67,14 +67,15 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
 - Blitz 24, 7ddd6146, files dragged in from another window: a file from the Files app lands on the plate (WSA, 2026-12-25). Not tried: over a web page, several files at once, a real split screen or Chromebook; a drop onto an open dialog is refused (known limit).
-- Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas, tap beside a round bed: fixed in 478c885f, unverified.
+- Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: fixed in 478c885f, unverified.
+- An unsaved edit of the printer's bed shape (`printable_area`) does not reach the 3D bed or the plate assignment until the preset is saved: `OrcaScene.cpp bed_rect()` and the scene bed in `OrcaEngine.cpp` read the saved preset, `bed_config()` takes the edits (seen 2026-12-30, r719).
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
 - [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. The too-many-moves card was only seen in the log, with a file grown by hand (t71, 2026-12-29); auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
-- Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30); repair then hollow. Known: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
+- Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30). Known: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
 - Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
 - Closing the window during an upload cancels the rest of the send: no history entry or print monitor even if the printer started (Duet review 5; store runs on the view model's scope, AppViewModel.kt:37). User decision: keep sends in the app scope?
 - Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User decision.
-- Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-9 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
+- Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-10 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
 - Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made. (`preset_save` during its confirm: PASS r718.)
