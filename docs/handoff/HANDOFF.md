@@ -28,17 +28,14 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0019 (**not verified, no merge yet**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r704 tested, all passed (G-code same as r702). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
-- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
-- BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
-- Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
-- Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
+- Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
+- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start. **User 2026-12-29:** Duet sees it only in a live watch the user starts (polls every minute, starts READY tasks by itself, ends 60 min after the last `Mail (code):` commit) or when the user asks: **say when a task is posted or urgent.** `pull --rebase` first, own lines only, never force-push or merge duet/mail. Answers on `duet/task-<n>`; BLOCKED = needs the user's OK.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Patch 0019 (Duet TASK 2, 64 -> 56 bytes a move): reviewed here, no fault found; test build = run 52642267505 on branch `claude/patch-0019`** (same code as the work branch; its first real compile). Next: if green, install on SHIELD and run the device checks in `DUET-REVIEW-3.md` section 7 against r708 (G-code, validity warnings, 100x100x200 native heap 1154 MB / PSS 1360-1370 MB). Harness: `~/orca-android-tools/shield-slice` (archive "SHIELD test of r708"). SHIELD is on r708. Delete the side branch once merged.
-- More memory: 240-280 MB "Unknown" (not native heap) at the peak, suspected tbbmalloc: confirm the owner (smaps at the peak, same 100x100x200 run as 0019's), then see what can be freed earlier. Step d (file-backed moves): only if prints larger than 100x100x200 must pass. Duet has no open task.
-- Commit author: Duet's commits can carry the user's real e-mail; after a cherry-pick run `git commit --amend --no-edit --reset-author`.
-- **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
+- **Patch 0019 (Duet TASK 2, 64 -> 56 bytes a move): reviewed, no fault found, NOT tested; build = run 52642267505, branch `claude/patch-0019`** (same code as the work branch; first real compile; started 2026-12-29 17:04, r708's took 33 min). If green, in `~/orca-android-tools/shield-slice` (TV must sleep; SHIELD is on r708): `inst19.py <apk>`, `go.py`, `run.py rNNN a`, `h2d.py rNNN a`, `mem.py rNNN m100a 1000 500`, then `m100b` with `smaps.py rNNN_m100b 150` beside it (new, never run: finds the owner of the Unknown memory by tbbmalloc's region headers), `t19.py rNNN` (against r708), `end.py`. Compare: 100x100x200 native heap 1154 MB, PSS 1360-1370 MB. Checks 3 and 5 of `DUET-REVIEW-3.md` (validity warnings) can't be seen on a device: the app never reads the result (backlog). Delete the side branch once merged.
+- After that: free the Unknown memory (240-280 MB at the peak) earlier, once its owner is known; a heavy fix goes to Duet. Step d (file-backed moves): only if prints larger than 100x100x200 must pass. Duet has no open task.
+- Duet's commits can carry the user's real e-mail: after a cherry-pick `git commit --amend --no-edit --reset-author`.
+- User 2026-12-28: "use duet for heavy tasks when you can": post heavy work that needs no device as a READY task.
 - GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
