@@ -38,6 +38,21 @@ class SettingGuardsTest {
         assertNull(dangerRule(PresetType.PRINT, "layer_height", "0.2"))
     }
 
+    @Test fun clumpingDetectionAsksForItsPrimeTower() {
+        fun ask(key: String, value: String, tower: String?, detection: String?, type: PresetType = PresetType.PRINT) =
+            clumpingQuestion(type, key, value) { mapOf("enable_prime_tower" to tower, "enable_wrapping_detection" to detection)[it] }
+        assertEquals(ClumpingQuestion.DETECTION_ON, ask("enable_wrapping_detection", "1", tower = "0", detection = "0"))
+        assertEquals(ClumpingQuestion.TOWER_OFF, ask("enable_prime_tower", "0", tower = "1", detection = "1"))
+        // The other half is as it should be, or goes the other way.
+        assertNull(ask("enable_wrapping_detection", "1", tower = "1", detection = "0"))
+        assertNull(ask("enable_wrapping_detection", "0", tower = "0", detection = "1"))
+        assertNull(ask("enable_prime_tower", "0", tower = "1", detection = "0"))
+        assertNull(ask("enable_prime_tower", "1", tower = "0", detection = "1"))
+        assertNull(ask("enable_wrapping_detection", "1", tower = null, detection = "0"))
+        assertNull(ask("enable_wrapping_detection", "1", tower = "0", detection = "0", type = PresetType.FILAMENT))
+        assertNull(ask("layer_height", "1", tower = "0", detection = "1"))
+    }
+
     @Test fun vendorFixedHidden() {
         assertEquals(false, shownWithoutExpert(PresetType.PRINTER, "printable_area", 0, vendorPrinter = true))
         assertEquals(true, shownWithoutExpert(PresetType.PRINTER, "printable_area", 0, vendorPrinter = false))

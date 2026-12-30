@@ -329,6 +329,9 @@
     <string name="fit_orient">Auto-orient finds a pose that fits.</string>
     <string name="fit_lay">Laying it on another side makes it fit.</string>
     <string name="fit_none">No turn or lay fits: scale it down or cut it into parts.</string>
+    <string name="clumping_title">Prime tower needed</string>
+    <string name="clumping_detection_on">A prime tower is required for clumping detection. There may be flaws on the model without prime tower. Do you still want to enable clumping detection?</string>
+    <string name="clumping_tower_off">A prime tower is required for clumping detection. There may be flaws on the model without prime tower. Are you sure you want to disable prime tower?</string>
     <string name="danger_title">Risky setting</string>
     <string name="danger_nozzle_temp">Nozzle temperatures above 300 °C can damage the hotend (PTFE parts, thermistor) on most printers.</string>
     <string name="danger_bed_temp">Bed temperatures above 110 °C can exceed what the bed and its surface are made for.</string>

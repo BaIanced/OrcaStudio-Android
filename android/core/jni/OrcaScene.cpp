@@ -282,7 +282,11 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                     used.insert(int(e) + 1);
             }
         }
-    if (used.size() < 2 || height <= 0.)
+    // Clumping detection prints a tower without a filament change too, on a printer with a probe area (Print::has_wipe_tower()).
+    const auto *wrapping_on   = config.option<ConfigOptionBool>("enable_wrapping_detection");
+    const auto *wrapping_area = config.option<ConfigOptionPoints>("wrapping_exclude_area");
+    const bool  clumping      = wrapping_on && wrapping_on->value && wrapping_area && wrapping_area->values.size() > 2;
+    if (used.size() < (clumping ? 1u : 2u) || height <= 0.)
         return std::nullopt;
     std::vector<unsigned int> ids;
     for (int e : used)
@@ -377,12 +381,11 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
             excluded_polys.push_back(region.polygon);
     // With clumping detection on, Print::validate() also rejects a tower on the printer's wrapping_exclude_area
     // (Print.cpp:1844, "too close to the clumping detection area").
-    if (const auto *on = config.option<ConfigOptionBool>("enable_wrapping_detection"); on && on->value)
-        if (const auto *wr = config.option<ConfigOptionPoints>("wrapping_exclude_area"); wr && wr->values.size() > 2) {
-            Polygon wrapping = Polygon::new_scale(wr->values);
-            wrapping.make_counter_clockwise();
-            excluded_polys.push_back(std::move(wrapping));
-        }
+    if (clumping) {
+        Polygon wrapping = Polygon::new_scale(wrapping_area->values);
+        wrapping.make_counter_clockwise();
+        excluded_polys.push_back(std::move(wrapping));
+    }
     auto excluded = [&](double x, double y) {
         if (excluded_polys.empty())
             return false;
@@ -851,7 +854,7 @@ void OrcaEngine::write_mesh()
     m_cut_previews = std::move(cuts);
 
     // The prime tower as the desktop shows it before slicing: on a plate that uses more than one
-    // filament, a translucent box at the tower position, prime_tower_width square and as tall as
+    // filament or has clumping detection on, a translucent box at the tower position, prime_tower_width square and as tall as
     // the plate's objects (the real depth is only known after slicing). Selection id -2 - plate
     // never matches a selection (the renderer highlights and drags one tower by it); type 99 is drawn by the translucent pass.
     m_tower_boxes = tower_boxes();
@@ -1036,7 +1039,7 @@ std::vector<std::optional<OrcaEngine::TowerBox>> OrcaEngine::tower_boxes()
 {
     DynamicPrintConfig config;
     try {
-        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
+        if (m_bundle && !m_printer.empty())
             config = selection_config();
     } catch (const std::exception &) {
     }

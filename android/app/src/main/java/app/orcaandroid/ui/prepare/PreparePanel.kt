@@ -345,8 +345,10 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
         OutlinedButton(onClick = vm.presets::syncFilamentsFromPrinter) { Icon(Icons.Default.Sync, null); Text(stringResource(R.string.sync_filaments)) }
     }
     // A prime tower position already set on the plate is project data: it stays at every level.
-    val towerSet = state.workspace.scene.plates.getOrNull(state.workspace.activePlate)?.wipeTower != null
-    if (state.device.filaments.size > 1 && (towerSet || state.shows(Feature.MULTI_FILAMENT))) WipeTowerRow(state, vm)
+    val plate = state.workspace.scene.plates.getOrNull(state.workspace.activePlate)
+    val towerSet = plate?.wipeTower != null
+    // Clumping detection prints a tower with one filament too.
+    if ((state.device.filaments.size > 1 || plate?.tower != null) && (towerSet || state.shows(Feature.MULTI_FILAMENT))) WipeTowerRow(state, vm)
 }
 
 /** "Bambu PLA Basic @BBL A1M" -> "PLA Basic": the brand word and the printer suffix are noise on a narrow tile. */
