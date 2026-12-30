@@ -63,3 +63,20 @@ fun dangerRule(type: PresetType, key: String, value: String): DangerRule? {
         else -> null
     }
 }
+
+/** Printer options whose change sets bed_exclude_area on a printer with parallel printheads ([parallelHeadsExcludeArea]). */
+val PARALLEL_HEAD_KEYS = setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas")
+
+/**
+ * The bed_exclude_area for [count] parallel printheads, as the desktop's printer tab sets it when the count or the list
+ * changes (src-orca src/slic3r/GUI/Tab.cpp:3018): entry count - 1 of parallel_printheads_bed_exclude_areas ([areas], a
+ * "strings" value), with its spaces dropped; "" for an empty entry, past the list's end or a count under 1. Null, for no
+ * change, unless [supported] (support_parallel_printheads) is "1", or when the count or the list can't be read. Only
+ * the Elegoo OrangeStorm Giga sets the list among the bundled printers: nothing, then 400 or 200 mm off its left side.
+ */
+fun parallelHeadsExcludeArea(supported: String?, count: String?, areas: String?): String? {
+    if (supported != "1") return null
+    val n = count?.trim()?.toIntOrNull() ?: return null
+    val list = parseStrings(areas.orEmpty()) ?: return null
+    return if (n < 1) "" else list.getOrNull(n - 1)?.filterNot { it.isWhitespace() }.orEmpty()
+}
