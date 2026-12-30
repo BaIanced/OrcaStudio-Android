@@ -1369,24 +1369,41 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
     return commit();
 }
 
-// The turn orientation::orient(ModelInstance *) would give this copy, judged by its own mesh [raw]. The engine's looks at the
-// merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
-static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw)
+// The desktop's auto-orient option "Optimize support interface area" (OrientJob.cpp setMinimalSupportAreaPrams), always on
+// there: its options panel is not shown. Only the values the engine reads that differ from its defaults.
+static orientation::OrientParams orient_params()
 {
     orientation::OrientParams params;
+    params.min_volume  = false;
+    params.RELATIVE_F  = 20;
+    params.CONTOUR_F   = 0.5f;
+    params.BOTTOM_F    = 2.5f;
+    params.TAR_C       = 0.1f;
+    params.TAR_D       = 1;
+    params.LAF_MIN     = 0.97f;
+    params.TAR_LAF     = 0.001f;
     params.progressind = [](unsigned, std::string) {}; // called unchecked
+    return params;
+}
+
+// The turn the desktop's auto-orient (OrientJob.cpp) would give this copy, judged by its own mesh [raw]. The desktop looks at
+// the merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
+// [process_angle]: OrcaEngine::support_threshold_angle(); an object's own setting wins, as in OrientJob::get_orient_mesh().
+static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw, int process_angle)
+{
+    const ModelConfigObject &own = inst.get_object()->config;
     orientation::OrientMeshs items(1);
-    items.front().overhang_angle = 60.; // OrientParams::ASCENT's default, as orient(ModelInstance *) uses it
+    items.front().overhang_angle = own.has("support_threshold_angle") ? own.opt_int("support_threshold_angle") : process_angle;
     items.front().mesh           = raw;
     inst.transform_mesh(&items.front().mesh, true);
     // A mirrored copy leaves the mesh inside out, so its undersides would count as tops.
     if (inst.get_transformation().get_matrix_no_offset().linear().determinant() < 0.)
         items.front().mesh.flip_triangles();
-    orientation::orient(items, {}, params);
+    orientation::orient(items, {}, orient_params());
     return items.front().rotation_matrix;
 }
 
-static void orient_copies(ModelObject &obj)
+static void orient_copies(ModelObject &obj, int process_angle)
 {
     const TriangleMesh raw = obj.raw_mesh();
     if (raw.empty())
@@ -1396,8 +1413,17 @@ static void orient_copies(ModelObject &obj)
         const Matrix3d pose = inst->get_transformation().get_matrix_no_offset().linear();
         auto it = std::find_if(done.begin(), done.end(), [&](const auto &d) { return d.first.isApprox(pose, 1e-9); });
         if (it == done.end())
-            it = done.emplace(done.end(), pose, orient_turn(*inst, raw));
+            it = done.emplace(done.end(), pose, orient_turn(*inst, raw, process_angle));
         inst->rotate(it->second);
+    }
+}
+
+int OrcaEngine::support_threshold_angle()
+{
+    try {
+        return selection_config().opt_int("support_threshold_angle");
+    } catch (const std::exception &) {
+        return 30; // no printer or process yet: PrintConfig's default
     }
 }
 
@@ -1424,8 +1450,9 @@ json OrcaEngine::auto_orient(int object)
         for (ModelObject *obj : objects)
             obj->invalidate_bounding_box();
     };
+    const int process_angle = support_threshold_angle();
     for (ModelObject *obj : objects) {
-        orient_copies(*obj);
+        orient_copies(*obj, process_angle);
         drop_to_bed(*obj);
     }
     const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
@@ -1563,7 +1590,7 @@ struct FitPose
 };
 
 // The first pose that fits: the current one turned about Z, auto-orient's pick, then lays on another side.
-std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed)
+std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed, int process_angle)
 {
     const Matrix3d r0 = Geometry::rotation_transform(inst.get_rotation()).linear();
     const Matrix3d below = r0.transpose() * inst.get_matrix().linear(); // scale and mirror
@@ -1576,7 +1603,7 @@ std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &p
     if (auto f = attempt("turn", r0))
         return f;
     const Geometry::Transformation keep = inst.get_transformation();
-    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh()));
+    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh(), process_angle));
     const Matrix3d oriented = Geometry::rotation_transform(inst.get_rotation()).linear();
     inst.set_transformation(keep);
     if (auto f = attempt("orient", oriented))
@@ -1595,6 +1622,7 @@ json OrcaEngine::fit_check(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     const FitBed bed = fit_bed(bed_config());
+    const int process_angle = support_threshold_angle();
     json out = json::array();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1605,7 +1633,7 @@ json OrcaEngine::fit_check(int object)
             continue;
         for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
             ModelInstance &inst = *obj.instances[ii];
-            const auto fit = find_fit(inst, pts, bed);
+            const auto fit = find_fit(inst, pts, bed, process_angle);
             if (fit && fit->kind == "none")
                 continue;
             BoundingBoxf3 box;
@@ -1629,11 +1657,12 @@ json OrcaEngine::fit_to_printer(int object)
     require_printer();
     ModelObject &obj = object_at(object);
     const FitBed bed = fit_bed(bed_config());
+    const int process_angle = support_threshold_angle();
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
     bool hopeless = false;
     for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
-        const auto fit = find_fit(*obj.instances[ii], pts, bed);
+        const auto fit = find_fit(*obj.instances[ii], pts, bed, process_angle);
         if (!fit)
             hopeless = true;
         else if (fit->kind != "none")

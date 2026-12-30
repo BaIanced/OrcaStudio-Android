@@ -449,6 +449,8 @@ private:
     Slic3r::DynamicPrintConfig bed_config() const;
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
+    // The selected process's support threshold angle in degrees, which auto-orient counts overhangs by.
+    int                        support_threshold_angle();
     /** Flushing volumes between all filaments from their colours (filaments x filaments, row = from). */
     static std::vector<double> auto_flush_matrix(const Slic3r::DynamicPrintConfig &config);
     // The objects of `plate`, moved to plate coordinates, with the plate's custom G-code.
