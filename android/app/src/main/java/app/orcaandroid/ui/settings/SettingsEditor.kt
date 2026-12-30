@@ -254,10 +254,18 @@ private fun EditorFrame(
     var onlyModified by remember { mutableStateOf(objectMode && source.modifiedCount > 0) }
     // Risky values (hot nozzle/bed, printer geometry) wait for a confirm; cancel re-keys the rows to drop the typed text.
     var pendingDanger by remember { mutableStateOf<Triple<String, String, DangerRule>?>(null) }
+    // Clumping detection without its prime tower waits for a yes the same way, as on the desktop.
+    var pendingClumping by remember { mutableStateOf<Triple<String, String, ClumpingQuestion>?>(null) }
     var resetTick by remember { mutableIntStateOf(0) }
     val guardedSet: (String, String) -> Unit = { key, v ->
         val rule = dangerRule(type, key, v)?.takeIf { it.name !in state.device.dangerAllowed }
-        if (rule == null) source.set(key, v) else pendingDanger = Triple(key, v, rule)
+        val clumping = if (objectMode) null else clumpingQuestion(type, key, v, source.value)
+        if (rule != null) pendingDanger = Triple(key, v, rule)
+        else if (clumping != null) pendingClumping = Triple(key, v, clumping)
+        else source.set(key, v)
+    }
+    pendingClumping?.let { (key, v, question) ->
+        ClumpingDialog(question, onConfirm = { source.set(key, v); pendingClumping = null }, onDismiss = { pendingClumping = null; resetTick++ })
     }
     pendingDanger?.let { (key, v, rule) ->
         DangerDialog(rule, onConfirm = { always ->
@@ -403,6 +411,18 @@ private fun EditorFrame(
 
 private val DANGER_TEXT = mapOf(DangerRule.NOZZLE_TEMP to R.string.danger_nozzle_temp, DangerRule.BED_TEMP to R.string.danger_bed_temp,
     DangerRule.PRINTER_GEOMETRY to R.string.danger_printer_geometry)
+
+/** The desktop's question about clumping detection without a prime tower: Yes sets the value, Cancel leaves it. */
+@Composable
+private fun ClumpingDialog(question: ClumpingQuestion, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.clumping_title)) },
+        text = { Text(stringResource(if (question == ClumpingQuestion.DETECTION_ON) R.string.clumping_detection_on else R.string.clumping_tower_off)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /** One confirm for a risky value: Allow once, Always (this kind of change, app-wide; reset in More) or Cancel. */
 @Composable
@@ -747,7 +767,8 @@ internal fun PinnedSettings(state: UiState, vm: AppViewModel) {
                 val label = if (rows[key] == null && own.equals("Default", true)) groupOf[key]?.let { "$it · $own" } ?: own else own
                 OptionRow(def.copy(label = label), rows[key], value, state.device.isModified(type, key), key !in state.device.optionStates.disabled, false, vm.translator,
                     { v ->
-                        if (dangerRule(type, key, v)?.takeIf { it.name !in state.device.dangerAllowed } == null) vm.presets.setOption(type, key, v)
+                        if (dangerRule(type, key, v)?.takeIf { it.name !in state.device.dangerAllowed } == null &&
+                            clumpingQuestion(type, key, v) { state.device.value(type, it) } == null) vm.presets.setOption(type, key, v)
                         else { resetTick++; vm.presets.openEditor(EditorTarget.Preset(type, focus = key)) }
                     },
                     { vm.presets.resetOption(type, key) }, pinned = true) { vm.presets.togglePinned(key) }

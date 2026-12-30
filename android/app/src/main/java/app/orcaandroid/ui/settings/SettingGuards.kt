@@ -64,6 +64,20 @@ fun dangerRule(type: PresetType, key: String, value: String): DangerRule? {
     }
 }
 
+/** A process change that leaves clumping detection without the prime tower it needs. */
+enum class ClumpingQuestion { DETECTION_ON, TOWER_OFF }
+
+/**
+ * What the desktop asks before setting [key] to [value] (src-orca src/slic3r/GUI/Tab.cpp:2686 and :2736), or null: clumping
+ * detection switched on without a prime tower, or the tower switched off under it. [current]: the process's values.
+ */
+fun clumpingQuestion(type: PresetType, key: String, value: String, current: (String) -> String?): ClumpingQuestion? = when {
+    type != PresetType.PRINT -> null
+    key == "enable_wrapping_detection" && value == "1" && current("enable_prime_tower") == "0" -> ClumpingQuestion.DETECTION_ON
+    key == "enable_prime_tower" && value == "0" && current("enable_wrapping_detection") == "1" -> ClumpingQuestion.TOWER_OFF
+    else -> null
+}
+
 /** Printer options whose change sets bed_exclude_area on a printer with parallel printheads ([parallelHeadsExcludeArea]). */
 val PARALLEL_HEAD_KEYS = setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas")
 
