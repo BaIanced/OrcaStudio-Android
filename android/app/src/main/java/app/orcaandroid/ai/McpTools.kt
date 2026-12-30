@@ -344,28 +344,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     }
 
     suspend fun call(name: String, args: JSONObject): JSONObject {
-        val tool = tools.firstOrNull { it.name == name } ?: return reply("Unknown tool: $name", error = true)
-        McpArgs.check(tool.schema, args)?.let { return reply(it, error = true) }
-        return try {
+        val tool = tools.firstOrNull { it.name == name } ?: return textReply("Unknown tool: $name", error = true)
+        McpArgs.check(tool.schema, args)?.let { return textReply(it, error = true) }
+        return toolReply({ store.str(R.string.out_of_memory) }, { android.util.Log.w("OrcaMcp", "tool $name failed", it) }) {
             // A file loaded behind the question would be discarded or changed by the Allow the user gives next.
-            val result = if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
-            when (val out = result) {
-                is JSONArray -> JSONObject().put("content", out)
-                else -> reply(out.toString())
-            }
-        } catch (e: ToolError) {
-            reply(e.message.orEmpty(), error = true)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            android.util.Log.w("OrcaMcp", "tool $name failed", e)
-            reply("Failed: ${e.message ?: e}", error = true)
+            if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
         }
     }
-
-    private fun reply(text: String, error: Boolean = false) = JSONObject()
-        .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
-        .apply { if (error) put("isError", true) }
 
     // --- Read ---------------------------------------------------------------------------------------
 
