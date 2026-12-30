@@ -38,6 +38,7 @@
 #include "AndroidPluginRuntime.hpp"
 #include "FlushVolumes.hpp"
 #include "Preview.hpp"
+#include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
 
 namespace orca {
@@ -740,12 +741,59 @@ static void add_gcode_problems(json &warnings, const GCodeProcessorResult &resul
     }
 }
 
+// The slice's info keeps the sliced model for its ids; the meshes would only take memory.
+struct DropMeshesOnExit
+{
+    std::shared_ptr<Model> model;
+    ~DropMeshesOnExit()
+    {
+        for (ModelObject *obj : model->objects)
+            obj->clear_volumes();
+    }
+};
+
 struct ReleaseFreeHeapOnExit
 {
     ~ReleaseFreeHeapOnExit() { release_free_heap(); }
 };
 
 } // namespace
+
+// As Plater::generate_first_layer_bbox(). The print has no plate offset here, so all boxes are in plate coordinates.
+static PlateBBoxData first_layer_boxes(Print &print, const PlateData &info, float first_layer_time, int plate)
+{
+    PlateBBoxData out;
+    out.is_seq_print     = print.config().print_sequence.value == PrintSequence::ByObject;
+    out.first_extruder   = int(print.get_tool_ordering().first_extruder());
+    out.bed_type         = bed_type_to_gcode_string(print.config().curr_bed_type.value);
+    out.first_layer_time = first_layer_time;
+    out.nozzle_diameter  = float(print.config().nozzle_diameter.get_at(size_t(std::max(out.first_extruder, 0))));
+    BoundingBoxf all;
+    const auto   add = [&out, &all](BBoxData &data, const BoundingBoxBase<Vec2d> &box) {
+        all.merge(box);
+        data.bbox = {box.min.x(), box.min.y(), box.max.x(), box.max.y()};
+        out.bbox_objs.push_back(data);
+    };
+    BBoxData data{};
+    for (PrintObject *obj : print.objects()) {
+        const BoundingBox box = obj->get_first_layer_bbox(data.area, data.layer_height, data.name);
+        data.area *= SCALING_FACTOR * SCALING_FACTOR;
+        data.id = int(obj->id().id);
+        add(data, unscaled(box));
+    }
+    if (print.has_wipe_tower())
+        if (const Points corners = print.first_layer_wipe_tower_corners(); corners.size() > 2) {
+            data.name = "wipe_tower";
+            data.id   = plate + 1000;
+            add(data, unscaled(BoundingBox(corners[0], corners[2])));
+        }
+    out.bbox_all = {all.min.x(), all.min.y(), all.max.x(), all.max.y()};
+    for (const FilamentInfo &f : info.slice_filaments_info) {
+        out.filament_ids.push_back(f.id);
+        out.filament_colors.push_back(f.color);
+    }
+    return out;
+}
 
 json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress)
 {
@@ -763,7 +811,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // Declared before the model, print and result, so it runs after they are gone: the next plate starts without their heap.
     ReleaseFreeHeapOnExit release_on_exit;
 
-    std::unique_ptr<Model> model = plate_model(plate);
+    const std::shared_ptr<Model> model = plate_model(plate);
+    const DropMeshesOnExit drop_meshes{model};
     if (model->objects.empty())
         throw std::runtime_error("This plate is empty");
 
@@ -878,7 +927,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     const PrintStatistics &stats = print.print_statistics();
     const auto &normal = result.print_statistics.modes[size_t(PrintEstimatedStatistics::ETimeMode::Normal)];
     // What PartPlateList::store_to_3mf_structure records for a sliced plate.
-    auto info = std::make_shared<PlateData>();
+    const auto slice_info = std::make_shared<SliceInfo>();
+    PlateData *info       = &slice_info->plate;
     info->gcode_prediction        = std::to_string(int(normal.time));
     info->first_layer_time        = std::to_string(result.initial_layer_time);
     if (stats.total_weight != 0.) {
@@ -894,8 +944,17 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // Set above from the same two; a printer without plate types has none to name.
     if (!m_plates[plate].bed_type.empty() || !default_bed_type().empty())
         info->config.set_deserialize_strict("curr_bed_type", config.opt_serialize("curr_bed_type"));
-    describe_slice(*info, *model, config, colors);
-    m_slice_info[gcode_path] = {info, sliced_config};
+    info->timelapse_warning_code   = result.timelapse_warning_code;
+    info->limit_filament_maps      = result.limit_filament_maps;
+    info->layer_filaments          = result.layer_filaments;
+    info->filament_change_sequence = result.filament_change_sequence;
+    info->nozzle_change_sequence   = result.nozzle_change_sequence;
+    info->optimal_assignment       = result.optimal_assignment;
+    slice_info->config = sliced_config;
+    slice_info->model  = model;
+    describe_slice(*slice_info, colors);
+    slice_info->first_layer  = first_layer_boxes(print, *info, result.initial_layer_time, plate);
+    m_slice_info[gcode_path] = slice_info;
 
     // Print::cancel() is a no-op once process() returned, so Cancel during the preview is seen through m_interrupt.
     if (m_interrupt)

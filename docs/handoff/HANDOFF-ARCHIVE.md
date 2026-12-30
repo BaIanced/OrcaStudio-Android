@@ -5624,3 +5624,10 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - FAIL 15x15 bed, then reset: both objects stay "Off the plates" (they were outside the only plate, so nothing moved them back). Fix `e8a8ca0f` in `relayout()`: with a single plate, objects beside it move along. In build 723, not yet seen on a device.
 - PASS preview of a two-filament plate: 100 colour changes, per-filament length and weight.
 - Not finished: saving `.gcode.3mf` with two filaments. The system picker opened with the right name, Save was not pressed (the main screen came on). App data restored and compared.
+
+## 2026-12-30 Build 723 on the phone (hidden display): tiny bed, two-filament .gcode.3mf
+- PASS 15x15 bed, then reset: both objects return to [110, 60] and [170, 60] on plate 1 (fix `e8a8ca0f`).
+- PASS `.gcode.3mf` with two filaments through the system picker: valid zip, md5 matches, 50 T0 / 52 T1, both filaments' length, weight and colour.
+- FAIL (found by reading that file): `identify_id` in `slice_info.config` was 205/226 while the G-code labels were 112/133. The export called `plate_model()` again, which makes new ids, so skip-object on a Bambu printer could not match. `plate_1.json`, `top_1.png` and `pick_1.png` were missing as well (desktop writes them).
+- Fix: `slice()` keeps the sliced model without its meshes, the first-layer boxes and the top/pick images in `SliceInfo.hpp`; the export reads those. Not yet seen on a device.
+- App data restored and compared; r723 stays installed.

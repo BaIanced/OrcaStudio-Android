@@ -24,6 +24,7 @@
 #include "libslic3r/Utils.hpp"
 
 #include "AndroidPluginRuntime.hpp"
+#include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
 
 namespace orca {
@@ -324,10 +325,15 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     return out;
 }
 
-void OrcaEngine::describe_slice(PlateData &info, const Model &model, DynamicPrintConfig config, const std::vector<std::array<float, 3>> &colors)
+void OrcaEngine::describe_slice(SliceInfo &slice, const std::vector<std::array<float, 3>> &colors)
 {
+    PlateData         &info   = slice.plate;
+    DynamicPrintConfig config = *slice.config;
     match_filament_indices(config);
-    info.plate_thumbnail = render_thumbnail(model, 512, 512, colors);
+    info.plate_thumbnail = render_thumbnail(*slice.model, 512, 512, colors);
+    const BoundingBoxf bed(config.option<ConfigOptionPoints>("printable_area")->values);
+    slice.top  = render_plate_from_above(*slice.model, bed.min, bed.max, 512, 512, &colors);
+    slice.pick = render_plate_from_above(*slice.model, bed.min, bed.max, 512, 512, nullptr);
     // As Plater::export_3mf: the printer model's id and each used filament's type, colour and id.
     const std::string &printer_model = config.opt_string("printer_model");
     for (const auto &[name, vendor] : m_bundle->vendors)
@@ -355,10 +361,11 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     const auto it = m_slice_info.find(sliced.empty() ? gcode : sliced);
     if (it == m_slice_info.end())
         throw std::runtime_error("This G-code was not sliced here; slice the plate again");
-    const auto &[info, sliced_config] = it->second;
-    DynamicPrintConfig config = *sliced_config;
+    SliceInfo         &slice  = *it->second;
+    PlateData         *info   = &slice.plate;
+    Model             *model  = slice.model.get();
+    DynamicPrintConfig config = *slice.config;
     match_filament_indices(config);
-    std::unique_ptr<Model> model = plate_model(plate);
 
     PlateDataPtrs plates;
     const OnExit  free_plates{[&plates] { release_PlateData_list(plates); }};
@@ -380,14 +387,27 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     pd->is_support_used         = info->is_support_used;
     pd->slice_filaments_info    = info->slice_filaments_info;
     pd->pause_count             = info->pause_count;
+    pd->timelapse_warning_code   = info->timelapse_warning_code;
+    pd->limit_filament_maps      = info->limit_filament_maps;
+    pd->layer_filaments          = info->layer_filaments;
+    pd->filament_change_sequence = info->filament_change_sequence;
+    pd->nozzle_change_sequence   = info->nozzle_change_sequence;
+    pd->optimal_assignment       = info->optimal_assignment;
+    // Any name: the writer only checks that there is one, and takes the data from the parameters below.
+    pd->top_file          = "valid_top";
+    pd->pick_file         = "valid_pick";
+    pd->pattern_bbox_file = "valid_pattern_bbox";
 
     StoreParams params;
     params.path            = path;
-    params.model           = model.get();
+    params.model           = model;
     params.plate_data_list = plates;
     params.config          = &config;
     params.machine         = Machine::from_bambu_flag(m_bundle->is_bbl_vendor());
     params.thumbnail_data  = {&info->plate_thumbnail};
+    params.top_thumbnail_data  = {&slice.top};
+    params.pick_thumbnail_data = {&slice.pick};
+    params.id_bboxes           = {&slice.first_layer};
     params.export_plate_idx = 0;
     params.strategy = SaveStrategy::Silence | SaveStrategy::WithGcode | SaveStrategy::SkipModel | SaveStrategy::WithSliceInfo |
                       SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Zip64;

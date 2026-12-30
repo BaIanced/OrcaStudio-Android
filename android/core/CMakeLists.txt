@@ -140,7 +140,7 @@ add_library(orca_jni SHARED
     jni/OrcaSculpt.cpp jni/SculptSession.hpp jni/OrcaMeshEdit.cpp jni/MeshSculpt.hpp jni/MeshEdit.hpp
     jni/OrcaProject.cpp
     jni/Preview.cpp jni/Preview.hpp
-    jni/Thumbnails.cpp jni/Thumbnails.hpp
+    jni/Thumbnails.cpp jni/Thumbnails.hpp jni/SliceInfo.hpp
     jni/OptionToggles.hpp ${_toggles_out}
     ${_color_out}
     jni/nanosvg_impl.cpp
