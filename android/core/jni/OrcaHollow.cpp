@@ -195,9 +195,11 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
         const bool      meet  = shells_meet(its);
         const EdgeCheck edges = check_edges(its);
         if (meet) {
-            // The union drops a shell with a hole in its surface without a word.
+            // The union drops a shell with a hole in its surface without a word. Repair mesh can't help: it only merges points
+            // and drops zero-area faces, which the merge above and the edge check already leave out.
             if (edges.open)
-                throw std::runtime_error("Can't hollow this part: its shells run through each other and the mesh has holes. Repair the mesh first");
+                throw std::runtime_error("Can't hollow this part: its shells run through each other and its surface has holes. "
+                                         "Close them in the program the model came from; Repair mesh does not close holes");
             its = joined(its);
         } else if (edges.shared && !edges.open) {
             // Shells with a common face or edge. When they can't be joined, the layers still come out right.
