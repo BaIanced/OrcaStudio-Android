@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - **r712 (patches 0019 + 0020, slice warnings, Duet tasks 3-5) passed on SHIELD 2026-12-29:** 100x100x200 passes 2 of 2 (died on r708 / r709), G-code of 17 plates same as r708. Archive "r712 on SHIELD". SHIELD data restored, r712 left installed.
-- **Build 714 (run 52658514197, 1852d417) = first native compile of Duet task 6** (undo keeps other plates' slices, auto-orient weights, clumping tower) + task 7 fixes + 79539152. Read-reviewed, Kotlin tests pass, nothing run on a device. Then SHIELD checks: `DUET-REVIEW-6.md` section 4, `DUET-REVIEW-7.md` sections 2 and 3.
+- **Build 714 (run 52658514197, 1852d417) = first native compile of Duet task 6** (undo keeps other plates' slices, auto-orient weights, clumping tower) + task 7 fixes + 79539152. Read-reviewed, Kotlin tests pass, nothing run on a device (713 cancelled, 714 contains it). Then SHIELD checks with `shield-slice/t67.py` (go.py, inst19.py <apk>, t67.py, end.py): `DUET-REVIEW-6.md` section 4, `DUET-REVIEW-7.md` sections 2 and 3.
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Work branch = main + patches 0019, 0020 + slice warnings + Duet tasks 3-7 + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
