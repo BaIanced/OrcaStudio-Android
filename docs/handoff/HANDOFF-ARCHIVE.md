@@ -5616,3 +5616,11 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 ## 2026-12-30 In-app update r719 -> r720 on the phone (hidden display)
 - PASS: banner with Download / Skip; Download ends at "Ready to install r720" (file size = release asset, checksum and signer check passed); Install shows the system prompt on the hidden display; Cancel returns to "Ready to install"; Install again installs r720 (installer = our app) and clears `cache/updates`; r720 opens with the project and offers no update. Not tested: the prompt while the app is in the background.
 - App data restored and compared (shared_prefs, files, cache/out).
+
+## 2026-12-30 Build 722 on the phone (hidden display): unsaved bed-shape edit
+- PASS `printable_area` 150x150 unsaved: 3D bed, grid and plate shrink, plate size 150, objects keep their offset from the bed centre; reset brings 256 and the old positions back.
+- PASS invalid value (`0x0,5x5`): the preset's bed is kept. PASS `bed_exclude_area` 60x60: hatched in 3D, slices without warnings.
+- PASS slice on the 150 bed with the objects over the edge: "No object lies completely inside the print volume".
+- FAIL 15x15 bed, then reset: both objects stay "Off the plates" (they were outside the only plate, so nothing moved them back). Fix `e8a8ca0f` in `relayout()`: with a single plate, objects beside it move along. In build 723, not yet seen on a device.
+- PASS preview of a two-filament plate: 100 colour changes, per-filament length and weight.
+- Not finished: saving `.gcode.3mf` with two filaments. The system picker opened with the right name, Save was not pressed (the main screen came on). App data restored and compared.
