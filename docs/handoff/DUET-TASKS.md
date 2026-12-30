@@ -179,3 +179,37 @@ tokens; no AI references in commits).
   even if the printer started (store runs on the view model's scope, AppViewModel.kt:37). Nothing compiled or run: no
   Android SDK here, the new unit test has not run, the C++ change needs CI. Some blitz 22 commits were not in the
   shallow clone; their code was read as it is now.
+
+### TASK 6: small gaps with the desktop that need no device to fix
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask:
+  1. Start from `claude/handoff-continuation-rseql3` (it now holds your tasks 3-5). Four known gaps; for each, say first what
+     the desktop does (file:line in src-orca), then fix it in the app the smallest way, one commit each:
+     a. Auto-orient uses the engine's default parameters; the desktop uses its min-area option and the support threshold angle.
+     b. Undo / redo of a move drops the slices of every plate. Only plates whose content changed should lose theirs.
+     c. Arrange ignores filament Z shrinkage.
+     d. From your task 4: no warning that clumping detection needs a prime tower, and the tower preview needs two filaments
+        even when clumping detection alone makes a tower.
+  2. If the desktop has the same gap, or a fix would risk showing a stale slice as current: report only, no code.
+  3. Unit tests where the logic runs without a device; each must fail without the fix. Say what was not compiled or run.
+  4. Bring back: branch `duet/task-6` and `docs/handoff/DUET-REVIEW-6.md` (gap, desktop behaviour, fix, device check). Keep
+     src-orca unmodified. Commits: author and committer with the account's GitHub noreply address. No merge, no release.
+- Answer:
+
+### TASK 7: review of the older fixes nobody has seen working
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask:
+  1. Same method and verdicts as TASK 5 (holds, broken with exact steps, can't be told by reading), same start branch as
+     TASK 6. In `docs/handoff/HANDOFF-BACKLOG.md` take these lines: "Blitz 10 leftovers", "Blitz 12 not covered", "Blitz 16
+     leftovers", "Blitz 17/18 leftovers" (the "Not run" and "Fixed, unverified" lines), "Blitz 22, not run on a device" and
+     "Blitz 24, d538a39b". Skip whatever `DUET-REVIEW-5.md` already covers.
+  2. Also read the MCP wiring in McpTools and FileController, which has no unit test: wrong thread, a reply before the work
+     is done, an error reported as success. Add tests where the logic can be separated without a large rewrite.
+  3. Broken: smallest fix, one commit each, with a unit test where possible. Leave user decisions and known limits as is.
+  4. Bring back: branch `duet/task-7` and `docs/handoff/DUET-REVIEW-7.md` (fix, verdict, file:line, the one device step that
+     would settle it). Don't edit the backlog. Same commit rules as TASK 6; say what was not compiled or run.
+- Answer:
