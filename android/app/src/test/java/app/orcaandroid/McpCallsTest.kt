@@ -1,5 +1,6 @@
 package app.orcaandroid
 
+import app.orcaandroid.ai.failureText
 import app.orcaandroid.ai.toTheEnd
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -30,5 +31,13 @@ class McpCallsTest {
         call.cancelAndJoin()
         assertEquals(2, engine)
         assertEquals(engine, app)
+    }
+
+    /** Undo, Redo and New project end their job without a word when the engine refuses. */
+    @Test fun aButtonThatFailedSaysWhy() {
+        assertEquals("Undo failed: out of memory", failureText("Undo", null, "out of memory"))
+        // An error dialog that was there before is about something else.
+        assertEquals("Undo failed; nothing was changed", failureText("Undo", "No printer", "No printer"))
+        assertEquals("Redo failed; nothing was changed", failureText("Redo", null, null))
     }
 }
