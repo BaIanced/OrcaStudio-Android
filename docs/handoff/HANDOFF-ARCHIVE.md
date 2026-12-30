@@ -5697,3 +5697,4 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 ## 2026-12-30 GitHub report form (user)
 - PASS, user: "both fields were filled in". A link built like `CrashReport.issueUrl` (build 0.2.0-r728, made-up device) filled App build and Device on github.com. The tap in the crash dialog itself was not tested.
 - User: "yes merge" for `claude/handoff-continuation-rseql3` (r728).
+- Merged: PR #116 (7952772b), r728's code. All PR checks passed.

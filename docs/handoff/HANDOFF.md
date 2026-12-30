@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #115 (67bac7c8, 2026-12-30, prerelease r725 = r724's code, patches up to 0020; archive "2026-12-30 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #116 (7952772b, 2026-12-30, prerelease = r728's code, patches up to 0020; archive "2026-12-30 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r728; data restored. r727-r728 (branch, not in main): saves wait for a re-slice, queued Klipper job, close and reopen with a large project, imported bed preset, turning with a sweep path open, Add plate, G-code text and its highlighted line: PASS. Archive "Build 727 on the phone". Offer the merge.
+- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r728; data restored. r727-r728 (in main, PR #116): saves wait for a re-slice, queued Klipper job, close and reopen with a large project, imported bed preset, turning with a sweep path open, Add plate, G-code text and its highlighted line: PASS. Archive "Build 727 on the phone".
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: ask the user for the merge of `claude/handoff-continuation-rseql3` to main (r728 tested), then the open user decisions in the backlog (slice warnings block Print? sends survive closing the window?) -> SONNET (low)
+Next step: ask the user the two open decisions in the backlog (slice warnings block Print? sends survive closing the window?), then build what they pick -> OPUS (medium)
