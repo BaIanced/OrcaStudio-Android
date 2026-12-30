@@ -5507,3 +5507,11 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 r709 died again at 37.9 s (PSS 1427 MB, heap 884); r708 the same evening 2 of 2. At equal times r709's heap is 10-35 MB lower than
 r708 m100d. Baseline for patch 0020: heap about 860 MB at 28 s. Curves: `heap.py r708_m100d r708_m100e r709_m100c`.
 Duet tasks 6 (desktop gaps) and 7 (review of older fixes) posted READY.
+
+## 2026-12-29 r712 on SHIELD: patch 0020, slice warnings, clumping area
+- CI green (engine with 0019 + 0020 compiles, Kotlin unit tests incl. BedShapeTest and PickSamePrinterTest).
+- 16 regression slices + H2D: G-code and slice_result same as r708 (`shield-slice/runs/r712.log`).
+- Slice warnings seen: two parts overlapping (conflict of G-code paths), H2D part out of the right nozzle's reach (names the
+  part). No false warning on normal P1S / H2D plates or a brim cut at the bed edge. The conflict text said "layer -1" (only the
+  desktop's viewer fills it in): now only the height, not in r712.
+- H2D, clumping detection on: Arrange with 31 copies keeps y 310-320 free (top edge 308.5; 319 with it off).

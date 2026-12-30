@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - **r709 = patch 0019:** G-code and slice_result same as r708 on SHIELD. 100x100x200 dies there today, but r708 dies too (same evening, A/B `shield-slice/runs/ab.log`): TV state, not the patch. `end.py` there **must run** at the end.
-- **IN PROGRESS:** build run 52649108551 (likely r712) holds both: (a) slice warnings (cb994264): `warn.py bambu`, `warn.py h2d` on SHIELD. (b) Duet tasks 3-5 reviewed and picked onto the work branch: patch 0020 (est. 64-80 MB less heap), clumping-detection area, same-printer pick; need G-code compare with r708/r709, checks in DUET-REVIEW-4, DUET-BED-AREAS, DUET-REVIEW-5.
+- **IN PROGRESS:** r712 (D:/build/r712, CI green incl. unit tests) under test on SHIELD, all output in `shield-slice/runs/r712.log`; it holds: (a) slice warnings (cb994264): `warn.py bambu`, `warn.py h2d` on SHIELD. (b) Duet tasks 3-5 reviewed and picked onto the work branch: patch 0020 (est. 64-80 MB less heap), clumping-detection area, same-printer pick; need G-code compare with r708/r709, checks in DUET-REVIEW-4, DUET-BED-AREAS, DUET-REVIEW-5.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0019 (**not verified, no merge yet**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).

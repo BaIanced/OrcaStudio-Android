@@ -692,8 +692,8 @@ static void add_gcode_problems(json &warnings, const GCodeProcessorResult &resul
     if (check.error_code & (1 << 11))
         warnings.push_back("The print is heavier than this printer allows.");
     if (const auto &conflict = result.conflict_result) {
-        char at[64];
-        std::snprintf(at, sizeof(at), "layer %d, Z = %.2f mm", conflict->layer, conflict->_height);
+        char at[64]; // the height only: just the desktop's viewer fills in conflict->layer
+        std::snprintf(at, sizeof(at), "Z = %.2f mm", conflict->_height);
         warnings.push_back(std::string("Conflicts of G-code paths have been found at ") + at + ". Please separate the conflicted objects farther (" +
                            conflict->_objName1 + " <-> " + conflict->_objName2 + ").");
     }
