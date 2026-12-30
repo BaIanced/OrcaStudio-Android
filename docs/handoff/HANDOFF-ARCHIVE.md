@@ -5662,3 +5662,11 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - Known limit, seen again: auto-slice off and no slice coming leaves the 0-byte file (ColorOS). The "being sliced again" toast was not caught on a screenshot. A re-slice that finishes during the copy: not run.
 - PASS queued Moonraker job against `mock.py` (localhost): Test shows "Moonraker · Klipper: ready", Print uploads 85 MB (`POST /server/files/upload`, print=true, checksum), the Preview tab says "Added to the printer's queue; the print has not started yet", no app notification or monitor service.
 - App data restored and compared; test files, mock and `adb reverse` removed; r727 stays installed. Tools: `phone-r5/g3.sh`, `g3chk.py`, `as.py`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): close and reopen with a large project
+- Project of 1,080,000 triangles + a small cube (9.4 MB `.3mf`); one object is moved, the app is closed, then opened again. It opens in about 5 s; a session save takes about 3.5 s.
+- PASS another window on top (starts the save), then after 8 s the task is removed or the app is force-stopped: the edit is kept. PASS back in the app after 1 s, during the save: same process, edit kept, save finishes.
+- PASS task closed and opened again 0.1 s later: same process, edit kept.
+- Ended during the save (1.5 s after leaving): the previous session comes back whole, only the last edit is lost. The unfinished `session.tmp.3mf.tmp` stays and the next save replaces it. No crashes.
+- Known limit: a task removed straight from the foreground (`am stack remove`) is killed about 10 ms after its window closes, before a save can run; the loss is what changed since the last auto-save (60 s by default). Not run: a real swipe in Recents (the hidden display has none).
+- App data restored and compared. Tools: `phone-r5/mkhuge.py`, `hg1.py`, `hg3.py`, `hg4.py <remove|kill|back> <delay> <y>`.
