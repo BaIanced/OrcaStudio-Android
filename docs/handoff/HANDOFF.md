@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #114 (db1154d3, 2026-12-30 = r719's code, patches up to 0020; archive "2026-12-30 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #115 (67bac7c8, 2026-12-30 = r724's code, patches up to 0020; archive "2026-12-30 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r724 (bed-shape edit, tiny bed, `.gcode.3mf` ids all PASS); data restored. Archive "Build 724 on the phone". Verified, not merged: offer the merge.
+- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r724 (bed-shape edit, tiny bed, `.gcode.3mf` ids all PASS); data restored. Archive "Build 724 on the phone". Merged (PR #115).
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent KEYCODE_WAKEUP` there (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
