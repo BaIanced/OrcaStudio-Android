@@ -82,4 +82,15 @@ class McpExportNameTest {
         for (bad in listOf("", "  ", "..", "../x", "a/b", "a\\b", "/etc/x", "C:x", ".hidden", ".gcode", "x\u0000y"))
             assertEquals(bad, null, app.orcaandroid.ai.McpExport.safeGcodeName(bad))
     }
+
+    @Test fun theDefaultNameIsAlwaysAccepted() {
+        val e = app.orcaandroid.ai.McpExport
+        assertEquals("cube_plate2.gcode", e.defaultGcodeName("cube_plate2.gcode"))
+        assertEquals("1_2 inch.gcode", e.defaultGcodeName("1/2 inch.gcode"))
+        assertEquals("plate.gcode", e.defaultGcodeName("..gcode"))
+        val long = e.defaultGcodeName("x".repeat(200) + "_plate12.gcode")
+        assertEquals(true, long.endsWith("_plate12.gcode"))
+        for (raw in listOf("a/b\\c:d.gcode", "../x.gcode", ".hidden.gcode", " .gcode", "x\u0000y.gcode", ". .gcode", long))
+            e.defaultGcodeName(raw).let { assertEquals(raw, it, e.safeGcodeName(it)) }
+    }
 }

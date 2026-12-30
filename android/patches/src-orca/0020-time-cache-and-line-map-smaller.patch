@@ -1,0 +1,123 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 711541a6..03ee8ffd 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -767,7 +767,12 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
+                 std::nullopt
+             });
+         }
+-        g1_times_cache.push_back(G1LinesCacheItem{ block.g1_line_id, block.remaining_internal_g1_lines, float(time) });
++        assert(block.g1_line_id < (1u << 31));
++        G1LinesCacheItem cache_item;
++        cache_item.id                     = block.g1_line_id;
++        cache_item.more_internal_g1_lines = block.remaining_internal_g1_lines > 0 ? 1u : 0u;
++        cache_item.elapsed_time           = float(time);
++        g1_times_cache.push_back(cache_item);
+         // update times for remaining time to printer stop placeholders
+         auto it_stop_time = std::lower_bound(stop_times.begin(), stop_times.end(), block.g1_line_id,
+             [](const StopTime& t, unsigned int value) { return t.g1_line_id < value; });
+@@ -994,7 +999,9 @@ private:
+     size_t               m_added_lines_counter{0};
+     // map of gcode line ids from original to final
+     // used to update m_result.moves[].gcode_id
+-    std::vector<std::pair<unsigned int, unsigned int>> m_gcode_lines_map;
++    // Entry i is the final id of original line i + 1 (update() adds one per line read, in order, from line 1), so the
++    // original id is not stored: 4 bytes a line instead of 8.
++    std::vector<unsigned int> m_gcode_lines_map;
+ 
+     size_t m_times_cache_id{0};
+ 
+@@ -1014,7 +1021,8 @@ public:
+         unsigned int update(const std::string& line, size_t lines_counter, size_t g1_lines_counter)
+     {
+         unsigned int ret = 0;
+-        m_gcode_lines_map.push_back({static_cast<unsigned int>(lines_counter), 0u});
++        assert(lines_counter == m_gcode_lines_map.size() + 1);
++        m_gcode_lines_map.push_back(0u);
+ 
+         if (GCodeReader::GCodeLine::cmd_is(line, "G0") || GCodeReader::GCodeLine::cmd_is(line, "G1") ||
+             GCodeReader::GCodeLine::cmd_is(line, "G2") || GCodeReader::GCodeLine::cmd_is(line, "G3") ||
+@@ -1035,7 +1043,7 @@ public:
+ 
+         // search for internal G1 lines
+         if (GCodeReader::GCodeLine::cmd_is(line, "G2") || GCodeReader::GCodeLine::cmd_is(line, "G3")) {
+-            while (it != m_machines[Normal].g1_times_cache.end() && it->remaining_internal_g1_lines > 0) {
++            while (it != m_machines[Normal].g1_times_cache.end() && it->more_internal_g1_lines != 0) {
+                 ++it;
+                 ++m_times_cache_id;
+                 ++g1_lines_counter;
+@@ -1071,7 +1079,7 @@ public:
+         ++m_added_lines_counter;
+         if (!ignore_from_move) {
+             assert(!m_gcode_lines_map.empty());
+-            m_gcode_lines_map.back().second = static_cast<unsigned int>(m_added_lines_counter);
++            m_gcode_lines_map.back() = static_cast<unsigned int>(m_added_lines_counter);
+         }
+     }
+ 
+@@ -1125,7 +1133,7 @@ public:
+                 m_size += out_line.length();
+                 // synchronize gcode lines map
+                 for (auto map_it = m_gcode_lines_map.rbegin(); map_it != m_gcode_lines_map.rbegin() + rev_it_dist - 1; ++map_it) {
+-                    ++map_it->second;
++                    ++*map_it;
+                 }
+ 
+                 ++m_added_lines_counter;
+@@ -1166,13 +1174,14 @@ public:
+ 
+     void synchronize_moves(GCodeProcessorResult& result) const
+     {
+-        auto it = m_gcode_lines_map.begin();
++        // Entry i holds original line i + 1. Forward only, as before: a move whose id is below an earlier move's keeps it.
++        size_t i = 0;
+         for (GCodeProcessorResult::MoveVertex& move : result.moves) {
+-            while (it != m_gcode_lines_map.end() && it->first < move.gcode_id) {
+-                ++it;
++            while (i < m_gcode_lines_map.size() && i + 1 < move.gcode_id) {
++                ++i;
+             }
+-            if (it != m_gcode_lines_map.end() && it->first == move.gcode_id)
+-                move.gcode_id = it->second;
++            if (i < m_gcode_lines_map.size() && i + 1 == move.gcode_id)
++                move.gcode_id = m_gcode_lines_map[i];
+         }
+     }
+ 
+@@ -1185,10 +1194,9 @@ public:
+     {
+         if (gcode_id == static_cast<unsigned int>(-1))
+             return gcode_id;
+-        auto it = std::lower_bound(m_gcode_lines_map.begin(), m_gcode_lines_map.end(), static_cast<size_t>(gcode_id),
+-            [](const std::pair<unsigned int, unsigned int>& e, size_t v) { return e.first < v; });
+-        if (it != m_gcode_lines_map.end() && it->first == static_cast<size_t>(gcode_id))
+-            return static_cast<unsigned int>(it->second);
++        // Original line gcode_id is entry gcode_id - 1; line 0 has no entry.
++        if (gcode_id != 0 && size_t(gcode_id) - 1 < m_gcode_lines_map.size())
++            return m_gcode_lines_map[size_t(gcode_id) - 1];
+         return gcode_id;
+     }
+ 
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index 5a5163ab..22992c66 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -877,12 +877,16 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+                 void reset();
+             };
+ 
++            // One per planner block, chords of a G2/G3 included, so about as many as moves: 8 bytes, not 12. The readers
++            // only ask whether more internal lines of the same G2/G3 follow, so one bit keeps that instead of the count.
++            // 31 bits hold any G1 line id below 2^31, far more lines than memory holds.
+             struct G1LinesCacheItem
+             {
+-                unsigned int id;
+-                unsigned int remaining_internal_g1_lines{ 0 };
++                unsigned int id : 31;
++                unsigned int more_internal_g1_lines : 1;
+                 float elapsed_time;
+             };
++            static_assert(sizeof(G1LinesCacheItem) == 8, "G1LinesCacheItem grew: a large slice stores one per move");
+ 
+             // In blocks: a vector copies itself to grow, which doubles its memory right when the most is in use.
+             using G1LinesCache = boost::container::deque<G1LinesCacheItem, void,

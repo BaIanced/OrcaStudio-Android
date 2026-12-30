@@ -81,4 +81,27 @@ class TwoFingerGestureTest {
         assertEquals(Mode.PAN, r.modes[9])
         assertEquals(Mode.PINCH, r.modes.last())
     }
+
+    /** A third finger lands 300 px off and lifts again: the midpoint jumps there and back, the view must not. */
+    private fun thirdFinger(pinchFirst: Boolean): Float {
+        val g = TwoFingerGesture(24f)
+        g.down(0f, 150f, 600f, 1000f)
+        var t = 0f; var x = 600f; var span = 150f; var panned = 0f
+        fun still(n: Int) = repeat(n) {
+            t += 16f
+            val s = g.move(t, span, x, 1000f, x, 1000f)
+            if (s.pans) panned += hypot(x - s.panFromX, 1000f - s.panFromY)
+        }
+        if (pinchFirst) repeat(4) { span += 40f; still(1) } else still(2)
+        assertEquals(if (pinchFirst) Mode.PINCH else Mode.UNDECIDED, g.mode)
+        x = 700f; g.fingersChanged(t, span, x, 1000f); still(5)
+        x = 600f; g.fingersChanged(t, span, x, 1000f); still(20)
+        assertEquals(if (pinchFirst) Mode.PINCH else Mode.UNDECIDED, g.mode)
+        return panned
+    }
+
+    @Test fun aThirdFingerDoesNotPan() {
+        assertEquals(0f, thirdFinger(pinchFirst = true), 0f)
+        assertEquals(0f, thirdFinger(pinchFirst = false), 0f)
+    }
 }

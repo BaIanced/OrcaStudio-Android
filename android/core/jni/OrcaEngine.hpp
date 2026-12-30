@@ -24,6 +24,7 @@
 #include <nlohmann/json.hpp>
 
 #include "RoomUndo.hpp"
+#include "UndoPlates.hpp"
 
 namespace Slic3r {
 class Model;
@@ -51,6 +52,13 @@ using ProgressFn = std::function<void(int percent, const std::string &text)>;
 // Selection id of an instance in the scene and paint meshes: object * stride + instance (exact in
 // a float up to 4096 objects). The app highlights and drags instances by it.
 inline constexpr size_t INSTANCE_ID_STRIDE = 4096;
+
+// What auto-orient takes from the selected process and printer.
+struct OrientFor
+{
+    int overhang_angle = 30; // support threshold angle in degrees; PrintConfig's default
+    int fan_side       = 0;  // the auxiliary fan: -1 left, 1 right, 0 none
+};
 
 struct CutPreview; // a part drawn minus its holes, see OrcaEngine::write_mesh()
 
@@ -199,6 +207,8 @@ public:
     json set_plate_bed_type(int plate, const std::string &bed_type);
 
     // While the focus room is open, Undo stops at its tool floor (scene JSON's can_undo says so).
+    // undo() and redo() add "same_plates": the plates whose parts, meshes, paint, layer heights and brim ears the step left as they
+    // were. What else a plate prints with shows in the scene.
     json undo();
     // Undo steps kept (More > Misc); the oldest are dropped beyond it.
     json set_undo_limit(size_t limit);
@@ -449,6 +459,7 @@ private:
     Slic3r::DynamicPrintConfig bed_config() const;
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
+    OrientFor orient_for();
     /** Flushing volumes between all filaments from their colours (filaments x filaments, row = from). */
     static std::vector<double> auto_flush_matrix(const Slic3r::DynamicPrintConfig &config);
     // The objects of `plate`, moved to plate coordinates, with the plate's custom G-code.
@@ -472,6 +483,9 @@ private:
     json                  calib_start_locked(const std::string &type, const json &params);
     json                  scene_json();
     json                  commit(); // writes the mesh and returns scene_json()
+    std::vector<undoplates::Copies> copies_by_plate() const;
+    // commit() after an undo or redo of the scene [was], whose copies stood on [was_on]: with "same_plates".
+    json                  commit_step(const Slic3r::Model &was, const std::vector<undoplates::Copies> &was_on);
     void                  write_mesh();
     std::array<double, 4> bed_rect() const; // min x, min y, max x, max y of plate 0
     std::array<double, 2> plate_origin(int plate) const;

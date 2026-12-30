@@ -122,7 +122,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
         refreshPresetValues(listOf(PresetType.PRINT))
     }
 
-    fun selectPrinter(name: String) = store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
+    fun selectPrinter(name: String) {
+        // The printer in use picked again in the list: selecting it anew would drop every unsaved edit and slice for nothing.
+        if (!store.value.device.isOtherPrinter(name)) return
+        store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
+    }
 
     /** Activates printer [name] with [print] and [filaments] if given, else the ones last used with it. */
     suspend fun selectPrinterNow(name: String, print: String? = null, filaments: List<FilamentSlot>? = null) {
@@ -243,7 +247,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
     suspend fun removeFilamentNow(slot: Int) = updateFilamentsNow { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
     fun removeFilament(slot: Int) = updateFilaments { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
-    fun setFilamentColor(slot: Int, color: String) = updateFilaments { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = color) else f } }
+    fun setFilamentColor(slot: Int, color: String) = store.launch { setFilamentColorNow(slot, color) }
+    /** [setFilamentColor], waiting until the engine has the colour (the next slice or save reads it from there). */
+    suspend fun setFilamentColorNow(slot: Int, color: String) = updateFilamentsNow { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = color) else f } }
     fun setFilamentLook(slot: Int, look: String?) = updateFilaments { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(look = look) else f } }
 
     /** Makes [slot] a mix of the given (1-based slot, share) parts, or a plain filament again when [parts] is null. */
@@ -447,10 +453,15 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Sets an option; setting it back to the preset's value drops the edit. */
     fun setOption(type: PresetType, key: String, value: String) = editOverrides(type) { current ->
         val isDefault = store.value.device.presetValues[type]?.get(key) == value
-        if (isDefault) current - key else current + (key to value)
+        withParallelHeadsArea(type, key, if (isDefault) current - key else current + (key to value))
     }
 
-    fun resetOption(type: PresetType, key: String) = editOverrides(type) { it - key }
+    fun resetOption(type: PresetType, key: String) = editOverrides(type) { withParallelHeadsArea(type, key, it - key) }
+
+    /** [app.orcaandroid.ui.settings.withParallelHeadsArea] for a change of printer option [key]; other types keep [edits]. */
+    private fun withParallelHeadsArea(type: PresetType, key: String, edits: Map<String, String>) =
+        if (type != PresetType.PRINTER) edits
+        else app.orcaandroid.ui.settings.withParallelHeadsArea(setOf(key), edits, store.value.device.presetValues[type].orEmpty())
 
     fun resetAll(type: PresetType) = editOverrides(type) { emptyMap() }
 
@@ -584,9 +595,13 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 
     fun exportPreset(type: PresetType, target: Uri) = store.launch {
-        val path = engine.presetFile(type, store.value.device.presetName(type) ?: return@launch)
-        withContext(Dispatchers.IO) {
-            store.app.contentResolver.openOutputStream(target, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+        saveInto(store.app.contentResolver, target) {
+            // Two statements: a return out of saveInto from inside the call crashes the Kotlin compiler.
+            val name = store.value.device.presetName(type) ?: return@launch
+            val path = engine.presetFile(type, name)
+            withContext(Dispatchers.IO) {
+                store.app.contentResolver.openOutputStream(target, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+            }
         }
         store.toast(store.str(R.string.preset_exported))
     }
@@ -596,8 +611,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Writes the encrypted backup (settings, connections, user presets, Bambu login) to [target]. */
     fun exportBackup(target: Uri, passphrase: CharArray) = store.launch(store.str(R.string.backup_working)) {
         try {
-            withContext(Dispatchers.IO) {
-                store.app.contentResolver.openOutputStream(target, "wt")!!.use { AppBackup.export(store.app, it, passphrase) }
+            saveInto(store.app.contentResolver, target) {
+                withContext(Dispatchers.IO) {
+                    store.app.contentResolver.openOutputStream(target, "wt")!!.use { AppBackup.export(store.app, it, passphrase) }
+                }
             }
         } finally {
             passphrase.fill(' ')
@@ -678,6 +695,9 @@ internal fun DeviceState.withEditsOf(before: DeviceState): DeviceState = copy(
     overrides = before.overrides.filterKeys { it != PresetType.PRINT || print == before.print },
     activeFilament = before.activeFilament.coerceIn(0, (filaments.size - 1).coerceAtLeast(0)),
 )
+
+/** Whether picking printer [name] changes the printer; the selected one picked again keeps its presets, unsaved edits and slices. */
+internal fun DeviceState.isOtherPrinter(name: String): Boolean = name != printer
 
 /** A new window's state with the printer, presets and unsaved edits of the [closed] one, for [PresetController.reloadPresets] to keep. */
 internal fun DeviceState.continuing(closed: DeviceState?): DeviceState =

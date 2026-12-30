@@ -126,18 +126,23 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "it, holes cut). Its parts are no longer editable (undo brings them back).", obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             var before: Rendered? = null
+            var merged: ShapeDesign? = null
+            var message: String? = null
             withContext(Dispatchers.Main.immediate) {
                 val d = design()
                 d.need(ids, top = true)
                 if (ids.size == 1 && d.find(ids[0])?.isGroup != true) throw ToolError("Merge needs two or more shapes, or one group")
                 editor().let { before = render(it.name, d, it.selected) }
+                merged = d
+                message = store.value.chrome.message
                 shapes.select(ids)
                 shapes.merge()
             }?.join()
             withContext(Dispatchers.Main.immediate) {
                 val st = editor()
                 val after = st.shapes ?: design()
-                (if (st.statusError) "Merge failed: ${st.status}\n" else "") + diff(before!!, render(st.name, after, st.selected), after.shapes.isEmpty())
+                mergeFailure(after == merged, st.status.takeIf { st.statusError }, store.value.chrome.message.takeIf { it != message })?.let { throw ToolError(it) }
+                diff(before!!, render(st.name, after, st.selected), after.shapes.isEmpty())
             }
         },
         Tool("shape_duplicate", "Edit: copies top-level shapes 10 mm right and back; the copies get new ids.",
@@ -307,6 +312,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(emptyList(), *COPY, "clear" to p("boolean", "true = select nothing"))) { args ->
             val sel = if (args.optBoolean("clear")) null else copyOf(args).let { (o, i) -> app.orcaandroid.ui.Selection(o, i.index) }
             withContext(Dispatchers.Main.immediate) {
+                // As SceneController.select: the focus room keeps its object, its tools work on the selection.
+                if (store.value.workspace.focus != null) throw ToolError("An object is open on its own in the app (focus room) and stays selected until the user closes it")
                 store.update { it.copy(workspace = it.workspace.copy(selection = sel, multiSelection = emptyList(), tool = if (sel == null) app.orcaandroid.ui.Tool.None else it.workspace.tool)) }
             }
             if (sel == null) "Selected: nothing." else "Selected: object ${sel.obj + 1} copy ${sel.instance + 1}."
@@ -344,28 +351,13 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     }
 
     suspend fun call(name: String, args: JSONObject): JSONObject {
-        val tool = tools.firstOrNull { it.name == name } ?: return reply("Unknown tool: $name", error = true)
-        McpArgs.check(tool.schema, args)?.let { return reply(it, error = true) }
-        return try {
+        val tool = tools.firstOrNull { it.name == name } ?: return textReply("Unknown tool: $name", error = true)
+        McpArgs.check(tool.schema, args)?.let { return textReply(it, error = true) }
+        return toolReply({ store.str(R.string.out_of_memory) }, { android.util.Log.w("OrcaMcp", "tool $name failed", it) }) {
             // A file loaded behind the question would be discarded or changed by the Allow the user gives next.
-            val result = if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
-            when (val out = result) {
-                is JSONArray -> JSONObject().put("content", out)
-                else -> reply(out.toString())
-            }
-        } catch (e: ToolError) {
-            reply(e.message.orEmpty(), error = true)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            android.util.Log.w("OrcaMcp", "tool $name failed", e)
-            reply("Failed: ${e.message ?: e}", error = true)
+            if (tool.confirms) files.holdImports { tool.run(args) } else tool.run(args)
         }
     }
-
-    private fun reply(text: String, error: Boolean = false) = JSONObject()
-        .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
-        .apply { if (error) put("isError", true) }
 
     // --- Read ---------------------------------------------------------------------------------------
 
@@ -449,7 +441,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("The preview takes longer than ${RENDER_TIMEOUT / 1000} s; try again later")
         val st = store.value.design.scad ?: throw ToolError("The design editor was closed")
         buildString {
-            appendLine((if (st.statusError) "FAILED: " else "OK: ") + st.status.orEmpty())
+            // Stopped in the app is no error there, but nothing was rendered either.
+            appendLine((if (st.statusError || st.previewStale || st.preview == null) "FAILED: " else "OK: ") + st.status.orEmpty())
             st.preview?.takeIf { !st.previewStale }?.let { m ->
                 appendLine("size ${n(m.size.x.toDouble())} x ${n(m.size.y.toDouble())} x ${n(m.size.z.toDouble())} mm, ${m.triangles} triangles")
             }
@@ -531,7 +524,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // target and the reply are in this plate's coordinates (plate_describe's), the camera in scene ones.
         val plate = plateArg(args)
         val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) + cornerOf(plate) }
-        var fitted = false
+        var fitted: CompletableDeferred<Unit>? = null
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
         val copies = if (!args.has("object")) null else {
             val scene = store.value.workspace.scene
@@ -545,8 +538,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         args.optString("view").takeIf { it.isNotEmpty() }?.let { name ->
             if (name == "fit") {
                 // The fit runs on the GL thread and sets the angles itself: the given ones go after it.
-                view.onGl { frame(plate, false); view.camera.aim(yaw, pitch, distance, to) }
-                fitted = true
+                val done = CompletableDeferred<Unit>()
+                view.onGl { frame(plate, false); view.camera.aim(yaw, pitch, distance, to); done.complete(Unit) }
+                fitted = done
             } else {
                 val id = listOf("iso", "top", "front", "left", "right", "bottom", "rear").indexOf(name)
                 if (id < 0) throw ToolError("view must be iso, top, front, left, right, bottom, rear or fit")
@@ -558,7 +552,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val hi = Vec3(copies.maxOf { it.min.x + it.size.x }, copies.maxOf { it.min.y + it.size.y }, copies.maxOf { it.min.z + it.size.z })
             view.camera.fit(lo, hi, keepAngles = true)
         }
-        if (fitted) kotlinx.coroutines.delay(150) else view.camera.aim(yaw, pitch, distance, to)
+        // A large scene can keep the GL thread busy; one that is paused never gets to the fit.
+        val late = fitted?.let { withTimeoutOrNull(FIT_TIMEOUT) { it.await() } == null } ?: false
+        if (fitted == null) view.camera.aim(yaw, pitch, distance, to)
         section?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
         if (args.has("shadows")) {
             val on = args.optBoolean("shadows")
@@ -575,7 +571,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             store.update { it.copy(workspace = it.workspace.copy(perspective = on)) }
             view.camera.perspective = on
         }
-        viewState(view, plate)
+        (if (late) "The view has not been fitted yet (it is busy or not on screen); below is the view before that.\n" else "") + viewState(view, plate)
     }
 
     private fun memory(): String {
@@ -766,8 +762,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             device.filaments.any { f -> f.overrides.keys.any { it !in app.orcaandroid.core.Mix.KEYS } }
         val unsaved = if (edited) " Unsaved setting changes are dropped too." else ""
         if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).$unsaved")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        val error = store.value.chrome.error
         // Stopping the server must not let waiting files in while the project is still being emptied.
         withContext(NonCancellable) { files.newProject().join() }
+        if (objectCount() > 0) throw ToolError(failureText("New project", error, store.value.chrome.error))
         "New project: ${objectCount()} objects."
     }
 
@@ -775,7 +773,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val sc = store.value.workspace.scene
         val could = if (undo) sc.canUndo else sc.canRedo
         val before = plateState()
-        if (could) (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
+        if (could) {
+            val error = store.value.chrome.error
+            (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
+            // The job ends without a word when the engine refused: only a step that was made brings a new scene.
+            if (store.value.workspace.scene === sc) throw ToolError(failureText(if (undo) "Undo" else "Redo", error, store.value.chrome.error))
+        }
         val n = objectCount()
         val changed = changedSince(before)
         "${if (undo) "Undo" else "Redo"}: ${if (could) "changed" else "nothing to ${if (undo) "undo" else "redo"}"}; $n object${if (n == 1) "" else "s"} now." +
@@ -786,7 +789,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val (plate, r, name) = withContext(Dispatchers.Main.immediate) {
             val p = plateArg(args)
             val res = store.value.slicing.results[p] ?: throw ToolError("Plate ${p + 1} is not sliced (or changed since); run slice first")
-            val file = if (args.optString("name").isBlank()) files.gcodeFileName(p)
+            val file = if (args.optString("name").isBlank()) McpExport.defaultGcodeName(files.gcodeFileName(p))
                 else McpExport.safeGcodeName(args.optString("name")) ?: throw ToolError("Bad name: use a plain file name without folders")
             Triple(p, res, file)
         }
@@ -981,15 +984,17 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
      */
     private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, commits: Int = 0, op: suspend () -> Scene): String {
         val before = plateState()
-        // [tagObj]: its design tag goes first, and comes back when [op] fails.
-        val dropped = tagObj != null && dropTag(tagObj)
-        try {
-            plateOp(summary, busy, commits, op)
-        } catch (e: Throwable) {
-            if (dropped) undoTag()
-            throw e
+        return toTheEnd {
+            // [tagObj]: its design tag goes first, and comes back when [op] fails.
+            val dropped = tagObj != null && dropTag(tagObj)
+            try {
+                plateOp(summary, busy, commits, op)
+            } catch (e: Throwable) {
+                if (dropped) undoTag()
+                throw e
+            }
+            plateDiff(summary, before) + if (dropped) "\n$TAG_DROPPED" else ""
         }
-        return plateDiff(summary, before) + if (dropped) "\n$TAG_DROPPED" else ""
     }
 
     private suspend fun transform(args: JSONObject): String {
@@ -1011,7 +1016,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // Turned and moved: the try and its undo are commits too.
         return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", commits = if (pos != null && turns) 3 else 1) {
             if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
-            else withContext(NonCancellable) {
+            else {
                 // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
                 val scene = if (turns) store.engine.setTransform(o, inst.index, rotation = r, scale = f).also { store.engine.undo() } else store.value.workspace.scene
                 val now = scene.objects[o].instances[inst.index]
@@ -1033,7 +1038,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (args.optBoolean("fix")) {
             if (o < 0) throw ToolError("fix needs an object")
             if (store.engine.fitCheck(o).isEmpty()) return "Object ${o + 1} already fits the printer; nothing changed."
-            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
+            val done = plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
+            // The engine also succeeds when only some of the copies fit now.
+            return listOfNotNull(done, stillNotFitting(store.engine.fitCheck(o).map { it.instance + 1 })).joinToString("\n")
         }
         val issues = store.engine.fitCheck(o)
         if (issues.isEmpty()) return "Everything fits the printer."
@@ -1134,14 +1141,16 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             meshEditCorner = corner
             meshEditVersion = store.value.workspace.scene.meshVersion
         }
-        val dropped = mutating && dropTag(target.obj)
-        if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
-        try {
-            val reply = meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
-            return if (dropped) "$reply\n$TAG_DROPPED" else reply
-        } catch (e: Throwable) {
-            if (dropped) undoTag()
-            throw e
+        return toTheEnd {
+            val dropped = mutating && dropTag(target.obj)
+            if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
+            try {
+                val reply = meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
+                if (dropped) "$reply\n$TAG_DROPPED" else reply
+            } catch (e: Throwable) {
+                if (dropped) undoTag()
+                throw e
+            }
         }
     }
 
@@ -1278,11 +1287,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
      */
     private suspend fun edit(summary: String, change: (ShapeDesign) -> Unit): String = withContext(Dispatchers.Main.immediate) {
         val before = design()
+        val name = store.value.design.scad?.name
         change(before)
         val st = store.value.design.scad ?: throw ToolError("The design editor was closed")
         val after = st.shapes ?: before
         val now = render(st.name, after, st.selected)
-        if (after == before) return@withContext "Nothing changed.\n" + now.header
+        if (after == before && st.name == name) return@withContext "Nothing changed.\n" + now.header
         store.toast(store.str(R.string.ai_edit, summary))
         diff(render(st.name, before, st.selected), now, after.shapes.isEmpty())
     }
@@ -1486,11 +1496,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val replaces = st.onPlate?.takeIf { name -> store.value.workspace.scene.objects.any { it.name == name } }
         val text = store.str(R.string.ai_confirm_plate, st.name, plate) + (replaces?.let { "\n" + store.str(R.string.ai_confirm_replaces, it) } ?: "")
         if (!confirm(text)) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        // A render already under way has an older design, and render() leaves it at that one: it ends first.
+        withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("Rendering takes longer than ${RENDER_TIMEOUT / 1000} s; not placed")
+        val before = store.value.workspace.scene
         scad.render()
         withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("Rendering takes longer than ${RENDER_TIMEOUT / 1000} s; it goes on in the app")
         val now = store.value.design.scad ?: throw ToolError("The design editor was closed")
-        if (now.statusError) throw ToolError("Not placed: ${now.status.orEmpty()}")
-        "Placed on plate $plate as \"${now.onPlate}\". ${now.status.orEmpty()}"
+        placedReply(plate, now.onPlate.takeIf { store.value.workspace.scene !== before }, now.status.orEmpty(), now.statusError)
+            ?: throw ToolError("Not placed: ${now.status.orEmpty()}")
     }
 
     /** What is wrong with design JSON [o]; mesh shapes may only keep files the [current] design already uses. */
@@ -1583,6 +1596,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         private val BIND_FIELDS = listOf("size", "pos", "rot").flatMap { f -> "xyz".map { "$f.$it" } }
         private val NOTE_WORDS = listOf("ERROR", "WARNING")
         private const val RENDER_TIMEOUT = 180_000L
+        private const val FIT_TIMEOUT = 2_000L
         private const val SLICE_TIMEOUT = 600_000L
         private const val CONFIRM_TIMEOUT = 60_000L
         private const val TAG_DROPPED = "The object was a shape-builder design and is a plain mesh now (a separate undo step)."

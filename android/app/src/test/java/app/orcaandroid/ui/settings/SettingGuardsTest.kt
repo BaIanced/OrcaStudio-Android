@@ -38,6 +38,21 @@ class SettingGuardsTest {
         assertNull(dangerRule(PresetType.PRINT, "layer_height", "0.2"))
     }
 
+    @Test fun clumpingDetectionAsksForItsPrimeTower() {
+        fun ask(key: String, value: String, tower: String?, detection: String?, type: PresetType = PresetType.PRINT) =
+            clumpingQuestion(type, key, value) { mapOf("enable_prime_tower" to tower, "enable_wrapping_detection" to detection)[it] }
+        assertEquals(ClumpingQuestion.DETECTION_ON, ask("enable_wrapping_detection", "1", tower = "0", detection = "0"))
+        assertEquals(ClumpingQuestion.TOWER_OFF, ask("enable_prime_tower", "0", tower = "1", detection = "1"))
+        // The other half is as it should be, or goes the other way.
+        assertNull(ask("enable_wrapping_detection", "1", tower = "1", detection = "0"))
+        assertNull(ask("enable_wrapping_detection", "0", tower = "0", detection = "1"))
+        assertNull(ask("enable_prime_tower", "0", tower = "1", detection = "0"))
+        assertNull(ask("enable_prime_tower", "1", tower = "0", detection = "1"))
+        assertNull(ask("enable_wrapping_detection", "1", tower = null, detection = "0"))
+        assertNull(ask("enable_wrapping_detection", "1", tower = "0", detection = "0", type = PresetType.FILAMENT))
+        assertNull(ask("layer_height", "1", tower = "0", detection = "1"))
+    }
+
     @Test fun vendorFixedHidden() {
         assertEquals(false, shownWithoutExpert(PresetType.PRINTER, "printable_area", 0, vendorPrinter = true))
         assertEquals(true, shownWithoutExpert(PresetType.PRINTER, "printable_area", 0, vendorPrinter = false))
@@ -45,5 +60,47 @@ class SettingGuardsTest {
         assertEquals(true, shownWithoutExpert(PresetType.PRINT, "printable_area", 0, vendorPrinter = true))
         assertEquals(false, shownWithoutExpert(PresetType.PRINT, "layer_height", 2, vendorPrinter = false))
         assertEquals(false, shownWithoutExpert(PresetType.PRINT, "layer_height", 3, vendorPrinter = false))
+    }
+
+    // Elegoo OrangeStorm Giga, as libslic3r serializes the list (escape_strings_cstyle quotes entries with spaces).
+    // The empty first entry is quoted only when it is the list's only entry.
+    private val giga = ";\"400x0, 810x0, 810x805, 400x805\";\"200x0, 810x0, 810x805, 200x805\";\"200x0, 810x0, 810x805, 200x805\""
+
+    @Test fun parallelHeadsPickTheirExcludeArea() {
+        assertEquals("", parallelHeadsExcludeArea("1", "1", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "1", "\"\""))
+        assertEquals("400x0,810x0,810x805,400x805", parallelHeadsExcludeArea("1", "2", giga))
+        assertEquals("200x0,810x0,810x805,200x805", parallelHeadsExcludeArea("1", "4", giga))
+        // Past the list or under one head: no exclude area, as on the desktop.
+        assertEquals("", parallelHeadsExcludeArea("1", "5", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "0", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "2", ""))
+        // An entry without spaces is not quoted.
+        assertEquals("1x2,3x4,5x6", parallelHeadsExcludeArea("1", "2", ";1x2,3x4,5x6"))
+    }
+
+    @Test fun noExcludeAreaChangeWithoutParallelHeads() {
+        assertNull(parallelHeadsExcludeArea("0", "2", giga))
+        assertNull(parallelHeadsExcludeArea(null, "2", giga))
+        assertNull(parallelHeadsExcludeArea("1", "two", giga))
+        assertNull(parallelHeadsExcludeArea("1", null, giga))
+        assertNull(parallelHeadsExcludeArea("1", "2", "\"unclosed"))
+        assertEquals(setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas"), PARALLEL_HEAD_KEYS)
+    }
+
+    @Test fun aChangedHeadCountTakesItsExcludeAreaAlong() {
+        val preset = mapOf("support_parallel_printheads" to "1", "parallel_printheads_count" to "1",
+            "parallel_printheads_bed_exclude_areas" to giga, "bed_exclude_area" to "")
+        val count = "parallel_printheads_count"
+        val two = mapOf(count to "2", "bed_exclude_area" to "400x0,810x0,810x805,400x805")
+        assertEquals(two, withParallelHeadsArea(setOf(count), mapOf(count to "2"), preset))
+        // Back to the preset's count: the area goes back too.
+        assertEquals(emptyMap<String, String>(), withParallelHeadsArea(setOf(count), two - count, preset))
+        // Another option, or a call that sets the area itself.
+        assertEquals(mapOf(count to "2"), withParallelHeadsArea(setOf("printable_height"), mapOf(count to "2"), preset))
+        val own = mapOf(count to "2", "bed_exclude_area" to "0x0,9x0,9x9")
+        assertEquals(own, withParallelHeadsArea(setOf(count, "bed_exclude_area"), own, preset))
+        // No parallel printheads.
+        assertEquals(mapOf(count to "2"), withParallelHeadsArea(setOf(count), mapOf(count to "2"), preset - "support_parallel_printheads"))
     }
 }

@@ -603,8 +603,11 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 if (loupeOn && event.pointerCount == 2) listener?.onMeasureFreeze(true)
                 lastFocusX = focusX(event); lastFocusY = focusY(event)
                 lastSpan = 0f
-                if (event.pointerCount == 2) twoFingerDownAt = event.eventTime
-                if (event.pointerCount == 2) twoFinger.down((event.eventTime - event.downTime).toFloat(), span(event), lastFocusX, lastFocusY)
+                // Three fingers are no two-finger tap, however short.
+                twoFingerDownAt = if (event.pointerCount == 2) event.eventTime else 0L
+                val at = (event.eventTime - event.downTime).toFloat()
+                if (event.pointerCount == 2) twoFinger.down(at, span(event), lastFocusX, lastFocusY)
+                else twoFinger.fingersChanged(at, span(event), lastFocusX, lastFocusY)
                 inputLog { "2f down n=${event.pointerCount} span=${span(event).toInt()} slop=$touchSlop after=${event.eventTime - event.downTime}ms longPressed=$longPressed moved=$moved mode=$mode" }
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -619,6 +622,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                 lastX = event.getX(remaining); lastY = event.getY(remaining)
                 // The lifted finger still counts in this event, not in the next move: with it a 3 to 2 finger change jumps the camera.
                 lastFocusX = focusX(event, event.actionIndex); lastFocusY = focusY(event, event.actionIndex)
+                if (event.pointerCount > 2) twoFinger.fingersChanged((event.eventTime - event.downTime).toFloat(), span(event, event.actionIndex), lastFocusX, lastFocusY)
             }
             MotionEvent.ACTION_MOVE -> {
                 maxTravel = max(maxTravel, abs(event.x - downX) + abs(event.y - downY))
@@ -1256,8 +1260,11 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         camera.zoomAt(((current + pad) / (previous + pad)).pow(pinchSpeed), x, y)
     }
 
-    private fun span(e: MotionEvent) = kotlin.math.hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
-
+    /** Gap of the first two fingers, without the lifting one [skip] (the next move counts them that way). */
+    private fun span(e: MotionEvent, skip: Int = -1): Float {
+        val (a, b) = (0 until e.pointerCount).filter { it != skip }
+        return kotlin.math.hypot(e.getX(b) - e.getX(a), e.getY(b) - e.getY(a))
+    }
 
 }
 

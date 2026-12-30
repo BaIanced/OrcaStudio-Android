@@ -63,3 +63,46 @@ fun dangerRule(type: PresetType, key: String, value: String): DangerRule? {
         else -> null
     }
 }
+
+/** A process change that leaves clumping detection without the prime tower it needs. */
+enum class ClumpingQuestion { DETECTION_ON, TOWER_OFF }
+
+/**
+ * What the desktop asks before setting [key] to [value] (src-orca src/slic3r/GUI/Tab.cpp:2686 and :2736), or null: clumping
+ * detection switched on without a prime tower, or the tower switched off under it. [current]: the process's values.
+ */
+fun clumpingQuestion(type: PresetType, key: String, value: String, current: (String) -> String?): ClumpingQuestion? = when {
+    type != PresetType.PRINT -> null
+    key == "enable_wrapping_detection" && value == "1" && current("enable_prime_tower") == "0" -> ClumpingQuestion.DETECTION_ON
+    key == "enable_prime_tower" && value == "0" && current("enable_wrapping_detection") == "1" -> ClumpingQuestion.TOWER_OFF
+    else -> null
+}
+
+/** Printer options whose change sets bed_exclude_area on a printer with parallel printheads ([parallelHeadsExcludeArea]). */
+val PARALLEL_HEAD_KEYS = setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas")
+
+/**
+ * The bed_exclude_area for [count] parallel printheads, as the desktop's printer tab sets it when the count or the list
+ * changes (src-orca src/slic3r/GUI/Tab.cpp:3018): entry count - 1 of parallel_printheads_bed_exclude_areas ([areas], a
+ * "strings" value), with its spaces dropped; "" for an empty entry, past the list's end or a count under 1. Null, for no
+ * change, unless [supported] (support_parallel_printheads) is "1", or when the count or the list can't be read. Only
+ * the Elegoo OrangeStorm Giga sets the list among the bundled printers: nothing, then 400 or 200 mm off its left side.
+ */
+fun parallelHeadsExcludeArea(supported: String?, count: String?, areas: String?): String? {
+    if (supported != "1") return null
+    val n = count?.trim()?.toIntOrNull() ?: return null
+    val list = parseStrings(areas.orEmpty()) ?: return null
+    return if (n < 1) "" else list.getOrNull(n - 1)?.filterNot { it.isWhitespace() }.orEmpty()
+}
+
+/**
+ * The printer [edits] with the bed_exclude_area that goes with a change of the options [changed] ([PARALLEL_HEAD_KEYS]);
+ * [preset] = the preset's own values. A change that sets bed_exclude_area itself keeps what it set.
+ */
+fun withParallelHeadsArea(changed: Set<String>, edits: Map<String, String>, preset: Map<String, String>): Map<String, String> {
+    if ("bed_exclude_area" in changed || changed.none { it in PARALLEL_HEAD_KEYS }) return edits
+    fun v(k: String) = edits[k] ?: preset[k]
+    val area = parallelHeadsExcludeArea(v("support_parallel_printheads"), v("parallel_printheads_count"),
+        v("parallel_printheads_bed_exclude_areas")) ?: return edits
+    return if (preset["bed_exclude_area"] == area) edits - "bed_exclude_area" else edits + ("bed_exclude_area" to area)
+}

@@ -572,6 +572,8 @@ class FileController(
     /** Starts an empty project without asking. */
     fun newProject() = store.launch {
         scene.deleteAll()?.join()
+        // Refused (the error is on screen): the objects are still there, so their name and unsaved mark stay too.
+        if (!store.value.workspace.scene.isEmpty) return@launch
         if (store.value.workspace.calibration != null) store.applyScene(engine.calibStop())
         // Like the desktop, a new project starts with one plate.
         val extra = (1 until store.value.workspace.scene.plates.size).toList()
@@ -588,8 +590,10 @@ class FileController(
         val saved = store.value
         presets.syncSelection()
         val tmp = File(outDir, "project.3mf")
-        engine.saveProject(tmp.path)
-        if (!copyTo(tmp, target)) return@launch
+        saveInto(store.app.contentResolver, target) {
+            engine.saveProject(tmp.path)
+            if (!copyTo(tmp, target)) return@launch
+        }
         val name = resources.displayName(target).removeSuffix(".3mf")
         rememberRecent(target, "$name.3mf", true)
         store.update { it.afterSave(saved, name) }
@@ -598,8 +602,10 @@ class FileController(
 
     fun exportStl(target: Uri, plate: Int) = store.launch(store.str(R.string.saving)) {
         val tmp = File(outDir, "export.stl")
-        engine.exportStl(tmp.path, plate)
-        if (!copyTo(tmp, target)) return@launch
+        saveInto(store.app.contentResolver, target) {
+            engine.exportStl(tmp.path, plate)
+            if (!copyTo(tmp, target)) return@launch
+        }
         store.toast(store.str(R.string.saved))
     }
 
@@ -611,9 +617,13 @@ class FileController(
     }
 
     fun saveGcode(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val file = writeGcode("File", gcodeFileName()) ?: return@launch
-        val saved = try { copyTo(file, target) } finally { exports.delete(file) }
-        if (saved) toastSaved()
+        // The slice can be gone by the time a name is picked (the app was closed behind the system's file dialog).
+        saveInto(store.app.contentResolver, target) {
+            val file = writeGcode("File", gcodeFileName()) ?: return@launch store.toast(store.str(R.string.not_saved))
+            val saved = try { copyTo(file, target) } finally { exports.delete(file) }
+            if (!saved) return@launch
+        }
+        toastSaved()
     }
 
     /**
@@ -660,9 +670,12 @@ class FileController(
 
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
     fun saveGcode3mf(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val archive = exportGcode3mf() ?: return@launch
-        val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
-        if (saved) toastSaved()
+        saveInto(store.app.contentResolver, target) {
+            val archive = exportGcode3mf() ?: return@launch store.toast(store.str(R.string.not_saved))
+            val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
+            if (!saved) return@launch
+        }
+        toastSaved()
     }
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */

@@ -324,17 +324,17 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Union / difference / intersection of two parts of an object (desktop Mesh Boolean gizmo). */
     fun meshBoolean(obj: Int, src: Int, tool: Int, op: String, keepTool: Boolean) {
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(obj))) }
-        store.sceneOp { tagged(obj) { engine.meshBoolean(obj, src, tool, op, keepTool) } }
+        meshOp(obj) { engine.meshBoolean(obj, src, tool, op, keepTool) }
     }
 
-    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { tagged(sel.obj) { engine.simplify(sel.obj, ratio) } } }
-    fun repair() = selection?.let { sel -> store.sceneOp { tagged(sel.obj) { engine.repair(sel.obj) } } }
+    fun simplify(ratio: Float) = selection?.let { sel -> meshOp(sel.obj, store.str(R.string.simplifying)) { engine.simplify(sel.obj, ratio) } }
+    fun repair() = selection?.let { sel -> meshOp(sel.obj) { engine.repair(sel.obj) } }
     fun hollow(wall: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { tagged(sel.obj) { engine.hollowObject(sel.obj, sel.instance, wall) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.hollowing), engine::cancel) { engine.hollowObject(sel.obj, sel.instance, wall) } }
     fun smoothBlend(radius: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { tagged(sel.obj) { engine.smoothBlend(sel.obj, sel.instance, radius) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.blending), engine::cancel) { engine.smoothBlend(sel.obj, sel.instance, radius) } }
     fun deform(kind: String, axis: Int, amount: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { tagged(sel.obj) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.deforming)) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } }
 
     /**
      * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
@@ -359,6 +359,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
             throw e
         }
     }
+
+    /** Runs [op], one step that changes only the meshes of [obj]: plates without a copy of it keep their slice results. */
+    private fun meshOp(obj: Int, busy: String? = null, cancel: (() -> Unit)? = null, op: suspend () -> Scene) =
+        store.sceneOp(busy, cancel, commits = 1) {
+            tagged(obj) { op() }.let { it.copy(samePlates = it.platesWithout(obj)) }
+        }
 
     /** Report of the selected copy's mesh problems (null without a selection); [thickness] is the thin-wall limit in mm. */
     suspend fun meshReport(thickness: Float): String? = selection?.let { sel ->
@@ -509,7 +515,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
             // Another step came between (the user's plates changed): that one stays.
             scene = if (added.undone) without else engine.redo()
         }
-        store.applyScene(scene)
+        // Two steps at once: no scene tells what both did.
+        store.applyScene(scene, commits = if (added == null) 1 else 0)
         if (could) store.toast(store.str(R.string.undone))
         // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
         var restored = added?.undone == true
@@ -530,12 +537,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val could = store.value.workspace.scene.canRedo
         val old = store.value.workspace.scene
         var scene = engine.redo()
+        var commits = 1
         // The shape builder's own plate comes back with the placement ([undo]).
         store.addedPlate?.takeIf { it.plateRedone(scene) }?.let {
             scene = engine.redo()
+            commits = 0 // two steps at once, as in [undo]
             it.undone = false
         }
-        store.applyScene(scene)
+        store.applyScene(scene, commits = commits)
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
         revealChanged(old, scene)

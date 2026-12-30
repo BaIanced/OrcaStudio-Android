@@ -13,7 +13,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy (user, 2026-10-11): decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #112 (2638fc99, 2026-12-29 = r706's code, patch 0017; list: archive "2026-12-29 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #113 (e957c978, 2026-12-29 = r708's code, patch 0018; list: archive "2026-12-29 Merge"). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
 - Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
@@ -25,21 +25,16 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0018 (verified on SHIELD, r708; **merge waits for the user's OK**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- **r712-r719 passed on SHIELD 2026-12-29** (patches 0019, 0020, Duet tasks 3-7, tower preview, auto-orient to the aux fan); r719 installed, data restored. Archive "Build 7xx on SHIELD".
+- Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
+- **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r704 tested, all passed (G-code same as r702). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
-- Blitz 8 updater: `PLAN-BLITZ-8.md` Run log. Blitz 12-13 leftovers: byte compare of the FW preview file; PrusaLink camera has no printer here (mock-tested).
-- BX (branch b13-BX 5759ce15) goes in only after its look/speed check. Spoolman.kt bug (branch b9-y): see PLAN-BLITZ-13.
-- Research pass 3: `NOTES-next-level-research.md` "Pass 3 candidates".
-- Gotchas: no `git commit -a` while src-orca shows M; stop WSA debug app before release-app MCP (same socket).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+- Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start (command in its Rules).
+- **Duet** (user 2026-12-29: offload to it whenever possible, keep READY tasks with a `Model:` line): mailbox = branch duet/mail, `docs/handoff/DUET-TASKS.md` (rules inside); check it at session start. It sees tasks only in a live watch the user starts or when asked: **say when a task is posted or urgent.** `pull --rebase` first, own lines only. TASK 1-7 DONE and picked; nothing READY. After a cherry-pick: `git commit --amend --no-edit --reset-author` (its commits can carry the real e-mail).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- **Patch 0018 passed** (r708; archive "SHIELD test of r708"): G-code and preview data unchanged, native heap peak 1202 -> 1154 MB at 100x100x200, PSS peak 1360-1370 MB (no clear gain). SHIELD is on r708.
-- More memory: Duet is working on TASK 2 (patch 0019, 64 -> 56 bytes a move; user, 2026-12-29): look for branch duet/task-2 and its Answer on duet/mail, then review and build it. Bigger lead: 240-280 MB "Unknown" (not native heap) at the peak, suspected tbbmalloc: confirm the owner (smaps at the peak), then see what can be freed earlier. Step d (file-backed moves): only if prints larger than 100x100x200 must pass.
-- Commit author: Duet's commits can carry the user's real e-mail; after a cherry-pick run `git commit --amend --no-edit --reset-author`.
-- **User 2026-12-28: "use duet for heavy tasks when you can"**: heavy work that needs no device goes to the mailbox as a READY task.
-- GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
+- GitHub: #96, #97, #100 wait for the reporters (2026-12-27).
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -74,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: merge patch 0018 to main (user's OK), then find the owner of the 240-280 MB Unknown memory at the slice peak -> OPUS (low)
+Next step: touch steps of `DUET-REVIEW-5.md` (1, 3, 7, 9) with r719 on the phone's hidden display while its screen is off -> OPUS (low)

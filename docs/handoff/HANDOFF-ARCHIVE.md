@@ -5476,3 +5476,124 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Not run: time per single layer (sent to the app, but no screen or tool shows it), statistics JSON, 60x60x300, how the preview looks.
 - Memory outside the native heap at the 100x100x200 peak: "Unknown" 238 and 282 MB, all other categories small (EGL 20 MB; GL not in this dump). At the start of the slice Unknown is under 4 MB. Suspected, not confirmed: tbbmalloc (polygons and toolpaths use `tbb::scalable_allocator`, `Point.hpp:72`), which patch 0016 already cleans during the export.
 - Harness: `inst708.py`, `t708.py`, `snap.py <build> <name>` (keeps cache/out); `sample.sh` now records every meminfo category; logs in `runs/r708_all.log`. SHIELD left on r708, app data restored.
+
+## 2026-12-29 Merge: r708 to main (PR #113)
+- Main = e957c978: patch 0018 (one time slot per move), docs. Verified: "SHIELD test of r708" above.
+
+## 2026-12-29 Duet TASK 2 reviewed: patch 0019
+- Read here against the patched source: 0001-0019 apply in order on the pinned OrcaSlicer; no reader of the two dropped fields is left on a move; the label runs through the corrector's erase and the copies' insertion are right by reading; entries without a point were skipped by the old check too. Not compiled here, not run.
+
+## 2026-12-29 Owner of the "Unknown" memory found (SHIELD, r708); Duet TASK 3-5
+- The largest unnamed map 10 s into the 100x100x200 slice (298 of 380 MB) starts with tbbmalloc region headers (1 MB regions, `smaps.py`). In libslic3r only `PointsAllocator` (Point.hpp:72) and the support layers (SupportLayer.hpp:142) use it: point arrays of polygons and toolpaths. Not measured: the export peak, the smaller unnamed maps.
+- That run (r708_m100c) was killed by the kernel's lowmemorykiller 40 s in, PSS at most 1156 MB, though r708 passed the same block twice at 1360-1370 MB. Suspected: the sampler's many root shells; not proven. `smaps.py` now reads only the 3 largest maps (not run since). Don't run it beside a pass/fail memory test.
+- User 2026-12-29: "offload work whenever you can to duet since it's a workhorse with a bunch of credits - it may help to suggest model and effort". TASK 3 (slicer heap), 4 (bed areas), 5 (review of unrun fixes) posted, TAKEN the same evening.
+
+## 2026-12-29 Handoff trimmed: full text of the shortened lines
+- **Patch 0019 (Duet TASK 2, 64 -> 56 bytes a move): reviewed, no fault found, NOT tested; build = run 52642267505, branch `claude/patch-0019`** (same code as the work branch; first real compile; started 2026-12-29 17:04, r708's took 33 min). If green, in `~/orca-android-tools/shield-slice` (TV must sleep; SHIELD is on r708): `inst19.py <apk>`, `go.py`, `run.py rNNN a`, `h2d.py rNNN a`, `mem.py rNNN m100a 1000 500`, then `m100b` (without `smaps.py`: it may have got r708 killed), `t19.py rNNN` (against r708), `end.py`. Compare: 100x100x200 native heap 1154 MB, PSS 1360-1370 MB. Checks 3 and 5 of `DUET-REVIEW-3.md` (validity warnings) can't be seen on a device: the app never reads the result (backlog). Delete the side branch once merged.
+- Unknown memory (240-280 MB at the peak) = tbbmalloc, point arrays (`Point.hpp:72`; archive "Owner of the"); the fix is in Duet TASK 3. Step d (file-backed moves): only if prints larger than 100x100x200 must pass. Duet: TASK 3 (slicer heap, patch 0020), 4 (three bed areas), 5 (review of unrun fixes) TAKEN 2026-12-29; review their branches `duet/task-3..5` when DONE.
+- Duet mailbox: branch duet/mail, docs/handoff/DUET-TASKS.md; check it at session start. **User 2026-12-29:** Duet sees it only in a live watch the user starts (polls every minute, starts READY tasks by itself, ends 60 min after the last `Mail (code):` commit) or when the user asks: **say when a task is posted or urgent.** `pull --rebase` first, own lines only, never force-push or merge duet/mail. Answers on `duet/task-<n>`; BLOCKED = needs the user's OK.
+- Duet's commits can carry the user's real e-mail: after a cherry-pick `git commit --amend --no-edit --reset-author`.
+- **User 2026-12-29: "offload work whenever you can to duet since it's a workhorse with a bunch of credits"**: keep READY tasks in the mailbox; each has a `Model:` line (Sonnet or Opus + effort).
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work; r704 tested, all passed (G-code same as r702). Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
+
+## 2026-12-29 r709 memory failure: r708 dies the same way today (A/B, first run)
+- r708 put back over r709 (same data, same TV state), 100x100x200: m100d died at 31.2 s, PSS peak 1435 MB at 28 s, native heap 907, MemAvailable 839 MB before.
+  r709 earlier the same evening: m100a, m100b died too. So today's TV state (or app data) is the cause, not patch 0019. Rest of the A/B: `shield-slice/runs/ab.log`.
+- Duet tasks 3-5 DONE. Patch 0020 (`duet/task-3`) read: readers of the cache item and line map converted correctly.
+- A/B second r708 run (m100e): died too at 45 s, PSS peak 1411 MB, heap 895. r708 now 0 of 2, r709 0 of 2 the same evening: patch 0019 cleared. The 100x100x200 block is simply at this TV's limit (MemAvailable 785-977 MB before the slice).
+- Build run 52648283206 (warnings only) cancelled; run 52649108551 = warnings + patch 0020 + Duet tasks 4-5.
+
+## 2026-12-29 100x100x200 on SHIELD, last A/B run (m100c on r709)
+r709 died again at 37.9 s (PSS 1427 MB, heap 884); r708 the same evening 2 of 2. At equal times r709's heap is 10-35 MB lower than
+r708 m100d. Baseline for patch 0020: heap about 860 MB at 28 s. Curves: `heap.py r708_m100d r708_m100e r709_m100c`.
+Duet tasks 6 (desktop gaps) and 7 (review of older fixes) posted READY.
+
+## 2026-12-29 r712 on SHIELD: patch 0020, slice warnings, clumping area
+- CI green (engine with 0019 + 0020 compiles, Kotlin unit tests incl. BedShapeTest and PickSamePrinterTest).
+- 16 regression slices + H2D: G-code and slice_result same as r708 (`shield-slice/runs/r712.log`).
+- Slice warnings seen: two parts overlapping (conflict of G-code paths), H2D part out of the right nozzle's reach (names the
+  part). No false warning on normal P1S / H2D plates or a brim cut at the bed edge. The conflict text said "layer -1" (only the
+  desktop's viewer fills it in): now only the height, not in r712.
+- H2D, clumping detection on: Arrange with 31 copies keeps y 310-320 free (top edge 308.5; 319 with it off).
+- **100x100x200 at 0.1 mm passes on r712, 2 of 2** (1999 layers, G-code 136070516 B, same process): m100c reply 123.5 s, PSS peak
+  1236 MB; m100d 108.3 s, 1306 MB; heap peak 997-998 MB at the end of the export. Heap at 28 s 737-743 MB against 852-907 on
+  r708 / r709 the same evening (those died). Peak is still in the export; the preview loading stays near 1030 MB.
+- Clumping strip: a part on it gives "obj1.stl is too close to the clumping detection area" (H2D, slice refused).
+- First layer bed 0 C: "Filament 1 cannot be printed directly on the surface of this plate" shows as a warning.
+- Not checked: hatch look of the strip, prime tower placement, OrangeStorm Giga, same-printer pick in the UI, byte compare of the
+  preview files (DUET-REVIEW-4 check 3), the hollow error text.
+- `end.py` run: data restored, backup removed.
+
+## 2026-12-29 Lines shortened or removed from the handoff and backlog (full old text)
+- G-code validity check (object outside an extruder's reach, height, filament limits): the engine runs it on every export, but the app never reads `gcode_check_result` or `limit_filament_maps` (grep of android/, 2026-12-29). Show the warnings, or skip the check.
+- [Opus] Very large slice on a 3 GB device: full plates one after another and a re-slice in Preview pass (r688, SHIELD, 2026-12-28), but memory peaks at 1205-1310 MB and r687 was killed from 1321 MB: thin margin, what is left is slicer heap (about 1040 MB). Open: 100x100x200 at 0.1 mm still dies in the G-code export, 1167 of 1999 layers written (PSS about 1460 MB; r704, 2026-12-28); the too-many-moves card with a real plate over the limit not seen; 60x60x300 mm block at 0.08 mm passes with r704 (r702 killed), peak 1255 MB; the highest point at 60x60x200 is now the preview loading (1157-1209 MB, about 400 of it the mapped preview file, which the system can drop: no action). Auto-slice was on again at the first launch after the hidden display started (seen once, r704, not looked into); frame time of the Tegra wait in the app; nothing is released while the app is in the background
+- Preview and slice-card fixes, not run on a device: drawn again after a real GL context loss (none could be provoked on SHIELD, r690; a new renderer draws everything); too-many-moves card after an A-B-A plate switch (limit not reachable there); File menu Save and the file picker after a tower change, and a project made for another printer (r695, not run). Picking the current filament or printer preset again in the UI (r696, not run). Fit notice and its button, auto-orient of all objects (r698, not run). Idea: auto-orient uses the engine's default parameters, the desktop its min-area option and the support threshold angle. An object setting changed after slicing plates with copies: not run (no MCP tool, r702). Undo / redo of a move drops the slices of every plate (r702, as before). Repair and then hollow a crossing part: not run (no MCP repair tool). Known: a paint or mesh edit on any plate clears the error card of any plate. Also: one ANR on the hidden display ("no focused window", main thread idle, r687)
+- Blitz 25 leftovers (2026-12-27, NOTES-b25-phone.md, NOTES-b25-shield.md): D-pad to Slice / Cancel, the "more" arrow and from the divider passed (r689, SHIELD, 2026-12-28); left: a held OK from a real remote not tested, Left from Slice can land on Undo instead of the last tool after a fresh edit; slice calls 2-4 s longer on r679 than r677 on the phone but shorter on SHIELD, cause unknown; coloured specks in the still preview (seen on r677 only, not reproducible at will): likely cause fixed 79b7f6ea, unverified; not run because they need taps: G-code text, graphics-memory card, "1 object outside the plates" wording, Add plate. `orca-vd.sh start` lights the phone's main screen for about 10 s: find a way that does not wake it.
+- **r709 = patch 0019:** G-code and slice_result same as r708 on SHIELD. 100x100x200 dies there today, but r708 dies too (same evening, A/B `shield-slice/runs/ab.log`): TV state, not the patch. `end.py` there **must run** at the end.
+- **IN PROGRESS:** r712 (D:/build/r712, CI green incl. unit tests) under test on SHIELD, all output in `shield-slice/runs/r712.log`; it holds: (a) slice warnings (cb994264): `warn.py bambu`, `warn.py h2d` on SHIELD. (b) Duet tasks 3-5 reviewed and picked onto the work branch: patch 0020 (est. 64-80 MB less heap), clumping-detection area, same-printer pick; need G-code compare with r708/r709, checks in DUET-REVIEW-4, DUET-BED-AREAS, DUET-REVIEW-5.
+- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0019 (**not verified, no merge yet**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- Unknown memory at the peak (240-280 MB) = tbbmalloc point arrays (archive "Owner of the"); fix is in Duet TASK 3. File-backed moves: only if prints larger than 100x100x200 must pass.
+- GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
+Next step: test the build with patch 0020, slice warnings and Duet tasks 4-5 on SHIELD -> OPUS (low)
+
+
+## 2026-12-29 Duet tasks 6 and 7 picked
+- Task 6 (4 commits, 47a98321..0661bc81) and task 7 (13 commits, 176837c5..1852d417) reviewed by reading, no problem found; cherry-picked without conflicts, author reset.
+- Local release Kotlin compile, resource merge and debug unit tests pass. Native part not compiled before build 714; nothing run on a device.
+
+## 2026-12-29 Three review 7 leftovers fixed (after build 714, not on a device yet)
+- `export_gcode` without a name: `McpExport.defaultGcodeName` turns "/", "\", ":" and control characters into "_". Unit test.
+- `object_fit_check` with fix: checks again afterwards and names the copies that still do not fit. Unit test for the text.
+- A new window waits for a closed window's last session save (`SessionFiles.lock`) before it loads the presets. By reading only; the race was suspected, never seen.
+
+## 2026-12-29 Build 714 on SHIELD (run 52658514197, 1852d417): pass, no crash
+Script `shield-slice/t67.py`, output `runs/t67_714*.txt`. Data restored with `end.py`, r714 left installed.
+- Auto-orient: threshold 30 gives 7.071 mm, 60 gives 20 mm, an object setting of 60 over a global 30 gives 20 mm.
+- Undo / redo with 3 sliced plates: move, its undo and redo keep the plates not touched; undo of a hollow keeps them too; copies on plates 1 + 2 leave only plate 3; undo of a move between plates 2 and 3 leaves only plate 1.
+- H2D, one filament: clumping + tower on gives a tower in the G-code [29.6, 219.5, 42.8, 232.9] and in the preview (a bit larger, same corner); tower off gives none plus the warning; clumping off gives none.
+- A1 (no probe area), clumping + tower on: one slot gives no tower, two slots with one used give one [15.1, 220.0, 27.5, 232.5]. That is the engine's rule (`Print::has_wipe_tower()`, ToolOrdering); the preview did not show it.
+- MCP: undo / redo with nothing left, `filament_colour`, `view_set` fit, `design_set` with a new name, `shape_merge` pass.
+- Not run: undo of a brim ear and of painted layer heights, the clumping questions in the UI, task 7 fixes M1, M3, M5, M7 (no Giga presets), M9, M11.
+- Test recipe: the design tools refuse hand-written OpenSCAD (the default template). Seed `files/openscad/draft.json` with `"shapes": {"shapes": [], "dims": []}` before the app starts.
+
+Fixed after it (compiled and unit-tested in Kotlin, native part and device not yet):
+- Hollow, simplify, repair, blend, deform and mesh boolean from the UI dropped every plate's slice; plates without a copy of the object keep theirs now. The AI tools still drop all, on purpose (a failed edit leaves no scene to tell of its change).
+- A preview asked for while a render ran was lost: the job that ended still counted as running, so the request was queued again and never started. Found by reading, after `design_preview` answered "FAILED: Placed on the plate" on r714; whether this is the whole cause shows on the next build.
+- The preview shows the clumping tower with several slots and no probe area too (OrcaScene.cpp `tower_box`).
+
+## 2026-12-29 Build 716 on SHIELD (run 52664462623, 4afc9e48): pass, no crash
+Script `shield-slice/t68.py`. Data restored with `end.py`, r716 left installed.
+- Prime tower, preview and G-code agree: A1 with 2 slots + clumping has one, the same in spiral mode none; one slot + smooth timelapse has one; two colours, two copies: by layer one, by object none.
+- `design_preview` right after `shape_add` is OK three times in a row (failed on r714).
+- `export_gcode` of "a/b c" writes `a_b c.gcode`; the fit check names the copy that still does not fit.
+- `t67.py tools` pass.
+- Not run: hollow on plate 1 keeping the slices of plates 2 + 3 (UI only, unit test only).
+
+## Backlog trim 2026-12-29
+Lines and parts taken out of the backlog, as they stood (settled, or detail behind a shorter line):
+- `slice()` sometimes never returned in e01_calibrations on WSA under PC load (blitz 24). NOT seen on real ARM: 18 of 18 pass on SHIELD, 8 under CPU load (2026-12-27, NOTES-b25-shield.md). Never seen in the release app. WSA is shut down: only reopen if it shows on a real device.
+- Blitz 9 leftovers, findings: the N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
+- Preview, second plate: MCP `preview_set` brings an out-of-view plate on screen (passed, r694/r695); a tap on the plate chip leaves the camera alone (user decision 2026-10-15)
+- Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): tab underline after restoring a code design.
+- Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
+- hatch, clip and arrange areas are in (638d8aeb, 1e8e2fa5; history: archive "blitz 7"). Round beds: picks, framing, shadow and parts in the corner follow the real outline since blitz 25 (shadow outline PASS on the phone, r679; picks and corner parts not run). Clumping detection strip: arrange and the slice error pass on H2D (r712); not checked: its hatch look,
+- Patches 0011-0014 cut a move from 96 to 68 B (peak 6.6 GB on a 120 mm cube at 0.08 mm, about a third less); more needs streamed `moves`.
+
+## Build 718 on SHIELD (2026-12-29)
+- PASS `t69.py orient2` (auto-orient of all objects twice keeps the slices; plain boxes only), `repick` (filament, process, printer picked again keep the slices), `save` (preset changed while the question was open: refused, nothing saved; unchanged: saved; delete works). No crashes. Confirmation dialog on the hidden display: TAB, ENTER = Allow; TAB TAB ENTER = Deny.
+- FAIL `fan` (H2D, fan left): auto-orient turned nothing (session file and screenshot agree). Cause: `_orient()` in Orient.cpp only calls `find_cooling_direction2` when `params.parallel` is true; the default is false, the desktop sets true (OrientJob.cpp:216), our `orient_params()` did not. Fixed in the commit after 393929c5; needs the next build.
+- `t69.py fan` needs the small project_settings.config of in/h2d.3mf: the template's full one opens as an A1.
+
+## Build 719 on SHIELD (2026-12-29): pass, no crash
+- PASS `t69.py fan` (H2D, fan left): four copies whose overhang starts at 0, 90, 180 and 37 degrees all end at 180 (left), +-1 degree; base stays down. The 37 degree one moves once more on the second run (179 -> 181: the engine samples in 2 degree steps and accepts a near-equal pose), then runs 3 and 4 change nothing.
+- PASS `t69.py orient2`: a repeat keeps the slices (plain boxes).
+- `files/session/session.3mf` lags behind the live scene; judge poses with `plate_describe` (no `rot` = not turned).
+- Data restored with `end.py`, r719 left installed.
+
+## Closed without a change (2026-12-29)
+- "New primitives turned for cooling" (GUI_ObjectList.cpp:2818): the desktop skips the cube; our other shapes (cylinder, sphere, cone, OrcaExtras.cpp add_primitive) are symmetric about Z, so the turn would change nothing. Text and SVG solids stand upright, without overhangs to aim. Reopen only if a primitive with a one-sided overhang is added.
+- `system_app_anr` of 16:05 on SHIELD: Google Play services, not our app (/data/anr).
+- PASS `t70.py` (review 5 item 4): an A1 project with a hand-placed prime tower at 60, 150, opened on the H2D ("open as project", then the filament question), slices with the tower at 107, 182 = the same place relative to the bed centre (+47, +32); objects moved alike. The app refuses `file://` links as meant; tests hand files over with `content://<package>.files/out/<name>` (cache/out) and read the open question from `app_state`'s "Open:" line, answered with TAB, ENTER.
+- PASS `t71.py` (review 5 item 2), read from the log, the card itself not seen on screen: with plate 1's `extrusions.bin` grown to 900 MB by a sparse tail (the GPU form is 40 of its 60 bytes a record: 600 MB, limit 515 MB here), the renderer refuses it at every return from plate 2 (0, 0.15, 0.5, 2 s) and records the problem after the file load; no crash. At 400 MB it uploads in 1.7-2.0 s.
+- r719 on SHIELD, `t72.py 700 3`: **PASS** T-005, cancel while the preview is written (60x60x140 mm at 0.08, `extrusions.bin.tmp` at 5, 26 and 44 MB of about 220-250): the slice call ends 3.8 / 4.8 / 5.6 s after the cancel without a result, the old file stays, no `.tmp` left, same process, no crash, the next slice works.
+- Its first run, 60x60x200 (z 1000): first slice fine (319 MB extrusions.bin), the re-slice was ended by the kernel's lowmemorykiller about a minute in, before any cancel (PSS 0.92 GB, swap full, 1.2 GB available before a slice). Known memory limit of the 3 GB device, not looked into further. The old toolpaths do leave the GPU at the start of a re-slice (by reading: the result is cleared, `setPreview(null)`, no log line); the "toolpaths leave" line at the END of a slice is the new preview waiting 300 ms.

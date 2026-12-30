@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.orcaandroid.ui.removeIfEmpty
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.verticalFocusScroll
@@ -300,14 +301,6 @@ fun MoreScreen(state: UiState, vm: AppViewModel) {
             restoreFrom?.let { vm.presets.importBackup(it, pass) }
             restoreFrom = null
         }
-    }
-}
-
-/** Deletes the just created backup file [uri], but only while it is still empty. */
-private fun removeIfEmpty(resolver: android.content.ContentResolver, uri: Uri) {
-    runCatching {
-        if (resolver.openInputStream(uri)?.use { it.read() == -1 } == true)
-            android.provider.DocumentsContract.deleteDocument(resolver, uri)
     }
 }
 

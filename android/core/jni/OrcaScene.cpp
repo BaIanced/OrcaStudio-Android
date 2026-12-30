@@ -261,12 +261,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     double height = 0.;
     const std::array<double, 2> origin = plate_origin(plate);
     std::vector<BoundingBoxf3> footprints; // plate-local, to keep the tower clear of the objects
+    int copies = 0;                        // the ones that print
     for (const ModelObject *obj : m_model->objects)
         for (size_t i = 0; i < obj->instances.size(); ++i) {
             if (plate_of(*obj, i) != plate)
                 continue;
             const BoundingBoxf3 ibb = obj->instance_bounding_box(i);
             footprints.push_back(ibb);
+            copies += obj->printable && obj->instances[i]->printable ? 1 : 0;
             height = std::max(height, ibb.max.z());
             const DynamicPrintConfig &oc = obj->config.get();
             const int obj_ext = oc.has("extruder") ? oc.opt_int("extruder") : 0;
@@ -282,7 +284,22 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                     used.insert(int(e) + 1);
             }
         }
-    if (used.size() < 2 || height <= 0.)
+    // Clumping detection prints a tower without a filament change too: on a printer with a probe area, or with more than one
+    // filament slot, used or not, outside spiral vase (Print::has_wipe_tower(), ToolOrdering).
+    const auto *wrapping_on   = config.option<ConfigOptionBool>("enable_wrapping_detection");
+    const auto *wrapping_area = config.option<ConfigOptionPoints>("wrapping_exclude_area");
+    const auto *slots         = config.option<ConfigOptionFloats>("filament_diameter");
+    const auto *spiral        = config.option<ConfigOptionBool>("spiral_mode");
+    const bool  clumping      = wrapping_on && wrapping_on->value &&
+        ((wrapping_area && wrapping_area->values.size() > 2) || (slots && slots->values.size() > 1 && !(spiral && spiral->value)));
+    // So does a smooth timelapse, which parks at the tower on every layer (Print::enable_timelapse_print(), ToolOrdering).
+    const auto *timelapse     = config.option<ConfigOptionEnum<TimelapseType>>("timelapse_type");
+    const bool  smooth        = timelapse && timelapse->value == TimelapseType::tlSmooth;
+    if (used.size() < (clumping || smooth ? 1u : 2u) || height <= 0.)
+        return std::nullopt;
+    // Printing by object, a plate with several copies gets no tower for filament changes (normalize_fdm_2()).
+    const auto *sequence      = config.option<ConfigOptionEnum<PrintSequence>>("print_sequence");
+    if (sequence && sequence->value == PrintSequence::ByObject && copies > 1 && !smooth && !(wrapping_on && wrapping_on->value))
         return std::nullopt;
     std::vector<unsigned int> ids;
     for (int e : used)
@@ -375,6 +392,13 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     for (const BedExcludeRegion &region : get_bed_excluded_regions(config))
         if (!region.has_z_range || (region.z_min <= EPSILON && region.z_max > EPSILON))
             excluded_polys.push_back(region.polygon);
+    // With clumping detection on, Print::validate() also rejects a tower on the printer's wrapping_exclude_area
+    // (Print.cpp:1844, "too close to the clumping detection area").
+    if (clumping) {
+        Polygon wrapping = Polygon::new_scale(wrapping_area->values);
+        wrapping.make_counter_clockwise();
+        excluded_polys.push_back(std::move(wrapping));
+    }
     auto excluded = [&](double x, double y) {
         if (excluded_polys.empty())
             return false;
@@ -590,6 +614,23 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
                 fixed.push_back(std::move(ap));
             }
         }
+    // With clumping detection on (a print setting, off in every bundled process) the printer's wrapping_exclude_area is
+    // a no-go zone too, as its own polygon (upstream PartPlateList::preprocess_exclude_areas, PartPlate.cpp:7780, called
+    // by ArrangeJob and FillBedJob with enable_wrapping_detection). Print::validate() reports a part on it.
+    if (have_cfg)
+        if (const auto *on = cfg.option<ConfigOptionBool>("enable_wrapping_detection"); on && on->value)
+            if (const auto *wr = cfg.option<ConfigOptionPoints>("wrapping_exclude_area"); wr && wr->values.size() > 2) {
+                ArrangePolygon ap;
+                for (const Vec2d &p : wr->values)
+                    ap.poly.contour.append(Point(scaled(p.x() + origin[0]), scaled(p.y() + origin[1])));
+                ap.translation    = Vec2crd(0, 0);
+                ap.rotation       = 0.f;
+                ap.is_virt_object = true;
+                ap.bed_idx        = 0;
+                ap.height         = 1;
+                ap.name           = "WrappingRegion";
+                fixed.push_back(std::move(ap));
+            }
 
     ArrangeParams params;
     params.min_obj_distance = scaled(ARRANGE_DISTANCE);
@@ -826,7 +867,7 @@ void OrcaEngine::write_mesh()
     m_cut_previews = std::move(cuts);
 
     // The prime tower as the desktop shows it before slicing: on a plate that uses more than one
-    // filament, a translucent box at the tower position, prime_tower_width square and as tall as
+    // filament or has clumping detection on, a translucent box at the tower position, prime_tower_width square and as tall as
     // the plate's objects (the real depth is only known after slicing). Selection id -2 - plate
     // never matches a selection (the renderer highlights and drags one tower by it); type 99 is drawn by the translucent pass.
     m_tower_boxes = tower_boxes();
@@ -1011,7 +1052,7 @@ std::vector<std::optional<OrcaEngine::TowerBox>> OrcaEngine::tower_boxes()
 {
     DynamicPrintConfig config;
     try {
-        if (m_bundle && !m_printer.empty() && m_sel_filaments.size() > 1)
+        if (m_bundle && !m_printer.empty())
             config = selection_config();
     } catch (const std::exception &) {
     }
@@ -1344,24 +1385,51 @@ json OrcaEngine::lay_on_face(int object, int instance, const std::array<double, 
     return commit();
 }
 
-// The turn orientation::orient(ModelInstance *) would give this copy, judged by its own mesh [raw]. The engine's looks at the
-// merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
-static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw)
+// The desktop's auto-orient option "Optimize support interface area" (OrientJob.cpp setMinimalSupportAreaPrams), always on
+// there: its options panel is not shown. Only the values the engine reads that differ from its defaults.
+static orientation::OrientParams orient_params()
 {
     orientation::OrientParams params;
+    params.parallel    = true; // as on the desktop; the other branch of _orient() never looks for the side to cool
+    params.min_volume  = false;
+    params.RELATIVE_F  = 20;
+    params.CONTOUR_F   = 0.5f;
+    params.BOTTOM_F    = 2.5f;
+    params.TAR_C       = 0.1f;
+    params.TAR_D       = 1;
+    params.LAF_MIN     = 0.97f;
+    params.TAR_LAF     = 0.001f;
     params.progressind = [](unsigned, std::string) {}; // called unchecked
+    return params;
+}
+
+// The turn the desktop's auto-orient (OrientJob.cpp) would give this copy, judged by its own mesh [raw]. The desktop looks at
+// the merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
+// An object's own support threshold angle wins, as in OrientJob::get_orient_mesh(). With an auxiliary fan the copy also turns
+// about Z, its overhangs towards the fan.
+static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw, const OrientFor &orient_for)
+{
+    const ModelConfigObject &own = inst.get_object()->config;
     orientation::OrientMeshs items(1);
-    items.front().overhang_angle = 60.; // OrientParams::ASCENT's default, as orient(ModelInstance *) uses it
+    items.front().overhang_angle = own.has("support_threshold_angle") ? own.opt_int("support_threshold_angle") : orient_for.overhang_angle;
+    items.front().cooling_direction = Vec3d(orient_for.fan_side, 0., 0.);
+    items.front().has_cooling_fan   = orient_for.fan_side != 0;
     items.front().mesh           = raw;
     inst.transform_mesh(&items.front().mesh, true);
     // A mirrored copy leaves the mesh inside out, so its undersides would count as tops.
     if (inst.get_transformation().get_matrix_no_offset().linear().determinant() < 0.)
         items.front().mesh.flip_triangles();
-    orientation::orient(items, {}, params);
-    return items.front().rotation_matrix;
+    orientation::orient(items, {}, orient_params());
+    if (orient_for.fan_side == 0)
+        return items.front().rotation_matrix;
+    // Not rotation_matrix_vertical: for overhangs right opposite the fan its axis may be any level one, which would turn the
+    // copy upside down.
+    const Vec3d &from = items.front().orientation_vertical;
+    const double turn = std::atan2(0., double(orient_for.fan_side)) - std::atan2(from.y(), from.x());
+    return Eigen::AngleAxisd(turn, Vec3d::UnitZ()).toRotationMatrix() * items.front().rotation_matrix;
 }
 
-static void orient_copies(ModelObject &obj)
+static void orient_copies(ModelObject &obj, const OrientFor &orient_for)
 {
     const TriangleMesh raw = obj.raw_mesh();
     if (raw.empty())
@@ -1371,9 +1439,25 @@ static void orient_copies(ModelObject &obj)
         const Matrix3d pose = inst->get_transformation().get_matrix_no_offset().linear();
         auto it = std::find_if(done.begin(), done.end(), [&](const auto &d) { return d.first.isApprox(pose, 1e-9); });
         if (it == done.end())
-            it = done.emplace(done.end(), pose, orient_turn(*inst, raw));
+            it = done.emplace(done.end(), pose, orient_turn(*inst, raw, orient_for));
         inst->rotate(it->second);
     }
+}
+
+OrientFor OrcaEngine::orient_for()
+{
+    OrientFor out;
+    try {
+        const DynamicPrintConfig config = selection_config();
+        out.overhang_angle = config.opt_int("support_threshold_angle");
+        const auto *side = config.option<ConfigOptionEnum<FanDirection>>("fan_direction");
+        const auto *fan  = config.option<ConfigOptionBool>("auxiliary_fan");
+        if (side && fan && fan->value && side->value != FanDirection::fdUndefine)
+            out.fan_side = side->value == FanDirection::fdRight ? 1 : -1; // fans on both sides count as left, as on the desktop
+    } catch (const std::exception &) {
+        // no printer or process yet: the defaults
+    }
+    return out;
 }
 
 json OrcaEngine::auto_orient(int object)
@@ -1399,8 +1483,9 @@ json OrcaEngine::auto_orient(int object)
         for (ModelObject *obj : objects)
             obj->invalidate_bounding_box();
     };
+    const OrientFor orient_for = this->orient_for();
     for (ModelObject *obj : objects) {
-        orient_copies(*obj);
+        orient_copies(*obj, orient_for);
         drop_to_bed(*obj);
     }
     const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
@@ -1538,7 +1623,7 @@ struct FitPose
 };
 
 // The first pose that fits: the current one turned about Z, auto-orient's pick, then lays on another side.
-std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed)
+std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed, const OrientFor &orient_for)
 {
     const Matrix3d r0 = Geometry::rotation_transform(inst.get_rotation()).linear();
     const Matrix3d below = r0.transpose() * inst.get_matrix().linear(); // scale and mirror
@@ -1551,7 +1636,7 @@ std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &p
     if (auto f = attempt("turn", r0))
         return f;
     const Geometry::Transformation keep = inst.get_transformation();
-    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh()));
+    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh(), orient_for));
     const Matrix3d oriented = Geometry::rotation_transform(inst.get_rotation()).linear();
     inst.set_transformation(keep);
     if (auto f = attempt("orient", oriented))
@@ -1570,6 +1655,7 @@ json OrcaEngine::fit_check(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     const FitBed bed = fit_bed(bed_config());
+    const OrientFor orient_for = this->orient_for();
     json out = json::array();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1580,7 +1666,7 @@ json OrcaEngine::fit_check(int object)
             continue;
         for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
             ModelInstance &inst = *obj.instances[ii];
-            const auto fit = find_fit(inst, pts, bed);
+            const auto fit = find_fit(inst, pts, bed, orient_for);
             if (fit && fit->kind == "none")
                 continue;
             BoundingBoxf3 box;
@@ -1604,11 +1690,12 @@ json OrcaEngine::fit_to_printer(int object)
     require_printer();
     ModelObject &obj = object_at(object);
     const FitBed bed = fit_bed(bed_config());
+    const OrientFor orient_for = this->orient_for();
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
     bool hopeless = false;
     for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
-        const auto fit = find_fit(*obj.instances[ii], pts, bed);
+        const auto fit = find_fit(*obj.instances[ii], pts, bed, orient_for);
         if (!fit)
             hopeless = true;
         else if (fit->kind != "none")
@@ -2364,6 +2451,28 @@ json OrcaEngine::set_plate_bed_type(int plate, const std::string &bed_type)
     return commit();
 }
 
+std::vector<undoplates::Copies> OrcaEngine::copies_by_plate() const
+{
+    std::vector<undoplates::Copies> plates(m_plates.size());
+    for (size_t oi = 0; oi < m_model->objects.size(); ++oi)
+        for (size_t ii = 0; ii < m_model->objects[oi]->instances.size(); ++ii)
+            if (const int plate = plate_of(*m_model->objects[oi], ii); plate >= 0)
+                plates[plate].emplace_back(oi, ii);
+    return plates;
+}
+
+json OrcaEngine::commit_step(const Model &was, const std::vector<undoplates::Copies> &was_on)
+{
+    json scene = commit();
+    json same  = json::array();
+    const std::vector<undoplates::Copies> now_on = copies_by_plate();
+    for (size_t p = 0; p < std::min(was_on.size(), now_on.size()); ++p)
+        if (undoplates::same_plate(was.objects, was_on[p], m_model->objects, now_on[p]))
+            same.push_back(p);
+    scene["same_plates"] = std::move(same);
+    return scene;
+}
+
 json OrcaEngine::undo()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -2372,14 +2481,16 @@ json OrcaEngine::undo()
         throw std::runtime_error("Nothing to undo");
     if (m_room.open)
         m_room.changed = true;
-    m_redo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    const auto was    = std::make_shared<Model>(*m_model);
+    const auto was_on = copies_by_plate();
+    m_redo.push_back({was, m_plates, m_layout_rect});
     restore_snapshot(m_undo.back());
     m_undo.pop_back();
     // Back before the calibration started: its test settings no longer apply (the desktop starts
     // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
     if (roomundo::undo_leaves_test(m_undo, m_redo, m_calib_undo_depth, m_calib_config != nullptr))
         clear_calibration();
-    return commit();
+    return commit_step(*was, was_on);
 }
 
 json OrcaEngine::redo()
@@ -2389,10 +2500,12 @@ json OrcaEngine::redo()
         throw std::runtime_error("Nothing to redo");
     if (m_room.open)
         m_room.changed = true;
-    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    const auto was    = std::make_shared<Model>(*m_model);
+    const auto was_on = copies_by_plate();
+    m_undo.push_back({was, m_plates, m_layout_rect});
     restore_snapshot(m_redo.back());
     m_redo.pop_back();
-    return commit();
+    return commit_step(*was, was_on);
 }
 
 json OrcaEngine::room_begin()
