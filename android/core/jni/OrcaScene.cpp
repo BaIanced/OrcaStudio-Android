@@ -443,7 +443,11 @@ void OrcaEngine::relayout(size_t old_count, const std::array<double, 4> &old_rec
     const std::array<double, 4> rect = bed_rect();
     for (ModelObject *obj : m_model->objects)
         for (size_t i = 0; i < obj->instances.size(); ++i) {
-            const int old_plate = plate_at(obj->instance_bounding_box(i).center(), old_count, old_rect);
+            int old_plate = plate_at(obj->instance_bounding_box(i).center(), old_count, old_rect);
+            // With one plate, an object beside it moves along too: one that a smaller bed left outside is back in its place
+            // when the larger bed returns.
+            if (old_plate < 0 && old_count == 1 && !remap && rect != old_rect)
+                old_plate = 0;
             if (old_plate < 0)
                 continue;
             const int new_plate = remap ? remap(old_plate) : old_plate;
