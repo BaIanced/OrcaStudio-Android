@@ -5634,4 +5634,5 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 
 ## 2026-12-30 Build 724 on the phone (hidden display): .gcode.3mf ids and plate files
 - PASS (fix `e9ef4117`, same two-filament plate): `identify_id` = G-code labels = `pick_1.png` colours (68/89; r723 had 205/226 against 112/133). `plate_1.json` boxes are right (objects 100-120/50-70 and 160-180/50-70, wipe tower), `top_1.png` and `pick_1.png` show both parts in place, zip and md5 valid. Skip-object on a real printer: not tested. Check script: `phone-r5/chk3mf.py`.
+- PASS two plates open, plate 2 saved (one object with two copies, one other object; both filaments): three ids, all equal in G-code, `slice_info.config` and pick image; times and weights are plate 2's. Not finished: plate 1 of the same project (the user took the phone), saves during a re-slice or plate change.
 - App data restored and compared; r724 stays installed.
