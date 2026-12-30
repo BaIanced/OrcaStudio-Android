@@ -23,8 +23,10 @@ import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Opening models, projects and G-code, saving and exporting, and the recent files. */
 /** Mesh files a zip with an OpenSCAD design ships as pre-rendered variants of it. */
@@ -35,6 +37,16 @@ internal fun overridesForNewProject(overrides: Map<PresetType, Map<String, Strin
     val kept = overrides[PresetType.PRINT].orEmpty().filterKeys { it == "enable_mixed_color_sublayer" }
     return if (kept.isEmpty() || filaments.none(Mix::isMixed)) emptyMap() else mapOf(PresetType.PRINT to kept)
 }
+
+/** Longer than the pause after an edit before the background slice starts (SliceController). */
+private const val NEXT_SLICE_MS = 3000L
+
+/**
+ * [plate] has no slice result, but one is on its way or starts by itself. Not before the app is ready: a save dialog that
+ * outlived the app does not say which plate it was for.
+ */
+internal fun UiState.awaitsSlice(plate: Int): Boolean = chrome.phase == Phase.READY && slicing.external == null &&
+    slicing.results[plate] == null && (slicing.autoSlice || slicing.slice != SliceStatus.Idle)
 
 /** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
 @Volatile private var restoreRan = false
@@ -616,14 +628,32 @@ class FileController(
         return if (s.workspace.scene.plates.size > 1) "${base}_plate${plate + 1}.gcode" else "$base.gcode"
     }
 
-    fun saveGcode(target: Uri) = store.launch(store.str(R.string.saving)) {
-        // The slice can be gone by the time a name is picked (the app was closed behind the system's file dialog).
+    fun saveGcode(target: Uri) = saveSlice { s ->
         saveInto(store.app.contentResolver, target) {
-            val file = writeGcode("File", gcodeFileName()) ?: return@launch store.toast(store.str(R.string.not_saved))
+            val file = writeGcode("File", gcodeFileName(s.slicing.previewPlate), s) ?: return@saveSlice store.toast(store.str(R.string.not_saved))
             val saved = try { copyTo(file, target) } finally { exports.delete(file) }
-            if (!saved) return@launch
+            if (!saved) return@saveSlice
         }
         toastSaved()
+    }
+
+    /**
+     * Runs [save] with the state to save from. The plate can be sliced again behind the system's file dialog: that slice is
+     * waited for, as some phones (ColorOS) keep the dialog's empty file even when it is deleted. The result can also be gone
+     * for good (the app was closed behind the dialog).
+     */
+    private fun saveSlice(save: suspend (UiState) -> Unit) = store.launch {
+        val plate = store.value.slicing.previewPlate
+        // Not under the "Saving" dialog: no background slice starts while one is up.
+        if (store.value.awaitsSlice(plate)) store.toast(store.str(R.string.save_after_slice))
+        while (store.value.awaitsSlice(plate)) {
+            // An edit stops a background slice, and the next one starts after a pause.
+            withTimeoutOrNull(NEXT_SLICE_MS) { store.state.first { !it.awaitsSlice(plate) || it.slicing.slice != SliceStatus.Idle } } ?: break
+            store.state.first { !it.awaitsSlice(plate) || it.slicing.slice == SliceStatus.Idle }
+        }
+        // Another plate may be shown by now.
+        val s = store.value.let { it.copy(slicing = it.slicing.copy(previewPlate = plate)) }
+        store.launch(store.str(R.string.saving)) { save(s) }
     }
 
     /**
@@ -669,20 +699,19 @@ class FileController(
     private fun toastSaved() = store.toast((listOf(store.str(R.string.saved)) + pluginMessages).joinToString("\n"))
 
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
-    fun saveGcode3mf(target: Uri) = store.launch(store.str(R.string.saving)) {
+    fun saveGcode3mf(target: Uri) = saveSlice { s ->
         saveInto(store.app.contentResolver, target) {
-            val archive = exportGcode3mf() ?: return@launch store.toast(store.str(R.string.not_saved))
+            val archive = exportGcode3mf(s = s) ?: return@saveSlice store.toast(store.str(R.string.not_saved))
             val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
-            if (!saved) return@launch
+            if (!saved) return@saveSlice
         }
         toastSaved()
     }
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
-    suspend fun exportGcode3mf(host: String = "File"): File? {
+    suspend fun exportGcode3mf(host: String = "File", s: UiState = store.value): File? {
         // One state for the whole export: another plate may be shown before the copy is made.
-        val s = store.value
-        val name = gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf"
+        val name = gcodeFileName(s.slicing.previewPlate).removeSuffix(".gcode") + ".gcode.3mf"
         val plate = s.slicing.previewPlate
         val sliced = s.slicing.shownResult?.gcodeFile
         // The engine describes the file as last sliced. Slicing the plate again replaces it, maybe while the copy is made.

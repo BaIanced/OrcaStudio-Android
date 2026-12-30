@@ -25,7 +25,10 @@ private const val UNKNOWN_TYPE = "application/octet-stream"
 internal fun documentType(name: String, typeOf: (String) -> String?): String =
     typeOf(name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) ?: UNKNOWN_TYPE
 
-/** Deletes the file [uri] that the system's file dialog just created, but only while it is still empty. */
+/**
+ * Deletes the file [uri] that the system's file dialog just created, but only while it is still empty. In Downloads on ColorOS
+ * the system then forgets the file but leaves it in the folder, and nothing else here may delete it: better not to need this.
+ */
 internal fun removeIfEmpty(resolver: android.content.ContentResolver, uri: android.net.Uri) {
     runCatching {
         if (resolver.openInputStream(uri)?.use { it.read() == -1 } == true)
