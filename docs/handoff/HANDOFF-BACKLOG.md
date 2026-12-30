@@ -56,7 +56,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Not run on a device: rotate the device with a sweep path open; Align in a focus room is not reachable (one copy).
+- Sweep path open while the device turns: works on r727 (Claude, 2026-12-30). Align in a focus room is not reachable (one copy).
 - Not run from blitz 17: Home during the update install prompt, relaunch from Recents, crash record filter; touch checks for the render fixes; plugin page.
 - The Device tab and the print monitor follow one printer at a time.
 - Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.

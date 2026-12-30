@@ -5675,3 +5675,8 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - A user printer preset (256 mm, no blocked area) is selected; importing a file with the same preset name but a 180 mm bed and a blocked 40 mm corner (More > Import presets).
 - PASS with no reselecting: plates are 180 x 180, all objects on both plates moved with their plate (-38 mm), the view shows the smaller bed and the hatched corner on each plate, "1 file imported", no crash.
 - Same code path (`adoptSetup`) for downloaded presets and cloud sync; those two were not run. App data restored and compared, test files removed. Tools: `phone-r5/imp0.py`, `pick.sh`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): sweep path open while the device turns (b5b18973)
+- PASS: "Edit path" open, end point dragged from (40, 40) to (20, 40) without Done. Display turned to landscape (`wm size 2340x1080 -d <LOGICAL>`): the path editor stays open with the moved point still selected; turned back: still open; Done stores 0,0 / 40,0 / 20,40 and the sweep's size follows (45 x 45 -> 48.1 x 47.2 mm).
+- Read from the UI labels and `design_get`; no picture of the landscape editor (screencap refuses the display after a size change). The dump lists the landscape Done / Undo buttons without bounds, probably cut at the main screen's width: their landscape position was not checked.
+- A size override stands in for a real sensor rotation. Key 224 (wake) sent with `-d` to the hidden display still lights the main screen: `t.sh` now refuses power keys. App data restored and compared both times.
