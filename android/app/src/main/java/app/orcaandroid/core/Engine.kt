@@ -56,9 +56,10 @@ class Engine(private val cacheDir: File) {
     suspend fun deletePreset(type: PresetType, name: String): PrinterSetup =
         parseSetup(call("deletePreset", args("type" to type.id, "name" to name)))
 
-    suspend fun setSelection(print: String, filaments: List<FilamentSlot>, overrides: Map<String, String>) {
+    suspend fun setSelection(print: String, filaments: List<FilamentSlot>, overrides: Map<String, String>): BedShape {
         val fils = filaments.map { f -> mapOf("name" to f.preset, "color" to f.color, "overrides" to f.overrides) }
-        call("setSelection", args("print" to print, "filaments" to fils, "overrides" to overrides))
+        val o = call("setSelection", args("print" to print, "filaments" to fils, "overrides" to overrides))
+        return BedShape(o.outline("bed"), o.outline("bed_exclude"), o.outline("wrapping_exclude"), o.optBoolean("bed_changed"))
     }
 
     /** [objectSettings]: an object / part / range editor's settings, applied over the process (null: the process). */
@@ -419,19 +420,22 @@ class Engine(private val cacheDir: File) {
         PresetRef(o.getString("name"), o.optString("vendor"), o.optBoolean("system"), o.optString("brand"), o.optString("type"), o.optString("base"), o.optString("color"))
     }
 
+    /** [[x, y], ...] as x0,y0,x1,y1,...; empty when left out. */
+    private fun JSONObject.outline(key: String): FloatArray =
+        optJSONArray(key)?.let { a -> FloatArray(a.length() * 2) { i -> a.getJSONArray(i / 2).getDouble(i % 2).toFloat() } } ?: FloatArray(0)
+
     private fun parseSetup(o: JSONObject): PrinterSetup {
-        val bed = o.getJSONArray("bed")
         return PrinterSetup(
             prints = parseRefs(o.getJSONArray("prints")),
             filaments = parseRefs(o.getJSONArray("filaments")),
-            bed = FloatArray(bed.length() * 2) { i -> bed.getJSONArray(i / 2).getDouble(i % 2).toFloat() },
+            bed = o.outline("bed"),
             maxHeight = o.getDouble("max_height").toFloat(),
             defaultPrint = o.getString("default_print"),
             defaultFilament = o.getString("default_filament"),
             bedTypes = o.optJSONArray("bed_types")?.map { it as String }.orEmpty(),
             defaultBedType = o.optString("default_bed_type"),
-            bedExclude = o.optJSONArray("bed_exclude")?.let { ex -> FloatArray(ex.length() * 2) { i -> ex.getJSONArray(i / 2).getDouble(i % 2).toFloat() } } ?: FloatArray(0),
-            wrappingExclude = o.optJSONArray("wrapping_exclude")?.let { ex -> FloatArray(ex.length() * 2) { i -> ex.getJSONArray(i / 2).getDouble(i % 2).toFloat() } } ?: FloatArray(0),
+            bedExclude = o.outline("bed_exclude"),
+            wrappingExclude = o.outline("wrapping_exclude"),
         )
     }
 

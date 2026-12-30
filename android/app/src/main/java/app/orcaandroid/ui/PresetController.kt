@@ -3,6 +3,7 @@ package app.orcaandroid.ui
 import android.net.Uri
 import app.orcaandroid.R
 import app.orcaandroid.core.AppBackup
+import app.orcaandroid.core.BedShape
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.Mix
 import app.orcaandroid.core.OptionDef
@@ -187,7 +188,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val s = store.value
         val print = s.device.print ?: return
         if (s.device.filaments.isEmpty()) return
-        engine.setSelection(print, s.device.filaments, s.device.overrides[PresetType.PRINTER].orEmpty() + s.device.overrides[PresetType.PRINT].orEmpty())
+        val bed = engine.setSelection(print, s.device.filaments, s.device.overrides[PresetType.PRINTER].orEmpty() + s.device.overrides[PresetType.PRINT].orEmpty())
+        store.update { it.copy(device = it.device.withBed(bed)) }
+        if (bed.changed) store.applyScene(engine.scene(), dirty = false)
     }
 
     /** Greyed-out / hidden options of an object / part / range editor with [settings] (desktop ObjectSettings rules). */
@@ -695,6 +698,13 @@ internal fun DeviceState.withEditsOf(before: DeviceState): DeviceState = copy(
     overrides = before.overrides.filterKeys { it != PresetType.PRINT || print == before.print },
     activeFilament = before.activeFilament.coerceIn(0, (filaments.size - 1).coerceAtLeast(0)),
 )
+
+/** The state with the outlines of [shape] in its printer setup; the same state if they are the ones it has. */
+internal fun DeviceState.withBed(shape: BedShape): DeviceState {
+    val s = setup ?: return this
+    if (s.bed.contentEquals(shape.bed) && s.bedExclude.contentEquals(shape.exclude) && s.wrappingExclude.contentEquals(shape.wrappingExclude)) return this
+    return copy(setup = s.copy(bed = shape.bed, bedExclude = shape.exclude, wrappingExclude = shape.wrappingExclude))
+}
 
 /** Whether picking printer [name] changes the printer; the selected one picked again keeps its presets, unsaved edits and slices. */
 internal fun DeviceState.isOtherPrinter(name: String): Boolean = name != printer

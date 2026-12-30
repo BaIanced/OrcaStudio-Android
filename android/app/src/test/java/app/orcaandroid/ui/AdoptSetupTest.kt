@@ -1,11 +1,14 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.core.BedShape
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.Mix
 import app.orcaandroid.core.PresetRef
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrinterSetup
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class AdoptSetupTest {
@@ -25,5 +28,14 @@ class AdoptSetupTest {
     @Test fun presetsThatAreStillThereKeepTheirEdits() {
         val s = setup(listOf("std", "mine"), listOf("PLA", "PETG", "My PLA"))
         assertEquals(device.copy(setup = s), device.withSetup(s))
+    }
+
+    @Test fun anEditedBedReplacesTheOutlines() {
+        val d = device.copy(setup = setup(listOf("mine"), listOf("PLA")))
+        val area = floatArrayOf(0f, 0f, 180f, 0f, 180f, 180f)
+        val edited = d.withBed(BedShape(area, FloatArray(0), FloatArray(0), true))
+        assertArrayEquals(area, edited.setup!!.bed, 0f)
+        assertEquals(200f, edited.setup!!.maxHeight)
+        assertSame(edited, edited.withBed(BedShape(area.copyOf(), FloatArray(0), FloatArray(0), false)))
     }
 }

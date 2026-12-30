@@ -400,8 +400,9 @@ public:
 
     // The presets and overrides used for slicing and the tools above. filaments:
     // [{ "name", "color" (optional, "#RRGGBB"), "overrides": {...} }]; overrides apply to the
-    // process and printer. Validates the preset names.
-    void set_selection(const std::string &print, const json &filaments, const json &overrides);
+    // process and printer. Validates the preset names. Returns bed_json() and "bed_changed": the edits changed the bed,
+    // so the scene has to be read again (objects keep their place relative to the bed centre).
+    json set_selection(const std::string &print, const json &filaments, const json &overrides);
 
     // Slices one plate with the current selection and exports G-code (with thumbnails) to
     // gcode_out. Preview data goes to preview_dir:
@@ -455,8 +456,12 @@ private:
     json select_printer_locked(const std::string &printer);
     json printer_list_locked();
     Slic3r::PresetCollection &collection(const std::string &type);
-    // The printer preset with the edited printable area and height, for the fit check.
-    Slic3r::DynamicPrintConfig bed_config() const;
+    // The selected printer preset with the unsaved edits of its bed (outline, height, keep-outs). Needs a printer.
+    const Slic3r::DynamicPrintConfig &bed_config() const;
+    // Rebuilds m_bed_edit from the selected printer preset and m_sel_overrides.
+    void refresh_bed_edit();
+    // The outlines the app draws: "bed", "bed_exclude", "wrapping_exclude".
+    json bed_json() const;
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
     OrientFor orient_for();
@@ -623,6 +628,7 @@ private:
     std::string                           m_sel_print;
     json                                  m_sel_filaments = json::array();
     json                                  m_sel_overrides = json::object();
+    std::optional<Slic3r::DynamicPrintConfig> m_bed_edit; // bed_config() while the bed has unsaved edits
     // Guards m_running_print so cancel() never touches a Print that slice() is destroying.
     std::mutex                            m_cancel_mutex;
     Slic3r::Print                        *m_running_print{nullptr};
