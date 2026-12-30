@@ -5670,3 +5670,8 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - Ended during the save (1.5 s after leaving): the previous session comes back whole, only the last edit is lost. The unfinished `session.tmp.3mf.tmp` stays and the next save replaces it. No crashes.
 - Known limit: a task removed straight from the foreground (`am stack remove`) is killed about 10 ms after its window closes, before a save can run; the loss is what changed since the last auto-save (60 s by default). Not run: a real swipe in Recents (the hidden display has none).
 - App data restored and compared. Tools: `phone-r5/mkhuge.py`, `hg1.py`, `hg3.py`, `hg4.py <remove|kill|back> <delay> <y>`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): imported preset that changes the bed (d0b19aa4)
+- A user printer preset (256 mm, no blocked area) is selected; importing a file with the same preset name but a 180 mm bed and a blocked 40 mm corner (More > Import presets).
+- PASS with no reselecting: plates are 180 x 180, all objects on both plates moved with their plate (-38 mm), the view shows the smaller bed and the hatched corner on each plate, "1 file imported", no crash.
+- Same code path (`adoptSetup`) for downloaded presets and cloud sync; those two were not run. App data restored and compared, test files removed. Tools: `phone-r5/imp0.py`, `pick.sh`.
