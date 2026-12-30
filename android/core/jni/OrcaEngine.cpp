@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <map>
+#include <set>
 #include <stdexcept>
 
 #include <android/log.h>
@@ -636,6 +638,66 @@ void release_free_heap()
     mallopt(M_PURGE, 0);
 }
 
+/// What the engine found wrong in the finished G-code. The desktop shows these from its G-code viewer (GLCanvas3D::_set_warning_notification)
+/// and doesn't let the plate print; Print::validate() runs before slicing and can't see them.
+static void add_gcode_problems(json &warnings, const GCodeProcessorResult &result, const Model &model, bool bbl)
+{
+    using Infos = std::map<int, std::vector<std::pair<int, int>>>; // extruder -> (filament, object label)
+    const auto  &check = result.gcode_check_result;
+    const auto object_names = [&](const Infos &infos) {
+        std::string names;
+        for (const ModelObject *obj : model.objects)
+            for (const ModelInstance *inst : obj->instances) {
+                bool listed = false;
+                for (const auto &[extruder, items] : infos)
+                    for (const auto &[filament, label] : items)
+                        listed |= label == int(inst->get_labeled_id());
+                if (listed) {
+                    names += "\n- " + obj->name;
+                    break;
+                }
+            }
+        return names;
+    };
+    const auto per_nozzle = [&](const Infos &infos, const char *range) {
+        for (const auto &[extruder, items] : infos) {
+            std::set<int> filaments;
+            for (const auto &[filament, label] : items)
+                filaments.insert(filament + 1);
+            std::string list;
+            for (int f : filaments)
+                list += (list.empty() ? "" : ", ") + std::to_string(f);
+            const std::string nozzle = bbl && extruder < 2 ? (extruder == 0 ? "left nozzle" : "right nozzle") : "Tool " + std::to_string(extruder + 1);
+            const bool        many   = filaments.size() > 1;
+            warnings.push_back((many ? "Filaments " : "Filament ") + list + (many ? " are" : " is") + " placed in the " + nozzle +
+                               ", but the generated G-code path exceeds the printable " + range + " of the " + nozzle + "." +
+                               object_names(Infos{{extruder, items}}));
+        }
+    };
+    if (check.error_code & (1 << 2))
+        warnings.push_back("A G-code path goes beyond plate boundaries." + object_names(check.print_area_error_infos));
+    else if (check.error_code & 1) // off the plate is out of every nozzle's reach too: said once
+        per_nozzle(check.print_area_error_infos, "range");
+    if (check.error_code & (1 << 3))
+        warnings.push_back("A G-code path goes beyond the max print height." + object_names(check.print_height_error_infos));
+    else if (check.error_code & (1 << 1))
+        per_nozzle(check.print_height_error_infos, "height");
+    if (check.error_code & (1 << 11))
+        warnings.push_back("The print is heavier than this printer allows.");
+    if (const auto &conflict = result.conflict_result) {
+        char at[64];
+        std::snprintf(at, sizeof(at), "layer %d, Z = %.2f mm", conflict->layer, conflict->_height);
+        warnings.push_back(std::string("Conflicts of G-code paths have been found at ") + at + ". Please separate the conflicted objects farther (" +
+                           conflict->_objName1 + " <-> " + conflict->_objName2 + ").");
+    }
+    if (const auto &filaments = result.filament_printable_reuslt.conflict_filament; !filaments.empty()) {
+        std::string list;
+        for (int f : filaments)
+            list += (list.empty() ? "" : ", ") + std::to_string(f + 1);
+        warnings.push_back((filaments.size() > 1 ? "Filaments " : "Filament ") + list + " cannot be printed directly on the surface of this plate.");
+    }
+}
+
 struct ReleaseFreeHeapOnExit
 {
     ~ReleaseFreeHeapOnExit() { release_free_heap(); }
@@ -782,7 +844,8 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
         std::snprintf(weight, sizeof(weight), "%.2f", stats.total_weight);
         info->gcode_weight = weight;
     }
-    info->toolpath_outside        = result.toolpath_outside;
+    // The desktop sets this from its viewer; the engine leaves it false.
+    info->toolpath_outside        = (result.gcode_check_result.error_code & ((1 << 2) | (1 << 3))) != 0;
     info->is_label_object_enabled = result.label_object_enabled;
     info->is_support_used         = print.is_support_used();
     info->parse_filament_info(&result);
@@ -807,6 +870,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     json warnings = json::array();
     for (const auto &w : validate_warnings)
         warnings.push_back(w.string);
+    add_gcode_problems(warnings, result, *model, m_bundle->is_bbl_vendor());
 
     json roles = json::array();
     for (auto &r : out["roles"]) {
