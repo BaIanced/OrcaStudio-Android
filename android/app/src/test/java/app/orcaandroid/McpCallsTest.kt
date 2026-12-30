@@ -4,6 +4,7 @@ import app.orcaandroid.ai.McpTools
 import app.orcaandroid.ai.failureText
 import app.orcaandroid.ai.mergeFailure
 import app.orcaandroid.ai.placedReply
+import app.orcaandroid.ai.stillNotFitting
 import app.orcaandroid.ai.toTheEnd
 import app.orcaandroid.ai.toolReply
 import kotlinx.coroutines.CancellationException
@@ -91,5 +92,11 @@ class McpCallsTest {
         assertNull(placedReply(2, null, "Stopped", error = false))
         // One part failed, the others are on the plate.
         assertEquals("Placed on plate 1 as \"Box\", but not all of it: Text 1 failed", placedReply(1, "Box", "Text 1 failed", error = true))
+    }
+
+    @Test fun aFixSaysWhichCopiesStillDoNotFit() {
+        assertNull(stillNotFitting(emptyList()))
+        assertEquals("But copy 2 still does not fit the printer.", stillNotFitting(listOf(2)))
+        assertEquals("But copies 1, 3 still do not fit the printer.", stillNotFitting(listOf(1, 3)))
     }
 }

@@ -11,6 +11,7 @@ import app.orcaandroid.R
 import app.orcaandroid.ai.McpServer
 import app.orcaandroid.ai.McpTools
 import app.orcaandroid.core.AI_TOOLS_PORT
+import app.orcaandroid.core.SessionFiles
 import app.orcaandroid.core.ThemeMode
 import app.orcaandroid.core.Translator
 import app.orcaandroid.scad.ScadDesign
@@ -143,6 +144,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             // The window was closed and opened again in the same process: its unsaved edits are in no file.
             store.update { it.copy(device = it.device.continuing(closedWindow)) }
+            // A closed window's last save may still run: it ends before the engine gets other presets.
+            SessionFiles.lock.withLock { }
             presets.reloadPresets(emptySet())
             runCatching { files.restoreSession() }.onFailure { android.util.Log.w("Orca", "session not restored", it) }
             store.update { it.copy(chrome = it.chrome.copy(phase = Phase.READY)) }

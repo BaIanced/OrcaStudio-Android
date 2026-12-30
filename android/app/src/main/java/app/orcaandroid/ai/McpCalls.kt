@@ -57,6 +57,11 @@ internal fun failureText(what: String, before: String?, after: String?): String 
 internal fun mergeFailure(unchanged: Boolean, error: String?, message: String?): String? =
     if (!unchanged) null else "Merge failed" + ((error ?: message)?.let { ": $it" } ?: "; the design is unchanged")
 
+/** What object_fit_check adds after a fix that left some [copies] (counted from 1) not fitting; null when all fit. */
+internal fun stillNotFitting(copies: List<Int>): String? =
+    if (copies.isEmpty()) null
+    else "But " + (if (copies.size == 1) "copy ${copies[0]} still does" else "copies ${copies.joinToString(", ")} still do") + " not fit the printer."
+
 /**
  * design_to_plate's reply, null when nothing was placed. [name] is the object the render put on the plate, null without
  * one: a render stopped in the app ends without an [error], and one with an error has still placed the parts that rendered.

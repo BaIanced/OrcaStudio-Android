@@ -789,7 +789,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val (plate, r, name) = withContext(Dispatchers.Main.immediate) {
             val p = plateArg(args)
             val res = store.value.slicing.results[p] ?: throw ToolError("Plate ${p + 1} is not sliced (or changed since); run slice first")
-            val file = if (args.optString("name").isBlank()) files.gcodeFileName(p)
+            val file = if (args.optString("name").isBlank()) McpExport.defaultGcodeName(files.gcodeFileName(p))
                 else McpExport.safeGcodeName(args.optString("name")) ?: throw ToolError("Bad name: use a plain file name without folders")
             Triple(p, res, file)
         }
@@ -1038,7 +1038,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         if (args.optBoolean("fix")) {
             if (o < 0) throw ToolError("fix needs an object")
             if (store.engine.fitCheck(o).isEmpty()) return "Object ${o + 1} already fits the printer; nothing changed."
-            return plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
+            val done = plateEdit("fitted object ${o + 1} to the printer", R.string.orienting, commits = 1) { store.engine.fitToPrinter(o) }
+            // The engine also succeeds when only some of the copies fit now.
+            return listOfNotNull(done, stillNotFitting(store.engine.fitCheck(o).map { it.instance + 1 })).joinToString("\n")
         }
         val issues = store.engine.fitCheck(o)
         if (issues.isEmpty()) return "Everything fits the printer."
