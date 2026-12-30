@@ -83,7 +83,7 @@ class SliceStateForSceneTest {
     }
 
     @Test fun anEditTheSceneDoesNotShowDropsAll() {
-        // No word of what it did: a mesh edit, undo, a loaded project.
+        // No word of what it did: a mesh edit, a loaded project.
         assertEquals(emptySet<Int>(), kept(edited(), commits = 0))
         // Another commit came between, whose scene never arrived.
         assertEquals(emptySet<Int>(), kept(edited(commits = 2)))
@@ -92,6 +92,25 @@ class SliceStateForSceneTest {
         assertEquals(emptySet<Int>(), kept(edited { it.copy(calibrationActive = true) }))
         assertEquals(emptySet<Int>(), kept(edited { it.copy(plateWidth = 300f) }))
     }
+
+    private fun undone(vararg same: Int, change: (Scene) -> Scene = { it }) = edited(change = change).copy(samePlates = same.toSet())
+
+    @Test fun anUndoneMoveDropsOnlyItsPlate() {
+        val back = undone(0, 1, 2) { s -> s.withObject(0) { o -> o.copy(instances = o.instances.map { it.copy(offset = it.offset + Vec3(1f, 0f, 0f)) }) } }
+        assertEquals(setOf(1, 2), kept(back))
+        // Two steps at once, or a commit whose scene never arrived.
+        assertEquals(emptySet<Int>(), kept(back, commits = 0))
+        assertEquals(emptySet<Int>(), kept(back.copy(meshVersion = back.meshVersion + 1)))
+    }
+
+    @Test fun anUndoneMeshPaintOrLayerEditDropsItsPlatesThoughTheSceneLooksTheSame() {
+        assertEquals(setOf(1, 2), kept(undone(1, 2)))
+        assertEquals(setOf(2), kept(undone(2)))
+        assertEquals(emptySet<Int>(), kept(undone()))
+    }
+
+    @Test fun anUndoneSettingDropsEveryPlateWithACopy() =
+        assertEquals(setOf(2), kept(undone(0, 1, 2) { s -> s.withObject(2) { it.copy(settings = mapOf("wall_loops" to "4")) } }))
 
     @Test fun severalCommitsCount() = assertEquals(setOf(0, 1, 2), kept(edited(commits = 3), commits = 3))
 
