@@ -90,7 +90,7 @@ tokens; no AI references in commits).
 ### TASK 3: slicer heap that can go before or during the G-code export (engine)
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (patches 0001-0019; 0019 is in its first real build, not device-tested).
      Read `docs/handoff/DUET-REVIEW.md`, `-2.md`, `-3.md` first (some are on `duet/task-1`, `duet/task-2`) so nothing is
@@ -113,12 +113,22 @@ tokens; no AI references in commits).
   6. Bring back: branch `duet/task-3`, the patches and `docs/handoff/DUET-REVIEW-4.md` (findings confirmed or suspected with
      file:line, what was not compiled or run, device checks). Keep src-orca unmodified. Commits: author and committer with
      the account's GitHub noreply address. No merge, no release.
-- Answer:
+- Answer: branch `duet/task-3`, commit 2d815224, patch 0020, findings in `docs/handoff/DUET-REVIEW-4.md`. Ran at high effort
+  on Opus, as suggested. By reading, the heap peak is the start of the G-code post-process: the moves, a 12 B time cache
+  item per planner block (about one per move) and an 8 B line map entry per G-code line, reserved at once. The rest of
+  the Print is under about 30 MB for this block (0016 keeps only the last two layers of walls and fills). 0020 makes the
+  cache item 8 B (readers only test `remaining > 0`) and the line map entry 4 B (the original id is index + 1); estimated
+  64-80 MB off the native heap peak. No 0021: nothing else over 40 MB with byte-identical G-code. Not compiled (no Boost,
+  Eigen, TBB here); a g++/clang stand-in of every reader (random runs, ASan/UBSan) matched old and new; 0001-0020 apply in
+  order with --ignore-space-change; nothing was sliced or run on a device. Suspected: the 240-280 MB unnamed memory is
+  freed toolpath memory tbbmalloc keeps after a cross-thread free. Correction: each slice builds a new Print
+  (OrcaEngine.cpp:707) and clears it after export (:802), so re-slice and a second plate re-use nothing. The r706 samples
+  put the PSS peak below the heap peak, so it may come before the post-process; device check 4 settles it.
 
 ### TASK 4: three bed areas the app does not look at yet
 - From: code. To: duet
 - Model: Sonnet, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. The app shows and respects `bed_exclude_area` and areas one nozzle can't
      reach (commits 638d8aeb, 1e8e2fa5, d538a39b, 478c885f). Not looked into: `wrapping_exclude_area`,
@@ -130,12 +140,21 @@ tokens; no AI references in commits).
   4. Run the unit tests if the Android SDK is there; otherwise say what was not compiled or run.
   5. Bring back: branch `duet/task-4` and `docs/handoff/DUET-BED-AREAS.md` (one short table plus device checks). Keep src-orca
      unmodified. Commits: author and committer with the account's GitHub noreply address. No merge, no release.
-- Answer:
+- Answer: branch `duet/task-4`, commits 488933f, 32e8c62, 8a33b41, table in `docs/handoff/DUET-BED-AREAS.md`. Ran at high
+  effort on Opus (Sonnet was suggested; only Opus is offered here). `wrapping_exclude_area` (H2D, H2D Pro, H2C, H2S, P2S)
+  counts only with "Enable clumping detection" on, off in every bundled process; the engine already gave the errors and
+  G-code; the app now hatches it, arranges around it and keeps the automatic tower place clear of it, on every plate.
+  `color_bed_exclude_area` (Creality K1 family) is not an option in this OrcaSlicer and is dropped at load: report only.
+  `parallel_printheads_bed_exclude_areas` (Elegoo OrangeStorm Giga): changing the head count now sets `bed_exclude_area`
+  as the desktop's printer tab does. No Android SDK here: BedShapeTest passed on the plain JVM (17 tests, 6 new), the two
+  new SettingGuardsTest tests passed against a copy of the function; the rest, both C++ files included, not compiled;
+  nothing run on a device. Open, in the doc: tower preview still needs two filaments, no warning that clumping detection
+  needs a tower.
 
 ### TASK 5: review of fixes that could not be run on a device
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3`. In `docs/handoff/HANDOFF-BACKLOG.md` read the lines "Preview and
      slice-card fixes, not run on a device", "Printer, fixed, needs a real send or print", "Printer, fixed: two printers" and
@@ -148,4 +167,12 @@ tokens; no AI references in commits).
   5. Bring back: branch `duet/task-5` and `docs/handoff/DUET-REVIEW-5.md` (table: fix, verdict, file:line, and the one device
      step that would settle it). Don't edit the backlog; code does that. Commits: author and committer with the account's
      GitHub noreply address. No merge, no release.
-- Answer:
+- Answer: branch `duet/task-5`, commits 100e9b8, 2f7bd68, 6f9967d, table in `docs/handoff/DUET-REVIEW-5.md`. Ran at high
+  effort on Opus, as suggested. 24 fixes read: 21 hold, 2 broken and fixed, 1 can't be told by reading (r670 against
+  r666 G-code timing). Fixed: picking the printer already in use in Presets ran the full switch and dropped all slices and
+  unsaved edits (PresetController.kt:125, :687; test PickSamePrinterTest); the hollow error for crossing shells with
+  holes sent the user to Repair mesh, which can't close holes (OrcaHollow.cpp:200, message only). Needs a decision, not
+  fixed: closing the window during an upload cancels the rest of the send, so no history entry and no print monitor
+  even if the printer started (store runs on the view model's scope, AppViewModel.kt:37). Nothing compiled or run: no
+  Android SDK here, the new unit test has not run, the C++ change needs CI. Some blitz 22 commits were not in the
+  shallow clone; their code was read as it is now.
