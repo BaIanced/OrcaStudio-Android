@@ -80,3 +80,15 @@ fun parallelHeadsExcludeArea(supported: String?, count: String?, areas: String?)
     val list = parseStrings(areas.orEmpty()) ?: return null
     return if (n < 1) "" else list.getOrNull(n - 1)?.filterNot { it.isWhitespace() }.orEmpty()
 }
+
+/**
+ * The printer [edits] with the bed_exclude_area that goes with a change of the options [changed] ([PARALLEL_HEAD_KEYS]);
+ * [preset] = the preset's own values. A change that sets bed_exclude_area itself keeps what it set.
+ */
+fun withParallelHeadsArea(changed: Set<String>, edits: Map<String, String>, preset: Map<String, String>): Map<String, String> {
+    if ("bed_exclude_area" in changed || changed.none { it in PARALLEL_HEAD_KEYS }) return edits
+    fun v(k: String) = edits[k] ?: preset[k]
+    val area = parallelHeadsExcludeArea(v("support_parallel_printheads"), v("parallel_printheads_count"),
+        v("parallel_printheads_bed_exclude_areas")) ?: return edits
+    return if (preset["bed_exclude_area"] == area) edits - "bed_exclude_area" else edits + ("bed_exclude_area" to area)
+}

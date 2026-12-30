@@ -7,6 +7,8 @@ import app.orcaandroid.core.OptionDef
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.ui.PresetController
 import app.orcaandroid.ui.Store
+import app.orcaandroid.ui.settings.PARALLEL_HEAD_KEYS
+import app.orcaandroid.ui.settings.withParallelHeadsArea
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -238,7 +240,9 @@ internal class PresetTools(
         if (colour != null) change { presets.setFilamentColorNow(slot, colour) }
         change {
             presets.editOverridesNow(type, slot) { cur ->
-                changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }
+                val edits = changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }
+                // As the printer editor does when one of these changes.
+                if (type == PresetType.PRINTER && PARALLEL_HEAD_KEYS.any { edits[it] != cur[it] }) withParallelHeadsArea(changes.keys, edits, preset) else edits
             }
         }
         store.toast(store.str(R.string.ai_edit, "changed ${changes.size} ${label(type)} setting(s)"))
