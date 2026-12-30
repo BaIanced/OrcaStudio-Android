@@ -613,7 +613,8 @@ class FileController(
     }
 
     fun saveGcode(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val file = writeGcode("File", gcodeFileName()) ?: return@launch
+        // The slice can be gone by the time a name is picked (the app was closed behind the system's file dialog).
+        val file = writeGcode("File", gcodeFileName()) ?: return@launch store.toast(store.str(R.string.not_saved))
         val saved = try { copyTo(file, target) } finally { exports.delete(file) }
         if (saved) toastSaved()
     }
@@ -662,7 +663,7 @@ class FileController(
 
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
     fun saveGcode3mf(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val archive = exportGcode3mf() ?: return@launch
+        val archive = exportGcode3mf() ?: return@launch store.toast(store.str(R.string.not_saved))
         val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
         if (saved) toastSaved()
     }
