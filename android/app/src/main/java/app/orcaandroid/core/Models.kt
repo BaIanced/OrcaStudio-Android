@@ -65,6 +65,8 @@ data class PrinterSetup(
     val defaultBedType: String,
     /** bed_exclude_area as x0,y0,x1,y1,... (one polygon, even-odd); empty when the printer has none. */
     val bedExclude: FloatArray = FloatArray(0),
+    /** wrapping_exclude_area (clumping detection probe area) as x0,y0,x1,y1,...; a keep-out only while the print's clumping detection is on. */
+    val wrappingExclude: FloatArray = FloatArray(0),
 )
 
 /** Definition of one config option (libslic3r ConfigOptionDef). */

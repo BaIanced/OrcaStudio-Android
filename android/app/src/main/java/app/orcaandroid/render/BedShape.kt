@@ -1,6 +1,6 @@
 package app.orcaandroid.render
 
-/** Pure geometry for non-rectangular beds and bed_exclude_area (x,y pairs in mm). */
+/** Pure geometry for non-rectangular beds, bed_exclude_area and wrapping_exclude_area (x,y pairs in mm). */
 object BedShape {
     /** Most outline points the grid/plate shader tests (a uniform array). */
     const val MAX_CLIP = 64
@@ -110,6 +110,56 @@ object BedShape {
         }
         return out.toFloatArray()
     }
+
+    /**
+     * [poly] cut to the convex [clip] outline (Sutherland-Hodgman, either winding), as x,y pairs; empty when less than a
+     * sliver is left. The desktop cuts the clumping detection area to the bed the same way (PartPlate::render,
+     * intersection with m_print_polygon): the Bambu Lab H2D's area reaches 6 mm past the back of the bed.
+     */
+    fun clipConvex(poly: FloatArray, clip: FloatArray): FloatArray {
+        val m = clip.size / 2
+        if (poly.size < 6 || m < 3) return FloatArray(0)
+        var area2 = 0f
+        for (i in 0 until m) { val j = (i + 1) % m; area2 += clip[2 * i] * clip[2 * j + 1] - clip[2 * j] * clip[2 * i + 1] }
+        val s = if (area2 < 0f) -1f else 1f
+        var pts = poly.toList()
+        for (i in 0 until m) {
+            val j = (i + 1) % m
+            val ax = clip[2 * i]; val ay = clip[2 * i + 1]; val ex = clip[2 * j] - ax; val ey = clip[2 * j + 1] - ay
+            if (ex == 0f && ey == 0f) continue // a repeated point
+            fun side(x: Float, y: Float) = s * (ex * (y - ay) - ey * (x - ax))
+            val n = pts.size / 2
+            if (n == 0) break
+            val next = ArrayList<Float>()
+            for (k in 0 until n) {
+                val px = pts[2 * k]; val py = pts[2 * k + 1]
+                val q = (k + 1) % n; val qx = pts[2 * q]; val qy = pts[2 * q + 1]
+                val sp = side(px, py); val sq = side(qx, qy)
+                if (sp >= 0f) { next += px; next += py }
+                if ((sp >= 0f) != (sq >= 0f)) {
+                    val t = sp / (sp - sq)
+                    next += px + (qx - px) * t; next += py + (qy - py) * t
+                }
+            }
+            pts = next
+        }
+        val n = pts.size / 2
+        if (n < 3) return FloatArray(0)
+        var left = 0f
+        for (i in 0 until n) { val j = (i + 1) % n; left += pts[2 * i] * pts[2 * j + 1] - pts[2 * j] * pts[2 * i + 1] }
+        return if (Math.abs(left) / 2 < 1e-3f) FloatArray(0) else pts.toFloatArray()
+    }
+
+    /** A keep-out [poly] as line segments: its outline and the 45 degree hatch; empty under three points. */
+    fun keepOutMarks(poly: FloatArray): FloatArray =
+        if (poly.size >= 6) outlineSegments(poly) + hatch(poly) else FloatArray(0)
+
+    /**
+     * The clumping detection area ([area], the printer's wrapping_exclude_area) as keep-out marks on the bed [outline],
+     * cut to the bed. Empty when the area has under three points or lies off the bed.
+     */
+    fun wrappingMarks(area: FloatArray, outline: FloatArray): FloatArray =
+        if (area.size < 6) FloatArray(0) else keepOutMarks(clipConvex(area, outline))
 
     /** Line segments (x0,y0,x1,y1) that mark the bed parts some nozzle can't reach. */
     class NozzleMarks(val hatch: FloatArray, val letters: FloatArray)

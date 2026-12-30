@@ -110,4 +110,58 @@ class BedShapeTest {
         assertFalse(BedShape.onBed(r, 256.5f, 10f))
         assertFalse(BedShape.onBed(FloatArray(0), 0f, 0f))
     }
+
+    private fun box(p: FloatArray) = floatArrayOf(xs(p).min(), p.filterIndexed { i, _ -> i % 2 == 1 }.min(), xs(p).max(), p.filterIndexed { i, _ -> i % 2 == 1 }.max())
+
+    @Test fun h2dWrappingAreaIsCutToTheBack() {
+        // Bambu Lab H2D: bed 350 x 320, clumping detection area 145..256 x 310..326 (6 mm past the back edge).
+        val cut = BedShape.clipConvex(rect(145f, 310f, 256f, 326f), rect(0f, 0f, 350f, 320f))
+        val b = box(cut)
+        assertEquals(145f, b[0], 1e-3f); assertEquals(310f, b[1], 1e-3f)
+        assertEquals(256f, b[2], 1e-3f); assertEquals(320f, b[3], 1e-3f)
+    }
+
+    @Test fun p2sClockwiseWrappingAreaStaysWhole() {
+        // Bambu Lab P2S lists its area clockwise: 153x256, 216x256, 216x235, 153x235 on a 256 x 256 bed.
+        val area = floatArrayOf(153f, 256f, 216f, 256f, 216f, 235f, 153f, 235f)
+        val b = box(BedShape.clipConvex(area, rect(0f, 0f, 256f, 256f)))
+        assertEquals(153f, b[0], 1e-3f); assertEquals(235f, b[1], 1e-3f)
+        assertEquals(216f, b[2], 1e-3f); assertEquals(256f, b[3], 1e-3f)
+        // A clockwise bed outline (and a repeated closing point) cuts the same way.
+        val cw = floatArrayOf(0f, 0f, 0f, 256f, 256f, 256f, 256f, 0f, 0f, 0f)
+        assertEquals(b.toList(), box(BedShape.clipConvex(area, cw)).toList())
+    }
+
+    @Test fun wrappingAreaOffTheBedLeavesNoMarks() {
+        assertEquals(0, BedShape.clipConvex(rect(10f, 330f, 50f, 340f), rect(0f, 0f, 350f, 320f)).size)
+        // Only touching the edge: a line, no area.
+        assertEquals(0, BedShape.clipConvex(rect(10f, 320f, 50f, 340f), rect(0f, 0f, 350f, 320f)).size)
+        assertEquals(0, BedShape.wrappingMarks(FloatArray(0), rect(0f, 0f, 350f, 320f)).size)
+        assertEquals(0, BedShape.wrappingMarks(floatArrayOf(1f, 1f, 2f, 2f), rect(0f, 0f, 350f, 320f)).size)
+    }
+
+    @Test fun wrappingMarksStayInsideTheBedPart() {
+        val m = BedShape.wrappingMarks(rect(145f, 310f, 256f, 326f), rect(0f, 0f, 350f, 320f))
+        assertTrue(m.size >= 16) // the four outline edges and some hatch
+        for (i in 0 until m.size / 2) {
+            assertTrue("x ${m[2 * i]}", m[2 * i] in 144.99f..256.01f)
+            assertTrue("y ${m[2 * i + 1]}", m[2 * i + 1] in 309.99f..320.01f)
+        }
+    }
+
+    @Test fun wrappingAreaIsCutToARoundBed() {
+        val c = FloatArray(200) { i -> val a = 2 * Math.PI * (i / 2) / 100; (100 * if (i % 2 == 0) Math.cos(a) else Math.sin(a)).toFloat() }
+        val cut = BedShape.clipConvex(rect(50f, 50f, 150f, 150f), c)
+        assertTrue(cut.size >= 6)
+        for (i in 0 until cut.size / 2) {
+            val x = cut[2 * i]; val y = cut[2 * i + 1]
+            assertTrue("($x,$y) off the bed", x * x + y * y <= 100.01f * 100.01f && x >= 49.99f && y >= 49.99f)
+        }
+    }
+
+    @Test fun keepOutMarksMatchTheExcludeAreaMarks() {
+        val p = rect(0f, 0f, 18f, 28f)
+        assertEquals((BedShape.outlineSegments(p) + BedShape.hatch(p)).toList(), BedShape.keepOutMarks(p).toList())
+        assertEquals(0, BedShape.keepOutMarks(FloatArray(4)).size)
+    }
 }
