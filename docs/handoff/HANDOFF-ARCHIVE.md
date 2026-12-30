@@ -5680,3 +5680,13 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS: "Edit path" open, end point dragged from (40, 40) to (20, 40) without Done. Display turned to landscape (`wm size 2340x1080 -d <LOGICAL>`): the path editor stays open with the moved point still selected; turned back: still open; Done stores 0,0 / 40,0 / 20,40 and the sweep's size follows (45 x 45 -> 48.1 x 47.2 mm).
 - Read from the UI labels and `design_get`; no picture of the landscape editor (screencap refuses the display after a size change). The dump lists the landscape Done / Undo buttons without bounds, probably cut at the main screen's width: their landscape position was not checked.
 - A size override stands in for a real sensor rotation. Key 224 (wake) sent with `-d` to the hidden display still lights the main screen: `t.sh` now refuses power keys. App data restored and compared both times.
+
+## 2026-12-30 Build 727 on the phone (hidden display): Blitz 25 touch checks, Add plate, G-code text
+- PASS objects menu: "2 objects outside the plates", rows "off the plate"; Slice on the empty plate shows the same text as a toast. The singular wording was not seen (same plural resource).
+- PASS Add plate (rectangular bed): the part fully off the plates moves to the new plate, the part across plate 1's front edge stays and is listed "Off the plates"; the new plate is active.
+- PASS G-code text in the Preview opens and follows the layer. BUG: the highlight was one line too late; the engine counts lines from 1 (GCodeViewer.cpp:962-963, :1089), the list from 0. Fixed in `PreviewPanel.kt` (`GcodeView`), not yet seen on a device.
+- The graphics-memory card was not provoked. By reading, the G-code text no longer clears it (`GcodeView` uses `PreviewData.read`).
+- After slicing plate 2 over MCP the Preview camera still looked at plate 1: only that route (McpTools `setPreviewPlate`); the app's own plate buttons call `showPlate`. Left as is.
+- GitHub report form, by reading only: the link's field ids match `bug_report.yml` on main. Opening it needs the user's signed-in browser.
+- Error card after a paint or mesh edit: stays cleared for every plate on purpose, because the scene does not say which plate was edited.
+- App data restored and compared.

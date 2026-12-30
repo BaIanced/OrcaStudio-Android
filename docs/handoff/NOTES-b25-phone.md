@@ -9,12 +9,12 @@ A = r677, B = r679 (c6c5a260). Both installed over r658 with `adb install -r`. T
 | 1 Start with the user's data, MCP, no crash | PASS | PASS | Session opens with 2 plates and 2 objects, phase ready; crash buffer empty, no FATAL |
 | 2 MCP tools, plate_describe, view_state, view_set | PASS | PASS | A: 60 tools, 36,872 bytes. view_set reads back equal, the screenshot agrees, replies short |
 | 3 Slice a small model, preview | PASS | PASS | A: 20 mm cube, 100 layers, 16 min, 3.7 g. B: cubes and the tall cube of check 6 |
-| 3 G-code text, graphics-memory card | NOT RUN | NOT RUN | Needs a tap |
+| 3 G-code text, graphics-memory card | NOT RUN | r727: text PASS | Highlight one line late, fixed after r727; card not provoked |
 | 4a Round bed: bed and shadow end at the outline | - | PASS | shots/zB4.png; no shader error, GLSL or GL_INVALID line in logcat |
 | 4b Overlapping part alone, centre outside: slicer's error | "Plate 1 is empty" | PASS | "Slicing failed: No object lies completely inside the print volume", card "Slicing plate 1 failed" |
 | 4b Fit card | - | not shown | object_fit_check says "Everything fits the printer.": it tests size and pose, not position (OrcaScene.cpp:1479-1510) |
-| 4c Part in the bounding-box corner | - | PASS for the state | Listed "Off the plates". The wording "1 object outside the plates" is NOT RUN (toast after a tap) |
-| 4d Add plate keeps the overlapping part, moves the corner one | NOT RUN | NOT RUN | Needs a tap. Inference from add_plate (OrcaScene.cpp:2140ff): it should |
+| 4c Part in the bounding-box corner | - | PASS for the state | Listed "Off the plates". Wording seen on r727 with 2 objects (menu and toast) |
+| 4d Add plate keeps the overlapping part, moves the corner one | NOT RUN | r727: PASS | Rectangular bed |
 | 4e Second part does not land on the overlapping one | - | PASS | Duplicate and arrange both without overlap |
 | 4 One part inside, one across the edge | not run | **FAIL** | Bug 1 |
 | 4 Rectangular bed, two plates | PASS | PASS | Same picture as A; both plates slice, 3.702 g each |
