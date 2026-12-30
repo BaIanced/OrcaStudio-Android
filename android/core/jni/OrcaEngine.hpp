@@ -53,6 +53,13 @@ using ProgressFn = std::function<void(int percent, const std::string &text)>;
 // a float up to 4096 objects). The app highlights and drags instances by it.
 inline constexpr size_t INSTANCE_ID_STRIDE = 4096;
 
+// What auto-orient takes from the selected process and printer.
+struct OrientFor
+{
+    int overhang_angle = 30; // support threshold angle in degrees; PrintConfig's default
+    int fan_side       = 0;  // the auxiliary fan: -1 left, 1 right, 0 none
+};
+
 struct CutPreview; // a part drawn minus its holes, see OrcaEngine::write_mesh()
 
 // Faces reachable from [seed] over edges between faces whose normals differ by at most [angle] degrees (the desktop's smart
@@ -452,8 +459,7 @@ private:
     Slic3r::DynamicPrintConfig bed_config() const;
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
-    // The selected process's support threshold angle in degrees, which auto-orient counts overhangs by.
-    int                        support_threshold_angle();
+    OrientFor orient_for();
     /** Flushing volumes between all filaments from their colours (filaments x filaments, row = from). */
     static std::vector<double> auto_flush_matrix(const Slic3r::DynamicPrintConfig &config);
     // The objects of `plate`, moved to plate coordinates, with the plate's custom G-code.

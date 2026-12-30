@@ -1404,22 +1404,31 @@ static orientation::OrientParams orient_params()
 
 // The turn the desktop's auto-orient (OrientJob.cpp) would give this copy, judged by its own mesh [raw]. The desktop looks at
 // the merged mesh of all copies (ModelObject::mesh()), so copies turned differently spoil each other's result.
-// [process_angle]: OrcaEngine::support_threshold_angle(); an object's own setting wins, as in OrientJob::get_orient_mesh().
-static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw, int process_angle)
+// An object's own support threshold angle wins, as in OrientJob::get_orient_mesh(). With an auxiliary fan the copy also turns
+// about Z, its overhangs towards the fan.
+static Matrix3d orient_turn(const ModelInstance &inst, const TriangleMesh &raw, const OrientFor &orient_for)
 {
     const ModelConfigObject &own = inst.get_object()->config;
     orientation::OrientMeshs items(1);
-    items.front().overhang_angle = own.has("support_threshold_angle") ? own.opt_int("support_threshold_angle") : process_angle;
+    items.front().overhang_angle = own.has("support_threshold_angle") ? own.opt_int("support_threshold_angle") : orient_for.overhang_angle;
+    items.front().cooling_direction = Vec3d(orient_for.fan_side, 0., 0.);
+    items.front().has_cooling_fan   = orient_for.fan_side != 0;
     items.front().mesh           = raw;
     inst.transform_mesh(&items.front().mesh, true);
     // A mirrored copy leaves the mesh inside out, so its undersides would count as tops.
     if (inst.get_transformation().get_matrix_no_offset().linear().determinant() < 0.)
         items.front().mesh.flip_triangles();
     orientation::orient(items, {}, orient_params());
-    return items.front().rotation_matrix;
+    if (orient_for.fan_side == 0)
+        return items.front().rotation_matrix;
+    // Not rotation_matrix_vertical: for overhangs right opposite the fan its axis may be any level one, which would turn the
+    // copy upside down.
+    const Vec3d &from = items.front().orientation_vertical;
+    const double turn = std::atan2(0., double(orient_for.fan_side)) - std::atan2(from.y(), from.x());
+    return Eigen::AngleAxisd(turn, Vec3d::UnitZ()).toRotationMatrix() * items.front().rotation_matrix;
 }
 
-static void orient_copies(ModelObject &obj, int process_angle)
+static void orient_copies(ModelObject &obj, const OrientFor &orient_for)
 {
     const TriangleMesh raw = obj.raw_mesh();
     if (raw.empty())
@@ -1429,18 +1438,25 @@ static void orient_copies(ModelObject &obj, int process_angle)
         const Matrix3d pose = inst->get_transformation().get_matrix_no_offset().linear();
         auto it = std::find_if(done.begin(), done.end(), [&](const auto &d) { return d.first.isApprox(pose, 1e-9); });
         if (it == done.end())
-            it = done.emplace(done.end(), pose, orient_turn(*inst, raw, process_angle));
+            it = done.emplace(done.end(), pose, orient_turn(*inst, raw, orient_for));
         inst->rotate(it->second);
     }
 }
 
-int OrcaEngine::support_threshold_angle()
+OrientFor OrcaEngine::orient_for()
 {
+    OrientFor out;
     try {
-        return selection_config().opt_int("support_threshold_angle");
+        const DynamicPrintConfig config = selection_config();
+        out.overhang_angle = config.opt_int("support_threshold_angle");
+        const auto *side = config.option<ConfigOptionEnum<FanDirection>>("fan_direction");
+        const auto *fan  = config.option<ConfigOptionBool>("auxiliary_fan");
+        if (side && fan && fan->value && side->value != FanDirection::fdUndefine)
+            out.fan_side = side->value == FanDirection::fdRight ? 1 : -1; // fans on both sides count as left, as on the desktop
     } catch (const std::exception &) {
-        return 30; // no printer or process yet: PrintConfig's default
+        // no printer or process yet: the defaults
     }
+    return out;
 }
 
 json OrcaEngine::auto_orient(int object)
@@ -1466,9 +1482,9 @@ json OrcaEngine::auto_orient(int object)
         for (ModelObject *obj : objects)
             obj->invalidate_bounding_box();
     };
-    const int process_angle = support_threshold_angle();
+    const OrientFor orient_for = this->orient_for();
     for (ModelObject *obj : objects) {
-        orient_copies(*obj, process_angle);
+        orient_copies(*obj, orient_for);
         drop_to_bed(*obj);
     }
     const bool moved = std::any_of(poses.begin(), poses.end(), [](const auto &p) {
@@ -1606,7 +1622,7 @@ struct FitPose
 };
 
 // The first pose that fits: the current one turned about Z, auto-orient's pick, then lays on another side.
-std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed, int process_angle)
+std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &pts, const FitBed &bed, const OrientFor &orient_for)
 {
     const Matrix3d r0 = Geometry::rotation_transform(inst.get_rotation()).linear();
     const Matrix3d below = r0.transpose() * inst.get_matrix().linear(); // scale and mirror
@@ -1619,7 +1635,7 @@ std::optional<FitPose> find_fit(ModelInstance &inst, const std::vector<Vec3d> &p
     if (auto f = attempt("turn", r0))
         return f;
     const Geometry::Transformation keep = inst.get_transformation();
-    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh(), process_angle));
+    inst.rotate(orient_turn(inst, inst.get_object()->raw_mesh(), orient_for));
     const Matrix3d oriented = Geometry::rotation_transform(inst.get_rotation()).linear();
     inst.set_transformation(keep);
     if (auto f = attempt("orient", oriented))
@@ -1638,7 +1654,7 @@ json OrcaEngine::fit_check(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     require_printer();
     const FitBed bed = fit_bed(bed_config());
-    const int process_angle = support_threshold_angle();
+    const OrientFor orient_for = this->orient_for();
     json out = json::array();
     for (size_t oi = 0; oi < m_model->objects.size(); ++oi) {
         if (object >= 0 && int(oi) != object)
@@ -1649,7 +1665,7 @@ json OrcaEngine::fit_check(int object)
             continue;
         for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
             ModelInstance &inst = *obj.instances[ii];
-            const auto fit = find_fit(inst, pts, bed, process_angle);
+            const auto fit = find_fit(inst, pts, bed, orient_for);
             if (fit && fit->kind == "none")
                 continue;
             BoundingBoxf3 box;
@@ -1673,12 +1689,12 @@ json OrcaEngine::fit_to_printer(int object)
     require_printer();
     ModelObject &obj = object_at(object);
     const FitBed bed = fit_bed(bed_config());
-    const int process_angle = support_threshold_angle();
+    const OrientFor orient_for = this->orient_for();
     const std::vector<Vec3d> pts = part_hull_points(obj);
     std::vector<std::pair<size_t, Matrix3d>> fixes;
     bool hopeless = false;
     for (size_t ii = 0; ii < obj.instances.size(); ++ii) {
-        const auto fit = find_fit(*obj.instances[ii], pts, bed, process_angle);
+        const auto fit = find_fit(*obj.instances[ii], pts, bed, orient_for);
         if (!fit)
             hopeless = true;
         else if (fit->kind != "none")
