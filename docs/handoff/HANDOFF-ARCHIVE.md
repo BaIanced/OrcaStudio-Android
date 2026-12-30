@@ -5476,3 +5476,9 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - Not run: time per single layer (sent to the app, but no screen or tool shows it), statistics JSON, 60x60x300, how the preview looks.
 - Memory outside the native heap at the 100x100x200 peak: "Unknown" 238 and 282 MB, all other categories small (EGL 20 MB; GL not in this dump). At the start of the slice Unknown is under 4 MB. Suspected, not confirmed: tbbmalloc (polygons and toolpaths use `tbb::scalable_allocator`, `Point.hpp:72`), which patch 0016 already cleans during the export.
 - Harness: `inst708.py`, `t708.py`, `snap.py <build> <name>` (keeps cache/out); `sample.sh` now records every meminfo category; logs in `runs/r708_all.log`. SHIELD left on r708, app data restored.
+
+## 2026-12-29 Merge: r708 to main (PR #113)
+- Main = e957c978: patch 0018 (one time slot per move), docs. Verified: "SHIELD test of r708" above.
+
+## 2026-12-29 Duet TASK 2 reviewed: patch 0019
+- Read here against the patched source: 0001-0019 apply in order on the pinned OrcaSlicer; no reader of the two dropped fields is left on a move; the label runs through the corrector's erase and the copies' insertion are right by reading; entries without a point were skipped by the old check too. Not compiled here, not run.
