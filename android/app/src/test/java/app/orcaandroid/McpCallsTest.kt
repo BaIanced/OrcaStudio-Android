@@ -1,14 +1,21 @@
 package app.orcaandroid
 
+import app.orcaandroid.ai.McpTools
 import app.orcaandroid.ai.failureText
 import app.orcaandroid.ai.toTheEnd
+import app.orcaandroid.ai.toolReply
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 
@@ -40,4 +47,29 @@ class McpCallsTest {
         assertEquals("Undo failed; nothing was changed", failureText("Undo", "No printer", "No printer"))
         assertEquals("Redo failed; nothing was changed", failureText("Redo", null, null))
     }
+
+    private fun reply(run: suspend () -> Any): JSONObject = runBlocking { toolReply({ "no memory left" }, {}, run) }
+    private fun JSONObject.text() = getJSONArray("content").getJSONObject(0).getString("text")
+
+    @Test fun resultsAreNoErrors() {
+        val done = reply { "Done." }
+        assertEquals("Done.", done.text())
+        assertFalse(done.has("isError"))
+        assertEquals(2, reply { JSONArray().put(1).put(2) }.getJSONArray("content").length())
+    }
+
+    @Test fun everyFailureIsAnErrorReply() {
+        val failures = listOf<Pair<Throwable, String>>(
+            McpTools.ToolError("No object 3") to "No object 3",
+            IllegalStateException("bad mesh") to "Failed: bad mesh",
+            // Past the reply it only closed the connection.
+            OutOfMemoryError() to "Failed: no memory left",
+        )
+        for ((e, text) in failures) reply { throw e }.let {
+            assertEquals(text, it.text())
+            assertTrue(it.getBoolean("isError"))
+        }
+    }
+
+    @Test(expected = CancellationException::class) fun aCancelledCallIsNotAnswered() { reply { throw CancellationException() } }
 }
