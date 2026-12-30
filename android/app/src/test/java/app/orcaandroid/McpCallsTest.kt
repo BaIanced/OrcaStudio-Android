@@ -2,6 +2,7 @@ package app.orcaandroid
 
 import app.orcaandroid.ai.McpTools
 import app.orcaandroid.ai.failureText
+import app.orcaandroid.ai.mergeFailure
 import app.orcaandroid.ai.toTheEnd
 import app.orcaandroid.ai.toolReply
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -72,4 +74,13 @@ class McpCallsTest {
     }
 
     @Test(expected = CancellationException::class) fun aCancelledCallIsNotAnswered() { reply { throw CancellationException() } }
+
+    @Test fun aMergeIsJudgedByTheDesign() {
+        // An old preview error on the status line, and a merge that worked (its mesh came from the cache).
+        assertNull(mergeFailure(unchanged = false, error = "Rendering failed", message = null))
+        assertEquals("Merge failed: Rendering failed", mergeFailure(true, "Rendering failed", null))
+        // These two were reported as merged.
+        assertEquals("Merge failed: The design changed", mergeFailure(true, null, "The design changed"))
+        assertEquals("Merge failed; the design is unchanged", mergeFailure(true, null, null))
+    }
 }
