@@ -223,8 +223,8 @@ class Engine(private val cacheDir: File) {
     /** Several plates as one undo step. */
     suspend fun deletePlates(plates: List<Int>) = parseScene(call("deletePlate", args("plates" to plates)))
     suspend fun setPlateBedType(plate: Int, bedType: String) = parseScene(call("setPlateBedType", args("plate" to plate, "bedType" to bedType)))
-    suspend fun undo() = parseScene(call("undo"))
-    suspend fun redo() = parseScene(call("redo"))
+    suspend fun undo() = parseStep(call("undo"))
+    suspend fun redo() = parseStep(call("redo"))
     suspend fun setUndoLimit(limit: Int) = parseScene(call("setUndoLimit", args("limit" to limit)))
     /**
      * The focus room's plate history (docs/design/FOCUS-ROOM.md section 7). [roomBegin] opens it at the current depth (nothing
@@ -453,6 +453,10 @@ class Engine(private val cacheDir: File) {
         isCode = o.optBoolean("is_code"),
         pluginType = o.optString("plugin_type"),
     )
+
+    /** The scene of an undo or redo, with [Scene.samePlates]. */
+    private fun parseStep(o: JSONObject): Scene =
+        parseScene(o).copy(samePlates = o.optJSONArray("same_plates")?.map { (it as Number).toInt() }.orEmpty().toSet())
 
     private fun parseScene(o: JSONObject): Scene {
         val size = o.getJSONArray("plate_size").floats()

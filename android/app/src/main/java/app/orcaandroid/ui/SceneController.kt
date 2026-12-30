@@ -509,7 +509,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
             // Another step came between (the user's plates changed): that one stays.
             scene = if (added.undone) without else engine.redo()
         }
-        store.applyScene(scene)
+        // Two steps at once: no scene tells what both did.
+        store.applyScene(scene, commits = if (added == null) 1 else 0)
         if (could) store.toast(store.str(R.string.undone))
         // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
         var restored = added?.undone == true
@@ -530,12 +531,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val could = store.value.workspace.scene.canRedo
         val old = store.value.workspace.scene
         var scene = engine.redo()
+        var commits = 1
         // The shape builder's own plate comes back with the placement ([undo]).
         store.addedPlate?.takeIf { it.plateRedone(scene) }?.let {
             scene = engine.redo()
+            commits = 0 // two steps at once, as in [undo]
             it.undone = false
         }
-        store.applyScene(scene)
+        store.applyScene(scene, commits = commits)
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
         revealChanged(old, scene)

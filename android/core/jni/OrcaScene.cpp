@@ -2418,6 +2418,28 @@ json OrcaEngine::set_plate_bed_type(int plate, const std::string &bed_type)
     return commit();
 }
 
+std::vector<undoplates::Copies> OrcaEngine::copies_by_plate() const
+{
+    std::vector<undoplates::Copies> plates(m_plates.size());
+    for (size_t oi = 0; oi < m_model->objects.size(); ++oi)
+        for (size_t ii = 0; ii < m_model->objects[oi]->instances.size(); ++ii)
+            if (const int plate = plate_of(*m_model->objects[oi], ii); plate >= 0)
+                plates[plate].emplace_back(oi, ii);
+    return plates;
+}
+
+json OrcaEngine::commit_step(const Model &was, const std::vector<undoplates::Copies> &was_on)
+{
+    json scene = commit();
+    json same  = json::array();
+    const std::vector<undoplates::Copies> now_on = copies_by_plate();
+    for (size_t p = 0; p < std::min(was_on.size(), now_on.size()); ++p)
+        if (undoplates::same_plate(was.objects, was_on[p], m_model->objects, now_on[p]))
+            same.push_back(p);
+    scene["same_plates"] = std::move(same);
+    return scene;
+}
+
 json OrcaEngine::undo()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -2426,14 +2448,16 @@ json OrcaEngine::undo()
         throw std::runtime_error("Nothing to undo");
     if (m_room.open)
         m_room.changed = true;
-    m_redo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    const auto was    = std::make_shared<Model>(*m_model);
+    const auto was_on = copies_by_plate();
+    m_redo.push_back({was, m_plates, m_layout_rect});
     restore_snapshot(m_undo.back());
     m_undo.pop_back();
     // Back before the calibration started: its test settings no longer apply (the desktop starts
     // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
     if (roomundo::undo_leaves_test(m_undo, m_redo, m_calib_undo_depth, m_calib_config != nullptr))
         clear_calibration();
-    return commit();
+    return commit_step(*was, was_on);
 }
 
 json OrcaEngine::redo()
@@ -2443,10 +2467,12 @@ json OrcaEngine::redo()
         throw std::runtime_error("Nothing to redo");
     if (m_room.open)
         m_room.changed = true;
-    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    const auto was    = std::make_shared<Model>(*m_model);
+    const auto was_on = copies_by_plate();
+    m_undo.push_back({was, m_plates, m_layout_rect});
     restore_snapshot(m_redo.back());
     m_redo.pop_back();
-    return commit();
+    return commit_step(*was, was_on);
 }
 
 json OrcaEngine::room_begin()

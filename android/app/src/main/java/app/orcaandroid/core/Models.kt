@@ -205,6 +205,11 @@ data class Scene(
      * nozzle reaches the whole bed. Lists, not arrays, so that an unchanged scene compares equal.
      */
     val nozzleUnreached: List<List<List<Float>>> = emptyList(),
+    /**
+     * Only in what an undo or redo returns, null in any other scene: the plates on which the step left everything alone that
+     * a scene does not show (meshes, paint, layer heights, brim ears).
+     */
+    val samePlates: Set<Int>? = null,
 ) {
     val isEmpty get() = objects.isEmpty()
     fun objectsOn(plate: Int) = objects.filter { o -> o.instances.any { it.plate == plate } }

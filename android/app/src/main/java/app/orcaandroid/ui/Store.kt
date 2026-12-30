@@ -58,6 +58,7 @@ private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.
  * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
  * happened between the two scenes: every commit counts the mesh version up by one, and changed paint the paint version.
  * New plates come last, so they leave the others alone; with a plate gone, a number may mean another plate.
+ * An undo or redo may take back anything: its scene names the plates it did not touch otherwise ([Scene.samePlates]).
  */
 private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = commits > 0 && (after === before ||
     after.meshVersion == before.meshVersion + commits && after.paintVersion == before.paintVersion &&
@@ -66,7 +67,8 @@ private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boole
 
 /**
  * The slicing state for the scene [after] an edit of [before]. A result stays only when [commits] says that the scene shows
- * all the edit did ([onlyVisibleChanges]) and its plate is the same in both. The preview shows a plate that exists. The last
+ * all the edit did ([onlyVisibleChanges]) and its plate is the same in both, for an undo or redo also in what the scene
+ * does not show ([Scene.samePlates]). The preview shows a plate that exists. The last
  * error goes when its plate number may mean another plate: with a plate gone, or one more (an undone delete puts it back in
  * its old place) and other work on that number; also when its plate was edited, as the edit may be the cure. With [shaping]
  * (paint, sculpt or mesh edit in hand) a new mesh or paint version is such an edit too: the scene doesn't tell which plate
@@ -74,7 +76,7 @@ private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boole
  * size; a move doesn't make it fit.
  */
 internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0, shaping: Boolean = false): SliceState = copy(
-    results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> before.printOn(p).let { it != null && it == after.printOn(p) } }
+    results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> after.samePlates?.contains(p) != false && before.printOn(p).let { it != null && it == after.printOn(p) } }
         else emptyMap(),
     previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
     sliceError = sliceError?.takeIf { (p) ->
@@ -331,7 +333,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
     private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { s ->
         val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
-            workspace = s.workspace.copy(scene = scene, activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
+            // samePlates is about this step alone.
+            workspace = s.workspace.copy(scene = if (scene.samePlates == null) scene else scene.copy(samePlates = null), activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
             // With these tools open the engine may hold mesh changes it has not committed: the edit's commit would take them along.
             slicing = (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit).let { mesh ->
                 s.slicing.forScene(s.workspace.scene, scene, if (mesh) 0 else commits, shaping = mesh || s.workspace.tool is Tool.Paint)
