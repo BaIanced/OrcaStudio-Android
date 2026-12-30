@@ -1285,11 +1285,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
      */
     private suspend fun edit(summary: String, change: (ShapeDesign) -> Unit): String = withContext(Dispatchers.Main.immediate) {
         val before = design()
+        val name = store.value.design.scad?.name
         change(before)
         val st = store.value.design.scad ?: throw ToolError("The design editor was closed")
         val after = st.shapes ?: before
         val now = render(st.name, after, st.selected)
-        if (after == before) return@withContext "Nothing changed.\n" + now.header
+        if (after == before && st.name == name) return@withContext "Nothing changed.\n" + now.header
         store.toast(store.str(R.string.ai_edit, summary))
         diff(render(st.name, before, st.selected), now, after.shapes.isEmpty())
     }
