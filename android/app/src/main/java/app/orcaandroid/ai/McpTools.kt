@@ -522,7 +522,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // target and the reply are in this plate's coordinates (plate_describe's), the camera in scene ones.
         val plate = plateArg(args)
         val to = target?.let { Vec3(it.x.toFloat(), it.y.toFloat(), it.z.toFloat()) + cornerOf(plate) }
-        var fitted = false
+        var fitted: CompletableDeferred<Unit>? = null
         if (args.has("object") && args.optString("view") == "fit") throw ToolError("Give view fit or object, not both")
         val copies = if (!args.has("object")) null else {
             val scene = store.value.workspace.scene
@@ -536,8 +536,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         args.optString("view").takeIf { it.isNotEmpty() }?.let { name ->
             if (name == "fit") {
                 // The fit runs on the GL thread and sets the angles itself: the given ones go after it.
-                view.onGl { frame(plate, false); view.camera.aim(yaw, pitch, distance, to) }
-                fitted = true
+                val done = CompletableDeferred<Unit>()
+                view.onGl { frame(plate, false); view.camera.aim(yaw, pitch, distance, to); done.complete(Unit) }
+                fitted = done
             } else {
                 val id = listOf("iso", "top", "front", "left", "right", "bottom", "rear").indexOf(name)
                 if (id < 0) throw ToolError("view must be iso, top, front, left, right, bottom, rear or fit")
@@ -549,7 +550,9 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             val hi = Vec3(copies.maxOf { it.min.x + it.size.x }, copies.maxOf { it.min.y + it.size.y }, copies.maxOf { it.min.z + it.size.z })
             view.camera.fit(lo, hi, keepAngles = true)
         }
-        if (fitted) kotlinx.coroutines.delay(150) else view.camera.aim(yaw, pitch, distance, to)
+        // A large scene can keep the GL thread busy; one that is paused never gets to the fit.
+        val late = fitted?.let { withTimeoutOrNull(FIT_TIMEOUT) { it.await() } == null } ?: false
+        if (fitted == null) view.camera.aim(yaw, pitch, distance, to)
         section?.let { r -> view.section.set(r); view.section.panelOpen = view.section.active }
         if (args.has("shadows")) {
             val on = args.optBoolean("shadows")
@@ -566,7 +569,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             store.update { it.copy(workspace = it.workspace.copy(perspective = on)) }
             view.camera.perspective = on
         }
-        viewState(view, plate)
+        (if (late) "The view has not been fitted yet (it is busy or not on screen); below is the view before that.\n" else "") + viewState(view, plate)
     }
 
     private fun memory(): String {
@@ -1588,6 +1591,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         private val BIND_FIELDS = listOf("size", "pos", "rot").flatMap { f -> "xyz".map { "$f.$it" } }
         private val NOTE_WORDS = listOf("ERROR", "WARNING")
         private const val RENDER_TIMEOUT = 180_000L
+        private const val FIT_TIMEOUT = 2_000L
         private const val SLICE_TIMEOUT = 600_000L
         private const val CONFIRM_TIMEOUT = 60_000L
         private const val TAG_DROPPED = "The object was a shape-builder design and is a plain mesh now (a separate undo step)."
