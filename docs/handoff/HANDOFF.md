@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - **r712, r714 and r716 (patches 0019, 0020, Duet tasks 3-7, tower preview fixes) passed on SHIELD 2026-12-29**, r716 left installed, data restored. Archive "Build 716 on SHIELD", "Build 714 on SHIELD".
-- **Build 718 = 753868ce (run 52670142689; 717 cancelled, 718 covers it):** failed saves leave no empty file; `preset_save` stops when the preset changed while its question was open. Auto-orient turns the overhangs to the aux fan (81e4de66, native). SHIELD script: `t69.py save orient2 repick fan` (never run; `fan` = H2D, 4 turned copies must all end base down, overhang left; steps: go.py, inst19.py <apk>, t69.py, end.py).
+- **Build 719 (fan turn fix, `orient_params()` parallel = true):** 718 passed on SHIELD except the aux-fan turn (archive "Build 718 on SHIELD"). When green: go.py, inst19.py <apk>, `t69.py fan orient2` (all 4 copies base down, overhang left, run twice), end.py. SHIELD is restored, r718 installed.
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: next build green, then its SHIELD checks (list under "Next task") -> OPUS (low)
+Next step: build 719 green, then `t69.py fan orient2` on SHIELD -> OPUS (low)
