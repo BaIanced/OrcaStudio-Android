@@ -47,9 +47,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Audit-phase items (no action here): Handy/MakerWorld study, Chromebook Play listing, colour icon set, mobilecad takeaways, Draco decoder (not started), VR/Quest input (VR agent backlog).
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 
-## Blitz 2026-12-03 leftovers
-- Unchecked on a device: T-005 Cancel during a huge slice's preview.
-
 ## Blitz 3/4 (2026-12-10) leftovers
 - H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
 - D8 not run: the close() flush dialog (needs a shape design with a slow render).
