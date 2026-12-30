@@ -5568,3 +5568,13 @@ Script `shield-slice/t68.py`. Data restored with `end.py`, r716 left installed.
 - `export_gcode` of "a/b c" writes `a_b c.gcode`; the fit check names the copy that still does not fit.
 - `t67.py tools` pass.
 - Not run: hollow on plate 1 keeping the slices of plates 2 + 3 (UI only, unit test only).
+
+## Backlog trim 2026-12-29
+Lines and parts taken out of the backlog, as they stood (settled, or detail behind a shorter line):
+- `slice()` sometimes never returned in e01_calibrations on WSA under PC load (blitz 24). NOT seen on real ARM: 18 of 18 pass on SHIELD, 8 under CPU load (2026-12-27, NOTES-b25-shield.md). Never seen in the release app. WSA is shut down: only reopen if it shows on a real device.
+- Blitz 9 leftovers, findings: the N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
+- Preview, second plate: MCP `preview_set` brings an out-of-view plate on screen (passed, r694/r695); a tap on the plate chip leaves the camera alone (user decision 2026-10-15)
+- Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): tab underline after restoring a code design.
+- Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
+- hatch, clip and arrange areas are in (638d8aeb, 1e8e2fa5; history: archive "blitz 7"). Round beds: picks, framing, shadow and parts in the corner follow the real outline since blitz 25 (shadow outline PASS on the phone, r679; picks and corner parts not run). Clumping detection strip: arrange and the slice error pass on H2D (r712); not checked: its hatch look,
+- Patches 0011-0014 cut a move from 96 to 68 B (peak 6.6 GB on a 120 mm cube at 0.08 mm, about a third less); more needs streamed `moves`.

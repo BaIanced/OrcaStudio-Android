@@ -5,19 +5,16 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Workable now
 - Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
-- `slice()` sometimes never returned in e01_calibrations on WSA under PC load (blitz 24). NOT seen on real ARM: 18 of 18 pass on SHIELD, 8 under CPU load (2026-12-27, NOTES-b25-shield.md). Never seen in the release app. WSA is shut down: only reopen if it shows on a real device.
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (its first step needs a tap). Mapping it in parts: not done.
 - Blitz 24, not run: change filament or plate during a G-code save; queued Moonraker job (mock: D:/build/b24-wsa/mock/mock.py); crash dialog GitHub form; r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Unverified: switching it live in Settings, with a model on the plate on a real GPU, speed on old tablets and the TV box, shimmer while moving, badges, selection glow, plates of different types, view from below. 7-8 bed models without a sheet at z 0 colour only the printable area.
 - Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
-- Blitz 12 not covered (2026-12-22, r620, all four fixes PASS on WSA): tab underline after restoring a code design.
 - Crash report: works on WSA (9decd19f). Open: does a real ANR (not a stopped process) carry the main-thread stack? (Claude, 2026-12-24)
-- Blitz 9 leftovers, findings: the N and Q fixes landed in blitz 11; device checks are in PLAN-BLITZ-11.
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
 - Models tab, Thangs + Cults3D (added in 5faa795f, blitz 10): real sign-in and download on each site not confirmed in the log.
-- (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendors ship bed_texture files (bbl-3dp-logo.svg, Prusa mk4.svg/mk4s.svg/coreone.svg, ~40 others in src-orca/resources/profiles/<vendor>/). Debug knob committed: debug builds read filesDir/bedlook.txt "r g b contrast rim alpha" (Viewport.kt, PlateRenderer.bedLook, Shaders BEDMODEL_FS). Round 1 A-G flat colours all MEH (ANSWERS 62). r601 renders aligned but faint.
-- (user 2026-12-13) Every listed printer bed: hatch, clip and arrange areas are in (638d8aeb, 1e8e2fa5; history: archive "blitz 7"). Round beds: picks, framing, shadow and parts in the corner follow the real outline since blitz 25 (shadow outline PASS on the phone, r679; picks and corner parts not run). Clumping detection strip: arrange and the slice error pass on H2D (r712); not checked: its hatch look, prime tower placement, OrangeStorm Giga, the same-printer pick in the UI. Hatch look (4 mm, grey) is a guess. "HD" plate scrape: not now (user 2026-12-13).
+- (user 2026-12-13: not urgent) Bed model look round 2: make it look like the real printer (per-vendor body/plate colours, Bambu bbl-3dp-logo.svg on the bed front, PEI-like plate texture by bed type). Vendor bed textures, debug knob and round 1 verdict (all MEH): archive "Backlog trim 2026-12-29".
+- (user 2026-12-13) Every listed printer bed: areas are in. Not checked: round-bed picks and corner parts; the clumping strip's hatch look, prime tower placement, OrangeStorm Giga, the same-printer pick in the UI. Hatch look (4 mm, grey) is a guess. "HD" plate scrape: not now (user 2026-12-13).
 
 ## Core, waits on the UI direction
 - [Opus] Sculpt + symmetry: the gate feature (SIGNOFF S-05).
@@ -67,7 +64,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - The Device tab and the print monitor follow one printer at a time.
 - Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
 - MCP: batch requests of 2025-03-26 clients are not supported.
-- A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. Patches 0011-0014 cut a move from 96 to 68 B (peak 6.6 GB on a 120 mm cube at 0.08 mm, about a third less); more needs streamed `moves`.
+- A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. More needs streamed `moves`.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
@@ -78,7 +75,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
 - [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. Not seen: the too-many-moves card with a real plate over the limit; auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
-- Preview, second plate: MCP `preview_set` brings an out-of-view plate on screen (passed, r694/r695); a tap on the plate chip leaves the camera alone (user decision 2026-10-15)
 - Preview and slice-card fixes, not run on a device: redraw after a real GL context loss; too-many-moves card after an A-B-A plate switch; File menu Save and the file picker after a tower change; a project made for another printer; picking the current preset again; Fit notice, auto-orient of all objects; an object setting changed after slicing plates with copies; repair then hollow. Known: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
 - Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
 - Closing the window during an upload cancels the rest of the send: no history entry or print monitor even if the printer started (Duet review 5; store runs on the view model's scope, AppViewModel.kt:37). User decision: keep sends in the app scope?

@@ -25,11 +25,10 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712, r714 and r716 (patches 0019, 0020, Duet tasks 3-7, tower preview fixes) passed on SHIELD 2026-12-29**, r716 left installed, data restored. Archive "Build 716 on SHIELD", "Build 714 on SHIELD" (also list what was not run).
-- **Next build = 7299bf3e + later commits:** a failed save leaves no empty file; `preset_save` stops when the preset changed while its question was open.
+- **r712, r714 and r716 (patches 0019, 0020, Duet tasks 3-7, tower preview fixes) passed on SHIELD 2026-12-29**, r716 left installed, data restored. Archive "Build 716 on SHIELD", "Build 714 on SHIELD".
+- **Build 717 = ec45f9c6 (run 52669494888):** failed saves leave no empty file; `preset_save` stops when the preset changed while its question was open. **Then dispatch 81e4de66:** auto-orient turns the overhangs to the aux fan (native, not compiled yet). SHIELD script for both: `t69.py save orient2 repick` (never run; steps: go.py, inst19.py <apk>, t69.py, end.py), plus auto-orient with an aux-fan printer (turn about Z only, not upside down).
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
-- Work branch = main + patches 0019, 0020 + slice warnings + Duet tasks 3-7 + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Gotcha: no `git commit -a` while src-orca shows M.
