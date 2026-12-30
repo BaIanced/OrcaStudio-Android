@@ -5612,3 +5612,7 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS review 5 item 10 (Repair mesh by touch: long press on the object > Edit model > More shape tools; Hollow through MCP): Hollow gives the new text ("... Repair mesh does not close holes"), Repair mesh "Nothing to repair ... it does not close holes", Hollow again the same text, mesh unchanged (23 triangles).
 - A round `printable_area` in a 3MF is ignored: the app takes installed printers only, so a round-bed test needs a real round printer.
 - Main run 52708835083 passed and published prerelease android-v0.2.0-r720; the r719 app offers it as an update.
+
+## 2026-12-30 In-app update r719 -> r720 on the phone (hidden display)
+- PASS: banner with Download / Skip; Download ends at "Ready to install r720" (file size = release asset, checksum and signer check passed); Install shows the system prompt on the hidden display; Cancel returns to "Ready to install"; Install again installs r720 (installer = our app) and clears `cache/updates`; r720 opens with the project and offers no update. Not tested: the prompt while the app is in the background.
+- App data restored and compared (shared_prefs, files, cache/out).

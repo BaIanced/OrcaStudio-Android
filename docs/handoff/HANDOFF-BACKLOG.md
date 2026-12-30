@@ -4,7 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
-- Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); real update download/signer/install prompt (needs a release newer than the installed build) and the prompt while in background; D1 + D2 lists in PLAN-BLITZ-9.
+- Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); the update prompt while in background (needs a release newer than the installed build); D1 + D2 lists in PLAN-BLITZ-9.
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (its first step needs a tap). Mapping it in parts: not done.
 - Blitz 24, not run: change filament or plate during a G-code save; queued Moonraker job (mock: D:/build/b24-wsa/mock/mock.py); crash dialog GitHub form; r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Unverified: switching it live in Settings, with a model on the plate on a real GPU, speed on old tablets and the TV box, shimmer while moving, badges, selection glow, plates of different types, view from below. 7-8 bed models without a sheet at z 0 colour only the printable area.
@@ -68,7 +68,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Blitz 22, not run on a device (Claude, 2026-12-24): the filled-in GitHub form (never submit), filament or plate change and re-slice during a save, `.gcode.3mf` with two filaments or plates, close and reopen with a large project, a queued Moonraker job.
 - Blitz 24, 7ddd6146, files dragged in from another window: a file from the Files app lands on the plate (WSA, 2026-12-25). Not tried: over a web page, several files at once, a real split screen or Chromebook; a drop onto an open dialog is refused (known limit).
 - Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: fixed in 478c885f, unverified.
-- An unsaved edit of the printer's bed shape (`printable_area`) does not reach the 3D bed or the plate assignment until the preset is saved: `OrcaScene.cpp bed_rect()` and the scene bed in `OrcaEngine.cpp` read the saved preset, `bed_config()` takes the edits (seen 2026-12-30, r719).
+- An unsaved edit of the printer's bed shape (`printable_area`) does not reach the 3D bed or the plate assignment until the preset is saved: `OrcaScene.cpp bed_rect()` and the scene bed in `OrcaEngine.cpp` read the saved preset, `bed_config()` takes the edits (seen 2026-12-30, r719). Fix written 2026-12-30, not yet seen on a device.
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
