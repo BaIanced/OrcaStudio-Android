@@ -5690,3 +5690,6 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - GitHub report form, by reading only: the link's field ids match `bug_report.yml` on main. Opening it needs the user's signed-in browser.
 - Error card after a paint or mesh edit: stays cleared for every plate on purpose, because the scene does not say which plate was edited.
 - App data restored and compared.
+
+## 2026-12-30 Build 728 on the phone (hidden display): highlighted G-code line
+- PASS (fix 5c5bcc1f): Preview > Show G-code highlights the last move of layer 98 (line 50065, `G1 ... E.00284`), not the comment after it. App data restored and compared; r728 stays installed.

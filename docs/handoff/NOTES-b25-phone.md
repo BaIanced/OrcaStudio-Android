@@ -9,7 +9,7 @@ A = r677, B = r679 (c6c5a260). Both installed over r658 with `adb install -r`. T
 | 1 Start with the user's data, MCP, no crash | PASS | PASS | Session opens with 2 plates and 2 objects, phase ready; crash buffer empty, no FATAL |
 | 2 MCP tools, plate_describe, view_state, view_set | PASS | PASS | A: 60 tools, 36,872 bytes. view_set reads back equal, the screenshot agrees, replies short |
 | 3 Slice a small model, preview | PASS | PASS | A: 20 mm cube, 100 layers, 16 min, 3.7 g. B: cubes and the tall cube of check 6 |
-| 3 G-code text, graphics-memory card | NOT RUN | r727: text PASS | Highlight one line late, fixed after r727; card not provoked |
+| 3 G-code text, graphics-memory card | NOT RUN | r727: text PASS | Highlight one line late, fixed, PASS on r728; card not provoked |
 | 4a Round bed: bed and shadow end at the outline | - | PASS | shots/zB4.png; no shader error, GLSL or GL_INVALID line in logcat |
 | 4b Overlapping part alone, centre outside: slicer's error | "Plate 1 is empty" | PASS | "Slicing failed: No object lies completely inside the print volume", card "Slicing plate 1 failed" |
 | 4b Fit card | - | not shown | object_fit_check says "Everything fits the printer.": it tests size and pose, not position (OrcaScene.cpp:1479-1510) |
