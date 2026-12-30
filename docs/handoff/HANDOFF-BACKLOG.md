@@ -80,5 +80,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Closing the window during an upload cancels the rest of the send: no history entry or print monitor even if the printer started (Duet review 5; store runs on the view model's scope, AppViewModel.kt:37). User decision: keep sends in the app scope?
 - Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User decision.
 - Duet review 5's 21 fixes that hold by reading still lack their one device step: table in `DUET-REVIEW-5.md`.
-- Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made; `preset_save` refuses when the preset changed during its confirm.
-- Auto-orient turns the overhangs to the aux fan as on the desktop (2026-12-29): turned nothing in r718; fixed, check in 719 (`t69.py fan`). Not done: the desktop also turns new non-cube primitives for cooling (`GUI_ObjectList.cpp:2818`).
+- Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made. (`preset_save` during its confirm: PASS r718.)

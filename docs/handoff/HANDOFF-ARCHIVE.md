@@ -5583,3 +5583,13 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS `t69.py orient2` (auto-orient of all objects twice keeps the slices; plain boxes only), `repick` (filament, process, printer picked again keep the slices), `save` (preset changed while the question was open: refused, nothing saved; unchanged: saved; delete works). No crashes. Confirmation dialog on the hidden display: TAB, ENTER = Allow; TAB TAB ENTER = Deny.
 - FAIL `fan` (H2D, fan left): auto-orient turned nothing (session file and screenshot agree). Cause: `_orient()` in Orient.cpp only calls `find_cooling_direction2` when `params.parallel` is true; the default is false, the desktop sets true (OrientJob.cpp:216), our `orient_params()` did not. Fixed in the commit after 393929c5; needs the next build.
 - `t69.py fan` needs the small project_settings.config of in/h2d.3mf: the template's full one opens as an A1.
+
+## Build 719 on SHIELD (2026-12-29): pass, no crash
+- PASS `t69.py fan` (H2D, fan left): four copies whose overhang starts at 0, 90, 180 and 37 degrees all end at 180 (left), +-1 degree; base stays down. The 37 degree one moves once more on the second run (179 -> 181: the engine samples in 2 degree steps and accepts a near-equal pose), then runs 3 and 4 change nothing.
+- PASS `t69.py orient2`: a repeat keeps the slices (plain boxes).
+- `files/session/session.3mf` lags behind the live scene; judge poses with `plate_describe` (no `rot` = not turned).
+- Data restored with `end.py`, r719 left installed.
+
+## Closed without a change (2026-12-29)
+- "New primitives turned for cooling" (GUI_ObjectList.cpp:2818): the desktop skips the cube; our other shapes (cylinder, sphere, cone, OrcaExtras.cpp add_primitive) are symmetric about Z, so the turn would change nothing. Text and SVG solids stand upright, without overhangs to aim. Reopen only if a primitive with a one-sided overhang is added.
+- `system_app_anr` of 16:05 on SHIELD: Google Play services, not our app (/data/anr).
