@@ -61,6 +61,9 @@ internal class PresetTools(
             obj(listOf("type", "name"), "type" to type, "name" to p("string", "User preset name"))) { delete(it) },
     )
 
+    /** Changes presets on the main thread, engine and app together ([toTheEnd]). */
+    private suspend fun <T> change(block: suspend () -> T): T = toTheEnd { withContext(Dispatchers.Main.immediate) { block() } }
+
     private class Ref(val name: String, val system: Boolean, val base: String, val info: String)
 
     private fun JSONObject.type(): PresetType = when (optString("type")) {
@@ -219,7 +222,7 @@ internal class PresetTools(
         val sliced = store.value.slicing.results.keys
         val newColour = listOfNotNull(colour?.takeIf { !it.equals(oldColour, true) }?.let { "Filament slot ${slot + 1} colour is now $it." })
         if (colour != null && values.length() == 0) {
-            withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
+            change { presets.setFilamentColor(slot, colour) }
             return (newColour.ifEmpty { listOf("Nothing changed.") } + listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
         }
         val (_, editsBefore) = selected(type, slot)
@@ -232,8 +235,8 @@ internal class PresetTools(
             if (values.isNull(key)) null else normalize(def, values.get(key))
         }
         // Only now that every value is known to be good: a refused call changes nothing.
-        if (colour != null) withContext(Dispatchers.Main.immediate) { presets.setFilamentColor(slot, colour) }
-        withContext(Dispatchers.Main.immediate) {
+        if (colour != null) change { presets.setFilamentColor(slot, colour) }
+        change {
             presets.editOverridesNow(type, slot) { cur ->
                 changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }
             }
@@ -258,11 +261,11 @@ internal class PresetTools(
             if (before <= 1) throw McpTools.ToolError("The last slot can't be removed")
             if (i !in 0 until before) throw McpTools.ToolError("No filament slot ${i + 1} (1..$before)")
             removed = i
-            withContext(Dispatchers.Main.immediate) { presets.removeFilamentNow(i) }
+            change { presets.removeFilamentNow(i) }
         } else {
             val c = args.optInt("count")
             if (c !in 1..64) throw McpTools.ToolError("count must be 1..64")
-            withContext(Dispatchers.Main.immediate) { presets.setFilamentCountNow(c) }
+            change { presets.setFilamentCountNow(c) }
         }
         val s = store.value
         store.toast(store.str(R.string.ai_edit, "filament slots $before -> ${s.device.filaments.size}"))
@@ -289,7 +292,7 @@ internal class PresetTools(
         if (edits.isNotEmpty() && !args.optBoolean("discard_edits"))
             throw McpTools.ToolError("\"$current\" has ${edits.size} unsaved edit(s) (${edits.joinToString()}); save them with preset_save or pass discard_edits")
         val before = presetState()
-        withContext(Dispatchers.Main.immediate) {
+        change {
             if (type == PresetType.PRINTER) presets.selectPrinterNow(name)
             else if (type == PresetType.PRINT) presets.selectPrintNow(name) else presets.setFilamentNow(slot, name)
         }
@@ -312,7 +315,7 @@ internal class PresetTools(
         val text = store.plural(R.plurals.ai_confirm_save, edits.size, edits.size, label(type), current, name) +
             (existing?.let { "\n" + store.str(R.string.ai_confirm_overwrites, name) } ?: "")
         if (!confirm(text)) throw McpTools.ToolError("Declined by the user (or no answer within 60 s)")
-        withContext(Dispatchers.Main.immediate) {
+        change {
             store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.saving_preset))) }
             try {
                 if (type == PresetType.FILAMENT && store.value.device.activeFilament != slot) presets.setActiveFilamentNow(slot)
@@ -340,7 +343,7 @@ internal class PresetTools(
         }
         if (inUse) throw McpTools.ToolError("\"$name\" is selected; select another preset first (preset_select, or the user in the app)")
         if (!confirm(store.str(R.string.ai_confirm_delete, label(type), name))) throw McpTools.ToolError("Declined by the user (or no answer within 60 s)")
-        withContext(Dispatchers.Main.immediate) {
+        change {
             store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.deleting_preset))) }
             try {
                 presets.deleteUnusedPresetNow(type, name)
