@@ -99,6 +99,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var bedOutline = FloatArray(0)
     /** bed_exclude_area (x,y pairs) and the round/odd bed's decimated outline for the grid clip (empty for a rectangle). */
     private var bedExclude = FloatArray(0)
+    /** wrapping_exclude_area (x,y pairs) while clumping detection is on, else empty. */
+    private var bedWrapping = FloatArray(0)
     private var bedClip = FloatArray(0)
     /** Per nozzle, the bed parts it can't reach (see [BedShape.nozzleMarks]). */
     private var nozzleUnreached: List<List<List<Float>>> = emptyList()
@@ -507,11 +509,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (blend) glDisable(GL_BLEND)
     }
 
-    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0), unreached: List<List<List<Float>>> = emptyList()) {
+    fun setBed(outline: FloatArray, origins: List<Pair<Float, Float>>, exclude: FloatArray = FloatArray(0), unreached: List<List<List<Float>>> = emptyList(),
+               wrapping: FloatArray = FloatArray(0)) {
         // A different bed shape (another printer preset): the camera target would stay at the old bed centre, so reframe.
         val reshaped = bedOutline.size >= 4 && outline.size >= 4 && !bedOutline.contentEquals(outline)
         bedOutline = outline
         bedExclude = exclude
+        bedWrapping = wrapping
         bedClip = BedShape.clipPolygon(outline)
         nozzleUnreached = unreached
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
@@ -803,7 +807,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         bedCount, plateOrigins, activePlate, badgeCount, atlas, gridRect?.toList(), cameraLight,
         // The plate's look can arrive after the picture settled (a bed texture still loading, the HD plate switched on).
         plateSurface, plateAlpha, plateUnderAlpha, plateLooks, bedTexBitmap, bedModelFile, bedLook, bedSurfaces,
-        bedOutline.contentHashCode(), bedExclude.contentHashCode(), nozzleUnreached)
+        bedOutline.contentHashCode(), bedExclude.contentHashCode(), bedWrapping.contentHashCode(), nozzleUnreached)
 
     private fun drawScene() {
         val bg = colors.background
@@ -1438,11 +1442,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
 
     /**
      * bed_exclude_area as a grey outline with 45 degree hatching (upstream PartPlate::render_exclude_area), and the parts
-     * a nozzle of a multi-nozzle printer can't reach (upstream PartPlate::calc_extruder_only_area).
+     * a nozzle of a multi-nozzle printer can't reach (upstream PartPlate::calc_extruder_only_area). With clumping detection
+     * on, the printer's wrapping_exclude_area cut to the bed is hatched the same way (upstream fills it grey,
+     * PartPlate::render_wrapping_detection_area, on the selected plate only; here on every plate, as arranging avoids it on each).
      */
     private fun uploadBedMarks() {
         val nozzles = BedShape.nozzleMarks(nozzleUnreached)
-        val exclude = if (bedExclude.size >= 6) BedShape.outlineSegments(bedExclude) + BedShape.hatch(bedExclude) else FloatArray(0)
+        val exclude = BedShape.keepOutMarks(bedExclude) + BedShape.wrappingMarks(bedWrapping, bedOutline)
         val seg = exclude + nozzles.hatch + nozzles.letters
         bedMarkCount = seg.size / 2
         bedMarkLetters = nozzles.letters.size / 2

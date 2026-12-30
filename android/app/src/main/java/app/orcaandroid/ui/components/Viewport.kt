@@ -834,7 +834,9 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     val badges = if (showPreview) emptyList()
         else listOfNotNull(PlateBadge.DELETE.takeIf { scene.plates.size > 1 }, PlateBadge.ARRANGE, PlateBadge.MENU)
     LaunchedEffect(v, atlas, badges) { v.onGl { setBadges(atlas, badges) } }
-    LaunchedEffect(v, setup?.bed, setup?.bedExclude, scene.nozzleUnreached, scene.plates.map { it.originX to it.originY }) {
+    // Clumping detection (a print setting) makes the printer's probe area a keep-out, as on the desktop (Plater::get_enable_wrapping_detection).
+    val wrapping = setup?.wrappingExclude?.takeIf { state.device.value(PresetType.PRINT, "enable_wrapping_detection") == "1" } ?: FloatArray(0)
+    LaunchedEffect(v, setup?.bed, setup?.bedExclude, wrapping.contentHashCode(), scene.nozzleUnreached, scene.plates.map { it.originX to it.originY }) {
         val bed = setup?.bed ?: return@LaunchedEffect
         val origins = scene.plates.map { it.originX to it.originY }
         // A camera kept from before the printer changed on another tab aims at the old bed: frame the new one.
@@ -842,7 +844,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         savedBed = bed
         v.onGl {
             val first = plateOriginsCount == 0
-            setBed(bed, origins, setup.bedExclude, scene.nozzleUnreached)
+            setBed(bed, origins, setup.bedExclude, scene.nozzleUnreached, wrapping)
             plateOriginsCount = origins.size
             if (first && (!restored || otherBed)) frame(state.workspace.activePlate)
         }

@@ -375,6 +375,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     for (const BedExcludeRegion &region : get_bed_excluded_regions(config))
         if (!region.has_z_range || (region.z_min <= EPSILON && region.z_max > EPSILON))
             excluded_polys.push_back(region.polygon);
+    // With clumping detection on, Print::validate() also rejects a tower on the printer's wrapping_exclude_area
+    // (Print.cpp:1844, "too close to the clumping detection area").
+    if (const auto *on = config.option<ConfigOptionBool>("enable_wrapping_detection"); on && on->value)
+        if (const auto *wr = config.option<ConfigOptionPoints>("wrapping_exclude_area"); wr && wr->values.size() > 2) {
+            Polygon wrapping = Polygon::new_scale(wr->values);
+            wrapping.make_counter_clockwise();
+            excluded_polys.push_back(std::move(wrapping));
+        }
     auto excluded = [&](double x, double y) {
         if (excluded_polys.empty())
             return false;
@@ -590,6 +598,23 @@ void OrcaEngine::arrange_plate(int plate, const std::vector<std::pair<ModelObjec
                 fixed.push_back(std::move(ap));
             }
         }
+    // With clumping detection on (a print setting, off in every bundled process) the printer's wrapping_exclude_area is
+    // a no-go zone too, as its own polygon (upstream PartPlateList::preprocess_exclude_areas, PartPlate.cpp:7780, called
+    // by ArrangeJob and FillBedJob with enable_wrapping_detection). Print::validate() reports a part on it.
+    if (have_cfg)
+        if (const auto *on = cfg.option<ConfigOptionBool>("enable_wrapping_detection"); on && on->value)
+            if (const auto *wr = cfg.option<ConfigOptionPoints>("wrapping_exclude_area"); wr && wr->values.size() > 2) {
+                ArrangePolygon ap;
+                for (const Vec2d &p : wr->values)
+                    ap.poly.contour.append(Point(scaled(p.x() + origin[0]), scaled(p.y() + origin[1])));
+                ap.translation    = Vec2crd(0, 0);
+                ap.rotation       = 0.f;
+                ap.is_virt_object = true;
+                ap.bed_idx        = 0;
+                ap.height         = 1;
+                ap.name           = "WrappingRegion";
+                fixed.push_back(std::move(ap));
+            }
 
     ArrangeParams params;
     params.min_obj_distance = scaled(ARRANGE_DISTANCE);

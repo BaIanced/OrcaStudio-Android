@@ -280,6 +280,12 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     if (const auto *area = cfg.option<ConfigOptionPoints>("bed_exclude_area"))
         for (const Vec2d &p : area->values)
             bed_exclude.push_back({p.x(), p.y()});
+    // wrapping_exclude_area: the clumping detection probe area (Bambu Lab H2D / H2D Pro / H2C / H2S / P2S); the app
+    // draws it only while the print's enable_wrapping_detection is on (upstream PartPlate::render).
+    json wrapping_exclude = json::array();
+    if (const auto *area = cfg.option<ConfigOptionPoints>("wrapping_exclude_area"); area && area->values.size() > 2)
+        for (const Vec2d &p : area->values)
+            wrapping_exclude.push_back({p.x(), p.y()});
 
     // Prefer the printer's declared defaults when they are compatible, else what update_compatible picked.
     std::string default_print = m_bundle->prints.get_selected_preset().name;
@@ -304,6 +310,7 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
             {"filaments", compatible_names(m_bundle->filaments)},
             {"bed", bed},
             {"bed_exclude", bed_exclude},
+            {"wrapping_exclude", wrapping_exclude},
             {"max_height", cfg.opt_float("printable_height")},
             {"default_print", default_print},
             {"default_filament", default_filament},
