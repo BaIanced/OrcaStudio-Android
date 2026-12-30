@@ -572,6 +572,8 @@ class FileController(
     /** Starts an empty project without asking. */
     fun newProject() = store.launch {
         scene.deleteAll()?.join()
+        // Refused (the error is on screen): the objects are still there, so their name and unsaved mark stay too.
+        if (!store.value.workspace.scene.isEmpty) return@launch
         if (store.value.workspace.calibration != null) store.applyScene(engine.calibStop())
         // Like the desktop, a new project starts with one plate.
         val extra = (1 until store.value.workspace.scene.plates.size).toList()

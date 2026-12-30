@@ -16,3 +16,10 @@ import org.json.JSONObject
  * slicing) something else than the engine held. Not for a call that waits for the user: that one has to end with the server.
  */
 internal suspend fun <T> toTheEnd(edit: suspend () -> T): T = withContext(NonCancellable) { edit() }
+
+/**
+ * The reply for [what], a button's job that did not do its work. Such a job shows its error in the app and ends like any
+ * other: [after] is the app's error dialog now, [before] what it was when the job started (then it is about something else).
+ */
+internal fun failureText(what: String, before: String?, after: String?): String =
+    "$what failed" + (after?.takeIf { it != before }?.let { ": $it" } ?: "; nothing was changed")

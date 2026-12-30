@@ -766,8 +766,10 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             device.filaments.any { f -> f.overrides.keys.any { it !in app.orcaandroid.core.Mix.KEYS } }
         val unsaved = if (edited) " Unsaved setting changes are dropped too." else ""
         if (!confirm("An AI client wants to start a new project and discard the current one ($n object${if (n == 1) "" else "s"}).$unsaved")) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        val error = store.value.chrome.error
         // Stopping the server must not let waiting files in while the project is still being emptied.
         withContext(NonCancellable) { files.newProject().join() }
+        if (objectCount() > 0) throw ToolError(failureText("New project", error, store.value.chrome.error))
         "New project: ${objectCount()} objects."
     }
 
@@ -775,7 +777,12 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val sc = store.value.workspace.scene
         val could = if (undo) sc.canUndo else sc.canRedo
         val before = plateState()
-        if (could) (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
+        if (could) {
+            val error = store.value.chrome.error
+            (if (undo) sceneCtl.undo() else sceneCtl.redo()).join()
+            // The job ends without a word when the engine refused: only a step that was made brings a new scene.
+            if (store.value.workspace.scene === sc) throw ToolError(failureText(if (undo) "Undo" else "Redo", error, store.value.chrome.error))
+        }
         val n = objectCount()
         val changed = changedSince(before)
         "${if (undo) "Undo" else "Redo"}: ${if (could) "changed" else "nothing to ${if (undo) "undo" else "redo"}"}; $n object${if (n == 1) "" else "s"} now." +
