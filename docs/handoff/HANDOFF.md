@@ -25,8 +25,8 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712 (patches 0019 + 0020, slice warnings, Duet tasks 3-5) passed on SHIELD 2026-12-29:** 100x100x200 passes 2 of 2 (died on r708 / r709), G-code of 17 plates same as r708. Archive "r712 on SHIELD". SHIELD data restored, r712 left installed.
-- **Build 714 (run 52658514197, 1852d417) = first native compile of Duet task 6** (undo keeps other plates' slices, auto-orient weights, clumping tower) + task 7 fixes + 79539152. Read-reviewed, Kotlin tests pass, nothing run on a device (713 cancelled, 714 contains it). Then SHIELD checks with `shield-slice/t67.py` (go.py, inst19.py <apk>, t67.py, end.py): `DUET-REVIEW-6.md` section 4, `DUET-REVIEW-7.md` sections 2 and 3. Three review 7 leftovers (export_gcode default name, fit_check fix with copies left over, session save before the preset load) are fixed after 714, unit-tested, not in a build yet.
+- **r712 and r714 (patches 0019, 0020, Duet tasks 3-7) passed on SHIELD 2026-12-29**, r714 left installed, data restored. Archive "Build 714 on SHIELD" (also lists what was not run).
+- **Next build = 72fa7b26 (three review 7 leftovers) + three fixes after r714:** mesh edits keep other plates' slices, a preview asked for during a render is no longer lost, clumping tower in the preview with several slots. Check on SHIELD: `t67.py tools` (`design_preview` right after `shape_add` must say OK), A1 with 2 slots shows the tower, hollow on plate 1 keeps plates 2 + 3 (UI only, the AI tools drop all on purpose), `export_gcode` of a name with "/".
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Work branch = main + patches 0019, 0020 + slice warnings + Duet tasks 3-7 + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
@@ -71,4 +71,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: build 714 green, then the SHIELD checks of DUET-REVIEW-6 section 4 and DUET-REVIEW-7 section 3 -> OPUS (low)
+Next step: next build green, then its SHIELD checks (list under "Next task") -> OPUS (low)

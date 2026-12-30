@@ -728,7 +728,8 @@ class ScadController(private val store: Store) {
             againJob = store.scope.launch { renderJob?.join(); previewJob?.join(); render() }
         } else if (previewAgain) {
             previewAgain = false
-            preview()
+            // Called by the job that just ended, which still counts as running: asked right away, the request would only be queued again.
+            againJob = store.scope.launch { renderJob?.join(); previewJob?.join(); preview() }
         }
     }
 

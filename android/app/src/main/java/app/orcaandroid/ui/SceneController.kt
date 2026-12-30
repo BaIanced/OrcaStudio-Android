@@ -324,17 +324,17 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Union / difference / intersection of two parts of an object (desktop Mesh Boolean gizmo). */
     fun meshBoolean(obj: Int, src: Int, tool: Int, op: String, keepTool: Boolean) {
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(obj))) }
-        store.sceneOp { tagged(obj) { engine.meshBoolean(obj, src, tool, op, keepTool) } }
+        meshOp(obj) { engine.meshBoolean(obj, src, tool, op, keepTool) }
     }
 
-    fun simplify(ratio: Float) = selection?.let { sel -> store.sceneOp(store.str(R.string.simplifying)) { tagged(sel.obj) { engine.simplify(sel.obj, ratio) } } }
-    fun repair() = selection?.let { sel -> store.sceneOp { tagged(sel.obj) { engine.repair(sel.obj) } } }
+    fun simplify(ratio: Float) = selection?.let { sel -> meshOp(sel.obj, store.str(R.string.simplifying)) { engine.simplify(sel.obj, ratio) } }
+    fun repair() = selection?.let { sel -> meshOp(sel.obj) { engine.repair(sel.obj) } }
     fun hollow(wall: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.hollowing), engine::cancel) { tagged(sel.obj) { engine.hollowObject(sel.obj, sel.instance, wall) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.hollowing), engine::cancel) { engine.hollowObject(sel.obj, sel.instance, wall) } }
     fun smoothBlend(radius: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.blending), engine::cancel) { tagged(sel.obj) { engine.smoothBlend(sel.obj, sel.instance, radius) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.blending), engine::cancel) { engine.smoothBlend(sel.obj, sel.instance, radius) } }
     fun deform(kind: String, axis: Int, amount: Float) =
-        selection?.let { sel -> store.sceneOp(store.str(R.string.deforming)) { tagged(sel.obj) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } } }
+        selection?.let { sel -> meshOp(sel.obj, store.str(R.string.deforming)) { engine.deform(sel.obj, sel.instance, kind, axis, amount) } }
 
     /**
      * Parts and negative volumes are what "Update on plate" replaces (ScadController.placePieces keeps only modifiers and
@@ -359,6 +359,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
             throw e
         }
     }
+
+    /** Runs [op], one step that changes only the meshes of [obj]: plates without a copy of it keep their slice results. */
+    private fun meshOp(obj: Int, busy: String? = null, cancel: (() -> Unit)? = null, op: suspend () -> Scene) =
+        store.sceneOp(busy, cancel, commits = 1) {
+            tagged(obj) { op() }.let { it.copy(samePlates = it.platesWithout(obj)) }
+        }
 
     /** Report of the selected copy's mesh problems (null without a selection); [thickness] is the thin-wall limit in mm. */
     suspend fun meshReport(thickness: Float): String? = selection?.let { sel ->

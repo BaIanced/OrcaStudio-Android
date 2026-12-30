@@ -37,6 +37,9 @@ private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     }
 }
 
+/** The plates no copy of object [obj] is on. */
+internal fun Scene.platesWithout(obj: Int): Set<Int> = plates.indices.toSet() - objects.getOrNull(obj)?.instances.orEmpty().map { it.plate }.toSet()
+
 /**
  * Whether plate [index] was edited between two scenes with as many plates. The place where a hand-placed tower stands also
  * changes with its size and brim, which come from the rest: only another place to put it is an edit.

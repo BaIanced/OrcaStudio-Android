@@ -5545,3 +5545,18 @@ Next step: test the build with patch 0020, slice warnings and Duet tasks 4-5 on 
 - `export_gcode` without a name: `McpExport.defaultGcodeName` turns "/", "\", ":" and control characters into "_". Unit test.
 - `object_fit_check` with fix: checks again afterwards and names the copies that still do not fit. Unit test for the text.
 - A new window waits for a closed window's last session save (`SessionFiles.lock`) before it loads the presets. By reading only; the race was suspected, never seen.
+
+## 2026-12-29 Build 714 on SHIELD (run 52658514197, 1852d417): pass, no crash
+Script `shield-slice/t67.py`, output `runs/t67_714*.txt`. Data restored with `end.py`, r714 left installed.
+- Auto-orient: threshold 30 gives 7.071 mm, 60 gives 20 mm, an object setting of 60 over a global 30 gives 20 mm.
+- Undo / redo with 3 sliced plates: move, its undo and redo keep the plates not touched; undo of a hollow keeps them too; copies on plates 1 + 2 leave only plate 3; undo of a move between plates 2 and 3 leaves only plate 1.
+- H2D, one filament: clumping + tower on gives a tower in the G-code [29.6, 219.5, 42.8, 232.9] and in the preview (a bit larger, same corner); tower off gives none plus the warning; clumping off gives none.
+- A1 (no probe area), clumping + tower on: one slot gives no tower, two slots with one used give one [15.1, 220.0, 27.5, 232.5]. That is the engine's rule (`Print::has_wipe_tower()`, ToolOrdering); the preview did not show it.
+- MCP: undo / redo with nothing left, `filament_colour`, `view_set` fit, `design_set` with a new name, `shape_merge` pass.
+- Not run: undo of a brim ear and of painted layer heights, the clumping questions in the UI, task 7 fixes M1, M3, M5, M7 (no Giga presets), M9, M11.
+- Test recipe: the design tools refuse hand-written OpenSCAD (the default template). Seed `files/openscad/draft.json` with `"shapes": {"shapes": [], "dims": []}` before the app starts.
+
+Fixed after it (compiled and unit-tested in Kotlin, native part and device not yet):
+- Hollow, simplify, repair, blend, deform and mesh boolean from the UI dropped every plate's slice; plates without a copy of the object keep theirs now. The AI tools still drop all, on purpose (a failed edit leaves no scene to tell of its change).
+- A preview asked for while a render ran was lost: the job that ended still counted as running, so the request was queued again and never started. Found by reading, after `design_preview` answered "FAILED: Placed on the plate" on r714; whether this is the whole cause shows on the next build.
+- The preview shows the clumping tower with several slots and no probe area too (OrcaScene.cpp `tower_box`).

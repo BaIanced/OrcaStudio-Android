@@ -282,10 +282,14 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
                     used.insert(int(e) + 1);
             }
         }
-    // Clumping detection prints a tower without a filament change too, on a printer with a probe area (Print::has_wipe_tower()).
+    // Clumping detection prints a tower without a filament change too: on a printer with a probe area, or with more than one
+    // filament slot, used or not, outside spiral vase (Print::has_wipe_tower(), ToolOrdering).
     const auto *wrapping_on   = config.option<ConfigOptionBool>("enable_wrapping_detection");
     const auto *wrapping_area = config.option<ConfigOptionPoints>("wrapping_exclude_area");
-    const bool  clumping      = wrapping_on && wrapping_on->value && wrapping_area && wrapping_area->values.size() > 2;
+    const auto *slots         = config.option<ConfigOptionFloats>("filament_diameter");
+    const auto *spiral        = config.option<ConfigOptionBool>("spiral_mode");
+    const bool  clumping      = wrapping_on && wrapping_on->value &&
+        ((wrapping_area && wrapping_area->values.size() > 2) || (slots && slots->values.size() > 1 && !(spiral && spiral->value)));
     if (used.size() < (clumping ? 1u : 2u) || height <= 0.)
         return std::nullopt;
     std::vector<unsigned int> ids;

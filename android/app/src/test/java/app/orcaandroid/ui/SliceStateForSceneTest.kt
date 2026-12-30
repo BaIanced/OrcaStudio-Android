@@ -112,6 +112,13 @@ class SliceStateForSceneTest {
     @Test fun anUndoneSettingDropsEveryPlateWithACopy() =
         assertEquals(setOf(2), kept(undone(0, 1, 2) { s -> s.withObject(2) { it.copy(settings = mapOf("wall_loops" to "4")) } }))
 
+    @Test fun aMeshEditDropsOnlyThePlatesWithACopy() {
+        fun hollowed(obj: Int) = edited().let { it.copy(samePlates = it.platesWithout(obj)) }
+        assertEquals(setOf(1, 2), kept(hollowed(0)))
+        assertEquals(setOf(2), kept(hollowed(2)))
+        assertEquals(setOf(0, 1), kept(hollowed(3)))
+    }
+
     @Test fun severalCommitsCount() = assertEquals(setOf(0, 1, 2), kept(edited(commits = 3), commits = 3))
 
     @Test fun theSameSceneAgainKeepsAll() {
