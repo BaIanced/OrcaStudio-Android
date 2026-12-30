@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r724 (bed-shape edit, tiny bed, `.gcode.3mf` ids all PASS); data restored. Archive "Build 724 on the phone". Merged (PR #115).
+- **r712-r719 passed on SHIELD 2026-12-29, touch steps 3, 7, 9, 10 of review 5 and round beds on the phone 2026-12-30.** r720 (same code) is released. SHIELD has r719, the phone r726; data restored. r726: "Not saved" shows, the empty file stays (ColorOS); fix in r727 (run 52789543031), untested. Archive "Build 726 on the phone". Merged (PR #115).
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent KEYCODE_WAKEUP` there (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: build after r725 on the phone (`phone-r5`: go.py, `gsave.sh before:5 25%`, end.py): SAVE while a slice runs gives the right file or "Not saved", never a 0-byte file (fix `SliceSavers.kt`) -> OPUS (low)
+Next step: r727 on the phone, only while its screen is off (`phone-r5`: `inst19.py`, go.py, `gsave.sh before:5 25%`, end.py): SAVE during a re-slice waits, then writes the new slice (G-code and `.gcode.3mf`); then the queued Moonraker job -> OPUS (low)

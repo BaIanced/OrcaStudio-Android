@@ -5649,3 +5649,10 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - FAIL `.gcode.3mf` with a re-slice started 5 s BEFORE Save was pressed in the file dialog: a 0-byte file stayed and no message came. Cause: the save launchers were part of the slice result's buttons, which are gone while slicing. Fix `SliceSavers.kt` (launchers live in AppScaffold), in the build after r725.
 - Not run: a re-slice that finishes while the file is being copied (the "sliced again" message).
 - Tools: `phone-r5/case.sh`, `gsave.sh <mode> <infill>`, `race.py`, `dlg.sh`.
+
+## 2026-12-30 Build 726 on the phone (hidden display): SAVE during a re-slice
+- PASS a normal G-code save. The launcher fix works: "Not saved" now appears when the plate has no slice at SAVE.
+- FAIL (3 of 3) the 0-byte file stays. Cause, proven with `~/orca-android-tools/doctest/` (4 cases: empty, 1 byte, opened and closed, truncated): on this phone (ColorOS) `deleteDocument` of the Downloads provider returns normally and leaves the file on disk. The app has no storage permission and loses its grant with the row, so it can't remove the file.
+- Fix 7db9719a (build r727): `FileController.saveSlice` waits for the running or coming slice of that plate, shows "The plate is being sliced again. The file is saved after that.", then writes the file. Compiled, unit tests pass (`AwaitsSliceTest`), not run on a device yet.
+- Known limits on this phone: no slice coming (auto-slice off, app killed behind the dialog) = "Not saved" and an empty file stays; a re-slice that finishes during the `.gcode.3mf` copy probably leaves one too.
+- Queued Moonraker job: started, stopped before the connection was set up because the phone's main screen came on. Data restored, test files removed. Recipe: Prepare > Choose printers > search "Voron" > Voron > Voron 2.4 300 0.4 mm (check "Apply (5 printers)", the first tap can be lost) > Apply > pick it in the printer picker > Device > Connection = 127.0.0.1:<port>, `adb reverse`, mock.py. Send only while the Device tab shows 127.0.0.1.
