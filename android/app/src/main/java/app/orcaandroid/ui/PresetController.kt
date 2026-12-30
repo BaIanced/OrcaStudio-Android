@@ -122,7 +122,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
         refreshPresetValues(listOf(PresetType.PRINT))
     }
 
-    fun selectPrinter(name: String) = store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
+    fun selectPrinter(name: String) {
+        // The printer in use picked again in the list: selecting it anew would drop every unsaved edit and slice for nothing.
+        if (!store.value.device.isOtherPrinter(name)) return
+        store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
+    }
 
     /** Activates printer [name] with [print] and [filaments] if given, else the ones last used with it. */
     suspend fun selectPrinterNow(name: String, print: String? = null, filaments: List<FilamentSlot>? = null) {
@@ -678,6 +682,9 @@ internal fun DeviceState.withEditsOf(before: DeviceState): DeviceState = copy(
     overrides = before.overrides.filterKeys { it != PresetType.PRINT || print == before.print },
     activeFilament = before.activeFilament.coerceIn(0, (filaments.size - 1).coerceAtLeast(0)),
 )
+
+/** Whether picking printer [name] changes the printer; the selected one picked again keeps its presets, unsaved edits and slices. */
+internal fun DeviceState.isOtherPrinter(name: String): Boolean = name != printer
 
 /** A new window's state with the printer, presets and unsaved edits of the [closed] one, for [PresetController.reloadPresets] to keep. */
 internal fun DeviceState.continuing(closed: DeviceState?): DeviceState =
