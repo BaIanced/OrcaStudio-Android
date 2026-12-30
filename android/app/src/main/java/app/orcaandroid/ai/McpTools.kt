@@ -312,6 +312,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             obj(emptyList(), *COPY, "clear" to p("boolean", "true = select nothing"))) { args ->
             val sel = if (args.optBoolean("clear")) null else copyOf(args).let { (o, i) -> app.orcaandroid.ui.Selection(o, i.index) }
             withContext(Dispatchers.Main.immediate) {
+                // As SceneController.select: the focus room keeps its object, its tools work on the selection.
+                if (store.value.workspace.focus != null) throw ToolError("An object is open on its own in the app (focus room) and stays selected until the user closes it")
                 store.update { it.copy(workspace = it.workspace.copy(selection = sel, multiSelection = emptyList(), tool = if (sel == null) app.orcaandroid.ui.Tool.None else it.workspace.tool)) }
             }
             if (sel == null) "Selected: nothing." else "Selected: object ${sel.obj + 1} copy ${sel.instance + 1}."
