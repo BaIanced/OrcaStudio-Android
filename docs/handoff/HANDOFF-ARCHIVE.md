@@ -5457,3 +5457,22 @@ Bed look candidates resolved: REAL is the option "Realistic plates" under "Detai
 - H2D 0.4, two PLA filaments, one per nozzle (filament_map 2,1), prime tower, enable_pre_heating 1, 230 layers, 111 tool-change lines. Two slices per build: G-code identical apart from the date line, slice result text the same, 213 injected pre-cool / pre-heat lines in each. No crash or ANR.
 - Harness: `h2d.py <build> <pass>...` with `in/h2d.3mf` (the printer comes from the 3mf, not from the app's saved choice). SHIELD left on r706, app data restored.
 - Not run: 60x60x300, other pre-heat printers (H2C, X2D), how the preview looks.
+
+## 2026-12-29 Merge: r706 to main (PR #112)
+- Main = 2638fc99: patch 0017 (no actual-speed vertices in the move list unless pre-heating is on), docs. Verified: "SHIELD test of r706" and "H2D pre-heat" above.
+
+## 2026-12-29 Step c (mallopt purge) dropped, from the r706 samples
+- 100x100x200 mm, both r706 runs (`r706_m100a/b.samples`): native heap Pss is 2-29 MB below Heap Alloc from the first export samples to the end of the preview write (at the PSS peak 1011 against 1017 MB and 900 against 909 MB), Heap Free 10-25 MB. Freed memory is not held back, so `mallopt(M_PURGE, 0)` has nothing to return. Only after the reply (preview loading, 0.9-1.0 GB PSS) is the gap 5-77 MB.
+- At the peak 410 and 442 MB of PSS is outside the native heap (169 MB before the slice). Not looked into.
+
+## 2026-12-29 Duet TASK 1 checked: patch 0018
+- Reviewed here: 0001-0018 apply in order on the pinned OrcaSlicer with CI's flags; no reader of `time[...]` on a move is left in libslic3r or android/core/jni (comments only); `normal` in GCodeStatistics.cpp is still used. Not compiled here.
+
+## 2026-12-29 SHIELD test of r708: patch 0018 (one time slot per move, 68 -> 64 bytes)
+- Build run 52475774726 (f6964afc) green: first real compile. G-code identical apart from date lines, and slice result (print time, time per line type) the same, against r704: 16 regression slices, H2D pre-heat, 60x60x200. Against r706: H2D pre-heat and tree support, where extrusions.bin, travels.bin and markers.bin are also byte-identical.
+- 100x100x200 mm, two runs: peak 1370 and 1360 MB PSS (r706: 1421 and 1342), so no gain visible in the peak within run-to-run spread; native heap peak 1202 -> 1154 MB in both. Slice call 126 and 132 s (r706: 128 and 116). The two r708 G-codes are the same; no r706 file was kept to compare with.
+- 60x60x200 mm, one run: export peak 862 -> 845 MB PSS, native heap 662 -> 641 MB, slice call 49 -> 43 s; whole-run peak 975 MB, after the reply.
+- No crash of the app. One ANR in Google Play services (16:05, during the first 100x100x200 run), not in the app.
+- Not run: time per single layer (sent to the app, but no screen or tool shows it), statistics JSON, 60x60x300, how the preview looks.
+- Memory outside the native heap at the 100x100x200 peak: "Unknown" 238 and 282 MB, all other categories small (EGL 20 MB; GL not in this dump). At the start of the slice Unknown is under 4 MB. Suspected, not confirmed: tbbmalloc (polygons and toolpaths use `tbb::scalable_allocator`, `Point.hpp:72`), which patch 0016 already cleans during the export.
+- Harness: `inst708.py`, `t708.py`, `snap.py <build> <name>` (keeps cache/out); `sample.sh` now records every meminfo category; logs in `runs/r708_all.log`. SHIELD left on r708, app data restored.

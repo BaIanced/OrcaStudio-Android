@@ -1,0 +1,155 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index 3d6cf67..10284c4 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -670,7 +670,9 @@ void GCodeProcessor::TimeMachine::calculate_time(GCodeProcessorResult& result, P
+         // reader until the pre-heat injector consumes it, so output is byte-identical.
+         if (block.skippable_type != SkipType::stNone)
+             result.skippable_part_time[block.skippable_type] += motion_time;
+-        result.moves[block.move_id].time[static_cast<size_t>(mode)] = block_time;
++        // Patch 0018: a move keeps the Normal time only (the other machine is never enabled, see the field).
++        if (mode == PrintEstimatedStatistics::ETimeMode::Normal)
++            result.moves[block.move_id].time = block_time;
+         gcode_time.cache += block_time;
+         //BBS
+         if (block.flags.prepare_stage)
+@@ -2038,9 +2040,9 @@ void GCodeProcessor::run_second_pass_injection()
+             {
+                 float acc = 0.f;
+                 for (auto& mv : m_result.moves) {
+-                    saved_time.push_back(mv.time[valid_machine_id]);
+-                    acc += mv.time[valid_machine_id];
+-                    mv.time[valid_machine_id] = acc;
++                    saved_time.push_back(mv.time);
++                    acc += mv.time;
++                    mv.time = acc;
+                 }
+             }
+ 
+@@ -2071,7 +2073,7 @@ void GCodeProcessor::run_second_pass_injection()
+ 
+             // Restore the per-move durations (leave the moves exactly as run_post_process produced them).
+             for (size_t i = 0; i < m_result.moves.size(); ++i)
+-                m_result.moves[i].time[valid_machine_id] = saved_time[i];
++                m_result.moves[i].time = saved_time[i];
+         }
+     }
+ 
+@@ -2239,7 +2241,7 @@ template<class T> static T value_at_or_front(const std::vector<T>& v, int i, T f
+     return i >= 0 && i < (int) v.size() ? v[i] : v.front();
+ }
+ 
+-// The core injector. Measures the idle-window duration from move.time[valid_machine_id], bails if it is
++// The core injector. Measures the idle-window duration from move.time, bails if it is
+ // below the threshold, and emits pre-cool M104 at the window start and pre-heat M104 (relocated out of
+ // SKIPPABLE blocks) at the back-solved heating-start move.
+ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProcessor::InsertedLinesMap& inserted_operation_lines, const ExtruderFreeBlock& block, float curr_temp, float target_temp, bool pre_cooling, bool pre_heating)
+@@ -2328,9 +2330,9 @@ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProc
+     --move_iter_upper;
+     float complete_free_time_gap = 0; // time of complete free
+     if (move_iter_lower == moves.begin())
+-        complete_free_time_gap = move_iter_upper->time[valid_machine_id];
++        complete_free_time_gap = move_iter_upper->time;
+     else
+-        complete_free_time_gap = move_iter_upper->time[valid_machine_id] - std::prev(move_iter_lower)->time[valid_machine_id];
++        complete_free_time_gap = move_iter_upper->time - std::prev(move_iter_lower)->time;
+ 
+     auto partial_free_move_lower = std::lower_bound(moves.begin(), moves.end(), block.partial_free_lower_id, gcode_move_comp);
+     auto partial_free_move_upper = std::lower_bound(moves.begin(), moves.end(), block.partial_free_upper_id, gcode_move_comp); // closed iter
+@@ -2339,9 +2341,9 @@ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProc
+     --partial_free_move_upper;
+     float partial_free_time_gap = 0; // time of partial free
+     if (partial_free_move_lower == moves.begin())
+-        partial_free_time_gap = partial_free_move_upper->time[valid_machine_id];
++        partial_free_time_gap = partial_free_move_upper->time;
+     else
+-        partial_free_time_gap = partial_free_move_upper->time[valid_machine_id] - std::prev(partial_free_move_lower)->time[valid_machine_id];
++        partial_free_time_gap = partial_free_move_upper->time - std::prev(partial_free_move_lower)->time;
+ 
+     if (move_iter_lower >= move_iter_upper)
+         return;
+@@ -2420,8 +2422,8 @@ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProc
+         // only perform heating
+         if (target_temp <= curr_temp)
+             return;
+-        float heating_start_time = move_iter_upper->time[valid_machine_id] - (target_temp - curr_temp) / ext_heating_rate;
+-        auto heating_move_iter = std::upper_bound(move_iter_lower, move_iter_upper + 1, heating_start_time, [valid_machine_id = this->valid_machine_id](float time, const GCodeProcessorResult::MoveVertex& a) { return time < a.time[valid_machine_id]; });
++        float heating_start_time = move_iter_upper->time - (target_temp - curr_temp) / ext_heating_rate;
++        auto heating_move_iter = std::upper_bound(move_iter_lower, move_iter_upper + 1, heating_start_time, [](float time, const GCodeProcessorResult::MoveVertex& a) { return time < a.time; });
+         if (heating_move_iter == move_iter_lower) {
+             add_M104_lines(block.free_lower_gcode_id, extruder_id, target_temp, block.next_filament_id, true, block.next_filament_id, block.next_nozzle_id, TimeProcessor::InsertLineType::PreHeating, "Multi extruder pre heating");
+         } else {
+@@ -2434,15 +2436,15 @@ void GCodeProcessor::PreCoolingInjector::inject_cooling_heating_command(TimeProc
+     // perform cooling first and then perform heating
+     float mid_temp = std::max(room_temperature, (curr_temp * ext_heating_rate + target_temp * ext_cooling_rate - complete_free_time_gap * ext_cooling_rate * ext_heating_rate) / (ext_cooling_rate + ext_heating_rate));
+     float heating_temp = target_temp - mid_temp;
+-    float heating_start_time = move_iter_upper->time[valid_machine_id] - heating_temp / ext_heating_rate;
+-    auto heating_move_iter = std::upper_bound(move_iter_lower, move_iter_upper + 1, heating_start_time, [valid_machine_id = this->valid_machine_id](float time, const GCodeProcessorResult::MoveVertex& a) { return time < a.time[valid_machine_id]; });
++    float heating_start_time = move_iter_upper->time - heating_temp / ext_heating_rate;
++    auto heating_move_iter = std::upper_bound(move_iter_lower, move_iter_upper + 1, heating_start_time, [](float time, const GCodeProcessorResult::MoveVertex& a) { return time < a.time; });
+     if (heating_move_iter == move_iter_lower)
+         return;
+     --heating_move_iter;
+     heating_move_iter = adjust_iter(heating_move_iter, move_iter_lower, move_iter_upper, false);
+ 
+     // get the insert pos of heat cmd and recalculate time gap and delta temp
+-    float real_cooling_time = heating_move_iter->time[valid_machine_id] - move_iter_lower->time[valid_machine_id];
++    float real_cooling_time = heating_move_iter->time - move_iter_lower->time;
+     int real_delta_temp = std::min((int) (real_cooling_time * ext_cooling_rate), (int) curr_temp);
+     if (real_delta_temp == 0)
+         return;
+@@ -8000,7 +8002,7 @@ void GCodeProcessor::store_move_vertex(EMoveType type, EMovePathType path_type,
+         m_mm3_per_mm,
+         m_fan_speed,
+         m_extruder_temps[filament_id],
+-        { 0.0f, 0.0f }, // time
++        0.0f, // time (patch 0018: Normal only)
+         std::max<unsigned int>(1, m_layer_id) - 1,
+         m_object_label_id,
+         m_print_z
+@@ -8564,7 +8566,7 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
+         for (; entry > 0 && actual_speed_moves[entry - 1].position.has_value(); --entry) {
+             const TimeMachine::ActualSpeedMove& it = actual_speed_moves[entry - 1];
+             GCodeProcessorResult::MoveVertex new_move = block_move;
+-            new_move.time = { 0.0f, 0.0f };
++            new_move.time = 0.0f;
+             new_move.position = *it.position;
+             new_move.delta_extruder = *it.delta_extruder;
+             new_move.feedrate = *it.feedrate;
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index 2ef6348..bfe7945 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -263,7 +263,9 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+             float mm3_per_mm{ 0.0f };
+             float fan_speed{ 0.0f }; // percentage
+             float temperature{ 0.0f }; // Celsius degrees
+-            std::array<float, static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count)> time{ 0.0f, 0.0f }; // s
++            // Android (OrcaStudio patch 0018): one slot, the Normal mode's time. Only the Normal machine is ever enabled
++            // (TimeProcessor::reset), so a Stealth slot would always be 0; one float less is 4 bytes per move.
++            float time{ 0.0f }; // s
+             unsigned int layer_id{ 0 };
+ 
+             //BBS
+@@ -272,7 +274,7 @@ inline constexpr float DEFAULT_FILAMENT_DENSITY = 1.245f;
+ 
+             float volumetric_rate() const { return feedrate * mm3_per_mm; }
+         };
+-        static_assert(sizeof(MoveVertex) == 68, "MoveVertex grew: a large slice stores more than 100 million of them");
++        static_assert(sizeof(MoveVertex) == 64, "MoveVertex grew: a large slice stores more than 100 million of them");
+ 
+         struct SliceWarning {
+             int         level;                  // 0: normal tips, 1: warning; 2: error
+diff --git a/src/libslic3r/GCode/GCodeStatistics.cpp b/src/libslic3r/GCode/GCodeStatistics.cpp
+index 2320b8b..cb2e030 100644
+--- a/src/libslic3r/GCode/GCodeStatistics.cpp
++++ b/src/libslic3r/GCode/GCodeStatistics.cpp
+@@ -86,7 +86,7 @@ std::string gcode_statistics_json(const GCodeProcessorResult &result)
+         if (layers.size() <= move.layer_id)
+             layers.resize(move.layer_id + 1);
+         Layer       &layer = layers[move.layer_id];
+-        const double time  = move.time[normal];
++        const double time  = move.time; // patch 0018: the Normal time
+         layer.total.time += time;
+         if (move.type == EMoveType::Travel) {
+             layer.travel_time += time;
