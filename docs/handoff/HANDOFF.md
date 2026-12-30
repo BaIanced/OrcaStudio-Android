@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - **r712, r714 and r716 (patches 0019, 0020, Duet tasks 3-7, tower preview fixes) passed on SHIELD 2026-12-29**, r716 left installed, data restored. Archive "Build 716 on SHIELD", "Build 714 on SHIELD".
-- **Build 717 = ec45f9c6 (run 52669494888):** failed saves leave no empty file; `preset_save` stops when the preset changed while its question was open. **Then dispatch 81e4de66:** auto-orient turns the overhangs to the aux fan (native, not compiled yet). SHIELD script for both: `t69.py save orient2 repick` (never run; steps: go.py, inst19.py <apk>, t69.py, end.py), plus auto-orient with an aux-fan printer (turn about Z only, not upside down).
+- **Build 718 = 753868ce (run 52670142689; 717 cancelled, 718 covers it):** failed saves leave no empty file; `preset_save` stops when the preset changed while its question was open. Auto-orient turns the overhangs to the aux fan (81e4de66, native). SHIELD script: `t69.py save orient2 repick fan` (never run; `fan` = H2D, 4 turned copies must all end base down, overhang left; steps: go.py, inst19.py <apk>, t69.py, end.py).
 - Merge to main: user asked 2026-12-29, no answer yet. After a merge delete `claude/patch-0019`.
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
