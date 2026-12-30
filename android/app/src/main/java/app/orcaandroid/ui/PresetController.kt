@@ -447,10 +447,23 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Sets an option; setting it back to the preset's value drops the edit. */
     fun setOption(type: PresetType, key: String, value: String) = editOverrides(type) { current ->
         val isDefault = store.value.device.presetValues[type]?.get(key) == value
-        if (isDefault) current - key else current + (key to value)
+        withParallelHeadsArea(type, key, if (isDefault) current - key else current + (key to value))
     }
 
-    fun resetOption(type: PresetType, key: String) = editOverrides(type) { it - key }
+    fun resetOption(type: PresetType, key: String) = editOverrides(type) { withParallelHeadsArea(type, key, it - key) }
+
+    /**
+     * A changed printhead count (or list) of a printer with parallel printheads also sets its bed_exclude_area, as on
+     * the desktop ([app.orcaandroid.ui.settings.parallelHeadsExcludeArea]); [edits] are the printer edits after the change.
+     */
+    private fun withParallelHeadsArea(type: PresetType, key: String, edits: Map<String, String>): Map<String, String> {
+        if (type != PresetType.PRINTER || key !in app.orcaandroid.ui.settings.PARALLEL_HEAD_KEYS) return edits
+        val preset = store.value.device.presetValues[type].orEmpty()
+        fun v(k: String) = edits[k] ?: preset[k]
+        val area = app.orcaandroid.ui.settings.parallelHeadsExcludeArea(v("support_parallel_printheads"),
+            v("parallel_printheads_count"), v("parallel_printheads_bed_exclude_areas")) ?: return edits
+        return if (preset["bed_exclude_area"] == area) edits - "bed_exclude_area" else edits + ("bed_exclude_area" to area)
+    }
 
     fun resetAll(type: PresetType) = editOverrides(type) { emptyMap() }
 

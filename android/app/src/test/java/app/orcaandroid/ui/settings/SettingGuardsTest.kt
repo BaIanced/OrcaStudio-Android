@@ -46,4 +46,30 @@ class SettingGuardsTest {
         assertEquals(false, shownWithoutExpert(PresetType.PRINT, "layer_height", 2, vendorPrinter = false))
         assertEquals(false, shownWithoutExpert(PresetType.PRINT, "layer_height", 3, vendorPrinter = false))
     }
+
+    // Elegoo OrangeStorm Giga, as libslic3r serializes the list (escape_strings_cstyle quotes entries with spaces).
+    // The empty first entry is quoted only when it is the list's only entry.
+    private val giga = ";\"400x0, 810x0, 810x805, 400x805\";\"200x0, 810x0, 810x805, 200x805\";\"200x0, 810x0, 810x805, 200x805\""
+
+    @Test fun parallelHeadsPickTheirExcludeArea() {
+        assertEquals("", parallelHeadsExcludeArea("1", "1", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "1", "\"\""))
+        assertEquals("400x0,810x0,810x805,400x805", parallelHeadsExcludeArea("1", "2", giga))
+        assertEquals("200x0,810x0,810x805,200x805", parallelHeadsExcludeArea("1", "4", giga))
+        // Past the list or under one head: no exclude area, as on the desktop.
+        assertEquals("", parallelHeadsExcludeArea("1", "5", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "0", giga))
+        assertEquals("", parallelHeadsExcludeArea("1", "2", ""))
+        // An entry without spaces is not quoted.
+        assertEquals("1x2,3x4,5x6", parallelHeadsExcludeArea("1", "2", ";1x2,3x4,5x6"))
+    }
+
+    @Test fun noExcludeAreaChangeWithoutParallelHeads() {
+        assertNull(parallelHeadsExcludeArea("0", "2", giga))
+        assertNull(parallelHeadsExcludeArea(null, "2", giga))
+        assertNull(parallelHeadsExcludeArea("1", "two", giga))
+        assertNull(parallelHeadsExcludeArea("1", null, giga))
+        assertNull(parallelHeadsExcludeArea("1", "2", "\"unclosed"))
+        assertEquals(setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas"), PARALLEL_HEAD_KEYS)
+    }
 }
