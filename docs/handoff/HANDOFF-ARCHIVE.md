@@ -5693,3 +5693,7 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 
 ## 2026-12-30 Build 728 on the phone (hidden display): highlighted G-code line
 - PASS (fix 5c5bcc1f): Preview > Show G-code highlights the last move of layer 98 (line 50065, `G1 ... E.00284`), not the comment after it. App data restored and compared; r728 stays installed.
+
+## 2026-12-30 GitHub report form (user)
+- PASS, user: "both fields were filled in". A link built like `CrashReport.issueUrl` (build 0.2.0-r728, made-up device) filled App build and Device on github.com. The tap in the crash dialog itself was not tested.
+- User: "yes merge" for `claude/handoff-continuation-rseql3` (r728).
