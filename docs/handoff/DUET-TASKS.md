@@ -98,6 +98,9 @@ tokens; no AI references in commits).
   2. Numbers, r708 (0018), 3 GB device, block 100x100x200 mm, 0.1 mm, gyroid 15 %, one filament: native heap peak 1154 MB,
      PSS 1360-1370 MB, near the limit where the system kills the app (about 1460 MB). Besides that heap, 240-280 MB of
      unnamed memory at the peak, probably tbbmalloc regions; code is measuring its owner now, so mark anything about it suspected.
+     Measured after posting: the largest unnamed map (298 of 380 MB, 10 s into the slice) is tbbmalloc regions of 1 MB, and in
+     libslic3r only `PointsAllocator` (Point.hpp:72) and the support layers (SupportLayer.hpp:142) use that allocator. So it is
+     point arrays: include them, and say how much is live data and how much tbbmalloc keeps in half-empty regions. Not measured: the export peak.
   3. List what is alive at the export peak apart from the moves: layers, regions, slices, fill surfaces, perimeters,
      `ExtrusionPath` points and per-path fields, support, the mesh and its slices, G-code buffers, processor caches. For each:
      the type, sizeof, how the count grows for that block, an estimated MB, and file:line of its last reader.
