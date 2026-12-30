@@ -183,7 +183,7 @@ tokens; no AI references in commits).
 ### TASK 6: small gaps with the desktop that need no device to fix
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Start from `claude/handoff-continuation-rseql3` (it now holds your tasks 3-5). Four known gaps; for each, say first what
      the desktop does (file:line in src-orca), then fix it in the app the smallest way, one commit each:
@@ -201,7 +201,7 @@ tokens; no AI references in commits).
 ### TASK 7: review of the older fixes nobody has seen working
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask:
   1. Same method and verdicts as TASK 5 (holds, broken with exact steps, can't be told by reading), same start branch as
      TASK 6. In `docs/handoff/HANDOFF-BACKLOG.md` take these lines: "Blitz 10 leftovers", "Blitz 12 not covered", "Blitz 16
