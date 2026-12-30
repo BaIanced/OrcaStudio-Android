@@ -87,4 +87,20 @@ class SettingGuardsTest {
         assertNull(parallelHeadsExcludeArea("1", "2", "\"unclosed"))
         assertEquals(setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas"), PARALLEL_HEAD_KEYS)
     }
+
+    @Test fun aChangedHeadCountTakesItsExcludeAreaAlong() {
+        val preset = mapOf("support_parallel_printheads" to "1", "parallel_printheads_count" to "1",
+            "parallel_printheads_bed_exclude_areas" to giga, "bed_exclude_area" to "")
+        val count = "parallel_printheads_count"
+        val two = mapOf(count to "2", "bed_exclude_area" to "400x0,810x0,810x805,400x805")
+        assertEquals(two, withParallelHeadsArea(setOf(count), mapOf(count to "2"), preset))
+        // Back to the preset's count: the area goes back too.
+        assertEquals(emptyMap<String, String>(), withParallelHeadsArea(setOf(count), two - count, preset))
+        // Another option, or a call that sets the area itself.
+        assertEquals(mapOf(count to "2"), withParallelHeadsArea(setOf("printable_height"), mapOf(count to "2"), preset))
+        val own = mapOf(count to "2", "bed_exclude_area" to "0x0,9x0,9x9")
+        assertEquals(own, withParallelHeadsArea(setOf(count, "bed_exclude_area"), own, preset))
+        // No parallel printheads.
+        assertEquals(mapOf(count to "2"), withParallelHeadsArea(setOf(count), mapOf(count to "2"), preset - "support_parallel_printheads"))
+    }
 }
