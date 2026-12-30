@@ -981,15 +981,17 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
      */
     private suspend fun plateEdit(summary: String, busy: Int? = null, tagObj: Int? = null, commits: Int = 0, op: suspend () -> Scene): String {
         val before = plateState()
-        // [tagObj]: its design tag goes first, and comes back when [op] fails.
-        val dropped = tagObj != null && dropTag(tagObj)
-        try {
-            plateOp(summary, busy, commits, op)
-        } catch (e: Throwable) {
-            if (dropped) undoTag()
-            throw e
+        return toTheEnd {
+            // [tagObj]: its design tag goes first, and comes back when [op] fails.
+            val dropped = tagObj != null && dropTag(tagObj)
+            try {
+                plateOp(summary, busy, commits, op)
+            } catch (e: Throwable) {
+                if (dropped) undoTag()
+                throw e
+            }
+            plateDiff(summary, before) + if (dropped) "\n$TAG_DROPPED" else ""
         }
-        return plateDiff(summary, before) + if (dropped) "\n$TAG_DROPPED" else ""
     }
 
     private suspend fun transform(args: JSONObject): String {
@@ -1011,7 +1013,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         // Turned and moved: the try and its undo are commits too.
         return plateEdit(if (pos != null && turns) "turned / scaled and moved $ref" else if (pos != null) "moved $ref" else "turned / scaled $ref", commits = if (pos != null && turns) 3 else 1) {
             if (pos == null) store.engine.setTransform(o, inst.index, rotation = r, scale = f)
-            else withContext(NonCancellable) {
+            else {
                 // A turn / scale moves the footprint: try it, measure, take it back, then do all of it as one undo step.
                 val scene = if (turns) store.engine.setTransform(o, inst.index, rotation = r, scale = f).also { store.engine.undo() } else store.value.workspace.scene
                 val now = scene.objects[o].instances[inst.index]
@@ -1134,14 +1136,16 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             meshEditCorner = corner
             meshEditVersion = store.value.workspace.scene.meshVersion
         }
-        val dropped = mutating && dropTag(target.obj)
-        if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
-        try {
-            val reply = meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
-            return if (dropped) "$reply\n$TAG_DROPPED" else reply
-        } catch (e: Throwable) {
-            if (dropped) undoTag()
-            throw e
+        return toTheEnd {
+            val dropped = mutating && dropTag(target.obj)
+            if (dropped) meshEditVersion = store.value.workspace.scene.meshVersion
+            try {
+                val reply = meshEditApply(args, op, target, ray, kind, angle, amount, axis, move, scale, rotate)
+                if (dropped) "$reply\n$TAG_DROPPED" else reply
+            } catch (e: Throwable) {
+                if (dropped) undoTag()
+                throw e
+            }
         }
     }
 
