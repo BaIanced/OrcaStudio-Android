@@ -222,7 +222,7 @@ internal class PresetTools(
         val sliced = store.value.slicing.results.keys
         val newColour = listOfNotNull(colour?.takeIf { !it.equals(oldColour, true) }?.let { "Filament slot ${slot + 1} colour is now $it." })
         if (colour != null && values.length() == 0) {
-            change { presets.setFilamentColor(slot, colour) }
+            change { presets.setFilamentColorNow(slot, colour) }
             return (newColour.ifEmpty { listOf("Nothing changed.") } + listOfNotNull(slicesCleared(sliced, store.value.slicing.results.keys))).joinToString("\n")
         }
         val (_, editsBefore) = selected(type, slot)
@@ -235,7 +235,7 @@ internal class PresetTools(
             if (values.isNull(key)) null else normalize(def, values.get(key))
         }
         // Only now that every value is known to be good: a refused call changes nothing.
-        if (colour != null) change { presets.setFilamentColor(slot, colour) }
+        if (colour != null) change { presets.setFilamentColorNow(slot, colour) }
         change {
             presets.editOverridesNow(type, slot) { cur ->
                 changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }

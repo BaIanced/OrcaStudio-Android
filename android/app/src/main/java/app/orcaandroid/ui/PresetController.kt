@@ -247,7 +247,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
     suspend fun removeFilamentNow(slot: Int) = updateFilamentsNow { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
     fun removeFilament(slot: Int) = updateFilaments { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
-    fun setFilamentColor(slot: Int, color: String) = updateFilaments { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = color) else f } }
+    fun setFilamentColor(slot: Int, color: String) = store.launch { setFilamentColorNow(slot, color) }
+    /** [setFilamentColor], waiting until the engine has the colour (the next slice or save reads it from there). */
+    suspend fun setFilamentColorNow(slot: Int, color: String) = updateFilamentsNow { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = color) else f } }
     fun setFilamentLook(slot: Int, look: String?) = updateFilaments { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(look = look) else f } }
 
     /** Makes [slot] a mix of the given (1-based slot, share) parts, or a plain filament again when [parts] is null. */
