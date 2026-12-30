@@ -25,18 +25,17 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- **r709 = patch 0019:** G-code and slice_result same as r708 on SHIELD. 100x100x200 dies there today, but r708 dies too (same evening, A/B `shield-slice/runs/ab.log`): TV state, not the patch. `end.py` there **must run** at the end.
-- **IN PROGRESS:** r712 (D:/build/r712, CI green incl. unit tests) under test on SHIELD, all output in `shield-slice/runs/r712.log`; it holds: (a) slice warnings (cb994264): `warn.py bambu`, `warn.py h2d` on SHIELD. (b) Duet tasks 3-5 reviewed and picked onto the work branch: patch 0020 (est. 64-80 MB less heap), clumping-detection area, same-printer pick; need G-code compare with r708/r709, checks in DUET-REVIEW-4, DUET-BED-AREAS, DUET-REVIEW-5.
+- **r712 (patches 0019 + 0020, slice warnings, Duet tasks 3-5) passed on SHIELD 2026-12-29:** 100x100x200 passes 2 of 2 (died on r708 / r709), G-code of 17 plates same as r708. Archive "r712 on SHIELD". SHIELD data restored, r712 left installed.
+- 79539152 (crossing-paths warning without its always -1 layer) is newer than r712: needs a green build, then **offer the user the merge to main** (then delete `claude/patch-0019`).
 - **User 2026-12-29: autocompact is at 120k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
-- **Work branch `claude/handoff-continuation-rseql3`** = main + patch 0019 (**not verified, no merge yet**) + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
+- Work branch = main + patches 0019, 0020 + slice warnings + Duet tasks 3-5 + docs. Open from blitz 25: backlog "Blitz 25 leftovers".
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. Phone has r679 (tested). `orca-vd.sh start` can light the phone's main screen for ~10 s.
 - Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - **Duet** (user 2026-12-29: offload to it whenever possible, keep READY tasks with a `Model:` line): mailbox = branch duet/mail, `docs/handoff/DUET-TASKS.md` (rules inside); check it at session start. It sees tasks only in a live watch the user starts or when asked: **say when a task is posted or urgent.** `pull --rebase` first, own lines only. TASK 1-5 DONE and picked; 6 (desktop gaps) and 7 (review of older fixes) READY 2026-12-29; review `duet/task-6`, `-7` when DONE. After a cherry-pick: `git commit --amend --no-edit --reset-author` (its commits can carry the real e-mail).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
-- Unknown memory at the peak (240-280 MB) = tbbmalloc point arrays (archive "Owner of the"); fix is in Duet TASK 3. File-backed moves: only if prints larger than 100x100x200 must pass.
-- GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
+- GitHub: #96, #97, #100 wait for the reporters (2026-12-27).
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -71,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: test the build with patch 0020, slice warnings and Duet tasks 4-5 on SHIELD -> OPUS (low)
+Next step: check the build with 79539152, then review Duet tasks 6 and 7 once DONE -> OPUS (low)
