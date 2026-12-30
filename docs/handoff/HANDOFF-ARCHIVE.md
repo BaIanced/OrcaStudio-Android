@@ -5636,3 +5636,64 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - PASS (fix `e9ef4117`, same two-filament plate): `identify_id` = G-code labels = `pick_1.png` colours (68/89; r723 had 205/226 against 112/133). `plate_1.json` boxes are right (objects 100-120/50-70 and 160-180/50-70, wipe tower), `top_1.png` and `pick_1.png` show both parts in place, zip and md5 valid. Skip-object on a real printer: not tested. Check script: `phone-r5/chk3mf.py`.
 - PASS two plates open, plate 2 saved (one object with two copies, one other object; both filaments): three ids, all equal in G-code, `slice_info.config` and pick image; times and weights are plate 2's. Not finished: plate 1 of the same project (the user took the phone), saves during a re-slice or plate change.
 - App data restored and compared; r724 stays installed.
+
+## 2026-12-30 Merge of r724
+
+- User: "yes merge". PR #115 -> main 67bac7c8 (bed-shape edit, `.gcode.3mf` ids). The main build publishes the prerelease.
+
+## 2026-12-30 Build 724 on the phone (hidden display): changes during a G-code save
+- PASS two-plate project, plate 1 as `.gcode.3mf`: time, weight and ids are plate 1's.
+- Project with a 22 MB plate 1 (600 layers); the change was sent as soon as the export's working copy existed. The file is complete and is the slice that was on screen at SAVE:
+  - `.gcode.3mf`: PASS plate switch + slice of plate 2; PASS infill change + re-slice (md5 valid).
+  - `.gcode`: PASS plate switch + slice; PASS infill change + re-slice; PASS filament change (PLA to PETG) + re-slice.
+- FAIL `.gcode.3mf` with a re-slice started 5 s BEFORE Save was pressed in the file dialog: a 0-byte file stayed and no message came. Cause: the save launchers were part of the slice result's buttons, which are gone while slicing. Fix `SliceSavers.kt` (launchers live in AppScaffold), in the build after r725.
+- Not run: a re-slice that finishes while the file is being copied (the "sliced again" message).
+- Tools: `phone-r5/case.sh`, `gsave.sh <mode> <infill>`, `race.py`, `dlg.sh`.
+
+## 2026-12-30 Build 726 on the phone (hidden display): SAVE during a re-slice
+- PASS a normal G-code save. The launcher fix works: "Not saved" now appears when the plate has no slice at SAVE.
+- FAIL (3 of 3) the 0-byte file stays. Cause, proven with `~/orca-android-tools/doctest/` (4 cases: empty, 1 byte, opened and closed, truncated): on this phone (ColorOS) `deleteDocument` of the Downloads provider returns normally and leaves the file on disk. The app has no storage permission and loses its grant with the row, so it can't remove the file.
+- Fix 7db9719a (build r727): `FileController.saveSlice` waits for the running or coming slice of that plate, shows "The plate is being sliced again. The file is saved after that.", then writes the file. Compiled, unit tests pass (`AwaitsSliceTest`), not run on a device yet.
+- Known limits on this phone: no slice coming (auto-slice off, app killed behind the dialog) = "Not saved" and an empty file stays; a re-slice that finishes during the `.gcode.3mf` copy probably leaves one too.
+- Queued Moonraker job: started, stopped before the connection was set up because the phone's main screen came on. Data restored, test files removed. Recipe: Prepare > Choose printers > search "Voron" > Voron > Voron 2.4 300 0.4 mm (check "Apply (5 printers)", the first tap can be lost) > Apply > pick it in the printer picker > Device > Connection = 127.0.0.1:<port>, `adb reverse`, mock.py. Send only while the Device tab shows 127.0.0.1.
+
+## 2026-12-30 Build 727 on the phone (hidden display): saves wait for the slice, queued Klipper job
+- PASS (fix 7db9719a) SAVE during a re-slice, file complete and with the new infill: `.gcode` (SAVE at 4.0 s, slice ended at 5.7 s, 30%), `.gcode.3mf` (3.0 s / 5.4 s, 35%, zip and md5 valid), auto-slice on with SAVE 0.4 s after the edit, before the slice started (40%).
+- Known limit, seen again: auto-slice off and no slice coming leaves the 0-byte file (ColorOS). The "being sliced again" toast was not caught on a screenshot. A re-slice that finishes during the copy: not run.
+- PASS queued Moonraker job against `mock.py` (localhost): Test shows "Moonraker · Klipper: ready", Print uploads 85 MB (`POST /server/files/upload`, print=true, checksum), the Preview tab says "Added to the printer's queue; the print has not started yet", no app notification or monitor service.
+- App data restored and compared; test files, mock and `adb reverse` removed; r727 stays installed. Tools: `phone-r5/g3.sh`, `g3chk.py`, `as.py`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): close and reopen with a large project
+- Project of 1,080,000 triangles + a small cube (9.4 MB `.3mf`); one object is moved, the app is closed, then opened again. It opens in about 5 s; a session save takes about 3.5 s.
+- PASS another window on top (starts the save), then after 8 s the task is removed or the app is force-stopped: the edit is kept. PASS back in the app after 1 s, during the save: same process, edit kept, save finishes.
+- PASS task closed and opened again 0.1 s later: same process, edit kept.
+- Ended during the save (1.5 s after leaving): the previous session comes back whole, only the last edit is lost. The unfinished `session.tmp.3mf.tmp` stays and the next save replaces it. No crashes.
+- Known limit: a task removed straight from the foreground (`am stack remove`) is killed about 10 ms after its window closes, before a save can run; the loss is what changed since the last auto-save (60 s by default). Not run: a real swipe in Recents (the hidden display has none).
+- App data restored and compared. Tools: `phone-r5/mkhuge.py`, `hg1.py`, `hg3.py`, `hg4.py <remove|kill|back> <delay> <y>`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): imported preset that changes the bed (d0b19aa4)
+- A user printer preset (256 mm, no blocked area) is selected; importing a file with the same preset name but a 180 mm bed and a blocked 40 mm corner (More > Import presets).
+- PASS with no reselecting: plates are 180 x 180, all objects on both plates moved with their plate (-38 mm), the view shows the smaller bed and the hatched corner on each plate, "1 file imported", no crash.
+- Same code path (`adoptSetup`) for downloaded presets and cloud sync; those two were not run. App data restored and compared, test files removed. Tools: `phone-r5/imp0.py`, `pick.sh`.
+
+## 2026-12-30 Build 727 on the phone (hidden display): sweep path open while the device turns (b5b18973)
+- PASS: "Edit path" open, end point dragged from (40, 40) to (20, 40) without Done. Display turned to landscape (`wm size 2340x1080 -d <LOGICAL>`): the path editor stays open with the moved point still selected; turned back: still open; Done stores 0,0 / 40,0 / 20,40 and the sweep's size follows (45 x 45 -> 48.1 x 47.2 mm).
+- Read from the UI labels and `design_get`; no picture of the landscape editor (screencap refuses the display after a size change). The dump lists the landscape Done / Undo buttons without bounds, probably cut at the main screen's width: their landscape position was not checked.
+- A size override stands in for a real sensor rotation. Key 224 (wake) sent with `-d` to the hidden display still lights the main screen: `t.sh` now refuses power keys. App data restored and compared both times.
+
+## 2026-12-30 Build 727 on the phone (hidden display): Blitz 25 touch checks, Add plate, G-code text
+- PASS objects menu: "2 objects outside the plates", rows "off the plate"; Slice on the empty plate shows the same text as a toast. The singular wording was not seen (same plural resource).
+- PASS Add plate (rectangular bed): the part fully off the plates moves to the new plate, the part across plate 1's front edge stays and is listed "Off the plates"; the new plate is active.
+- PASS G-code text in the Preview opens and follows the layer. BUG: the highlight was one line too late; the engine counts lines from 1 (GCodeViewer.cpp:962-963, :1089), the list from 0. Fixed in `PreviewPanel.kt` (`GcodeView`), not yet seen on a device.
+- The graphics-memory card was not provoked. By reading, the G-code text no longer clears it (`GcodeView` uses `PreviewData.read`).
+- After slicing plate 2 over MCP the Preview camera still looked at plate 1: only that route (McpTools `setPreviewPlate`); the app's own plate buttons call `showPlate`. Left as is.
+- GitHub report form, by reading only: the link's field ids match `bug_report.yml` on main. Opening it needs the user's signed-in browser.
+- Error card after a paint or mesh edit: stays cleared for every plate on purpose, because the scene does not say which plate was edited.
+- App data restored and compared.
+
+## 2026-12-30 Build 728 on the phone (hidden display): highlighted G-code line
+- PASS (fix 5c5bcc1f): Preview > Show G-code highlights the last move of layer 98 (line 50065, `G1 ... E.00284`), not the comment after it. App data restored and compared; r728 stays installed.
+
+## 2026-12-30 GitHub report form (user)
+- PASS, user: "both fields were filled in". A link built like `CrashReport.issueUrl` (build 0.2.0-r728, made-up device) filled App build and Device on github.com. The tap in the crash dialog itself was not tested.
+- User: "yes merge" for `claude/handoff-continuation-rseql3` (r728).

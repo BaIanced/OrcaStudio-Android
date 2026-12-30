@@ -1,7 +1,6 @@
 package app.orcaandroid.ui.preview
 
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -71,7 +70,6 @@ import app.orcaandroid.core.SliceResult
 import app.orcaandroid.render.PreviewData
 import app.orcaandroid.render.Shaders
 import app.orcaandroid.ui.AppViewModel
-import app.orcaandroid.ui.CreateNamedDocument
 import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.Screen
@@ -184,8 +182,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
-    val saveGcode = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode) }
-    val save3mf = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(vm.files::saveGcode3mf) }
+    val savers = app.orcaandroid.ui.LocalSliceSavers.current
     var menu by remember { mutableStateOf(false) }
     val connection = state.device.connection
     val upload = state.device.upload
@@ -220,7 +217,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
         null -> {}
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { saveGcode.launch(vm.files.gcodeFileName()) }) { Icon(Icons.Default.Save, null); Text(" G-code") }
+        OutlinedButton(onClick = { savers.gcode(vm.files.gcodeFileName()) }) { Icon(Icons.Default.Save, null); Text(" G-code") }
         Tip(stringResource(R.string.share)) { IconButton(enabled = !sharing, onClick = {
             val name = vm.files.gcodeFileName()
             // One at a time: each share empties the folder first.
@@ -256,7 +253,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
             Tip(stringResource(R.string.more)) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) } }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (!r.external) DropdownMenuItem(text = { Text(stringResource(R.string.save_gcode_3mf)) },
-                    onClick = { menu = false; save3mf.launch(vm.files.gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") })
+                    onClick = { menu = false; savers.archive(vm.files.gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") })
                 DropdownMenuItem(text = { Text(stringResource(R.string.fp_log_print)) }, onClick = { menu = false; vm.files.logPrintToFilamentProfiles() })
                 if (!r.external && state.workspace.scene.plates.size > 1)
                     DropdownMenuItem(text = { Text(stringResource(R.string.slice_all)) }, onClick = { menu = false; vm.slicing.sliceAll() })
@@ -343,7 +340,8 @@ private fun GcodeView(state: UiState, r: SliceResult) {
         val d = data ?: return@LaunchedEffect
         val range = previewRange(r, p.layerLow, p.layerHigh, p.moveEnd, Triple(d.extrusions.count, d.travels.count, d.markers.count))
         val move = (range.extrusions.last).coerceAtLeast(0)
-        val line = d.gcodeLine(move).coerceAtLeast(0)
+        // The engine counts lines from 1, the index here from 0.
+        val line = (d.gcodeLine(move) - 1).coerceAtLeast(0)
         current = line
         lines = withContext(Dispatchers.IO) { readLines(r.gcodeFile, idx, (line - 12).coerceAtLeast(0), 25) }
     }
