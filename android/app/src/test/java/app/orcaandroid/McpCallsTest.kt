@@ -3,6 +3,7 @@ package app.orcaandroid
 import app.orcaandroid.ai.McpTools
 import app.orcaandroid.ai.failureText
 import app.orcaandroid.ai.mergeFailure
+import app.orcaandroid.ai.placedReply
 import app.orcaandroid.ai.toTheEnd
 import app.orcaandroid.ai.toolReply
 import kotlinx.coroutines.CancellationException
@@ -82,5 +83,13 @@ class McpCallsTest {
         // These two were reported as merged.
         assertEquals("Merge failed: The design changed", mergeFailure(true, null, "The design changed"))
         assertEquals("Merge failed; the design is unchanged", mergeFailure(true, null, null))
+    }
+
+    @Test fun designToPlateSaysWhatIsOnThePlate() {
+        assertEquals("Placed on plate 2 as \"Box\". 1,200 triangles", placedReply(2, "Box", "1,200 triangles", error = false))
+        // Stopped: no error on the status line, and no object.
+        assertNull(placedReply(2, null, "Stopped", error = false))
+        // One part failed, the others are on the plate.
+        assertEquals("Placed on plate 1 as \"Box\", but not all of it: Text 1 failed", placedReply(1, "Box", "Text 1 failed", error = true))
     }
 }

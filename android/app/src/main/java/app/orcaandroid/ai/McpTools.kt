@@ -439,7 +439,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("The preview takes longer than ${RENDER_TIMEOUT / 1000} s; try again later")
         val st = store.value.design.scad ?: throw ToolError("The design editor was closed")
         buildString {
-            appendLine((if (st.statusError) "FAILED: " else "OK: ") + st.status.orEmpty())
+            // Stopped in the app is no error there, but nothing was rendered either.
+            appendLine((if (st.statusError || st.previewStale || st.preview == null) "FAILED: " else "OK: ") + st.status.orEmpty())
             st.preview?.takeIf { !st.previewStale }?.let { m ->
                 appendLine("size ${n(m.size.x.toDouble())} x ${n(m.size.y.toDouble())} x ${n(m.size.z.toDouble())} mm, ${m.triangles} triangles")
             }
@@ -1487,11 +1488,14 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         val replaces = st.onPlate?.takeIf { name -> store.value.workspace.scene.objects.any { it.name == name } }
         val text = store.str(R.string.ai_confirm_plate, st.name, plate) + (replaces?.let { "\n" + store.str(R.string.ai_confirm_replaces, it) } ?: "")
         if (!confirm(text)) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
+        // A render already under way has an older design, and render() leaves it at that one: it ends first.
+        withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("Rendering takes longer than ${RENDER_TIMEOUT / 1000} s; not placed")
+        val before = store.value.workspace.scene
         scad.render()
         withTimeoutOrNull(RENDER_TIMEOUT) { scad.awaitIdle() } ?: throw ToolError("Rendering takes longer than ${RENDER_TIMEOUT / 1000} s; it goes on in the app")
         val now = store.value.design.scad ?: throw ToolError("The design editor was closed")
-        if (now.statusError) throw ToolError("Not placed: ${now.status.orEmpty()}")
-        "Placed on plate $plate as \"${now.onPlate}\". ${now.status.orEmpty()}"
+        placedReply(plate, now.onPlate.takeIf { store.value.workspace.scene !== before }, now.status.orEmpty(), now.statusError)
+            ?: throw ToolError("Not placed: ${now.status.orEmpty()}")
     }
 
     /** What is wrong with design JSON [o]; mesh shapes may only keep files the [current] design already uses. */
