@@ -5535,3 +5535,8 @@ Duet tasks 6 (desktop gaps) and 7 (review of older fixes) posted READY.
 - Unknown memory at the peak (240-280 MB) = tbbmalloc point arrays (archive "Owner of the"); fix is in Duet TASK 3. File-backed moves: only if prints larger than 100x100x200 must pass.
 - GitHub (2026-12-27): #96, #97, #100 wait for the reporters.
 Next step: test the build with patch 0020, slice warnings and Duet tasks 4-5 on SHIELD -> OPUS (low)
+
+
+## 2026-12-29 Duet tasks 6 and 7 picked
+- Task 6 (4 commits, 47a98321..0661bc81) and task 7 (13 commits, 176837c5..1852d417) reviewed by reading, no problem found; cherry-picked without conflicts, author reset.
+- Local release Kotlin compile, resource merge and debug unit tests pass. Native part not compiled before build 714; nothing run on a device.
