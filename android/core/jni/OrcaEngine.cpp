@@ -541,7 +541,7 @@ void OrcaEngine::refresh_bed_edit()
         const auto *area = parsed.option<ConfigOptionPoints>("printable_area");
         if (area == nullptr || area->values.size() < 3 || std::abs(Polygon::new_scale(area->values).area()) < scale_(1.) * scale_(1.))
             continue; // no bed left to lay plates out on
-        m_bed_edit = std::move(parsed);
+        m_bed_edit = std::make_unique<DynamicPrintConfig>(std::move(parsed));
     }
 }
 

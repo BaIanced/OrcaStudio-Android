@@ -628,7 +628,7 @@ private:
     std::string                           m_sel_print;
     json                                  m_sel_filaments = json::array();
     json                                  m_sel_overrides = json::object();
-    std::optional<Slic3r::DynamicPrintConfig> m_bed_edit; // bed_config() while the bed has unsaved edits
+    std::unique_ptr<Slic3r::DynamicPrintConfig> m_bed_edit; // bed_config() while the bed has unsaved edits
     // Guards m_running_print so cancel() never touches a Print that slice() is destroying.
     std::mutex                            m_cancel_mutex;
     Slic3r::Print                        *m_running_print{nullptr};
