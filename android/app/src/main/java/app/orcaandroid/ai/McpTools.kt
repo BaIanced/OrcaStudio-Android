@@ -126,18 +126,23 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             "it, holes cut). Its parts are no longer editable (undo brings them back).", obj(listOf("ids"), "ids" to ids())) { args ->
             val ids = args.ids()
             var before: Rendered? = null
+            var merged: ShapeDesign? = null
+            var message: String? = null
             withContext(Dispatchers.Main.immediate) {
                 val d = design()
                 d.need(ids, top = true)
                 if (ids.size == 1 && d.find(ids[0])?.isGroup != true) throw ToolError("Merge needs two or more shapes, or one group")
                 editor().let { before = render(it.name, d, it.selected) }
+                merged = d
+                message = store.value.chrome.message
                 shapes.select(ids)
                 shapes.merge()
             }?.join()
             withContext(Dispatchers.Main.immediate) {
                 val st = editor()
                 val after = st.shapes ?: design()
-                (if (st.statusError) "Merge failed: ${st.status}\n" else "") + diff(before!!, render(st.name, after, st.selected), after.shapes.isEmpty())
+                mergeFailure(after == merged, st.status.takeIf { st.statusError }, store.value.chrome.message.takeIf { it != message })?.let { throw ToolError(it) }
+                diff(before!!, render(st.name, after, st.selected), after.shapes.isEmpty())
             }
         },
         Tool("shape_duplicate", "Edit: copies top-level shapes 10 mm right and back; the copies get new ids.",

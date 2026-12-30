@@ -49,3 +49,10 @@ internal suspend fun toolReply(outOfMemory: () -> String, log: (Throwable) -> Un
  */
 internal fun failureText(what: String, before: String?, after: String?): String =
     "$what failed" + (after?.takeIf { it != before }?.let { ": $it" } ?: "; nothing was changed")
+
+/**
+ * Why shape_merge merged nothing, or null when it did. Only the design tells ([unchanged]): the editor's [error] may be left
+ * over from something before, and a merge can also end with nothing but a [message] (the design was edited meanwhile).
+ */
+internal fun mergeFailure(unchanged: Boolean, error: String?, message: String?): String? =
+    if (!unchanged) null else "Merge failed" + ((error ?: message)?.let { ": $it" } ?: "; the design is unchanged")
