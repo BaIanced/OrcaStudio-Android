@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: ask the user the two open decisions in the backlog (slice warnings block Print? sends survive closing the window?), then build what they pick -> OPUS (medium)
+Next step: phone check (hidden display) of the CI build with "block print on G-code problems" and "sends go on after the app is closed", using a fake OctoPrint/Moonraker on this PC over adb reverse, never the real printer; then PR and ask for the merge -> OPUS (medium)
