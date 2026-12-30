@@ -155,7 +155,7 @@ internal fun AppScaffold(state: UiState, vm: AppViewModel, bar: MessageBar, file
     // Interface and text size (More > Appearance), on top of the system's display and font size.
     val base = androidx.compose.ui.platform.LocalDensity.current
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+    androidx.compose.runtime.CompositionLocalProvider(LocalSliceSavers provides rememberSliceSavers(vm.files), androidx.compose.ui.platform.LocalDensity provides
         androidx.compose.ui.unit.Density(base.density * state.chrome.interfaceSize, base.fontScale * state.chrome.textScale)) {
       // Above everything that can hold focus, the 3D view included: Tab is otherwise its screen switch.
       Box(Modifier.fillMaxSize().onPreviewKeyEvent { bar.onKey(it, view) }) {
