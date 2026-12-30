@@ -36,6 +36,16 @@ class TwoFingerGesture(private val slop: Float) {
         trail.addLast(floatArrayOf(t, span, x, y))
     }
 
+    /**
+     * A third finger landed, or one of three lifted: the midpoint is another one now, and the way between the two is no
+     * travel. The rest of the gesture is measured from here, or its turn into a pan caught that jump up. The mode stays.
+     */
+    fun fingersChanged(t: Float, span: Float, x: Float, y: Float) {
+        val m = mode
+        down(t, span, x, y)
+        mode = m
+    }
+
     /** Gap change and midpoint travel since the landing (for logs). */
     fun gap(span: Float) = abs(span - startSpan)
     fun shift(x: Float, y: Float) = hypot(x - startX, y - startY)
