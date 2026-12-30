@@ -71,5 +71,5 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Test script for run 52664106090: `shield-slice/t68.py` (`a1two names tools design`; `smooth` only for the build after it, with the by-object tower rule).
+Build run 52664462623 (4afc9e48, replaces the cancelled 52664106090) has all of it. Test script: `shield-slice/t68.py a1two smooth byobject names tools design`.
 Next step: next build green, then its SHIELD checks (list under "Next task") -> OPUS (low)

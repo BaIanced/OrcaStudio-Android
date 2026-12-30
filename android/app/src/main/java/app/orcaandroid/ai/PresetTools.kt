@@ -320,6 +320,9 @@ internal class PresetTools(
             (existing?.let { "\n" + store.str(R.string.ai_confirm_overwrites, name) } ?: "")
         if (!confirm(text)) throw McpTools.ToolError("Declined by the user (or no answer within 60 s)")
         change {
+            // The user or another client may have edited or switched it while the question was open.
+            if (store.value.device.filaments.getOrNull(slot) == null || selected(type, slot) != (current to edits))
+                throw McpTools.ToolError("The ${label(type)} preset changed while the question was open; nothing was saved. Call preset_save again")
             store.update { it.copy(chrome = it.chrome.copy(busy = store.str(R.string.saving_preset))) }
             try {
                 if (type == PresetType.FILAMENT && store.value.device.activeFilament != slot) presets.setActiveFilamentNow(slot)

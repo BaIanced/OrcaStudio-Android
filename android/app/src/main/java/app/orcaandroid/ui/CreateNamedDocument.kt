@@ -21,3 +21,11 @@ private const val UNKNOWN_TYPE = "application/octet-stream"
 /** The type to create [name] with; [typeOf] is the device's type for a lower-case extension, null when unknown. */
 internal fun documentType(name: String, typeOf: (String) -> String?): String =
     typeOf(name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) ?: UNKNOWN_TYPE
+
+/** Deletes the file [uri] that the system's file dialog just created, but only while it is still empty. */
+internal fun removeIfEmpty(resolver: android.content.ContentResolver, uri: android.net.Uri) {
+    runCatching {
+        if (resolver.openInputStream(uri)?.use { it.read() == -1 } == true)
+            android.provider.DocumentsContract.deleteDocument(resolver, uri)
+    }
+}

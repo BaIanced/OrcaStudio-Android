@@ -23,6 +23,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -590,8 +591,10 @@ class FileController(
         val saved = store.value
         presets.syncSelection()
         val tmp = File(outDir, "project.3mf")
-        engine.saveProject(tmp.path)
-        if (!copyTo(tmp, target)) return@launch
+        saveInto(target) {
+            engine.saveProject(tmp.path)
+            if (!copyTo(tmp, target)) return@launch
+        }
         val name = resources.displayName(target).removeSuffix(".3mf")
         rememberRecent(target, "$name.3mf", true)
         store.update { it.afterSave(saved, name) }
@@ -600,8 +603,10 @@ class FileController(
 
     fun exportStl(target: Uri, plate: Int) = store.launch(store.str(R.string.saving)) {
         val tmp = File(outDir, "export.stl")
-        engine.exportStl(tmp.path, plate)
-        if (!copyTo(tmp, target)) return@launch
+        saveInto(target) {
+            engine.exportStl(tmp.path, plate)
+            if (!copyTo(tmp, target)) return@launch
+        }
         store.toast(store.str(R.string.saved))
     }
 
@@ -614,9 +619,12 @@ class FileController(
 
     fun saveGcode(target: Uri) = store.launch(store.str(R.string.saving)) {
         // The slice can be gone by the time a name is picked (the app was closed behind the system's file dialog).
-        val file = writeGcode("File", gcodeFileName()) ?: return@launch store.toast(store.str(R.string.not_saved))
-        val saved = try { copyTo(file, target) } finally { exports.delete(file) }
-        if (saved) toastSaved()
+        saveInto(target) {
+            val file = writeGcode("File", gcodeFileName()) ?: return@launch store.toast(store.str(R.string.not_saved))
+            val saved = try { copyTo(file, target) } finally { exports.delete(file) }
+            if (!saved) return@launch
+        }
+        toastSaved()
     }
 
     /**
@@ -663,9 +671,12 @@ class FileController(
 
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
     fun saveGcode3mf(target: Uri) = store.launch(store.str(R.string.saving)) {
-        val archive = exportGcode3mf() ?: return@launch store.toast(store.str(R.string.not_saved))
-        val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
-        if (saved) toastSaved()
+        saveInto(target) {
+            val archive = exportGcode3mf() ?: return@launch store.toast(store.str(R.string.not_saved))
+            val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }
+            if (!saved) return@launch
+        }
+        toastSaved()
     }
 
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
@@ -712,6 +723,20 @@ class FileController(
         runCatching { store.app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         settings.addRecent(RecentFile(uri.toString(), name, project, System.currentTimeMillis()))
         store.update { it.copy(chrome = it.chrome.copy(recents = settings.recents)) }
+    }
+
+    /**
+     * Runs [save], which writes [target]. The system's file dialog has already made that file, so when [save] fails or returns
+     * out of its caller, the file goes again while it is empty.
+     */
+    private suspend inline fun saveInto(target: Uri, save: () -> Unit) {
+        var done = false
+        try {
+            save()
+            done = true
+        } finally {
+            if (!done) withContext(NonCancellable + Dispatchers.IO) { removeIfEmpty(store.app.contentResolver, target) }
+        }
     }
 
     /** Copies [file] to [target]; false (with a "Not saved" toast) when the bytes written differ from the source length. */
