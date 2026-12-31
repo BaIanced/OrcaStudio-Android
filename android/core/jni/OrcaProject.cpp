@@ -24,6 +24,7 @@
 #include "libslic3r/Utils.hpp"
 
 #include "AndroidPluginRuntime.hpp"
+#include "ProjectColumns.hpp"
 #include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
 
@@ -106,15 +107,24 @@ std::string value_at(const DynamicPrintConfig &config, const std::string &key, s
 // Options of `keys` whose value in `project` (slot `index` for vectors) differs from `base`. The base
 // is one preset: its vector entries are printer variants, not slots, so its first entry counts
 // (comparing slot 2 with the second variant marked e.g. filament_dev_ams_drying_ams_limitations
-// "1" vs "0" as changed on every reload).
+// "1" vs "0" as changed on every reload). A desktop project lists every variant of every slot: the
+// slot's entry of the base's first variant counts.
 json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &base, const std::vector<std::string> &keys, size_t index)
 {
+    const auto *ids      = project.option<ConfigOptionInts>("filament_self_index");
+    const auto *variants = project.option<ConfigOptionStrings>("filament_extruder_variant");
+    const std::string variant = value_at(base, "filament_extruder_variant", 0);
+    auto entry = [&](const std::string &key) {
+        const ConfigOption *opt = project.option(key);
+        return ids && variants && opt->is_vector() ?
+            slot_entry(ids->values, variants->values, static_cast<const ConfigOptionVectorBase *>(opt)->size(), index, variant) : index;
+    };
     json out = json::object();
     for (const std::string &key : keys) {
         // "plugins" and "printer_plugins" are derived from the plugin pickers (OrcaEngine::selection_config), never edits.
         if (key == "plugins" || key == "printer_plugins" || !project.has(key) || !base.has(key))
             continue;
-        const std::string a = value_at(project, key, index), b = value_at(base, key, 0);
+        const std::string a = value_at(project, key, entry(key)), b = value_at(base, key, 0);
         // Texts go back in quotes, as the settings parse them: a G-code was cut at its first ';', an empty one refused.
         if (a != b)
             out[key] = project.option(key)->type() == coStrings ? escape_strings_cstyle({a}) : a;

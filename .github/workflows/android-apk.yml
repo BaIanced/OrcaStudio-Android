@@ -139,7 +139,7 @@ jobs:
         working-directory: android/core/tests
         run: |
           set -e
-          for t in flush_volumes mesh_edit room_undo undo_plates; do
+          for t in flush_volumes mesh_edit project_columns room_undo undo_plates; do
             g++ -std=c++17 -I../jni "${t}_test.cpp" -o "/tmp/${t}_test"
             "/tmp/${t}_test"
           done
