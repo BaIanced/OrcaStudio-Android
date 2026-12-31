@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 
 #include <boost/log/trivial.hpp>
 #include <sys/system_properties.h>
 #include <tbb/task_arena.h>
 
+#include "libslic3r/AABBTreeIndirect.hpp"
 #include "libslic3r/Model.hpp"
 #include <openvdb/tools/Composite.h>
 #include <openvdb/tools/LevelSetRebuild.h>
@@ -38,6 +40,44 @@ struct MeshAdapter {
         pos = {double(p.x()) * scale, double(p.y()) * scale, double(p.z()) * scale};
     }
 };
+
+// Whether [p] is inside the closed [shell]: a ray from it leaves through an odd number of faces. Two of three skew rays decide, as
+// one may run along an edge.
+bool is_inside(const indexed_triangle_set &shell, const Slic3r::AABBTreeIndirect::Tree<3, float> &tree, const Slic3r::Vec3d &p)
+{
+    int odd = 0;
+    for (const Slic3r::Vec3d &dir : {Slic3r::Vec3d(0.577, 0.211, 0.789), Slic3r::Vec3d(-0.313, 0.871, 0.379), Slic3r::Vec3d(0.137, -0.417, -0.898)}) {
+        std::vector<igl::Hit<float>> hits;
+        Slic3r::AABBTreeIndirect::intersect_ray_all_hits(shell.vertices, shell.indices, tree, p, dir, hits);
+        odd += hits.size() % 2;
+    }
+    return odd > 1;
+}
+
+// Whether a part has a closed space inside: a shell wound the other way round than a larger one around it. A part that is inside-out as
+// a whole has none.
+bool has_cavity(const indexed_triangle_set &its)
+{
+    struct Shell { indexed_triangle_set its; double volume; Slic3r::BoundingBoxf3 box; };
+    std::vector<Shell> shells;
+    for (indexed_triangle_set &s : Slic3r::its_split(its))
+        if (const double volume = Slic3r::its_volume(s); std::abs(volume) >= EPSILON) {
+            const auto box = Slic3r::bounding_box(s);
+            shells.push_back({std::move(s), volume, box});
+        }
+    for (const Shell &outer : shells) {
+        std::optional<Slic3r::AABBTreeIndirect::Tree<3, float>> tree;
+        for (const Shell &inner : shells) {
+            if ((inner.volume < 0.) == (outer.volume < 0.) || std::abs(inner.volume) >= std::abs(outer.volume) || !outer.box.contains(inner.box))
+                continue;
+            if (!tree)
+                tree = Slic3r::AABBTreeIndirect::build_aabb_tree_over_indexed_triangle_set(outer.its.vertices, outer.its.indices);
+            if (is_inside(outer.its, *tree, inner.its.vertices.front().cast<double>()))
+                return true;
+        }
+    }
+    return false;
+}
 
 } // namespace
 
@@ -65,6 +105,10 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
             first = int(i);
         ++parts;
         indexed_triangle_set its = vol->mesh().its;
+        // The level set knows only outside and inside the outer surface: a hollow part came back solid.
+        if (has_cavity(its))
+            throw std::runtime_error("\"" + vol->name + "\" is hollow, and Smooth blend would fill the space inside. Nothing was changed. "
+                                     "Blend first, then hollow the result.");
         its_transform(its, inst * vol->get_matrix());
         its_merge(all, its);
     }
