@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
@@ -379,29 +380,33 @@ private fun CodeEditor(
             modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 48.dp)
                 .width(with(LocalDensity.current) { (lines.toString().length * 8.5f).sp.toDp() }.coerceAtLeast(20.dp)),
         )
-        // No soft wrap: the horizontally scrolling box gives the field unbounded width.
-        Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-            KeyboardOnOk { tv, _ ->
-                BasicTextField(
-                    value = value,
-                    onValueChange = ::change,
-                    readOnly = readOnly,
-                    textStyle = CODE_STYLE.copy(color = textColor),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    visualTransformation = highlight,
-                    modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
-                        .focusRequester(focus).then(tv)
-                        .onPreviewKeyEvent { e ->
-                            // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
-                            if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
-                                if (e.type == KeyEventType.KeyDown) {
-                                    val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
-                                    change(TextFieldValue(t, TextRange(value.selection.min + 4)))
-                                }
-                                true
-                            } else false
-                        },
-                )
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val room = maxWidth
+            // No soft wrap: the horizontally scrolling box gives the field unbounded width. At least the panel's: a tap right of the text is in it.
+            Box(Modifier.horizontalScroll(rememberScrollState())) {
+                KeyboardOnOk { tv, _ ->
+                    BasicTextField(
+                        value = value,
+                        onValueChange = ::change,
+                        readOnly = readOnly,
+                        textStyle = CODE_STYLE.copy(color = textColor),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        visualTransformation = highlight,
+                        modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
+                            .widthIn(min = (room - 34.dp).coerceAtLeast(0.dp))
+                            .focusRequester(focus).then(tv)
+                            .onPreviewKeyEvent { e ->
+                                // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
+                                if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
+                                    if (e.type == KeyEventType.KeyDown) {
+                                        val t = value.text.replaceRange(value.selection.min, value.selection.max, "    ")
+                                        change(TextFieldValue(t, TextRange(value.selection.min + 4)))
+                                    }
+                                    true
+                                } else false
+                            },
+                    )
+                }
             }
         }
     }
