@@ -694,6 +694,24 @@ class HttpHostsTest {
         assertEquals("I", state[0])
     }
 
+    /** What the Duet in [state] gets for an upload with a start: the time it was told, then the G-code. */
+    private fun duetStart(name: String, state: String = "I", sent: MutableList<String> = mutableListOf()): List<String> {
+        val s = server(
+            "/rr_connect" to { ex -> sent += ex.requestURI.query.substringAfter("time="); ex.reply(200, """{"err":0}""") },
+            "/rr_upload" to { ex -> ex.requestBody.readBytes(); ex.reply(200, """{"err":0}""") },
+            "/rr_status" to { ex -> ex.reply(200, """{"status":"$state"}""") },
+            "/rr_gcode" to { ex -> sent += ex.requestURI.query.substringAfter("gcode="); ex.reply(200, """{"buff":200}""") },
+        )
+        DuetHost(PrinterConnection(HostType.DUET, url(s))).upload(tempGcode(), name, true) {}
+        return sent
+    }
+
+    /** RepRapFirmware reads 'x in a quoted name as a lower-case x and '' as one quote (StringParser.cpp, InternalGetQuotedString). */
+    @Test
+    fun duetStartDoublesTheQuoteInAName() {
+        assertEquals("M32 \"0:/gcodes/Tom''s part.gcode\"", duetStart("Tom's part.gcode").last())
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
