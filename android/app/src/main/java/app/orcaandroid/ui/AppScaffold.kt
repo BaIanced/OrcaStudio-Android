@@ -384,16 +384,19 @@ private fun CutoutAwareColumn(content: @Composable () -> Unit) {
 @Composable
 private fun Workspace(state: UiState, vm: AppViewModel, wide: Boolean) {
     var plateView by remember { mutableStateOf<PlateView?>(null) }
+    // An open tool's card needs the view: the portrait panel goes low meanwhile (PanelHeight.kt).
+    val toolOpen = state.toolOpen
+    LaunchedEffect(toolOpen) { if (!toolOpen) PanelSize.inTool = 0f }
     // The red problems badge on the 3D view asks for the panel: slide it up (portrait) or bring it back (wide).
     LaunchedEffect(ProblemFocus.tick) {
         if (ProblemFocus.tick == 0) return@LaunchedEffect
-        if (PanelSize.height < 360f) PanelSize.height = 360f
+        if (panelHeight(PanelSize.height, PanelSize.inTool, toolOpen) < 360f) PanelSize.set(maxOf(PanelSize.height, 360f), toolOpen)
         if (state.chrome.panelTucked) vm.setPanelTucked(false)
     }
     // Details... in the 3D view's menu puts the object's page in the panel: same as above, slide it up or bring it back.
     LaunchedEffect(state.workspace.detailsOpen) {
         if (!state.workspace.detailsOpen) return@LaunchedEffect
-        if (PanelSize.height < 360f) PanelSize.height = 360f
+        if (panelHeight(PanelSize.height, PanelSize.inTool, toolOpen) < 360f) PanelSize.set(maxOf(PanelSize.height, 360f), toolOpen)
         if (state.chrome.panelTucked) vm.setPanelTucked(false)
     }
     val room = state.room
@@ -539,7 +542,7 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
         val sheetColors = LocalAppColors.current.scheme(panelRegion)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val total = maxHeight
-            val height = (if (PanelSize.height > 0f) PanelSize.height.dp else 132.dp).coerceIn(56.dp, (total * 0.85f).coerceAtLeast(56.dp))
+            val height = panelHeight(PanelSize.height, PanelSize.inTool, state.toolOpen).dp.coerceIn(56.dp, (total * 0.85f).coerceAtLeast(56.dp))
             // A landscape phone docks the shop's options beside the view (a new GL view on entry there, as before).
             if (shop && maxWidth > maxHeight && maxWidth >= 600.dp) Row(Modifier.fillMaxSize()) {
                 viewport(Modifier.weight(1f).fillMaxHeight())
@@ -559,8 +562,8 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
                 val tallest = (total * 0.85f).coerceAtLeast(56.dp)
                 Themed(panelRegion) {
                     DragHandle(vertical = false, header = header, paneMargin = PANEL_MARGIN,
-                        onFling = { down -> settle(if (down) 56f else tallest.value, height.value) { PanelSize.height = it } },
-                    ) { d -> PanelSize.height = (height - d).value }
+                        onFling = { down -> settle(if (down) 56f else tallest.value, height.value) { PanelSize.set(it, state.toolOpen) } },
+                    ) { d -> PanelSize.set((height - d).value, state.toolOpen) }
                 }
                 Surface(Modifier.height(height).fillMaxWidth(), color = sheetColors.surfaceContainerLow, contentColor = sheetColors.onSurface) {
                     Themed(panelRegion) { Box(Modifier.fillMaxSize()) { panel() } }
@@ -700,12 +703,20 @@ private val PANEL_MIN = 300.dp
 /** Let go narrower than this and the panel tucks away. */
 private val PANEL_SNAP = 200.dp
 
-/** The OpenSCAD editor's dragged size in dp (0 = default); kept for the session, so leaving Prepare doesn't reset it. */
+/** A tool's card is on the 3D view. */
+private val UiState.toolOpen get() = chrome.screen == Screen.PREPARE && workspace.tool != Tool.None
+
 /** Height of the portrait panel (dp, 0 = default), kept while the app runs. */
 private object PanelSize {
     var height by mutableFloatStateOf(0f)
+    /** The height given to it since a tool was opened, 0 = none. */
+    var inTool by mutableFloatStateOf(0f)
+
+    /** A height the user drags to stays, also after the tool. */
+    fun set(to: Float, tool: Boolean) { height = to; if (tool) inTool = to }
 }
 
+/** The OpenSCAD editor's dragged size in dp (0 = default); kept for the session, so leaving Prepare doesn't reset it. */
 private object ScadEditorSize {
     var width by mutableFloatStateOf(0f)
     var height by mutableFloatStateOf(0f)
