@@ -15,7 +15,8 @@ class GuideTest {
         sample: Int? = 0, selected: Boolean = false, focusRoomOn: Boolean = true, inRoom: Boolean = false,
         roomTool: RoomTool? = null, meshKind: String? = null, pickedWall: Float? = null, pickedFlat: Boolean = false,
         hole: Float? = 3.0f, autoSlice: Boolean = true, slicing: Boolean = false, sliceFailed: Boolean = false, result: Boolean = false,
-    ) = GuideInputs(sample, selected, focusRoomOn, inRoom, roomTool, meshKind, pickedWall, pickedFlat, hole, autoSlice, slicing, sliceFailed, result)
+        toolsShown: Boolean = true,
+    ) = GuideInputs(sample, selected, focusRoomOn, toolsShown, inRoom, roomTool, meshKind, pickedWall, pickedFlat, hole, autoSlice, slicing, sliceFailed, result)
 
     private fun inRoom(pickedWall: Float? = null, pickedFlat: Boolean = false, hole: Float? = 3.0f, tool: RoomTool? = RoomTool.PUSH_PULL, kind: String? = "face") =
         inputs(selected = true, inRoom = true, roomTool = tool, meshKind = kind, pickedWall = pickedWall, pickedFlat = pickedFlat, hole = hole)
@@ -36,6 +37,16 @@ class GuideTest {
     @Test fun roomSettingOffAsksToTurnItOn() {
         assertEquals(GuideStep.ROOM_OFF, guideStep(inputs(focusRoomOn = false)))
         assertEquals(GuideStep.ROOM_OFF, guideStep(inputs(focusRoomOn = false, selected = true)))
+    }
+
+    @Test fun aLevelWithoutPushPullAsksForEverything() {
+        // Standard, the level of a new install: Edit shape opens, but the room has no Push / pull to tap.
+        assertEquals(GuideStep.LEVEL, guideStep(inputs(toolsShown = false)))
+        assertEquals(GuideStep.LEVEL, guideStep(inputs(toolsShown = false, selected = true, focusRoomOn = false)))
+        assertEquals(GuideStep.LEVEL, guideStep(inputs(toolsShown = false, selected = true, inRoom = true, roomTool = RoomTool.SHAPES)))
+        // Once the hole is right, the rest needs no hidden tool.
+        assertEquals(GuideStep.SLICE, guideStep(inputs(toolsShown = false, hole = 3.4f, autoSlice = false)))
+        assertEquals(GuideStep.GONE, guideStep(inputs(toolsShown = false, sample = null)))
     }
 
     @Test fun inTheRoomItWalksToolThenFaceThenPick() {

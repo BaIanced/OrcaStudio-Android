@@ -85,6 +85,7 @@ class GuideController(private val store: Store, private val scene: SceneControll
             sample = sample,
             selected = sample != null && w.selection?.obj == sample,
             focusRoomOn = s.chrome.focusRoom,
+            toolsShown = s.shows(Feature.SHAPE_BUILDER) && s.shows(RoomTool.PUSH_PULL.feature()),
             inRoom = focus != null,
             roomTool = focus?.tool,
             meshKind = (w.tool as? Tool.MeshEdit)?.kind,
