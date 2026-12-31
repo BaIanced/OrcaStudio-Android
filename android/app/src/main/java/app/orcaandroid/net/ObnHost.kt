@@ -32,22 +32,6 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     private val cancel = UploadCancel()
     private val commands = BambuCommands(REPLY_TIMEOUT_MS, CONFIRM_TIMEOUT_MS, ::drain) { request(it) }
 
-    /** The process-wide LAN session and the printer state its reports build up. */
-    private object Session {
-        var serial: String? = null
-        var connected = false
-        /** The snapshot has been refreshed by a pushall since the last (re)connect; the printer sends only changes otherwise. */
-        var synced = false
-        var lastError: String? = null
-        /** Counts the (re)connects, so a caller that waited can tell whether the session is still the one it asked. */
-        var epoch = 0
-        /** The open hosts that took the session, now or before. */
-        val hosts = ArrayList<ObnHost>()
-        var report = BambuReport()
-        /** Connected through the cloud channel rather than the LAN. */
-        var cloud = false
-    }
-
     /** Connects if needed; returns this printer's report (another host may move [Session] to its own printer at any time). */
     private fun ensureConnected(): BambuReport {
         if (c.serial.isBlank()) throw IOException("Enter the printer's serial number")
@@ -120,18 +104,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         // Polled under the lock, so two hosts cannot apply their events in the wrong order.
         synchronized(Session) {
             val events = runCatching { JSONArray(ObnNative.poll()) }.getOrNull() ?: return
-            for (i in 0 until events.length()) {
-                val e = events.optJSONObject(i) ?: continue
-                if (e.optString("dev").let { it.isNotEmpty() && it != Session.serial }) continue
-                when (e.optString("kind")) {
-                    "connect" -> if (!Session.cloud) when (e.optInt("status")) {
-                        0 -> { Session.connected = true; Session.lastError = null }
-                        1 -> { Session.connected = false; Session.lastError = "Printer refused the connection: ${e.optString("text")}" }
-                        else -> Session.connected = false
-                    }
-                    "message" -> Session.report.apply(e.optString("text"))
-                }
-            }
+            Session.apply(events)
         }
     }
 
@@ -301,6 +274,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     }
 
     companion object {
+        private val Session = ObnSession()
+
         /** Whether the printer [own] is read beside the session: that is on the printer [session] of one of the [others], the other open hosts. */
         internal fun readsBeside(session: String?, own: String, others: List<String>) = session != null && session != own && session in others
 
@@ -311,5 +286,46 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         /** With the cloud as fallback, a printer the LAN does not reach is given up on sooner. */
         private const val LAN_TRY_MS = 6_000L
         private const val CLOUD_TIMEOUT_MS = 15_000
+    }
+}
+
+/** The process-wide obn session and the printer state its reports build up. It makes no call to obn itself; guarded by its own lock. */
+internal class ObnSession {
+    var serial: String? = null
+    var connected = false
+    /** The snapshot has been refreshed by a pushall since the last (re)connect; the printer sends only changes otherwise. */
+    var synced = false
+    var lastError: String? = null
+    /** Counts the (re)connects, so a caller that waited can tell whether the session is still the one it asked. */
+    var epoch = 0
+    /** The open hosts that took the session, now or before. */
+    val hosts = ArrayList<ObnHost>()
+    var report = BambuReport()
+    /** Connected through the cloud channel rather than the LAN. */
+    var cloud = false
+
+    /** Applies events of [ObnNative.poll]. */
+    fun apply(events: JSONArray) {
+        for (i in 0 until events.length()) {
+            val e = events.optJSONObject(i) ?: continue
+            if (e.optString("dev").let { it.isNotEmpty() && it != serial }) continue
+            when (e.optString("kind")) {
+                "connect" -> if (!cloud) when (e.optInt("status")) {
+                    // obn reports its own end of a session as status 0 too (LanSession: "mqtt disconnect rc=...").
+                    0 -> if (e.optString("text").startsWith("mqtt disconnect")) connected = false else up()
+                    1 -> { connected = false; lastError = "Printer refused the connection: ${e.optString("text")}" }
+                    else -> connected = false
+                }
+                "message" -> report.apply(e.optString("text"))
+            }
+        }
+    }
+
+    /** A new connection, also one obn made by itself after a drop: what changed in between is not known. */
+    private fun up() {
+        connected = true
+        synced = false
+        epoch++
+        lastError = null
     }
 }
