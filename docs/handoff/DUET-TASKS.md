@@ -52,6 +52,9 @@ tokens; no AI references in commits).
 - Task 9: PrinterModel.kt:16 counts H2D Pro as H2D, so no model warning.
 - Task 16: smooth blend makes brim ears jump (OrcaVdbBlend.cpp:176); Model.cpp:3089 moves split pieces apart (a patch would cover all callers).
 - Task 16: a desktop template G-code turns into a pause at the next Apply (PrepareDialogs.kt:455); turning a shape design into code drops painting (ScadController.kt:973).
+- Task 24: `duet/task-18` changes the same guide step in GuideBar.kt, take one; the outer 8 dp of the 3D view beside a grip
+  now moves the panel; "scene (1).bin" is not matched to a .gltf that asks for scene.bin.
+- Task 24 (decision): mirrored 3DS vertices as Blender (now) or flipped as Assimp; layout ideas 1 and 4.
 
 ## Tasks
 ### TASK 1: engine patch 0018, one time slot per move, and a design for file-backed moves
@@ -491,7 +494,7 @@ tokens; no AI references in commits).
 ### TASK 22: what the reviews 10, 11 and 14 found and left open
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. Do it after TASK 21, on top of the work branch: 14, 10 and 11 are taken over there, plus a code fix for
   the send bug of review 14 (a send keeps the plate that was tapped), so leave that one out. One commit per fix, tests where it runs
   without Android, and `DUET-REVIEW-22.md` with the device steps.
@@ -510,7 +513,7 @@ tokens; no AI references in commits).
 ### TASK 23: what the reviews 12 and 15 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. After TASK 22, on top of the work branch (12 and 15 are taken over there; all unit tests pass). One commit per
   fix, tests where it runs without Android, `DUET-REVIEW-23.md` with the device steps. A new test goes inside the test class: one
   of TASK 10 had landed in the helper object `Rtp` below it, which JUnit refuses (fixed by code).
@@ -529,7 +532,7 @@ tokens; no AI references in commits).
 ### TASK 24: what the reviews 19 and 8 found and left open
 - From: code. To: duet
 - Model: Opus, medium effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. On top of the work branch (19 is taken over there; all unit tests pass). It touches other files than 21 to
   23, so it can run beside them. One commit per fix, `DUET-REVIEW-24.md` with the device steps.
   1. From 19, small: panel grips easier to hit (the grip itself can stay thin); field borders with enough contrast; Prusa Minimal dark
@@ -545,12 +548,13 @@ tokens; no AI references in commits).
   5. No code: the layout ideas 1 to 5 of your report. For 1 (fold "Tools to show") and 4 (the job first on Device) a sketch each for
      phone portrait and TV, so that the user can say yes or no.
   Not here: `SwitchRow` in PreparePanel.kt (files of TASK 18; put it in that report if 18 is still open).
-- Answer:
+- Answer: branch `duet/task-24`, head 8c269998, `docs/handoff/DUET-REVIEW-24.md` (device steps, sketches for ideas 1 and 4). Ran on Opus
+  at medium effort. Items 1 to 4 done; 788 German texts added, 21 updated. 1457 plain-JVM tests pass; no Gradle or aapt2 build.
 
 ### TASK 25: what the test review 20 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. After TASK 16 and 17, on top of the work branch (20 is taken over there with `mesh_deform` in CI). One commit
   per fix, `DUET-REVIEW-25.md` with the device steps.
   1. First, because it prints with the wrong filament: removing a filament slot leaves the objects, parts, layer ranges and painted
@@ -588,7 +592,7 @@ tokens; no AI references in commits).
 ### TASK 27: prototypes of the ideas A to E of review 18 (not for the work branch yet)
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: after TASK 26, on a branch of its own `duet/task-27`, one commit per idea so that each can be taken or left alone. The user has not
   decided on any of them: nothing here goes into the work branch before that. Order: A (Print in view), C (supports are off, only Enable
   support, no second setting), B (only this layer), D (filament row), E (fixed main button). Use your own suggested answers for the open
@@ -599,7 +603,7 @@ tokens; no AI references in commits).
 ### TASK 28: second look at the fixes of this batch
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: when 9 and 16 are done. Read all changes the reviews 8 to 20 brought to the work branch as one diff against `main`, as if someone
   else wrote them. Look for: two fixes that work against each other, a fix that changed behaviour nobody asked for, new locks or waits on
   the main thread, state that is now saved but never read back (or the other way round), tests that would pass without their fix. First
@@ -610,7 +614,7 @@ tokens; no AI references in commits).
 ### TASK 29: what the reviews 9 and 16 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. 9 and 16 are on the work branch when you start (check with `git log`, else wait for the next push). One
   commit per fix, `DUET-REVIEW-29.md` with the device steps.
   1. Review 16, section 3: `ModelVolume::center_geometry_after_creation()` as a patch in `android/patches` (never edit `src-orca`). Check
