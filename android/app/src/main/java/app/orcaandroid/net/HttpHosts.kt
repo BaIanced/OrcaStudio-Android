@@ -754,7 +754,8 @@ internal class DuetHost(
         val r = JSONObject(http.raw("$base/rr_upload?name=${Http.enc(path)}", "POST", file, "application/octet-stream", onProgress = onProgress))
         if (r.optInt("err", 0) != 0) throw IOException("Upload rejected by the printer")
         http.cancel.check()
-        if (startPrint) gcode("M32 \"$path\"")
+        // In a quoted name RepRapFirmware reads 'x as a lower-case x and '' as one quote (StringParser.cpp, InternalGetQuotedString).
+        if (startPrint) gcode("M32 \"${path.replace("'", "''")}\"")
     }
 
     override fun cancelUpload() = http.cancel.cancel()
