@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 04:33 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 05:05 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -445,4 +445,22 @@ tokens; no AI references in commits).
      and filament mapping, project save and load, unit and transform maths, undo, settings import.
   3. Write tests for the top of that list. Each must fail when the line it guards is changed: show that by changing it. Skip
      tests that only repeat the code. Keep the whole added run under about 20 seconds.
+- Answer:
+
+### TASK 21: file uploads from pages in the Models tab
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. Do it after TASK 11, same owner of `ModelsScreen.kt`, `PageChannel.kt`; base it on your TASK 11 branch.
+  1. News for TASK 11 first: code changed `ModelsScreen.kt` on the work branch after you started (a held download keeps its blob;
+     `delete window.showSaveFilePicker` at the top of `DOWNLOAD_NAMES_JS`, because the WebView aborts that call and MakerLab's
+     exports then gave no file). Do not redo either; rebase on the work branch before you finish.
+  2. The same gap the other way: the Models tab has no `onShowFileChooser` (the web view in `DeviceScreen.kt` has one: share its code), so `<input type=file>` and `showOpenFilePicker` do nothing.
+     Tools such as MakerLab's image-to-model need a picture from the user.
+  3. Add it with the system's file picker (Activity Result API): accept types, several files, cancel answers null exactly once, a
+     second request while one is open, page left or view destroyed while the picker is open, activity recreated. Only for a request
+     that follows a tap, and no storage permission. The page gets only the files the user picks. On a TV without a picker: a plain
+     message, no crash.
+  4. Put what can be decided without Android (accept list to MIME types, one answer per request) in plain functions with tests.
+     List the device checks for code.
 - Answer:
