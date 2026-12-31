@@ -119,6 +119,18 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
 
     std::string patch;
     std::optional<json> scene; // a commit's scene
+    // After the session's mesh got other triangles: into the scene, then the session is rebuilt on it. Without a rebuild
+    // (the scene file can't be written) the session must go: its lists are the old mesh's.
+    auto show_new_mesh = [&] {
+        try {
+            scene = commit();
+        } catch (...) {
+            m_sculpt.reset();
+            throw;
+        }
+        sculpt_build(oi, ii, vi);
+        sculpt_copies();
+    };
     if (op == "select" || op == "clear" || op == "grow" || op == "shrink" || op == "all") {
         ss.edit_moving = false;
         ss.edit_extruded = false; // edit_orig belongs to the selection before; "end" must not compare the new one with it
@@ -193,9 +205,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         vol->reset_extra_facets();
         if (op == "inset")
             drop_to_bed(obj);
-        scene = commit();
-        sculpt_build(oi, ii, vi);
-        sculpt_copies();
+        show_new_mesh();
         SculptSession &ns = *m_sculpt;
         ns.edit_sel = cs.cap;
         if (op == "extrude") {
@@ -234,9 +244,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.dirty = true;
         sculpt_flush_locked();
         vol->reset_extra_facets();
-        scene = commit();
-        sculpt_build(oi, ii, vi);
-        sculpt_copies();
+        show_new_mesh();
         m_sculpt->edit_sel = ring;
         m_sculpt->edit_ring = ring;
     } else if (op == "fillet" || op == "chamfer") {
@@ -358,9 +366,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         sculpt_flush_locked();
         vol->reset_extra_facets();
         drop_to_bed(obj);
-        scene = commit();
-        sculpt_build(oi, ii, vi);
-        sculpt_copies();
+        show_new_mesh();
     } else if (op == "end") {
         ss.edit_moving = false;
         // An extrude let go at zero height: flat walls, so it is taken back (the undo step it pushed too).
