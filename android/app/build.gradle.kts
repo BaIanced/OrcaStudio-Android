@@ -221,3 +221,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("junit:junit:4.13.2")
 }
+
+// NativeContractTest compares the Kotlin side with these sources: a change in C++ alone has to run the tests again.
+tasks.withType<Test>().configureEach { inputs.dir(rootProject.file("core/jni")).withPathSensitivity(PathSensitivity.RELATIVE) }
