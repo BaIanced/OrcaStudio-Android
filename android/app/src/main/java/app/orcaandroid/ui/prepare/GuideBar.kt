@@ -32,6 +32,7 @@ import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.guideDiameterText
 import app.orcaandroid.ui.guideHole
 import app.orcaandroid.ui.guideStep
+import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.guideStepText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -58,6 +59,8 @@ fun GuideBar(state: UiState, vm: AppViewModel) {
     val text = when {
         step == GuideStep.ROOM_OFF -> stringResource(guideStepText(step), stringResource(R.string.focus_room_title))
         step == GuideStep.OFF_SIZE -> stringResource(guideStepText(step), guideDiameterText(hole?.diameter ?: 0f))
+        // The edge menu replaces the button column, so there is no More button to tap.
+        step == GuideStep.OPEN && state.edgeMenuOn -> stringResource(R.string.guide_open_edge)
         else -> stringResource(guideStepText(step))
     }
     GuideSurface(text, buttons = {

@@ -815,6 +815,7 @@
     <string name="guide_stopped">Du kannst sie unter Mehr &gt; Hilfe wieder starten.</string>
     <string name="guide_select">1 von 3. Eine Schraube passt nicht durch dieses 3-mm-Loch. Tippe auf den Winkel.</string>
     <string name="guide_open">1 von 3. Tippe jetzt auf Mehr, dann auf „Form bearbeiten“.</string>
+    <string name="guide_open_edge">1 von 3. Halte jetzt den Winkel gedrückt und tippe dann auf „Form bearbeiten“.</string>
     <string name="guide_room_off">1 von 3. Dafür muss \"%1$s\" eingeschaltet sein.</string>
     <string name="guide_turn_on">Einschalten</string>
     <string name="guide_tool">2 von 3. Tippe oben in der Leiste auf „Drücken / Ziehen“.</string>

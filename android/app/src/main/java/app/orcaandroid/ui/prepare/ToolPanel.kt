@@ -33,6 +33,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -294,8 +296,11 @@ internal fun MeshEditCard(state: UiState, vm: AppViewModel, side: Boolean, modif
         if (count == 0) return@ToolCard
         // A round wall (a hole's or a peg's) about X, Y or Z: typing a diameter scales it about its axis (one undo step).
         val wall = if (tool.kind == "face") sel?.takeIf { it.version == state.workspace.scene.meshVersion.toLong() }?.let { vm.scene.meshEditRoundWall(it) } else null
-        if (wall != null) NumberField(wall.diameter, { vm.scene.meshEditDiameter(wall, it) }, Modifier.fillMaxWidth(), stringResource(R.string.mesh_edit_diameter), "mm")
         if (wall != null) {
+            // The field is below the fold of a low card: picking a round wall scrolls to it.
+            val reveal = remember { BringIntoViewRequester() }
+            LaunchedEffect(Unit) { reveal.bringIntoView() }
+            NumberField(wall.diameter, { vm.scene.meshEditDiameter(wall, it) }, Modifier.fillMaxWidth().bringIntoViewRequester(reveal), stringResource(R.string.mesh_edit_diameter), "mm")
             var doctor by remember { mutableStateOf(false) }
             TextButton({ doctor = true }) { Text(stringResource(R.string.doc_holes_link), style = MaterialTheme.typography.bodySmall) }
             if (doctor) app.orcaandroid.ui.settings.PrintDoctorDialog(state, vm, onCalibration = {}, startId = "small_holes") { doctor = false }
