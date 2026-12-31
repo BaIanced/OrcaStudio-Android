@@ -374,4 +374,13 @@ class ColladaReaderTest {
           <polylist count="1"><input semantic="VERTEX" source="#v" offset="0"/><vcount>6</vcount><p>0 1 2 3 4 5</p></polylist></mesh></geometry>"""
         PolygonSplitterTest.assertFills(ColladaReader.read(dae(doc(scene = instance, geoms = geom))).first, 300.0)
     }
+
+    @Test fun stripsAndFansAreRead() {
+        val input = """<input semantic="VERTEX" source="#v" offset="0"/>"""
+        val (strip, _) = ColladaReader.read(dae(doc(scene = instance, geoms = square("<tristrips count=\"1\">$input<p>0 1 2 3</p></tristrips>"))))
+        // The second triangle of a strip has two corners swapped, so that it faces the same way.
+        assertVerts(floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f, 0f, 10f, 0f, 10f, 0f, 0f, 10f, 10f, 0f), strip)
+        val (fan, _) = ColladaReader.read(dae(doc(scene = instance, geoms = square("<trifans count=\"1\">$input<p>0 1 3 2</p></trifans>"))))
+        assertVerts(floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 10f, 10f, 0f, 0f, 0f, 0f, 10f, 10f, 0f, 0f, 10f, 0f), fan)
+    }
 }
