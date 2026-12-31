@@ -128,6 +128,9 @@ object ModelDownloads {
         it in MODEL_EXTENSIONS || it in PRESET_EXTENSIONS || it in GCODE_EXTENSIONS || it == "zip"
     }
 
+    /** Whether [name] can be loaded onto the plate, viewed as G-code or edited as a design; .drc has no entry in the pickers, but the engine reads it. */
+    internal fun isModel(name: String) = extensionOf(name).let { it in MODEL_EXTENSIONS || it in GCODE_EXTENSIONS || it == "drc" }
+
     /** The first name that says what the file is: one the app opens, else one with a real extension, else the first. */
     internal fun pickName(candidates: List<String?>): String {
         val names = candidates.mapNotNull { it?.ifBlank { null } }

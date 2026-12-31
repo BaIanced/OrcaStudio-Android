@@ -83,6 +83,8 @@ class ModelDownloadsTypeTest {
         assertEquals("login", typed("login", "<!DOCTYPE html><html><svg/></html>"))
         assertEquals("x.bin", typed("x.bin", ByteArray(500)))
         for (name in listOf("a.bgcode", "notes.txt", "login", "x.bin")) assertFalse(ModelDownloads.isOpenable(name))
+        for (name in listOf("a.bgcode", "notes.txt", "login", "x.bin", "a.zip")) assertFalse(ModelDownloads.isModel(name))
+        for (name in listOf("a.STL", "a.gcode", "a.gcode.3mf", "a.drc", "a.scad")) assertTrue(name, ModelDownloads.isModel(name))
     }
 
     @Test

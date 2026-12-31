@@ -106,7 +106,18 @@ class FileController(
         // A zip (a model site's download, "open with") opens the model files inside it.
         // A .gltf picked together with its .bin is one model.
         val gathered = withContext(Dispatchers.IO) { app.orcaandroid.core.MeshConvert.gatherGltf(imported, ModelDownloads::isOpenable) }
-        val unpacked = withContext(Dispatchers.IO) { gathered.map { f -> f?.let(ModelDownloads::modelFiles).orEmpty() } }
+        val found = withContext(Dispatchers.IO) { gathered.map { f -> f?.let(ModelDownloads::modelFiles).orEmpty() } }
+        // The engine refuses the whole load over one file it doesn't know: those are named and left out.
+        val unknown = found.flatten().filter { !ModelDownloads.isModel(it.name) }
+        val unpacked = found.map { list -> list - unknown.toSet() }
+        if (unknown.isNotEmpty()) {
+            val text = store.str(R.string.file_type_unknown, unknown.joinToString { it.name })
+            if (unpacked.all { it.isEmpty() }) {
+                store.showError(ErrorText(text))
+                return
+            }
+            store.toast(text)
+        }
         // glTF / GLB / PLY / OFF are converted to a 3MF, with colors snapped to the filament slots.
         val slotColors = store.value.device.filaments.map { app.orcaandroid.core.MeshConvert.parseColor(it.color) }
         var outOfMemory = false
@@ -178,7 +189,7 @@ class FileController(
         val s = engine.loadModels(files.map { it.path }, append = append || ownPlates, plate = store.value.workspace.activePlate, ownPlates = ownPlates)
         store.applyScene(s)
         // Not when a file failed to convert or went elsewhere (the design editor, the Add button).
-        if (share != null && files.size == unpacked.sumOf { it.size }) openedShares.add(share)
+        if (share != null && files.size == found.sumOf { it.size }) openedShares.add(share)
         if (!ownPlates) syncCalibration(s)
         else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
         // A .gltf is left out when it needed other files: from the list it would come back without them.

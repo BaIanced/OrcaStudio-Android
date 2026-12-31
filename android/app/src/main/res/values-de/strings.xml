@@ -491,6 +491,7 @@
     <string name="adblock_larger">Größer</string>
     <string name="adblock_block">Blockieren</string>
     <string name="models_bad_link">Dieser Link enthält keine Modelldatei.</string>
+    <string name="file_type_unknown">Die App kann %1$s nicht öffnen. Sie öffnet 3MF-, STL-, OBJ-, STEP-, AMF-, SVG-, glTF-, GLB-, PLY-, OFF-, 3DS-, FBX-, DAE-, OpenSCAD- und G-Code-Dateien sowie ZIP-Dateien mit solchen Dateien.</string>
     <string name="models_no_files">Der Download enthält keine Modelldateien.</string>
     <string name="web_no_file_picker">Dieses Gerät konnte keine Dateiauswahl öffnen. Die Seite hat keine Datei bekommen.</string>
     <string name="web_files_only">Die Seite hat nach einem Ordner oder einem Speicherort gefragt. Die App kann ihr nur Dateien geben.</string>
