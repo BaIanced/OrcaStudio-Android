@@ -184,7 +184,7 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
         if (tabs.size > 1) key(s.loadId) { PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
             tabs.forEachIndexed { i, t ->
                 Tab(current == t, { tab = i }, text = {
-                    Text(when (t) {
+                    app.orcaandroid.ui.TabLabel(when (t) {
                         "shapes" -> stringResource(R.string.shape_tab)
                         "code" -> stringResource(R.string.scad_code)
                         else -> stringResource(R.string.scad_customizer) + if (s.params.isNotEmpty()) " · ${s.params.size}" else ""

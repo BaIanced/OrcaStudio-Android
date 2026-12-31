@@ -323,7 +323,7 @@ private fun Section(title: String, initiallyOpen: Boolean = false, summary: Stri
     }
     app.orcaandroid.ui.components.CollapsibleTitle(title, open, { open = !open }) {
         if (!open && summary != null) Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1)
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     if (open) Column(Modifier.bringIntoViewRequester(reveal), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
