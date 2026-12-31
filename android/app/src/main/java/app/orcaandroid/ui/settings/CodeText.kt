@@ -45,6 +45,9 @@ private fun escapeString(s: String): String = s.replace("\\", "\\\\").replace("\
 private fun quoteEntry(s: String): String =
     if (s.isEmpty() || s.any { it in " \t;\\\"\r\n" }) "\"" + escapeString(s) + "\"" else s
 
+/** escape_strings_cstyle: the "strings" value with these [entries]. */
+internal fun stringsValue(entries: List<String>): String = entries.joinToString(";") { quoteEntry(it) }
+
 /** The single entry of a "strings" value; null when it holds several (or is malformed), which are edited raw. */
 private fun singleEntry(value: String): String? = parseStrings(value)?.takeIf { it.size <= 1 }?.let { it.firstOrNull().orEmpty() }
 

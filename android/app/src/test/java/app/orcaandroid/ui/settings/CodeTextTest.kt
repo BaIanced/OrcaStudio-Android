@@ -25,6 +25,15 @@ class CodeTextTest {
         assertEquals(two, codeValue("strings", two, two))
     }
 
+    @Test fun aListKeepsItsEntries() {
+        // As libslic3r writes it: simple names without quotes, so the entries can't be found by looking for ";".
+        assertEquals("A;B", stringsValue(listOf("A", "B")))
+        assertEquals("\"My plugin\";B", stringsValue(listOf("My plugin", "B")))
+        val odd = listOf("a;b", "say \"hi\"", "back\\slash", "two\nlines", "")
+        assertEquals(odd, parseStrings(stringsValue(odd)))
+        assertEquals("", stringsValue(emptyList()))
+    }
+
     @Test fun plainStringKeepsTabs() {
         assertEquals("a\\n\tb", codeValue("string", "", "a\n\tb"))
         assertEquals("a\n\tb", codeText("string", "a\\n\tb"))

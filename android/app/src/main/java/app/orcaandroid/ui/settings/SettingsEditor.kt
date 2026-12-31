@@ -645,10 +645,7 @@ private fun EnumEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
 private fun PluginPicker(def: OptionDef, value: String, enabled: Boolean, tr: Translator, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val plugins by Plugins.plugins.collectAsState()
-    val selected = remember(value) {
-        if (value.isBlank()) emptyList()
-        else value.split("\";\"").map { it.removePrefix("\"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }.filter { it.isNotEmpty() }
-    }
+    val selected = remember(value) { parseStrings(value).orEmpty().filter { it.isNotEmpty() } }
     val none = stringResource(R.string.none)
     OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(selected.joinToString(", ").ifEmpty { none }, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -677,7 +674,7 @@ private fun PluginPicker(def: OptionDef, value: String, enabled: Boolean, tr: Tr
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false; onChange(picked.joinToString(";") { quoted(it) }) }) { Text(stringResource(R.string.apply)) } },
+            confirmButton = { TextButton(onClick = { open = false; onChange(stringsValue(picked)) }) { Text(stringResource(R.string.apply)) } },
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }

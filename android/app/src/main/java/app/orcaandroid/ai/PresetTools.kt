@@ -369,8 +369,10 @@ internal class PresetTools(
             is Number -> num(x.toDouble())
             else -> x.toString()
         }
+        // Every entry of a list on its own: joined first, "A;B" would be one entry.
+        if (def.type == "strings" && value is JSONArray) return app.orcaandroid.ui.settings.stringsValue((0 until value.length()).map { scalar(value.get(it)) })
         if (def.baseType == "string" || def.type in setOf("point", "points")) {
-            val text = if (value is JSONArray) (0 until value.length()).joinToString(if (def.type == "strings") ";" else ",") { scalar(value.get(it)) } else scalar(value)
+            val text = if (value is JSONArray) (0 until value.length()).joinToString(",") { scalar(value.get(it)) } else scalar(value)
             // Real line breaks (G-code written out) become the stored escapes.
             val escaped = if (text.contains('\n') || text.contains('\r')) text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r") else text
             return if (def.type == "strings" && !escaped.startsWith('"')) "\"" + escaped.replace("\"", "\\\"") + "\"" else escaped
