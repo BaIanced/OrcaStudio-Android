@@ -88,7 +88,7 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
             // A ConnectException, so callers report an unreachable printer and not a broken reply.
             throw ConnectException("The printer did not answer in time (timeout)").apply { initCause(e) }
         } catch (e: IOException) {
-            throw brokenOff(e) ?: e
+            throw badAddress(e) ?: brokenOff(e) ?: e
         }
     }
 
@@ -143,7 +143,7 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
             JSONObject(body)
         } catch (e: org.json.JSONException) {
             // Typically a web UI page instead of the API (wrong port or path).
-            throw IOException("No printer API at $url (got a web page instead of data)")
+            throw IOException("No printer API at ${shown(url)} (got a web page instead of data)")
         }
     }
 
@@ -256,6 +256,19 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 else -> null
             }
         }
+
+        /**
+         * The address is none. Android's client then puts all of it into the error text, and with it the password or key that some
+         * printers take there ("Invalid host: http://...?password=..."). The original error is not kept: the log would show it.
+         */
+        fun badAddress(e: IOException): IOException? {
+            val text = e.message.orEmpty()
+            return if (e is java.net.MalformedURLException || e is java.net.UnknownHostException && "://" in text)
+                java.net.UnknownHostException("The printer's address is not a valid host name or IP address") else null
+        }
+
+        /** [url] for an error text: without what may be a login. */
+        fun shown(url: String): String = url.substringBefore('?').replace(Regex("""://[^/]*@"""), "://")
 
         fun copyWithProgress(file: File, out: OutputStream, onProgress: (Float) -> Unit) {
             val total = file.length().coerceAtLeast(1)
@@ -716,7 +729,7 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
         val url = "$base/api/v1/job"
         val body = http.get(url)
         if (body.isBlank()) return null
-        return runCatching { JSONObject(body) }.getOrElse { throw IOException("No printer API at $url (got a web page instead of data)") }
+        return runCatching { JSONObject(body) }.getOrElse { throw IOException("No printer API at ${Http.shown(url)} (got a web page instead of data)") }
     }
 
     override fun control(action: PrintHost.JobAction): Boolean {
@@ -845,7 +858,7 @@ internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
         val url = "$base/printer/list"
         val body = http.get("$url?${key()}")
         return runCatching { JSONArray(body) }.getOrNull() ?: checked(body)?.optJSONArray("data")
-            ?: throw IOException("No printer API at $url (got no printer list)")
+            ?: throw IOException("No printer API at ${Http.shown(url)} (got no printer list)")
     }
 
     /** The reply as JSON, null if it is none; a refusal ({"error":...} or {"ok":false}) throws, with any HTTP status. */

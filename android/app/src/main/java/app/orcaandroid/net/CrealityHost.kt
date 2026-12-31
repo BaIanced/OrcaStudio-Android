@@ -26,7 +26,7 @@ internal class CrealityHost(c: PrinterConnection, private val ws: Ws = Ws()) : P
     private fun model(): String {
         val url = "$base/info"
         val body = http.get(url)
-        if (body.trimStart().startsWith("<")) throw IOException("No printer API at $url (got a web page instead of data)")
+        if (body.trimStart().startsWith("<")) throw IOException("No printer API at ${Http.shown(url)} (got a web page instead of data)")
         return try { JSONObject(body).opt("model") as? String ?: "" } catch (_: JSONException) { "" }
     }
 
