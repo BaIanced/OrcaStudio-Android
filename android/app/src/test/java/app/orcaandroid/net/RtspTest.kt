@@ -137,6 +137,39 @@ class RtspTest {
         assertEquals(1, out.size)
     }
 
+    /** One picture every 100 ms. */
+    private fun gate(vararg pictures: String): String {
+        val gate = PictureGate()
+        return pictures.mapIndexed { i, p ->
+            val nal = byteArrayOf(if ('K' in p) 0x65 else 0x41, 1)
+            if (gate.skips(AccessUnit(listOf(nal), i * 100_000L, afterLoss = '!' in p))) "-" else "x".also { gate.decoded() }
+        }.joinToString("")
+    }
+
+    /** K: a full picture, p: one that changes the one before, !: after a lost one. */
+    @Test fun aLostPictureHoldsTheViewUntilTheNextFullOne() {
+        assertEquals("--xx", gate("p", "p", "K", "p"))
+        assertEquals("xx--xx", gate("K", "p", "p!", "p", "K", "p"))
+        // A full one needs no earlier one.
+        assertEquals("xxx", gate("K", "K!", "p"))
+        // None comes for 3 s: on with what there is.
+        assertEquals("x" + "-".repeat(30) + "xx", gate("K", "p!", *Array(31) { "p" }))
+        // At the start it waits as long as it takes.
+        assertEquals("-".repeat(40), gate(*Array(40) { "p" }))
+    }
+
+    @Test fun aLossIsToldWithTheNextPicture() {
+        val out = ArrayList<AccessUnit>()
+        val d = H264Depacketizer(96, 90_000, out::add)
+        d.packet(Rtp.packet(1, 0, true, byteArrayOf(0x65, 1)))
+        d.packet(Rtp.packet(2, 3000, true, byteArrayOf(0x41, 1)))
+        // Packet 3 is missing: the picture it was part of goes, or the one after it.
+        d.packet(Rtp.packet(4, 9000, true, byteArrayOf(0x41, 2)))
+        d.packet(Rtp.packet(5, 12000, true, byteArrayOf(0x41, 3)))
+        d.packet(Rtp.packet(6, 15000, true, byteArrayOf(0x41, 4)))
+        assertEquals(listOf("1 false", "1 false", "3 true", "4 false"), out.map { "${it.nals[0][1]} ${it.afterLoss}" })
+    }
+
     /** Lost, repeated and swapped packets cost pictures, but none comes out changed; altered ones do no harm. Fixed seed. */
     @Test fun brokenPacketsNeverChangeAPicture() {
         val random = java.util.Random(10)
