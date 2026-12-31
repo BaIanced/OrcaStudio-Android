@@ -449,14 +449,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (store.value.workspace.scene.plates.size != count) return@edit
         val scene = engine.deletePlates(plates.toList())
         // After the call: it waits behind a running slice, and the user may switch plates meanwhile.
-        val active = store.state.value.workspace.activePlate
+        val active = plateDeletes.deleted(plates, count, activePlate)
         store.applyScene(scene)
-        store.update { it.copy(workspace = it.workspace.copy(activePlate = (active - plates.count { p -> p < active }).coerceIn(0, scene.plates.lastIndex))) }
-        lastDelete = scene.plates.size to active
+        showActive(active, scene)
     }
 
-    /** Plate count after the last plate delete and the plate that was active before it, so its undo can restore it. */
-    private var lastDelete: Pair<Int, Int>? = null
+    /** So that the undo and the redo of a plate delete keep the active plate too. */
+    private val plateDeletes = PlateDeletes()
+
+    private fun showActive(plate: Int, scene: Scene) = selectPlate(plate.coerceIn(0, scene.plates.lastIndex))
+
     /**
      * Sets the plate's type. It also becomes the default for new plates until the user picks another
      * (user, 2026-10-13); other plates that followed the old default keep it.
@@ -507,7 +509,6 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun undo() = store.edit {
         // The picked region's applied marks would no longer match the model.
         regionPick.value = null
-        val before = store.value.workspace.scene.plates.size
         val could = store.value.workspace.scene.canUndo
         val old = store.value.workspace.scene
         var scene = engine.undo()
@@ -522,18 +523,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
         // Two steps at once: no scene tells what both did.
         store.applyScene(scene, commits = if (added == null) 1 else 0)
         if (could) store.toast(store.str(R.string.undone))
-        // An undone plate delete gets its active plate back below: that is the plate to show, nothing to reveal.
-        var restored = added?.undone == true
-        if (added != null && restored)
-            store.update { it.copy(workspace = it.workspace.copy(activePlate = added.activeBefore.coerceIn(0, scene.plates.lastIndex))) }
-        lastDelete?.let { (after, active) ->
-            if (before == after && scene.plates.size > after) {
-                store.update { it.copy(workspace = it.workspace.copy(activePlate = active.coerceIn(0, scene.plates.lastIndex))) }
-                lastDelete = null
-                restored = true
-            }
-        }
-        if (!restored) revealChanged(old, scene)
+        // An undone plate delete gets its active plate back: that is the plate to show, nothing to reveal.
+        val active = if (added?.undone == true) added.activeBefore else plateDeletes.undone(old.plates.size, scene.plates.size)
+        if (active != null) showActive(active, scene) else revealChanged(old, scene)
         if (store.value.workspace.calibration != null && !scene.calibrationActive)
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
         if (store.value.workspace.tool == Tool.LayerHeight) readLayerProfile()
@@ -549,10 +541,12 @@ class SceneController(private val store: Store, private val presets: PresetContr
             commits = 0 // two steps at once, as in [undo]
             it.undone = false
         }
+        // Before the scene is adopted, which moves the active plate off a place that is gone.
+        val active = plateDeletes.redone(old.plates.size, scene.plates.size, activePlate)
         store.applyScene(scene, commits = commits)
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
-        revealChanged(old, scene)
+        if (active != null) showActive(active, scene) else revealChanged(old, scene)
         if (store.value.workspace.tool == Tool.LayerHeight) readLayerProfile()
     }
 
