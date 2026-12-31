@@ -513,14 +513,14 @@ private fun OptionRow(
     if (wide) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             label(Modifier.weight(1f).padding(end = 12.dp))
-            Box(Modifier.width(300.dp)) { OptionEditor(def, value, enabled, tr, onChange) }
+            Box(Modifier.width(300.dp)) { OptionEditor(def, value, enabled, tr, onChange = onChange) }
             trailing()
         }
     } else {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             label(Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).padding(start = 16.dp)) { OptionEditor(def, value, enabled, tr, onChange) }
+                Box(Modifier.weight(1f).padding(start = 16.dp)) { OptionEditor(def, value, enabled, tr, onChange = onChange) }
                 trailing()
             }
         }
@@ -559,10 +559,10 @@ private fun uniformEntries(def: OptionDef, value: String): Int {
 }
 
 @Composable
-private fun OptionEditor(def: OptionDef, value: String, enabled: Boolean, tr: Translator, onChange: (String) -> Unit) {
+private fun OptionEditor(def: OptionDef, value: String, enabled: Boolean, tr: Translator, entries: Int = 1, onChange: (String) -> Unit) {
     val repeat = uniformEntries(def, value)
     if (repeat > 0) {
-        OptionEditor(def, value.substringBefore(','), enabled, tr) { v -> onChange(if (v.contains(',')) v else List(repeat) { v.trim() }.joinToString(",")) }
+        OptionEditor(def, value.substringBefore(','), enabled, tr, repeat) { v -> onChange(if (v.contains(',')) v else List(repeat) { v.trim() }.joinToString(",")) }
         return
     }
     // Vector options with several distinct entries (e.g. per-extruder values) are edited as raw text.
@@ -573,7 +573,7 @@ private fun OptionEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tr
         def.baseType == "bool" && single -> Switch(checked = value == "1", onCheckedChange = { onChange(if (it) "1" else "0") }, enabled = enabled)
         def.enumValues.isNotEmpty() && single -> EnumEditor(def, value, enabled, tr, onChange)
         def.isCode || def.multiline -> CodeEditor(tr.tr(def.label), def.type, value, enabled, onChange)
-        else -> TextEditor(def, value, enabled, tr, onChange)
+        else -> TextEditor(def, value, enabled, tr, entries, onChange)
     }
 }
 
@@ -641,15 +641,19 @@ private fun PluginPicker(def: OptionDef, value: String, enabled: Boolean, tr: Tr
     }
 }
 
-/** Text field that commits on "done" or when focus leaves, so each keystroke does not trigger work. */
+/** Text field that commits on "done" or when focus leaves, so each keystroke does not trigger work. [entries]: how many equal entries of a list it stands for. */
 @Composable
-private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Translator, onChange: (String) -> Unit) {
+private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Translator, entries: Int, onChange: (String) -> Unit) {
     val plain = unquoted(def, value)
     var text by remember(value) { mutableStateOf(plain ?: value) }
     val numeric = def.baseType in setOf("int", "float", "percent", "float_or_percent")
     var focused by remember { mutableStateOf(false) }
     val commit = {
-        val edited = if (plain != null) quoted(text.trim()) else text.trim()
+        val edited = when {
+            plain != null -> quoted(text.trim())
+            numeric -> (typedNumber(def, value, text, entries) ?: value).also { text = it }
+            else -> text.trim()
+        }
         if (edited != value) onChange(edited)
     }
     KeyboardOnOk { tv, done ->
@@ -659,7 +663,7 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
             singleLine = true,
             enabled = enabled,
             suffix = if (def.sidetext.isNotEmpty() && !def.sidetext.startsWith("%")) { { Text(tr.tr(def.sidetext), maxLines = 1) } } else null,
-            isError = numeric && !isValidNumber(def, text.trim()),
+            isError = numeric && !isValidNumber(def, text.trim().replace(',', '.')),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (numeric && !def.isVector) KeyboardType.Decimal else KeyboardType.Text,
                 imeAction = ImeAction.Done,
@@ -681,6 +685,44 @@ private fun unquoted(def: OptionDef, value: String): String? {
 }
 
 private fun quoted(text: String) = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+private val TYPED_NUMBER = Regex("[+-]?(\\d+\\.?\\d*|\\.\\d+)")
+private val DECIMAL_COMMA = Regex("[+-]?\\d*,\\d+%?")
+
+/**
+ * The value that [text] stands for in the field of number option [def], which opened with [shown] for [entries] equal entries.
+ * As in the desktop's fields (src-orca src/slic3r/GUI/Field.cpp:452) a decimal comma is a point and a number past the
+ * option's limits becomes the limit; libslic3r checks neither and would read "0,25" as 0. Text that is the same number is [shown],
+ * so it is no edit. Null: not a number.
+ */
+internal fun typedNumber(def: OptionDef, shown: String, text: String, entries: Int = 1): String? {
+    val t = text.trim()
+    if (t == shown) return shown
+    if (!def.isVector || ',' !in t || decimalComma(def, shown, t, entries)) return typedEntry(def, shown, t.replace(',', '.'))
+    return t.split(',').map { typedEntry(def, "", it.trim()) ?: return null }.joinToString(",")
+}
+
+/**
+ * Whether the comma in [t], typed for a list, is a decimal one. "200,150" for a value that two nozzles share can also mean
+ * one value each: that reading wins, except for a fraction of zero ("0,98") or one with a leading zero ("1,05").
+ */
+private fun decimalComma(def: OptionDef, shown: String, t: String, entries: Int): Boolean =
+    def.baseType != "int" && ',' !in shown && DECIMAL_COMMA.matches(t) &&
+        (entries != 2 || t.substringBefore(',').trimStart('+', '-').all { it == '0' } || t.substringAfter(',').let { it.length > 1 && it[0] == '0' })
+
+private fun typedEntry(def: OptionDef, shown: String, t: String): String? {
+    if (t == "nil") return if (def.isVector) t else null
+    val percent = def.baseType == "percent" || t.endsWith("%")
+    if (percent && def.baseType != "percent" && def.baseType != "float_or_percent") return null
+    val digits = t.removeSuffix("%").trimEnd()
+    if (!TYPED_NUMBER.matches(digits)) return null
+    val number = if (def.baseType == "int") digits.toLongOrNull()?.toDouble() ?: return null else digits.toDouble()
+    if (shown.endsWith("%") == percent && shown.removeSuffix("%").toDoubleOrNull() == number) return shown
+    val limit = def.min?.takeIf { number < it } ?: def.max?.takeIf { number > it }
+    // The limits are single precision in libslic3r: 0.95 arrives as 0.949999988.
+    val value = limit?.let { java.math.BigDecimal(it.toFloat().toString()).stripTrailingZeros().toPlainString() } ?: digits.removePrefix("+")
+    return if (percent) "$value%" else value
+}
 
 private fun isValidNumber(def: OptionDef, text: String): Boolean {
     if (def.isVector) return true
