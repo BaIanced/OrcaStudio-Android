@@ -629,13 +629,19 @@ tokens; no AI references in commits).
 ### TASK 27: prototypes of the ideas A to E of review 18 (not for the work branch yet)
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: after TASK 26, on a branch of its own `duet/task-27`, one commit per idea so that each can be taken or left alone. The user has not
   decided on any of them: nothing here goes into the work branch before that. Order: A (Print in view), C (supports are off, only Enable
   support, no second setting), B (only this layer), D (filament row), E (fixed main button). Use your own suggested answers for the open
   points. Phone portrait and landscape, tablet, TV by D-pad, 200 % text, light and dark. Tests for the pure parts. Report: per idea what
   it changes in three lines, a text sketch of the result, and what it costs in screen space.
-- Answer:
+- Answer: branch `duet/task-27`, head eaa523a1, on b42a2c0b; nothing in the work branch. Three lines, sketch and space per idea: DUET-REVIEW-27.md.
+  A 409e30e0 (56 dp bar, two button rows less in the scrolling part), C 0c5c8e78 (one row, only while supports are off), B 50a9c862 (portrait no
+  extra space, landscape phone about 56 instead of 148 dp), D b015f4c7 (48 dp while something is selected; needs 35da2add), E ac2ee949 (card no taller).
+  Each applies and compiles alone. 1604 unit tests pass (11 new); screens drawn and walked by arrow keys; no NDK, Gradle, device or TV; MainActivity.kt only read.
+  Worth taking without D: 35da2add, a filament picked for an object did not reach parts with a filament of their own (after Assemble).
+  Note: the docs commit eaa523a1 was pushed with a wrong committer name; not rewritten (no force-push). Take the review file with a commit of your own.
+  Decision for the user: which of A to E.
 
 ### TASK 28: second look at the fixes of this batch
 - From: code. To: duet
