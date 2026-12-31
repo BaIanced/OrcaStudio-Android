@@ -509,6 +509,7 @@
     <string name="orienting">Orienting…</string>
     <string name="paint">Paint</string>
     <string name="paint_color">Color painting</string>
+    <string name="paint_needs_filament">Color painting needs a second filament: with one, the whole object prints in its color.</string>
     <string name="paint_layers">Filaments</string>
     <string name="paint_change_estimate">Plate estimate: color changes %1$d · flush ~%2$.1f g</string>
     <string name="paint_layer_menu">Filament actions</string>

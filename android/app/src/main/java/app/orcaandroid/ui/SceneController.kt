@@ -844,6 +844,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
      */
     fun paintAt(origin: Vec3, dir: Vec3, camera: Vec3, newStroke: Boolean, section: FloatArray? = null, pressure: Float = 1f) {
         val tool = (store.value.workspace.tool as? Tool.Paint)?.takeIf { it.shape != "gap" } ?: return
+        if (PaintMode.needsFilament(tool.kind, store.value.device.filaments.size)) {
+            if (newStroke) store.toast(store.str(R.string.paint_needs_filament))
+            return
+        }
         if (newStroke) paintDown = true
         synchronized(pendingPaint) { pendingPaint.addLast(PaintSample(origin, dir, camera, newStroke, section, pressure)) }
         if (paintLock.isLocked) return
@@ -951,6 +955,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     /** Paints the picked region with [kind] / [state] (0 = clears that kind there); one undo step each. */
     fun paintRegion(kind: String, state: Int) = store.launch {
+        if (state > 0 && PaintMode.needsFilament(kind, store.value.device.filaments.size)) return@launch store.toast(store.str(R.string.paint_needs_filament))
         paintLock.withLock {
             val r = regionPick.value ?: return@withLock
             val tool = store.value.workspace.tool as? Tool.Paint ?: return@withLock

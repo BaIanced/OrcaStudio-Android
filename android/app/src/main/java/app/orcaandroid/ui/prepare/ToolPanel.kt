@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.prepare
 
+import androidx.compose.material.icons.filled.Add
 import app.orcaandroid.ui.SCULPT_MAX_MM
 import app.orcaandroid.ui.SCULPT_MIN_MM
 import app.orcaandroid.ui.components.ScrubLabel
@@ -474,6 +475,18 @@ private fun RemapSection(state: UiState, vm: AppViewModel) {
  *  colours with no edge limit (a tap colours the whole part) plus the whole-object actions. */
 @Composable
 internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Paint, layers: Boolean = false) {
+    if (PaintMode.needsFilament(tool.kind, state.device.filaments.size)) {
+        Text(stringResource(R.string.paint_needs_filament), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = vm.presets::addFilament) {
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.add_filament), Modifier.padding(start = 6.dp))
+            }
+            // Paint from when there were more filaments.
+            TextButton(onClick = { vm.scene.paintClear(tool.kind) }) { Text(stringResource(R.string.clear_painting)) }
+        }
+        return
+    }
     val shape = if (tool.shape == "pick") tool.back else tool.shape
     // The mode follows the tool (PaintMode): Object only while its fill is still the active shape.
     val mode = PaintMode.of(shape, tool.objectMode)
