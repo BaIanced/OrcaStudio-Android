@@ -7,6 +7,8 @@ import app.orcaandroid.ui.Screen
 /** Where a notice's "Fix" link leads: an option in the settings editor, or another screen. */
 sealed interface NoticeFix {
     data class Option(val type: PresetType, val key: String) : NoticeFix
+    /** Sets the process option [key] to [value] at once; when it already has it (an object's own value differs), leads to it like [Option]. */
+    data class Set(val key: String, val value: String) : NoticeFix
     data class Go(val screen: Screen) : NoticeFix
     /** Turns or lays the object so it fits the printer ([app.orcaandroid.core.FitIssue]). */
     data class Fit(val issue: app.orcaandroid.core.FitIssue) : NoticeFix
@@ -19,10 +21,23 @@ fun noticeFix(message: String): NoticeFix? {
         "prime tower" in m && "no free spot" in m -> NoticeFix.Option(PresetType.PRINT, "prime_tower_width")
         "spiral" in m && ("vase" in m || "mode" in m) -> NoticeFix.Option(PresetType.PRINT, "spiral_mode")
         "organic support" in m || "tree support" in m -> NoticeFix.Option(PresetType.PRINT, "support_type")
-        "support enforcers are used" in m -> NoticeFix.Option(PresetType.PRINT, "enable_support")
+        "support enforcers are used" in m -> NoticeFix.Set("enable_support", "1")
         "nozzle temperatures are incompatible" in m -> NoticeFix.Go(Screen.MORE)
         else -> null
     }
+}
+
+/** Whose setting switches supports off for an object. */
+enum class SupportsOff { PROCESS, OBJECT }
+
+/**
+ * Null when an object gets supports (PrintObject::has_support: enabled, or enforced on the first layers), else whose setting to
+ * change. [own]: the object's own values, [process]: the process's; without process values nothing is known yet.
+ */
+fun supportsOff(own: Map<String, String>, process: (String) -> String?): SupportsOff? {
+    val enabled = own["enable_support"] ?: process("enable_support") ?: return null
+    if (enabled == "1" || ((own["enforce_support_layers"] ?: process("enforce_support_layers"))?.toIntOrNull() ?: 0) > 0) return null
+    return if ("enable_support" in own) SupportsOff.OBJECT else SupportsOff.PROCESS
 }
 
 /** A setting change that can damage the printer or a print: confirmed once, or allowed for good ("Always"). */

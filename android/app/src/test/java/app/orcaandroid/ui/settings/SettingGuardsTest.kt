@@ -15,10 +15,24 @@ class SettingGuardsTest {
         assertEquals(NoticeFix.Option(PresetType.PRINT, "support_type"),
             noticeFix("Variable layer height is not supported with Organic supports."))
         // Print.cpp:2994: painted or placed enforcers with Enable support off.
-        assertEquals(NoticeFix.Option(PresetType.PRINT, "enable_support"),
+        assertEquals(NoticeFix.Set("enable_support", "1"),
             noticeFix("Support enforcers are used but support is not enabled. Please enable support."))
         assertEquals(NoticeFix.Go(Screen.MORE), noticeFix("Selected nozzle temperatures are incompatible: PLA, PETG"))
         assertNull(noticeFix("Something unrelated happened"))
+    }
+
+    @Test fun whoseSettingSwitchesSupportsOff() {
+        fun off(own: Map<String, String>, vararg process: Pair<String, String>) = supportsOff(own) { process.toMap()[it] }
+        assertEquals(SupportsOff.PROCESS, off(emptyMap(), "enable_support" to "0", "enforce_support_layers" to "0"))
+        assertNull(off(emptyMap(), "enable_support" to "1"))
+        // The object's own value counts before the process's.
+        assertEquals(SupportsOff.OBJECT, off(mapOf("enable_support" to "0"), "enable_support" to "1"))
+        assertNull(off(mapOf("enable_support" to "1"), "enable_support" to "0"))
+        // Enforced on the first layers: the object has supports, painted ones too.
+        assertNull(off(emptyMap(), "enable_support" to "0", "enforce_support_layers" to "3"))
+        assertEquals(SupportsOff.PROCESS, off(mapOf("enforce_support_layers" to "0"), "enable_support" to "0", "enforce_support_layers" to "3"))
+        // The values aren't read yet.
+        assertNull(off(emptyMap()))
     }
 
     @Test fun rowLabels() {

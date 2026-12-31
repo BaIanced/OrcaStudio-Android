@@ -1,5 +1,7 @@
 package app.orcaandroid.ui.prepare
 
+import app.orcaandroid.ui.settings.SupportsOff
+import app.orcaandroid.ui.settings.supportsOff
 import androidx.compose.material.icons.filled.Add
 import app.orcaandroid.ui.SCULPT_MAX_MM
 import app.orcaandroid.ui.SCULPT_MIN_MM
@@ -373,6 +375,7 @@ private fun SculptOptions(vm: AppViewModel, tool: Tool.Sculpt) {
 @Composable
 internal fun PaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
     if (tool.kind == "color") return ColorPaintOptions(state, vm, tool)
+    if (tool.kind == "support") SupportsOffRow(state, vm)
     Text(stringResource(R.string.paint_hint), style = MaterialTheme.typography.bodySmall)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (tool.kind == "color") {
@@ -432,6 +435,22 @@ internal fun PaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
             }
     }
     TextButton(onClick = { vm.scene.paintClear(tool.kind) }) { Text(stringResource(R.string.clear_painting)) }
+}
+
+/** Support painting does nothing while the object's supports are off (the default): says so and switches them on, nothing else. */
+@Composable
+private fun SupportsOffRow(state: UiState, vm: AppViewModel) {
+    val obj = state.workspace.selectedObject ?: return
+    val off = supportsOff(obj.settings) { state.device.value(PresetType.PRINT, it) } ?: return
+    FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.supports_off_paint), Modifier.align(Alignment.CenterVertically), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        FilledTonalButton(onClick = {
+            when (off) {
+                SupportsOff.PROCESS -> vm.presets.setOption(PresetType.PRINT, "enable_support", "1")
+                SupportsOff.OBJECT -> vm.scene.setObjectSetting(obj.index, -1, "enable_support", "1")
+            }
+        }) { Text(stringResource(R.string.guide_turn_on)) }
+    }
 }
 
 /** Remap filaments (the desktop's tool): painted filament i becomes filament remap[i] on the whole object. */

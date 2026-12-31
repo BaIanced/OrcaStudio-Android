@@ -220,6 +220,7 @@
     <string name="paint_color">Farbe malen</string>
     <string name="paint_needs_filament">Zum Farbe malen braucht es ein zweites Filament: Mit einem wird das ganze Objekt in dessen Farbe gedruckt.</string>
     <string name="paint_fuzzy">Fuzzy Skin</string>
+    <string name="supports_off_paint">Stützen sind aus: ohne Wirkung</string>
     <string name="paint_hint">Über das Modell ziehen zum Malen; daneben beginnen oder zwei Finger nehmen, um die Ansicht zu bewegen.</string>
     <string name="paint_seam">Naht malen</string>
     <string name="paint_supports">Stützen malen</string>

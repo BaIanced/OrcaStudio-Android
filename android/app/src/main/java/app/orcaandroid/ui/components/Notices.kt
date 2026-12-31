@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.components
 
+import app.orcaandroid.core.PresetType
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -142,9 +143,9 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
                     n.lines.forEach { line ->
                         Text(line.text, style = MaterialTheme.typography.bodyMedium,
                             color = if (line.important) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary)
-                        line.fix?.let { FixLink(it, vm, R.string.notice_fix) }
+                        line.fix?.let { FixLink(it, state, vm, if (it is NoticeFix.Set) R.string.guide_turn_on else R.string.notice_fix) }
                     }
-                    n.fix?.let { FixLink(it, vm, R.string.notice_open_printer) }
+                    n.fix?.let { FixLink(it, state, vm, R.string.notice_open_printer) }
                     if (n.buttons.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         n.buttons.forEach { (label, run) ->
                             TextButton(onClick = run, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
@@ -165,12 +166,14 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-/** Opens the option the message points at (editor searched for its key) or the screen that handles it. */
+/** Sets or opens the option the message points at (editor searched for its key) or the screen that handles it. */
 @Composable
-private fun FixLink(fix: NoticeFix, vm: AppViewModel, label: Int) {
+private fun FixLink(fix: NoticeFix, state: UiState, vm: AppViewModel, label: Int) {
     TextButton(onClick = {
         when (fix) {
             is NoticeFix.Option -> vm.presets.openEditor(EditorTarget.Preset(fix.type, focus = fix.key))
+            is NoticeFix.Set -> if (state.device.value(PresetType.PRINT, fix.key) != fix.value) vm.presets.setOption(PresetType.PRINT, fix.key, fix.value)
+                else vm.presets.openEditor(EditorTarget.Preset(PresetType.PRINT, focus = fix.key))
             is NoticeFix.Go -> vm.setScreen(fix.screen)
             is NoticeFix.Fit -> vm.scene.fitToPrinter(fix.issue)
         }
