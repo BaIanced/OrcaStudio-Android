@@ -467,16 +467,18 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val preset = if (type != PresetType.FILAMENT || slot == d.activeFilament) d.presetValues[type]
             else d.filaments.getOrNull(slot)?.let { engine.presetValues(type, it.preset) }
         editOverridesNow(type, slot) { current ->
-            withParallelHeadsArea(type, key, if (preset?.get(key) == value) current - key else current + (key to value))
+            withCoupled(type, key, if (preset?.get(key) == value) current - key else current + (key to value))
         }
     }
 
-    fun resetOption(type: PresetType, key: String) = editOverrides(type) { withParallelHeadsArea(type, key, it - key) }
+    fun resetOption(type: PresetType, key: String) = editOverrides(type) { withCoupled(type, key, it - key) }
 
-    /** [app.orcaandroid.ui.settings.withParallelHeadsArea] for a change of printer option [key]; other types keep [edits]. */
-    private fun withParallelHeadsArea(type: PresetType, key: String, edits: Map<String, String>) =
-        if (type != PresetType.PRINTER) edits
-        else app.orcaandroid.ui.settings.withParallelHeadsArea(setOf(key), edits, store.value.device.presetValues[type].orEmpty())
+    /** [edits] of [type] with what the desktop's tab sets along when option [key] changes. */
+    private fun withCoupled(type: PresetType, key: String, edits: Map<String, String>) = when (type) {
+        PresetType.PRINTER -> app.orcaandroid.ui.settings.withParallelHeadsArea(setOf(key), edits, store.value.device.presetValues[type].orEmpty())
+        PresetType.FILAMENT -> app.orcaandroid.ui.settings.withPelletDiameter(setOf(key), edits)
+        PresetType.PRINT -> edits
+    }
 
     /** Drops the edits of [type]'s preset; a mixed slot stays mixed. */
     fun resetAll(type: PresetType) = editOverrides(type) { it.mixOnly() }
