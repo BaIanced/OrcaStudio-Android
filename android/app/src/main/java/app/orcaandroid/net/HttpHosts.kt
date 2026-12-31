@@ -423,6 +423,12 @@ internal class MoonrakerHost(
         // As the desktop reads it: a queued job is Moonraker's to start (busy, or the printer is still being switched on).
         if (startPrint && started != true && reply?.opt("print_queued") == true) throw PrintQueuedException()
         if (startPrint && started == false) throw IOException("Uploaded, but the print did not start (printer busy or Klippy not ready)")
+        // A server with Moonraker's API that ignores "print" says nothing about it; it takes a start of its own (Moonraker.cpp, upload).
+        if (startPrint && started == null) try {
+            startUploaded(reply?.optJSONObject("item")?.optString("path").orEmpty().ifEmpty { remoteName.trim('/') })
+        } catch (e: HttpStatusException) {
+            throw IOException("Uploaded, but the print did not start (${e.message})", e)
+        }
     }
 
     private fun isPrinting(path: String): Boolean = runCatching { status() }.getOrNull()?.let { it.isActive && it.file == path } == true

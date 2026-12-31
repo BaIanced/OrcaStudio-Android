@@ -412,6 +412,20 @@ class HttpHostsTest {
         host.upload(tempGcode(), "a.gcode", true) {}
     }
 
+    /** A server with Moonraker's API that does not know "print" says nothing about it; the desktop then starts the file itself (Moonraker.cpp, upload). */
+    @Test
+    fun moonrakerThatIgnoresPrintGetsAStart() {
+        val started = mutableListOf<String?>()
+        val s = server(
+            "/server/files/upload" to { ex -> ex.requestBody.readBytes(); ex.reply(201, """{"item":{"path":"dir/x.gcode","root":"gcodes"},"action":"create_file"}""") },
+            "/printer/print/start" to { ex -> started += ex.requestURI.query; ex.reply(200, """{"result":"ok"}""") },
+        )
+        moonraker(s).upload(tempGcode(), "dir/x.gcode", false) {}
+        assertEquals(emptyList<String>(), started)
+        moonraker(s).upload(tempGcode(), "dir/x.gcode", true) {}
+        assertEquals(listOf("filename=dir/x.gcode"), started)
+    }
+
     /** A router or another server at the address, which answers any request with its page and HTTP 200. */
     @Test
     fun aWebPageDoesNotTakeAnUpload() {
