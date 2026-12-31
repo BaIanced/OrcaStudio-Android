@@ -155,7 +155,8 @@ class RtspTest {
         repeat(300) {
             val list = packets.toMutableList()
             repeat(1 + random.nextInt(4)) {
-                val at = random.nextInt(list.size - 1)
+                // The first packet stays: nothing before it tells that one is missing.
+                val at = 1 + random.nextInt(list.size - 2)
                 when (random.nextInt(3)) {
                     0 -> list.removeAt(at)
                     1 -> list.add(at, list[at])
