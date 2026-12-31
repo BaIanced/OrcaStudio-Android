@@ -351,12 +351,16 @@ class FileController(
         var filaments = info.slots()
         // A project the user opens may bring its own filaments, which would undo their syncs and edits: they choose.
         val mine = s.device.filaments
+        // The project's flushing volumes are for its filaments: with the user's own they are calculated from their colours, as the desktop
+        // does when the filaments of an opened project are changed (src-orca src/slic3r/GUI/Plater.cpp:7372, :13973).
+        var flush = info.flush.takeIf { filaments.isNotEmpty() }.orEmpty()
         if (uri != null && slotsDiffer(mine, filaments)) {
             val mode = s.device.projectFilaments.takeIf { it != "ask" } ?: askFilaments(mine, filaments)
+            if (mode == "mine") flush = emptyMap()
             filaments = chosenSlots(mode, mine, filaments)
         }
         if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null })
-        store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides)) }
+        store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides + flush)) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
         // Selecting the printer re-laid the plates for its bed, and the project's settings may change the prime tower: [loaded] is outdated.
         store.applyScene(engine.scene(), dirty = false)

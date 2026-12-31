@@ -183,8 +183,37 @@ class PresetController(private val store: Store, private val device: DeviceContr
         engine.refreshTowers()?.let { store.applyScene(it, dirty = false) }
     }
 
+    /** The slots that the stored flushing volumes are for: the volumes as text, and each slot's preset and colour. */
+    private var flushFor: Pair<String, List<String>>? = null
+
+    /** Brings the stored flushing volumes to the slots of now ([flushFollow]); true if that changed them. The engine has the slots already. */
+    private suspend fun followFilaments(): Boolean {
+        val d = store.value.device
+        val stored = d.overrides[PresetType.PRINT]?.get(FLUSH_MATRIX)
+        if (stored == null) { flushFor = null; return false }
+        val now = d.filaments.map { "${it.preset}\n${it.color}" }
+        val volumes = flushValues(stored)
+        val made = flushFilaments(volumes, d.value(PresetType.PRINTER, "nozzle_diameter")?.split(',')?.size ?: 1)
+        // Volumes not seen before are for the slots they came with; a project's may be fewer, with the user's own slots after its own.
+        val was = flushFor?.takeIf { it.first == stored }?.second ?: List(made) { now.getOrNull(it).orEmpty() }
+        if (was == now) { flushFor = stored to now; return false }
+        val auto = runCatching { engine.flushMatrix() }.getOrNull() ?: return false
+        val text = flushFollow(volumes, was, now, auto).joinToString(",") { it.toInt().toString() }
+        val edits = store.value.device.overrides[PresetType.PRINT].orEmpty()
+        if (edits[FLUSH_MATRIX] != stored) return false
+        flushFor = text to now
+        if (text == stored) return false
+        store.update { it.copy(device = it.device.copy(overrides = it.device.overrides + (PresetType.PRINT to edits + (FLUSH_MATRIX to text)))) }
+        return true
+    }
+
     /** Sends the current preset selection and edits to the engine (needed before slicing etc.). */
     suspend fun syncSelection() {
+        sendSelection()
+        if (followFilaments()) sendSelection()
+    }
+
+    private suspend fun sendSelection() {
         val s = store.value
         val print = s.device.print ?: return
         if (s.device.filaments.isEmpty()) return
@@ -555,8 +584,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val s = store.value
         val base = s.device.presetName(type) ?: return
         val newName = name.trim()
-        // The mix belongs to the slot, not to the preset.
-        val setup = engine.savePreset(type, base, newName, s.device.overridesOf(type) - Mix.KEYS)
+        // The mix belongs to the slot and the flushing volumes to the project, not to the preset.
+        val setup = engine.savePreset(type, base, newName, s.device.overridesOf(type) - Mix.KEYS - FLUSH_KEYS)
         when (type) {
             PresetType.PRINTER -> {
                 val printers = engine.printerList()
@@ -570,7 +599,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             }
             PresetType.PRINT -> {
                 s.device.printer?.let { settings.setLastPrint(it, newName) }
-                store.update { it.copy(device = it.device.copy(setup = setup, print = newName, overrides = it.device.overrides - type)) }
+                store.update { it.copy(device = it.device.copy(setup = setup, print = newName).withoutPrintEdits()) }
             }
             PresetType.FILAMENT -> {
                 store.update {
@@ -597,7 +626,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
                 store.update { it.copy(device = it.device.copy(printers = printers)) }
                 store.value.device.visiblePrinters.firstOrNull()?.let { selectPrinterNow(it.name) }
             }
-            PresetType.PRINT -> store.update { it.copy(device = it.device.copy(setup = setup, print = setup.defaultPrint, overrides = it.device.overrides - type)) }
+            PresetType.PRINT -> store.update { it.copy(device = it.device.copy(setup = setup, print = setup.defaultPrint).withoutPrintEdits()) }
             PresetType.FILAMENT -> {
                 store.update { it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.withoutPreset(name, setup.defaultFilament))) }
                 store.value.device.printer?.let { settings.setLastFilaments(it, store.value.device.filaments) }
@@ -894,8 +923,8 @@ internal fun UiState.withOverrides(type: PresetType, slot: Int, edit: (Map<Strin
  * (opening a project and switching the printer go through selectPrinterNow), so a change marks the project unsaved.
  */
 internal fun UiState.withPrint(name: String): UiState {
-    val changed = device.print != name || !device.overrides[PresetType.PRINT].isNullOrEmpty()
-    val next = device.copy(print = name, overrides = device.overrides - PresetType.PRINT)
+    val next = device.copy(print = name).withoutPrintEdits()
+    val changed = device.print != name || next.overridesByType() != device.overridesByType()
     return copy(device = next, slicing = slicing.forSettings(device, next),
         workspace = workspace.copy(projectDirty = workspace.projectDirty || changed))
 }
