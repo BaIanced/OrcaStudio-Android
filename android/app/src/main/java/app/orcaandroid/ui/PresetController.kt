@@ -815,7 +815,18 @@ private val FILAMENT_NUMBER_KEYS = listOf("support_filament", "support_interface
     "outer_wall_filament_id", "inner_wall_filament_id", "sparse_infill_filament_id", "internal_solid_filament_id",
     "top_surface_filament_id", "bottom_surface_filament_id")
 
-/** The state without filament slot [slot] (the last one stays): mixes and process options that name a slot by its number follow. */
+/**
+ * Flushing volumes [stored] for [count] filaments (one block of from x to per nozzle) without filament [slot], as the desktop's
+ * resize_flush_volumes_matrix (src-orca src/libslic3r/PrintConfig.cpp:12759); null when nothing is left to
+ * flush between, or they are not for [count] filaments.
+ */
+internal fun flushWithoutSlot(stored: String, count: Int, slot: Int): String? {
+    val cells = stored.split(',')
+    if (count <= 2 || cells.size % (count * count) != 0) return null
+    return cells.filterIndexed { i, _ -> i % count != slot && i / count % count != slot }.joinToString(",")
+}
+
+/** The state without filament slot [slot] (the last one stays): mixes, flushing volumes and process options that name a slot by its number follow. */
 internal fun UiState.withoutFilament(slot: Int): UiState {
     val count = device.filaments.size
     if (count <= 1 || slot !in 0 until count) return this
@@ -823,7 +834,9 @@ internal fun UiState.withoutFilament(slot: Int): UiState {
     val active = if (device.activeFilament > slot) device.activeFilament - 1 else device.activeFilament
     return withFilaments(device.filaments.withoutSlot(slot)).let { it.copy(device = it.device.copy(activeFilament = active.coerceAtMost(count - 2))) }
         .withOverrides(PresetType.PRINT, 0) { edits ->
-            FILAMENT_NUMBER_KEYS.fold(edits) { out, key ->
+            // Left as they were, they were for the wrong pairs of filaments once another slot made the number the same again.
+            val flush = edits["flush_volumes_matrix"]?.let { flushWithoutSlot(it, count, slot) }
+            FILAMENT_NUMBER_KEYS.fold(edits - "flush_volumes_matrix" + listOfNotNull(flush?.let { "flush_volumes_matrix" to it })) { out, key ->
                 val n = (out[key] ?: preset[key])?.toIntOrNull()
                 if (n == null || n <= slot || n > count) return@fold out
                 val now = if (n == slot + 1) "0" else (n - 1).toString()
