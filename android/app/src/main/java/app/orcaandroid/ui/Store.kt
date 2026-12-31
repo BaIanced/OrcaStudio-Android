@@ -470,10 +470,14 @@ class Store(val app: Application, val scope: CoroutineScope) {
 
     /**
      * Runs an engine operation that returns the new scene; [commits] as in [applyScene]. The object, copy and part numbers it names
-     * are those of the scene on the screen now ([PickedIn]), also when it has to wait behind a slice and other edits.
+     * are those of the scene on the screen now ([PickedIn]), also when it has to wait behind a slice and other edits. [after]: [block]
+     * reads the state the earlier edits leave, such as the numbers of the filament slots; it can't wait for them itself.
      */
-    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, block: suspend () -> Scene): Job {
+    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, after: Boolean = false, block: suspend () -> Scene): Job {
         val picked = PickedIn(value.workspace.scene)
-        return edit(busy, cancel) { applyScene(withContext(picked) { block() }, commits = commits) }
+        return edit(busy, cancel) {
+            if (after) afterEarlierEdits()
+            applyScene(withContext(picked) { block() }, commits = commits)
+        }
     }
 }

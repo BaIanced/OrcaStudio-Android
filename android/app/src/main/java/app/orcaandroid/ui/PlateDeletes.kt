@@ -19,13 +19,19 @@ internal class PlateDeletes {
     }
 
     /** What each delete, undone delete and redone delete did to the plate numbers. A new plate comes last and moves none. */
-    private val moves = ArrayList<(Int) -> Int?>()
+    private val moves = ArrayList<Move>()
+
+    private class Move(val step: Step, val back: Boolean)
 
     /** The moment a plate is picked on the screen, for [now]. */
     val moment: Int get() = moves.size
 
-    /** The number now of the plate that was [plate] at [moment]; null when it was deleted. */
-    fun now(plate: Int, moment: Int): Int? = moves.drop(moment).fold(plate as Int?) { p, move -> p?.let(move) }
+    /** The number now of the plate that was [plate] at [moment]; null when it was deleted, and no undo brought it back. */
+    fun now(plate: Int, moment: Int): Int? {
+        val left = ArrayList<Move>()
+        for (m in moves.drop(moment)) if (m.back && left.lastOrNull()?.step === m.step) left.removeAt(left.lastIndex) else left += m
+        return left.fold(plate as Int?) { p, m -> p?.let(if (m.back) m.step::back else m.step::forth) }
+    }
 
     private val done = ArrayList<Step>()
     private val undone = ArrayList<Step>()
@@ -33,14 +39,14 @@ internal class PlateDeletes {
     /** The active plate after [plates] of [count] went. */
     fun deleted(plates: Collection<Int>, count: Int, active: Int): Int {
         undone.clear()
-        return Step(plates.distinct(), count, active).also(done::add).also { moves += it::forth }.after(active)
+        return Step(plates.distinct(), count, active).also(done::add).also { moves += Move(it, back = false) }.after(active)
     }
 
     /** The active plate after an undo from [from] to [to] plates; null when it took back no plate delete. */
     fun undone(from: Int, to: Int): Int? {
         val step = done.lastOrNull()?.takeIf { it.left == from && it.count == to } ?: return null
         undone += done.removeAt(done.lastIndex)
-        moves += step::back
+        moves += Move(step, back = true)
         return step.active
     }
 
@@ -48,8 +54,9 @@ internal class PlateDeletes {
     fun redone(from: Int, to: Int, active: Int): Int? {
         val step = undone.lastOrNull()?.takeIf { it.count == from && it.left == to } ?: return null
         undone.removeAt(undone.lastIndex)
-        done += Step(step.plates, step.count, active)
-        moves += step::forth
+        val again = Step(step.plates, step.count, active)
+        done += again
+        moves += Move(again, back = false)
         return step.after(active)
     }
 }

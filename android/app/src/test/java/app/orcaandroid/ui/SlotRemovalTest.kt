@@ -1,7 +1,10 @@
 package app.orcaandroid.ui
 
 import app.orcaandroid.core.FilamentSlot
+import app.orcaandroid.core.LayerGcode
+import app.orcaandroid.core.LayerRange
 import app.orcaandroid.core.Mix
+import app.orcaandroid.core.ObjectIds
 import app.orcaandroid.core.PresetRef
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrinterSetup
@@ -225,5 +228,70 @@ class SlotRemovalTest {
         assertTrue(steps.became(shown, d(1, 1, 3), back))
         // Another design: its history starts anew.
         assertFalse(steps.became(open, d(1, 2, 2), gone))
+    }
+
+    @Test fun aFilamentPickedBeforeARemovalIsFoundAgain() {
+        val before = state()
+        val gone = before.remove(1)
+        fun UiState.now(picked: UiState) = (0..3).map { device.filamentNow(it, picked.device.removedSlots) }
+        assertEquals(listOf(0, 1, 2, 3), before.now(before))
+        assertEquals(listOf(0, 1, null, 2), gone.now(before))
+        // Picked after the removal, whose undo came first; and its redo.
+        val undone = gone.at()
+        assertEquals(listOf(0, 1, 3), (0..2).map { undone.device.filamentNow(it, gone.device.removedSlots) })
+        val redone = undone.at(*gone.device.removedSlots!!.toIntArray())
+        assertEquals(listOf(0, 1, null, 2), redone.now(undone))
+        // Undone, and another slot removed instead.
+        val other = undone.remove(0)
+        assertEquals(listOf(null, 2), (1..2).map { other.device.filamentNow(it, gone.device.removedSlots) })
+        // Two in a row, the second by the numbers the first left.
+        assertEquals(listOf(0, null, null, 1), gone.remove(0).now(before))
+        // Before the first scene nothing is known.
+        assertEquals(3, gone.device.filamentNow(3, null))
+    }
+
+    @Test fun whatAWaitingEditNamesFollowsTheSlots() {
+        val before = state()
+        val picked = before.device.removedSlots
+        val d = before.remove(1).device
+        assertEquals("2", d.settingNow("extruder", "3", picked))
+        assertEquals("1", d.settingNow("extruder", "2", picked))
+        assertEquals("0", d.settingNow("extruder", "2", picked, range = true))
+        assertNull(d.settingNow("support_filament", "2", picked))
+        assertEquals("0", d.settingNow("outer_wall_filament_id", "2", picked))
+        assertEquals("3", d.settingNow("wall_loops", "3", picked))
+        assertNull(d.settingNow("extruder", null, picked))
+        assertEquals(listOf(LayerRange(0f, 1f, mapOf("extruder" to "2", "wall_loops" to "3")), LayerRange(1f, 2f, emptyMap())),
+            d.rangesNow(listOf(LayerRange(0f, 1f, mapOf("extruder" to "3", "wall_loops" to "3")), LayerRange(1f, 2f, mapOf("support_filament" to "2"))), picked))
+        val pause = LayerGcode(1f, "pause", extruder = 3)
+        assertEquals(listOf(pause, LayerGcode(3f, "color", extruder = 2)),
+            d.gcodesNow(listOf(pause, LayerGcode(2f, "color", extruder = 2), LayerGcode(3f, "color", extruder = 3)), picked))
+        // Red and blue changed places; green, to which nothing else went, is gone.
+        assertEquals(listOf(1, 0), d.remapNow(listOf(2, 1, 0), picked))
+        assertEquals(listOf(0, 0), d.remapNow(listOf(1, 0, 0), picked))
+        assertEquals(listOf(2, 1, 0), before.device.remapNow(listOf(2, 1, 0), picked))
+        assertEquals(0b11, d.paintBitsNow(0b111, picked))
+        assertEquals(0b10, d.paintBitsNow(0b100, picked))
+        assertEquals(0, d.paintBitsNow(0b010, picked))
+        val brush = Tool.Paint("color", 3, 5f, hidden = 0b010, locked = 0b100)
+        assertEquals(brush.copy(state = 2, hidden = 0, locked = 0b10), d.brushNow(brush, picked))
+        assertEquals(1, d.brushNow(brush.copy(state = 2), picked).state)
+        val support = Tool.Paint("support", 2, 5f)
+        assertSame(support, d.brushNow(support, picked))
+    }
+
+    @Test fun aRangeSettingKeepsWhatTheOneBeforeItSet() {
+        fun obj(vararg r: LayerRange) = SceneObject(0, "", 0, emptyMap(), emptyList(), emptyList(), r.asList(), false)
+        fun scene(vararg o: Pair<Long, SceneObject>) = Scene(objects = o.map { it.second }, ids = o.map { ObjectIds(it.first, emptyList(), emptyList()) })
+        val low = LayerRange(0f, 1f, emptyMap())
+        val high = LayerRange(1f, 2f, mapOf("wall_loops" to "3"))
+        val tapped = scene(7L to obj(), 8L to obj(low, high))
+        // The object before it went, its first range too, and the other setting is there meanwhile.
+        val set = high.copy(settings = high.settings + ("top_shell_layers" to "5"))
+        val now = scene(8L to obj(set))
+        assertEquals(listOf(set.copy(settings = set.settings + ("brim_width" to "2"))), rangesWith(tapped, now, 1, 1, "brim_width", "2"))
+        assertEquals(listOf(set.copy(settings = mapOf("top_shell_layers" to "5"))), rangesWith(tapped, now, 1, 1, "wall_loops", null))
+        assertNull(rangesWith(tapped, now, 1, 0, "brim_width", "2"))
+        assertNull(rangesWith(tapped, scene(7L to obj(low, high)), 1, 1, "brim_width", "2"))
     }
 }

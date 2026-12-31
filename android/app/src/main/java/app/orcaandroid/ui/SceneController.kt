@@ -14,6 +14,7 @@ import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerProfile
 import app.orcaandroid.core.LayerRange
 import app.orcaandroid.core.MeshPatch
+import app.orcaandroid.core.ObjectGone
 import app.orcaandroid.core.OrcaException
 import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.PresetType
@@ -416,22 +417,35 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     /** Per-object/part setting (null removes it). */
-    fun setObjectSetting(obj: Int, volume: Int, key: String, value: String?) = store.sceneOp(commits = 1) { engine.setObjectSetting(obj, volume, key, value) }
+    fun setObjectSetting(obj: Int, volume: Int, key: String, value: String?): Job {
+        val picked = slotsPicked
+        return store.sceneOp(commits = 1, after = namesFilament(key)) { engine.setObjectSetting(obj, volume, key, store.value.device.settingNow(key, value, picked)) }
+    }
+
+    /** The filament slots the numbers on the screen are of, for [filamentNow] and the like. */
+    private val slotsPicked get() = store.value.device.removedSlots
 
     /** The same setting on every selected object (e.g. the filament of a multi-selection). */
     fun setSelectedObjectsSetting(key: String, value: String?) {
         val objs = store.value.workspace.selectedItems.map { it.obj }.distinct().ifEmpty { return }
-        store.sceneOp(commits = 1) { engine.setObjectsSetting(objs, key, value) }
+        val picked = slotsPicked
+        store.sceneOp(commits = 1, after = namesFilament(key)) { engine.setObjectsSetting(objs, key, store.value.device.settingNow(key, value, picked)) }
     }
 
-    fun setRangeSetting(obj: Int, range: Int, key: String, value: String?) = store.sceneOp(commits = 1) {
-        val ranges = store.value.workspace.scene.objects[obj].layerRanges.mapIndexed { i, r ->
-            if (i != range) r else r.copy(settings = if (value == null) r.settings - key else r.settings + (key to value))
+    fun setRangeSetting(obj: Int, range: Int, key: String, value: String?): Job {
+        val picked = slotsPicked
+        val scene = store.value.workspace.scene
+        return store.sceneOp(commits = 1, after = true) {
+            val s = store.value
+            engine.setLayerRanges(obj, rangesWith(scene, s.workspace.scene, obj, range, key, s.device.settingNow(key, value, picked, range = true))
+                ?: throw ObjectGone("layer range $range of object $obj"))
         }
-        engine.setLayerRanges(obj, ranges)
     }
 
-    fun setLayerRanges(obj: Int, ranges: List<LayerRange>) = store.sceneOp(commits = 1) { engine.setLayerRanges(obj, ranges) }
+    fun setLayerRanges(obj: Int, ranges: List<LayerRange>): Job {
+        val picked = slotsPicked
+        return store.sceneOp(commits = 1, after = true) { engine.setLayerRanges(obj, store.value.device.rangesNow(ranges, picked)) }
+    }
 
     // --- Plates ------------------------------------------------------------------------------------------
 
@@ -443,16 +457,20 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun deletePlate(plate: Int) = deletePlates(listOf(plate))
 
     /** Deletes the plates as one undo step (their objects move off the grid); the active plate stays the same plate. */
-    fun deletePlates(plates: Collection<Int>) = store.edit {
-        val count = store.value.workspace.scene.plates.size
-        store.afterEarlierEdits()
-        // Another plate delete (or its undo) was still on its way: the numbers may mean other plates now.
-        if (store.value.workspace.scene.plates.size != count) return@edit
-        val scene = engine.deletePlates(plates.toList())
-        // After the call: it waits behind a running slice, and the user may switch plates meanwhile.
-        val active = plateDeletes.deleted(plates, count, activePlate)
-        store.applyScene(scene)
-        showActive(active, scene)
+    fun deletePlates(plates: Collection<Int>): Job {
+        val picked = plateDeletes.moment
+        return store.edit {
+            store.afterEarlierEdits()
+            // Another plate delete (or its undo) may have been on its way: the plates' numbers now. One plate always stays.
+            val now = plates.mapNotNull { plateDeletes.now(it, picked) }.distinct()
+            val count = store.value.workspace.scene.plates.size
+            if (now.isEmpty() || now.size >= count) return@edit
+            val scene = engine.deletePlates(now)
+            // After the call: it waits behind a running slice, and the user may switch plates meanwhile.
+            val active = plateDeletes.deleted(now, count, activePlate)
+            store.applyScene(scene)
+            showActive(active, scene)
+        }
     }
 
     /** So that the undo and the redo of a plate delete keep the active plate too. */
@@ -481,7 +499,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (bedType.isNotEmpty()) presets.rememberBedType(bedType)
         engine.setPlateBedType(plate, bedType)
     }
-    fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = plateOp(plate) { engine.setLayerGcodes(it, items) }
+    fun setLayerGcodes(plate: Int, items: List<LayerGcode>): Job {
+        val picked = slotsPicked
+        return plateOp(plate) { engine.setLayerGcodes(it, store.value.device.gcodesNow(items, picked)) }
+    }
     /** Places [plate]'s prime tower at [pos] (printer coordinates of its lower left corner), or back to automatic with null. */
     fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = plateOp(plate) { now -> engine.setWipeTower(now, pos?.let { towerSpot(now, it) }) }
 
@@ -837,7 +858,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun measureSelect(index: Int?) = store.update { it.copy(workspace = it.workspace.copy(measureActive = index?.takeIf { i -> i in it.workspace.measure.indices })) }
 
     private val paintLock = Mutex()
-    private class PaintSample(val origin: Vec3, val dir: Vec3, val camera: Vec3, val newStroke: Boolean, val section: FloatArray?, val pressure: Float)
+    private class PaintSample(val origin: Vec3, val dir: Vec3, val camera: Vec3, val newStroke: Boolean, val section: FloatArray?, val pressure: Float,
+                              val tool: Tool.Paint, val slots: List<Int>?)
     private val pendingPaint = ArrayDeque<PaintSample>()
     /** A stroke began but none of its samples hit yet: its first hit takes the undo snapshot. Guarded by [paintLock]. */
     private var strokePending = false
@@ -859,7 +881,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
             return
         }
         if (newStroke) paintDown = true
-        synchronized(pendingPaint) { pendingPaint.addLast(PaintSample(origin, dir, camera, newStroke, section, pressure)) }
+        synchronized(pendingPaint) { pendingPaint.addLast(PaintSample(origin, dir, camera, newStroke, section, pressure, tool, slotsPicked)) }
         if (paintLock.isLocked) return
         store.launch {
             paintLock.withLock {
@@ -870,6 +892,8 @@ class SceneController(private val store: Store, private val presets: PresetContr
                         out
                     }
                     if (batch.isEmpty()) break
+                    // The brush of this stroke: another one may be picked already while the engine catches up.
+                    val tool = batch.first().let { store.value.device.brushNow(it.tool, it.slots) }
                     if (batch.first().newStroke) { strokePending = true; fillShown = false }
                     if (tool.shape == "pick") {
                         // Eyedropper: the state under the finger becomes the brush's, then the previous shape is back.
@@ -964,8 +988,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
     val regionPick = kotlinx.coroutines.flow.MutableStateFlow<RegionPick?>(null)
 
     /** Paints the picked region with [kind] / [state] (0 = clears that kind there); one undo step each. */
-    fun paintRegion(kind: String, state: Int) = store.launch {
-        if (state > 0 && PaintMode.needsFilament(kind, store.value.device.filaments.size)) return@launch store.toast(store.str(R.string.paint_needs_filament))
+    fun paintRegion(kind: String, state: Int): Job {
+        val slots = slotsPicked
+        return store.launch {
+            if (state > 0 && PaintMode.needsFilament(kind, store.value.device.filaments.size)) return@launch store.toast(store.str(R.string.paint_needs_filament))
+            store.afterEarlierEdits()
+            paintRegionNow(kind, if (kind == "color") store.value.device.filamentNow(state, slots) ?: return@launch else state)
+        }
+    }
+
+    private suspend fun paintRegionNow(kind: String, state: Int) {
         paintLock.withLock {
             val r = regionPick.value ?: return@withLock
             val tool = store.value.workspace.tool as? Tool.Paint ?: return@withLock
@@ -1337,7 +1369,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     fun paintClear(kind: String) = selection?.let { sel -> store.sceneOp { engine.paintClear(sel.obj, kind) } }
-    fun paintRemap(dest: List<Int>, base: Boolean = false) = selection?.let { sel -> store.sceneOp { engine.paintRemap(sel.obj, dest, base) } }
+    fun paintRemap(dest: List<Int>, base: Boolean = false) = selection?.let { sel ->
+        val picked = slotsPicked
+        store.sceneOp(after = true) { engine.paintRemap(sel.obj, store.value.device.remapNow(dest, picked), base) }
+    }
     suspend fun paintCoverage(): FloatArray? = selection?.let { engine.paintCoverage(it.obj) }
     /** Regions view: the selected copy's crease lines, or null without a selection. */
     suspend fun creaseLines(angle: Float): FloatArray? = selection?.let { engine.creaseLines(it.obj, it.instance, angle) }
@@ -1357,7 +1392,10 @@ class SceneController(private val store: Store, private val presets: PresetContr
         return all
     }
     fun paintByPart() = selection?.let { sel -> store.sceneOp { engine.paintByPart(sel.obj) } }
-    fun paintGapFill(kind: String, area: Float, locked: Int = 0) = selection?.let { sel -> store.sceneOp { engine.paintGapFill(sel.obj, kind, area, locked) } }
+    fun paintGapFill(kind: String, area: Float, locked: Int = 0) = selection?.let { sel ->
+        val picked = slotsPicked
+        store.sceneOp(after = locked != 0) { engine.paintGapFill(sel.obj, kind, area, if (kind == "color") store.value.device.paintBitsNow(locked, picked) else locked) }
+    }
 
     // --- Variable layer height ------------------------------------------------------------------------
 

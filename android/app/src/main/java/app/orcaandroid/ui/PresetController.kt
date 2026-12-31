@@ -288,11 +288,14 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
     suspend fun removeFilamentNow(slot: Int) = removeFilamentsNow(slot..slot)
     fun removeFilament(slot: Int): Job {
-        val asked = store.value.device.filaments.size
+        val asked = store.value.device
         return store.edit {
             store.afterEarlierEdits()
-            // A second tap while the first waits behind a slice: by now the number is another slot's.
-            if (store.value.device.filaments.size == asked) removeFilamentNow(slot)
+            // Another removal may have waited behind a slice: by now the slot has another number, or is gone (a second tap).
+            val d = store.value.device
+            if (asked.removedSlots == null && d.filaments.size != asked.filaments.size) return@edit
+            val now = (d.filamentNow(slot + 1, asked.removedSlots) ?: return@edit) - 1
+            if (d.filaments.getOrNull(now)?.preset == asked.filaments.getOrNull(slot)?.preset) removeFilamentNow(now)
         }
     }
 

@@ -70,4 +70,16 @@ class PlateDeletesTest {
         assertEquals(0, deletes.redone(3, 2, 0))
         assertNull(deletes.redone(3, 2, 0))
     }
+
+    @Test fun aSecondDeleteFindsItsPlatesAgain() {
+        val tapped = deletes.moment
+        deletes.deleted(listOf(1), 4, 0)
+        // Plates 1 and 3 were ticked before plate 1 went.
+        assertEquals(listOf(2), listOf(1, 3).mapNotNull { deletes.now(it, tapped) })
+        assertEquals(0, deletes.deleted(listOf(2), 3, 0))
+        assertEquals(listOf(0, null, 1, null), (0..3).map { deletes.now(it, tapped) })
+        deletes.undone(2, 3)
+        deletes.undone(3, 4)
+        assertEquals(listOf(0, 1, 2, 3), (0..3).map { deletes.now(it, tapped) })
+    }
 }
