@@ -5887,3 +5887,12 @@ Report: DUET-REVIEW-20.md (test gaps): 49 new unit tests and `mesh_deform_test.c
 - Review 17 (native engine, projects, mesh editing). Worst: **every filament after the first was printed with the first one's nozzle temperature,
   pressure advance, retraction and flush values, on every printer, in every build up to r744** (`filament_self_index` had one entry). Report: DUET-REVIEW-17.md.
 - Review 18 (design, Prepare and Preview): 11 fixes, five ideas A-E for the user. Report: DUET-REVIEW-18.md.
+
+## Duet review 9 taken over (2026-12-31)
+Report: DUET-REVIEW-9.md (printer connections; 14 fixes, all in `net/`). Diff read by code; nothing run on a device or a real printer. Worst: ESP3D 2 never got a file while the app said "Print started"; a web page as the answer counted as sent; a start on a busy or halted Duet was reported as started.
+Changed by code: the ESP3D answer is judged by its status only (a listed file with "fail" in its name was an error); project and object names lose "/" and the like in `gcodeFileName`, for all hosts and saved files; ESP3D short names in TESTING.md.
+Not fixed: section 4 (Repetier with several printers, PrusaLink without PUT, Duet with a single-board computer) and section 5 of the report.
+
+## Duet review 16 taken over (2026-12-31)
+Report: DUET-REVIEW-16.md (native scene and tools; 15 fixes in OrcaScene.cpp and OrcaTools.cpp). Diff read by code; Duet compiled it for x86-64 and ran a test program, nothing run on a device. Worst: scaling a mirrored object dropped the mirror (a left part printed as a right one); a filament change at a height became a pause at the next Apply; Split removed all painting; Arrange all plates reset the plate types (bed temperature); an OBJ with one triangle ended the app.
+Not fixed: section 3 of the report, now Duet TASK 29.

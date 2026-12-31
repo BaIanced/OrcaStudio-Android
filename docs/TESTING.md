@@ -54,7 +54,7 @@ The pause and cancel buttons show only while the app sees a print running or pau
 | Repetier-Server | API key. | Uses the first printer of the server. Pause sends the server command `@pause`. No temperatures and no time left. |
 | Creality K1 / K2 (beta, not tried on a real printer) | Address. The search can find it. | No job status, so no pause or cancel in the app. A print uses the spool holder, not the CFS. Do steps 8 to 11 at the printer. |
 | Elegoo Centauri / Neptune (beta, not tried on a real printer) | Address. No search. Centauri 2: the access code, if you changed it. | Centauri: no job status, so no pause or cancel in the app. Centauri 2: the app uploads the file, you start it at the printer. Do steps 8 to 11 at the printer. |
-| ESP3D | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
+| ESP3D | Address only. No search. | ESP3D 2 gets files under a short name (first 8 letters, `.gco`); two files with the same first 8 letters replace each other. No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | MKS WiFi | Address only. No search. | No status, so no pause or cancel in the app. Do steps 8 to 11 at the printer. |
 | Bambu Lab (LAN) | IP address, access code, serial number. Turn on LAN mode on the printer. The search can find it. | Camera card. |
 | Bambu Lab (signed, no LAN mode) | The same, plus your own slicer credentials. This guide does not say how to get them. | Camera card. |
