@@ -5985,3 +5985,13 @@ Device checks, open:
 - 33.3: builder open, some edits, remove a slot: the builder's Undo and Redo go through all steps with the right colours; project Undo: the original filaments.
 - 33.4: desktop project with a gradient mix (2 parts, sub-layers on): slot says gradient, the preview's share changes over the height, save and reopen (desktop too) keeps it, changing the shares makes it flat.
 - 33.5: during a slice remove slot 1, then set an object to the last filament, add a filament change at a height and swap two colours: all end on the filament picked. During a slice delete plate 1, then plate 3: both go. Two settings of one layer range during a slice: both stay.
+
+## Tasks 34.4 and 31 (2026-12-31)
+34.4 = second look at review 23: 7090e469 (a preview shows although its two new files can't be read), d6d130ee (hole between two selected shapes), f3504919 (Slice waits for an open field; override unticked while typing). Not checked: a held move when the view goes away with a selection.
+31 = tool cards and tab rows at large text on a phone: 0aa2c14f (panel goes low while a tool is open), b402e912 (tab names), ebea7aba (Shapes hint on its own ground), 06cf0ba9 (edge handle beside the card), and the main button of Cut, Layer height and Brim ears in a fixed footer with the model centred above the card. The cut-off room title was already fixed by 6ed9ced9. Nothing of it was on a device yet; the wiring in the controllers and the layouts has no tests.
+Not taken from prototype E: the one-line hint with "?" (user's design pick).
+Device checks, open:
+- 34.4: ready slice, type a layer height, keyboard open, tap the main button: slices anew. Two plates sliced, type a value, Slice all: both again; also during a background slice. Risky nozzle temperature typed, Slice: the question comes, nothing slices until it is answered and Slice is tapped again.
+- 34.4: Build workspace, two shapes with a hole between, select both: the hole stays unlit and in place. Filament override: type a value, untick with the keyboard open: stays unticked.
+- 31 (German, interface 120 %, text 130 %, phone portrait): panel at half height, open Cut or Paint: panel goes low, Done brings the height back; dragged while the tool is open: stays, also afterwards; Details with a tool open still raises the panel.
+- 31: Cut button always in sight, unless the view is very low (then it scrolls); the selected object is centred above the card, folding the card moves it; Measure and Lay on face don't move it. Edge handle left and right: beside the card. Tab names of Control, Device and preset types whole. Shapes hint readable over the grid.
