@@ -24,6 +24,7 @@
 #include "libslic3r/Utils.hpp"
 
 #include "AndroidPluginRuntime.hpp"
+#include "FlushVolumes.hpp"
 #include "ProjectColumns.hpp"
 #include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
@@ -350,6 +351,11 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
     }
     const Preset *print_base = find_by_name(m_bundle->prints, project["print"].get<std::string>());
     project["print_overrides"]    = print_base ? diff_print_options(config, print_base->config) : json::object();
+    // Flushing volumes set by hand are kept with the process edits, but are no process option: the app's start lost them.
+    // Only for its own session: with an opened project the user may keep their own filaments, and the volumes are for its colours.
+    if (const auto *flush = config.option<ConfigOptionFloats>("flush_volumes_matrix"); restore && flush && config.has("filament_colour") &&
+        flush_set_by_hand(flush->values, auto_flush_matrix(config)))
+        project["print_overrides"]["flush_volumes_matrix"] = flush->serialize();
     project["filaments"]          = filaments;
     project["filament_overrides"] = filament_overrides;
     project["filament_colors"]    = colors;
