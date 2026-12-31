@@ -464,3 +464,20 @@ tokens; no AI references in commits).
   4. Put what can be decided without Android (accept list to MIME types, one answer per request) in plain functions with tests.
      List the device checks for code.
 - Answer:
+
+### TASK 22: what the reviews 10, 11 and 14 found and left open
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above. Do it after TASK 21, on top of the work branch: 14, 10 and 11 are taken over there, plus a code fix for
+  the send bug of review 14 (a send keeps the plate that was tapped), so leave that one out. One commit per fix, tests where it runs
+  without Android, and `DUET-REVIEW-22.md` with the device steps.
+  1. Review 14: edits to later objects while a delete waits hit the neighbour (object ids instead of positions); Redo of a plate
+     delete leaves another plate active; "Edit shape" without a change drops every slice.
+  2. Review 10: `onSurfaceTextureDestroyed` and the lost camera picture; old trays from `fullStatus()` shown as current; obn.log
+     never trimmed; a printer switch that waits up to 15 s.
+  3. Review 11: sign-in cookies follow a download's redirect to another host (`ModelDownloads.kt`); the copied AI token is not marked
+     sensitive (`MoreScreen.kt`, only that line, TASK 19 owns the file); printer, plugin, sign-in and hidden new-window pages after
+     their page process ends; a plugin install after an account switch goes to the first account's folder.
+  4. Anything that turns out to be a choice for the user: no code, half a page with the options and your pick.
+- Answer:
