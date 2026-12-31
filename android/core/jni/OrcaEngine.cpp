@@ -655,6 +655,10 @@ DynamicPrintConfig OrcaEngine::selection_config()
         const auto  filaments = config.option<ConfigOptionStrings>("filament_colour")->values.size();
         auto &normal = config.option<ConfigOptionFloats>("flush_multiplier", true)->values;
         auto &fast   = config.option<ConfigOptionFloats>("flush_multiplier_fast", true)->values;
+        // Without an edit it is the default, 280 mm3 for every change. That one has the size for four filaments on one nozzle, so those
+        // printed with it, not with the volumes for their colours that the app shows.
+        if (!m_sel_overrides.contains("flush_volumes_matrix"))
+            matrix->values.clear();
         align_flush_volumes(heads, filaments, normal, fast, matrix->values, [&] { return auto_flush_matrix(config); });
     }
     // An active calibration test overrides whatever it needs (see OrcaExtras.cpp).

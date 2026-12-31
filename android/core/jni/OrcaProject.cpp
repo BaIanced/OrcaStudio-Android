@@ -387,7 +387,7 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
     // Flushing volumes set by hand are kept with the process edits, but are no process option: the app's start lost them.
     // Only for its own session: with an opened project the user may keep their own filaments, and the volumes are for its colours.
     if (const auto *flush = config.option<ConfigOptionFloats>("flush_volumes_matrix"); restore && flush && config.has("filament_colour") &&
-        flush_set_by_hand(flush->values, auto_flush_matrix(config)))
+        flush_set_by_hand(flush->values, auto_flush_matrix(config), print_config_def.get("flush_volumes_matrix")->get_default_value<ConfigOptionFloats>()->values))
         project["print_overrides"]["flush_volumes_matrix"] = flush->serialize();
     project["filaments"]          = filaments;
     project["filament_overrides"] = filament_overrides;
