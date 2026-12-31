@@ -1,9 +1,12 @@
 package app.orcaandroid.core
 
 import android.content.Context
+import app.orcaandroid.scad.writeAtomic
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.zip.ZipFile
 
 /** One file sent to a printer: what it was, with what, and the sent file itself ([fileName] in the history folder) for a reprint. */
@@ -27,8 +30,10 @@ class PrintHistory(context: Context) {
     private val dir = File(context.filesDir, "history").apply { mkdirs() }
     private val index = File(dir, "history.json")
 
-    fun load(): List<PrintHistoryEntry> = runCatching {
-        JSONArray(index.readText()).let { a ->
+    fun load(): List<PrintHistoryEntry> = runCatching { parse(index.readText()) }.getOrDefault(emptyList())
+
+    private fun parse(text: String): List<PrintHistoryEntry> =
+        JSONArray(text).let { a ->
             (0 until a.length()).map { i ->
                 a.getJSONObject(i).let { o ->
                     PrintHistoryEntry(
@@ -40,7 +45,16 @@ class PrintHistory(context: Context) {
                 }
             }
         }
-    }.getOrDefault(emptyList())
+
+    /**
+     * Deletes the files from before [started] that no entry names: an add that was cut off leaves its copy, a damaged list all of
+     * them. Newer ones may belong to a send that has not noted them yet.
+     */
+    fun removeUnnamed(started: Long) = synchronized(LOCK) {
+        val text = try { index.readText() } catch (e: FileNotFoundException) { if (index.exists()) return else "" } catch (e: IOException) { return }
+        val named = runCatching { parse(text) }.getOrDefault(emptyList()).flatMap { listOfNotNull(it.fileName, it.thumbnail) }.toSet() + index.name
+        dir.listFiles().orEmpty().forEach { if (it.name !in named && it.lastModified() < started) it.delete() }
+    }
 
     fun file(entry: PrintHistoryEntry) = File(dir, entry.fileName).takeIf { it.exists() }
     fun thumbnail(entry: PrintHistoryEntry) = entry.thumbnail?.let { File(dir, it) }?.takeIf { it.exists() }
@@ -50,18 +64,21 @@ class PrintHistory(context: Context) {
         val ext = file.name.substringAfter('.', "gcode")
         val stored = entry.copy(fileName = "${entry.id}.$ext", thumbnail = extractThumbnail(entry.id, file))
         file.copyTo(File(dir, stored.fileName), overwrite = true)
-        val all = listOf(stored) + load()
-        all.drop(MAX).forEach { old ->
-            File(dir, old.fileName).delete()
-            old.thumbnail?.let { File(dir, it).delete() }
+        return synchronized(LOCK) {
+            val all = listOf(stored) + load()
+            all.take(MAX).also { save(it); all.drop(MAX).forEach(::deleteFiles) }
         }
-        return all.take(MAX).also(::save)
     }
 
-    fun remove(entry: PrintHistoryEntry): List<PrintHistoryEntry> {
+    fun remove(entry: PrintHistoryEntry): List<PrintHistoryEntry> = synchronized(LOCK) {
+        // The files first: on a full disk they make the room for the new list.
+        deleteFiles(entry)
+        load().filter { it.id != entry.id }.also(::save)
+    }
+
+    private fun deleteFiles(entry: PrintHistoryEntry) {
         File(dir, entry.fileName).delete()
         entry.thumbnail?.let { File(dir, it).delete() }
-        return load().filter { it.id != entry.id }.also(::save)
     }
 
     /** The plate picture of a Bambu .gcode.3mf archive; null for plain G-code. */
@@ -74,7 +91,7 @@ class PrintHistory(context: Context) {
     }.getOrNull()
 
     private fun save(all: List<PrintHistoryEntry>) {
-        index.writeText(JSONArray(all.map {
+        writeAtomic(index, JSONArray(all.map {
             JSONObject().put("id", it.id).put("time", it.time).put("name", it.name).put("printer", it.printer)
                 .put("started", it.started).put("seconds", it.seconds).put("grams", it.grams).put("cost", it.cost)
                 .put("filaments", JSONArray(it.filaments)).put("file", it.fileName).put("sent", it.sentName)
@@ -82,5 +99,9 @@ class PrintHistory(context: Context) {
         }).toString())
     }
 
-    companion object { const val MAX = 20 }
+    companion object {
+        const val MAX = 20
+        /** A send writes the list off the main thread, in any window, while an entry is deleted on it. */
+        private val LOCK = Any()
+    }
 }
