@@ -136,24 +136,6 @@ class RtspTest {
         d.packet(Rtp.packet(5, 6000, true, byteArrayOf(0x41, 1)))
         assertEquals(1, out.size)
     }
-}
-
-/** RTP packets as a camera sends them. */
-internal object Rtp {
-    fun packet(seq: Int, stamp: Long, marker: Boolean, payload: ByteArray, type: Int = 96): ByteArray =
-        byteArrayOf(0x80.toByte(), (type or if (marker) 0x80 else 0).toByte(), (seq shr 8).toByte(), seq.toByte(),
-            (stamp shr 24).toByte(), (stamp shr 16).toByte(), (stamp shr 8).toByte(), stamp.toByte(), 0, 0, 0, 1) + payload
-
-    fun stapA(vararg nals: ByteArray): ByteArray =
-        nals.fold(byteArrayOf(0x78)) { all, n -> all + byteArrayOf((n.size shr 8).toByte(), n.size.toByte()) + n }
-
-    fun fuA(nal: ByteArray, size: Int): List<ByteArray> {
-        val chunks = nal.drop(1).chunked(size)
-        return chunks.mapIndexed { i, c ->
-            val flags = (if (i == 0) 0x80 else 0) or (if (i == chunks.size - 1) 0x40 else 0)
-            byteArrayOf(((nal[0].toInt() and 0x60) or 28).toByte(), (flags or (nal[0].toInt() and 0x1F)).toByte()) + c.toByteArray()
-        }
-    }
 
     /** Lost, repeated and swapped packets cost pictures, but none comes out changed; altered ones do no harm. Fixed seed. */
     @Test fun brokenPacketsNeverChangeAPicture() {
@@ -187,6 +169,24 @@ internal object Rtp {
                 if (cut.isNotEmpty() && random.nextInt(5) == 0) cut[random.nextInt(minOf(cut.size, 20))] = random.nextInt(256).toByte()
                 cut
             })
+        }
+    }
+}
+
+/** RTP packets as a camera sends them. */
+internal object Rtp {
+    fun packet(seq: Int, stamp: Long, marker: Boolean, payload: ByteArray, type: Int = 96): ByteArray =
+        byteArrayOf(0x80.toByte(), (type or if (marker) 0x80 else 0).toByte(), (seq shr 8).toByte(), seq.toByte(),
+            (stamp shr 24).toByte(), (stamp shr 16).toByte(), (stamp shr 8).toByte(), stamp.toByte(), 0, 0, 0, 1) + payload
+
+    fun stapA(vararg nals: ByteArray): ByteArray =
+        nals.fold(byteArrayOf(0x78)) { all, n -> all + byteArrayOf((n.size shr 8).toByte(), n.size.toByte()) + n }
+
+    fun fuA(nal: ByteArray, size: Int): List<ByteArray> {
+        val chunks = nal.drop(1).chunked(size)
+        return chunks.mapIndexed { i, c ->
+            val flags = (if (i == 0) 0x80 else 0) or (if (i == chunks.size - 1) 0x40 else 0)
+            byteArrayOf(((nal[0].toInt() and 0x60) or 28).toByte(), (flags or (nal[0].toInt() and 0x1F)).toByte()) + c.toByteArray()
         }
     }
 }
