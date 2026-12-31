@@ -4,7 +4,7 @@ Rules: ONE line per item: what is open + who last checked, build, when. No commi
 Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-15: do NOT bring up the X2D again.
 
 ## Workable now
-- Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); the update prompt while in background (needs a release newer than the installed build); D1 + D2 lists in PLAN-BLITZ-9.
+- Blitz 9 leftovers, device checks (2026-12-19, r610): a real preset import (adds a preset, ask first); D1 + D2 lists in PLAN-BLITZ-9.
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (not provoked on r727, 2026-12-30). Mapping it in parts: not done.
 - Blitz 24, not run: r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Unverified: switching it live in Settings, with a model on the plate on a real GPU, speed on old tablets and the TV box, shimmer while moving, badges, selection glow, plates of different types, view from below. 7-8 bed models without a sheet at z 0 colour only the printable area.
@@ -55,7 +55,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Not run from blitz 17: touch checks for the render fixes; plugin page.
+- Not run from blitz 17: touch checks for the render fixes.
+- Fixed, check in the next build: a new plugin's settings start with its defaults, not `{}` (archive "Plugin page and plugin settings"; plug.py, then Plain settings must show a:1, b:"x").
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?

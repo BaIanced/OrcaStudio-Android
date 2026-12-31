@@ -5742,3 +5742,11 @@ Done items and known limits moved out of the backlog, unchanged.
 - App left right after Install, before the prompt: the prompt still appears, over Settings; back in the app: ready. PASS.
 - Each new try abandons the earlier install session (one 103 MB copy left at most). Update never confirmed; phone stays on r730. Leaving was done by starting Settings, not with the Home key.
 - Recipe: the UI dump gives 0,0 bounds for rows low on the hidden display; take tap positions from a screenshot. Afterwards: `pm install-abandon <id>` and delete `cache/updates`.
+
+## 2026-12-30 Plugin page and plugin settings (r730, phone hidden display, test plugin)
+- Page: messages posted from get_ui() before the page loaded arrive in order (85f38089), quotes / U+2028 intact, NaN arrives as null, button -> reply, an embedded frame sees no wx / orcaHost / orca. PASS.
+- Close and reopen (22ea32ed): messages sent while closed are dropped, the plugin's thread goes on, no crash; the reopened page works. A worker still running from the first opening reaches the reopened page (same capability object). PASS.
+- Settings: custom page save / save / restore / save and config.json right; JSON editor: `{...}x` turns red with Save off (43123f6c), valid JSON is saved, Restore defaults gives the plugin's defaults. PASS.
+- Not reachable with a real plugin: a non-JSON message (2ef3a113), unit tests only.
+- FOUND: a new plugin's settings started as `{}`, not its get_default_config(): AndroidPluginManager.cpp load_plugin_impl lacked upstream's step that stores the defaults on load. Fixed (stores only when nothing is stored yet); needs a build and a check.
+- Test files: ~/orca-android-tools/plugintest/zz_devicecheck2.py, phone-r5/plug.py (install + start), end.py (restore; delete cache/devcheck.log first).
