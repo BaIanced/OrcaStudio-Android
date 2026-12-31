@@ -164,4 +164,16 @@ class MeshConvertTest {
             "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"uri":"m.bin","byteLength":36}]"""))
         assertEquals(1, Regex("<triangle ").findAll(xml!!).count())
     }
+
+    /** A mesh is read again for every node: 30,000 nodes with a million empty corners each took minutes. */
+    @Test(timeout = 60_000) fun aSmallFileCannotAskForEndlessReading() {
+        fun scene(prims: String) = java.io.File(tmp.newFolder(), "m.gltf").apply {
+            writeText("""{"asset":{"version":"2.0"},"meshes":[{"primitives":[$prims]}],"nodes":[${List(30_000) { """{"mesh":0}""" }.joinToString(",")}],
+                "accessors":[{"componentType":5126,"count":1000000,"type":"VEC3"}]}""")
+        }
+        val corners = scene("""{"attributes":{"POSITION":0}}""")
+        assertThrows(MeshConvert.ModelDataTooLargeException::class.java) { MeshConvert.convert(corners, listOf(0xFFFFFF)) }
+        val points = scene(List(20_000) { """{"mode":0,"attributes":{}}""" }.joinToString(","))
+        assertThrows(MeshConvert.ModelDataTooLargeException::class.java) { MeshConvert.convert(points, listOf(0xFFFFFF)) }
+    }
 }
