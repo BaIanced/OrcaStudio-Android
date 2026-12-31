@@ -478,7 +478,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         if (type != PresetType.PRINTER) edits
         else app.orcaandroid.ui.settings.withParallelHeadsArea(setOf(key), edits, store.value.device.presetValues[type].orEmpty())
 
-    fun resetAll(type: PresetType) = editOverrides(type) { emptyMap() }
+    /** Drops the edits of [type]'s preset; a mixed slot stays mixed. */
+    fun resetAll(type: PresetType) = editOverrides(type) { it.mixOnly() }
 
     /** Applies [edit] to the edits of [type] (filament: of the active slot) and syncs the engine. */
     private fun editOverrides(type: PresetType, edit: (Map<String, String>) -> Map<String, String>) = store.launch {
@@ -530,7 +531,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val s = store.value
         val base = s.device.presetName(type) ?: return
         val newName = name.trim()
-        val setup = engine.savePreset(type, base, newName, s.device.overridesOf(type))
+        // The mix belongs to the slot, not to the preset.
+        val setup = engine.savePreset(type, base, newName, s.device.overridesOf(type) - Mix.KEYS)
         when (type) {
             PresetType.PRINTER -> {
                 val printers = engine.printerList()
@@ -548,7 +550,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             }
             PresetType.FILAMENT -> {
                 store.update {
-                    it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.mapIndexed { i, f -> if (i == it.device.activeFilament) FilamentSlot(newName, f.color, source = f.source) else f }))
+                    it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.mapIndexed { i, f -> if (i == it.device.activeFilament) f.savedAs(newName) else f }))
                 }
                 // Another slot that uses the overwritten preset prints with the new values: its slice is old.
                 if (s.device.filaments.withIndex().any { (i, f) -> i != s.device.activeFilament && f.preset == newName }) store.dropResults()
@@ -735,14 +737,20 @@ internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
         overrides = if (printGone) overrides - PresetType.PRINT else overrides,
         filaments = filaments.map { f ->
             if (setup.filaments.any { it.name == f.preset }) f
-            else FilamentSlot(setup.defaultFilament, f.color, f.overrides.filterKeys { it in Mix.KEYS }, f.source)
+            else FilamentSlot(setup.defaultFilament, f.color, f.overrides.mixOnly(), f.source)
         },
     )
 }
 
-/** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]. */
+/** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]; a mixed one stays mixed. */
 internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =
-    map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, source = f.source) else f }
+    map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, f.overrides.mixOnly(), f.source) else f }
+
+/** Of a slot's edits only the mix recipe, which is the slot's own and no preset option. */
+internal fun Map<String, String>.mixOnly(): Map<String, String> = filterKeys { it in Mix.KEYS }
+
+/** The slot after its preset was saved with the slot's edits as [name]: colour, look, tray and mix are the slot's and stay. */
+internal fun FilamentSlot.savedAs(name: String): FilamentSlot = copy(preset = name, overrides = overrides.mixOnly())
 
 /** The per-slot options of a mix of the given (1-based slot, share) [parts]. */
 private fun mixRecipe(parts: List<Pair<Int, Float>>) = mapOf(

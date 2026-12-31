@@ -86,6 +86,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.core.Mix
 import app.orcaandroid.core.OptionDef
 import app.orcaandroid.core.overrides
 import app.orcaandroid.core.PresetType
@@ -177,7 +178,8 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
         isModified = { k -> state.device.isModified(type, k) },
         set = { k, v -> vm.presets.setOption(type, k, v, slot) },
         reset = { k -> vm.presets.resetOption(type, k) },
-        modifiedCount = state.device.overridesOf(type).size,
+        // The mix recipe of a mixed slot is no edit of its preset.
+        modifiedCount = (state.device.overridesOf(type) - Mix.KEYS).size,
         slot = slot,
     )
     val focusManager = LocalFocusManager.current
