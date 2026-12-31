@@ -14,7 +14,7 @@ import java.io.File
  * bytes actually remaining before anything is read or allocated; malformed or
  * truncated input throws [IllegalArgumentException].
  *
- * The `0x4160` matrix is parsed and validated but deliberately NOT applied:
+ * The `0x4160` matrix is parsed but deliberately NOT applied:
  * modelled on Assimp's Discreet3DS importer (`3DSLoader.cpp`, CHUNK_TRMATRIX:
  * "Vertices are pretransformed by this matrix"), 3DS stores `0x4110` vertices
  * already in world space and the matrix only records the object's local frame,
@@ -22,6 +22,12 @@ import java.io.File
  * record) is 12 floats in aiMatrix4x4 field order a1..c4, translation last.
  * 3DS units are unitless; values pass through unchanged as millimetres, and
  * the format's native axes are already Z up, right-handed, so no conversion.
+ *
+ * Of a mirrored matrix (negative determinant) only the faces are looked at: the
+ * writers keep the unmirrored corner order, which leaves the object inside out,
+ * and beside other objects it is then cut away instead of printed. Lib3ds and
+ * Assimp also flip such vertices along the local X axis, Blender's importer and
+ * exporter don't, and the bytes don't tell which one wrote a file: left as is.
  */
 object Max3dsReader {
 
@@ -50,9 +56,10 @@ object Max3dsReader {
         val colours = IntArray(triCount)
         var t = 0
         for (m in meshes) {
+            val turn = m.insideOut()
             for (f in m.faces.indices step 3) {
                 for (k in 0 until 3) {
-                    val vi = m.faces[f + k] * 3
+                    val vi = m.faces[f + if (turn) 2 - k else k] * 3
                     verts[t * 9 + k * 3] = m.vertices[vi]
                     verts[t * 9 + k * 3 + 1] = m.vertices[vi + 1]
                     verts[t * 9 + k * 3 + 2] = m.vertices[vi + 2]
@@ -69,7 +76,19 @@ object Max3dsReader {
         var vertices = FloatArray(0)
         var faces = IntArray(0) // 3 vertex indices per face
         var faceMaterial = ArrayList<String?>() // one entry per face
-        var matrix: FloatArray? = null // 0x4160, parsed for validation only
+        var matrix: FloatArray? = null // 0x4160
+
+        /** Mirrored, and its faces look inwards (a writer may have turned them already). */
+        fun insideOut(): Boolean {
+            val m = matrix ?: return false
+            if (m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]) >= 0f) return false
+            // The volume, seen from one of its corners: far from the origin the sum would drown in rounding.
+            fun at(face: Int, axis: Int) = (vertices[faces[face] * 3 + axis] - vertices[axis]).toDouble()
+            var volume = 0.0
+            for (f in faces.indices step 3) volume += at(f, 0) * (at(f + 1, 1) * at(f + 2, 2) - at(f + 1, 2) * at(f + 2, 1)) +
+                at(f, 1) * (at(f + 1, 2) * at(f + 2, 0) - at(f + 1, 0) * at(f + 2, 2)) + at(f, 2) * (at(f + 1, 0) * at(f + 2, 1) - at(f + 1, 1) * at(f + 2, 0))
+            return volume < 0
+        }
     }
 
     private fun parseMain(r: Reader, materials: MutableMap<String, Int?>, meshes: MutableList<Mesh>) {
@@ -165,7 +184,7 @@ object Max3dsReader {
                     r.require(48, end, "3ds: local matrix chunk too short")
                     val m = FloatArray(12)
                     for (i in m.indices) m[i] = r.f32()
-                    mesh.matrix = m // validated only; vertices are pre-transformed (see class doc)
+                    mesh.matrix = m // not applied: vertices are pre-transformed (see class doc)
                 }
             }
             r.skipTo(end)
