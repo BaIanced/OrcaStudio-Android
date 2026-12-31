@@ -3,6 +3,7 @@ package app.orcaandroid.render
 import app.orcaandroid.core.Vec3
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -176,10 +177,23 @@ class CameraTest {
         assertEquals(8f to 8000f, c.clip())
         c.aim(distance = 10f) // near would be 0.2, floored to 1; far would be 200, less than a bed's diagonal
         assertEquals(1f to 2000f, c.clip())
-        // Orthographic: near is always 1; far = (distance + ORTHO_BACK) + ORTHO_BACK = 400 + 4000.
+        // Orthographic: near is always 1; far = (distance + ORTHO_BACK) + ORTHO_BACK = 400 + 10000.
         c.aim(distance = 400f)
         c.perspective = false
-        assertEquals(1f to 4400f, c.clip())
+        assertEquals(1f to 10400f, c.clip())
+    }
+
+    /** 36 plates of a 256 mm bed (1536 mm of beds, 5 gaps of 51.2 mm), the view on a corner plate, level, both ways along the diagonal. */
+    @Test fun orthographicViewReachesAcrossThePlateGrid() {
+        val c = Camera()
+        c.perspective = false
+        c.aim(yaw = 45f, pitch = 0f, distance = 400f, target = Vec3(0f, 0f, 0f))
+        val (near, far) = c.clip()
+        for (side in listOf(-1f, 1f)) {
+            val corner = c.towardsEye() * (side * 1792f * 1.414f)
+            val depth = (c.eye() - corner).dot(c.towardsEye())
+            assertTrue("$side: $depth in $near..$far", depth in near..far)
+        }
     }
 
     @Test fun viewKeyChangesWithEverythingThatMovesThePicture() {
