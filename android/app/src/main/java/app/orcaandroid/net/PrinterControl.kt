@@ -16,9 +16,13 @@ class PrinterControl private constructor(val print: JSONObject? = null, val syst
 
         private fun gcode(lines: String) = PrinterControl(print = JSONObject().put("command", "gcode_line").put("param", lines))
 
-        fun nozzleTemp(celsius: Int) = gcode("M104 S${celsius.coerceIn(0, 350)}\n")
+        /** The hottest targets (°C) that are sent; a higher one is lowered to this. */
+        const val MAX_NOZZLE = 350
+        const val MAX_BED = 120
 
-        fun bedTemp(celsius: Int) = gcode("M140 S${celsius.coerceIn(0, 120)}\n")
+        fun nozzleTemp(celsius: Int) = gcode("M104 S${celsius.coerceIn(0, MAX_NOZZLE)}\n")
+
+        fun bedTemp(celsius: Int) = gcode("M140 S${celsius.coerceIn(0, MAX_BED)}\n")
 
         fun speed(level: Int) = PrinterControl(print = JSONObject().put("command", "print_speed").put("param", level.coerceIn(1, 4).toString()))
 
