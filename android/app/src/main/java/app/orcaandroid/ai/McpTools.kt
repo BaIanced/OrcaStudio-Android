@@ -1494,7 +1494,8 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
     private suspend fun toPlate(): String = withContext(Dispatchers.Main.immediate) {
         val st = editor()
         val plate = store.value.workspace.activePlate + 1
-        val replaces = st.onPlate?.takeIf { name -> store.value.workspace.scene.objects.any { it.name == name } }
+        // As the render finds it: a model of the user's own with that name stays, and a new object comes beside it.
+        val replaces = st.onPlate?.takeIf { app.orcaandroid.ui.placedObject(store.value.workspace.scene.objects, it, st.onPlateAt) != null }
         val text = store.str(R.string.ai_confirm_plate, st.name, plate) + (replaces?.let { "\n" + store.str(R.string.ai_confirm_replaces, it) } ?: "")
         if (!confirm(text)) throw ToolError("Declined by the user (or no answer within ${CONFIRM_TIMEOUT / 1000} s)")
         // A render already under way has an older design, and render() leaves it at that one: it ends first.
