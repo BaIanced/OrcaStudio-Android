@@ -324,9 +324,10 @@ class FileController(
     /** A project the user opened is being loaded, possibly waiting for the filament answer. No session is saved meanwhile. */
     @Volatile private var openingProject = false
 
-    private suspend fun openProjectFile(file: File, uri: Uri?) {
+    /** [session]: what the session noted beside its project ([DeviceState.writePrinterEdits]); only for its restore, which has no [uri]. */
+    private suspend fun openProjectFile(file: File, uri: Uri?, session: JSONObject? = null) {
         // The session restore asks nothing and is never refused.
-        if (uri == null) return loadProjectFile(file, null)
+        if (uri == null) return loadProjectFile(file, null, session)
         // One at a time: a second load would replace the engine's model under the first one's question, which would never be answered.
         if (openingProject) return
         openingProject = true
@@ -339,7 +340,7 @@ class FileController(
         }
     }
 
-    private suspend fun loadProjectFile(file: File, uri: Uri?) {
+    private suspend fun loadProjectFile(file: File, uri: Uri?, session: JSONObject? = null) {
         val (loaded, info) = engine.loadProject(file.path, restore = uri == null)
         syncCalibration(loaded)
         val s = store.value
@@ -360,7 +361,7 @@ class FileController(
             filaments = chosenSlots(mode, mine, filaments)
         }
         if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null })
-        store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides + flush)) }
+        store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides + flush).withPrinterEdits(session)) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
         // Selecting the printer re-laid the plates for its bed, and the project's settings may change the prime tower: [loaded] is outdated.
         store.applyScene(engine.scene(), dirty = false)
@@ -455,6 +456,7 @@ class FileController(
                 put("projectName", s.workspace.projectName ?: "")
                 put("projectDirty", s.workspace.projectDirty)
                 put("activePlate", s.workspace.activePlate)
+                s.device.writePrinterEdits(this)
             }.toString()
             engine.saveProject(session.tmpProject.path)
             if (!withContext(Dispatchers.IO) { session.commit(info) })
@@ -519,7 +521,7 @@ class FileController(
             return
         }
         try {
-            openProjectFile(session.project, null)
+            openProjectFile(session.project, null, info)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
