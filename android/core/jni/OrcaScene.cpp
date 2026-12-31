@@ -2747,6 +2747,11 @@ json OrcaEngine::set_object_setting(const std::vector<int> &objects, int volume,
         } else {
             ConfigSubstitutionContext ctx(ForwardCompatibilitySubstitutionRule::Disable);
             config.set_deserialize(key, str, ctx);
+            // As on the desktop (GUI_ObjectList.cpp set_extruder_for_items): the parts follow the object's new filament.
+            if (volume < 0 && key == "extruder")
+                for (ModelVolume *part : obj.volumes)
+                    if (part->is_model_part() && part->config.has("extruder"))
+                        part->config.erase("extruder");
         }
     }
     return commit();
