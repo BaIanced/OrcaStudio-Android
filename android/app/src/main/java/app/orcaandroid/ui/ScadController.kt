@@ -571,7 +571,7 @@ class ScadController(private val store: Store) {
         if (store.value.buildObject != null) { pushBuild(); return }
         // Not on the plate yet (or removed from it): the first solid shape puts it there.
         if (store.value.design.scadOnPlate) { placeShapes(); return }
-        if (st?.autoRender == true) preview(if (dragging) DRAG_DEBOUNCE else 500)
+        if (st?.autoRender == true) preview(if (dragging) DRAG_DEBOUNCE else 500) else markPreview()
     }
 
     fun select(ids: List<Int>) = set { it.copy(selected = ids) }
@@ -622,7 +622,7 @@ class ScadController(private val store: Store) {
     fun endDrag() {
         if (!dragging) return
         dragging = false
-        if (st?.autoRender == true) preview()
+        if (st?.autoRender == true) preview() else markPreview()
     }
 
     fun resetValues() {
