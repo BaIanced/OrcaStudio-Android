@@ -14,8 +14,23 @@ import kotlinx.coroutines.withContext
 internal class LiveHost(private val create: (PrinterConnection) -> PrintHost) {
     /** The newest [hold]. After an edit of the connection the old one ends while the next already runs, and must leave its host open. */
     private val holder = AtomicReference<Any?>()
-    private val lock = Mutex()
-    private var live: Pair<PrinterConnection, PrintHost>? = null
+
+    /** The open host and the calls to it, one at a time. All fields are guarded by [LiveHost]'s monitor. */
+    private class Slot {
+        val turn = Mutex()
+        var live: Pair<PrinterConnection, PrintHost>? = null
+        /** The calls that have or wait for their turn. */
+        var calls = 0
+        var poll: Poll? = null
+    }
+
+    /** A running status poll. [over]: a call for another printer came, its answer is of no use any more. */
+    private class Poll(val connection: PrinterConnection, var over: Boolean = false)
+
+    private var slot = Slot()
+
+    /** The calls that run or wait. */
+    internal val waiting get() = synchronized(this) { slot.calls }
 
     /** Keeps the host of [use] open while [block] runs. */
     suspend fun hold(block: suspend () -> Unit) {
@@ -25,27 +40,78 @@ internal class LiveHost(private val create: (PrinterConnection) -> PrintHost) {
             block()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                lock.withLock {
-                    if (holder.compareAndSet(me, null)) {
-                        live?.second?.close()
-                        live = null
+                while (true) {
+                    val s = synchronized(this@LiveHost) { slot }
+                    val current = s.turn.withLock {
+                        synchronized(this@LiveHost) { s === slot }.also { if (it && holder.compareAndSet(me, null)) closeLive(s) }
                     }
+                    if (current) break
                 }
             }
         }
     }
 
+    /**
+     * Runs [call] once it is the only one on its slot. It does not wait for a status poll of another printer, which can take many
+     * seconds when that one is off: the poll's host is closed and it ends by itself. A command or an upload is always waited for.
+     */
+    private suspend fun <T> inTurn(connection: PrinterConnection, call: (Slot) -> T): T {
+        var overtaken: PrintHost? = null
+        val mine = synchronized(this) {
+            slot.poll?.takeIf { it.connection != connection && !it.over }?.let { poll ->
+                poll.over = true
+                overtaken = slot.live?.second
+                slot.live = null
+                // Behind the poll may be a command for the old printer: that one goes first, on a connection of its own.
+                if (slot.calls == 1) slot = Slot()
+            }
+            slot.also { it.calls++ }
+        }
+        overtaken?.close()
+        try {
+            return mine.turn.withLock {
+                try {
+                    call(mine)
+                } finally {
+                    // Left behind meanwhile: nobody else would close it.
+                    if (synchronized(this) { mine !== slot }) closeLive(mine)
+                }
+            }
+        } finally {
+            synchronized(this) { mine.calls-- }
+        }
+    }
+
+    /** The open host of [s] when it is the one for [connection], else a new one. */
+    private fun hostOn(s: Slot, connection: PrinterConnection): PrintHost {
+        synchronized(this) { s.live }?.takeIf { it.first == connection }?.let { return it.second }
+        closeLive(s)
+        return create(connection).also { synchronized(this) { s.live = connection to it } }
+    }
+
+    private fun closeLive(s: Slot) = synchronized(this) { s.live.also { s.live = null } }?.second?.close()
+
     suspend fun <T> use(connection: PrinterConnection, block: (PrintHost) -> T): T = withContext(Dispatchers.IO) {
         if (holder.get() == null) once(connection, block)
-        else lock.withLock {
-            // The hold may have ended during the wait: nobody would close a host opened now.
-            if (holder.get() == null) return@withLock once(connection, block)
-            val held = live?.takeIf { it.first == connection }?.second ?: run {
-                live?.second?.close()
-                live = null
-                create(connection).also { live = connection to it }
+        // The hold may have ended during the wait: nobody would close a host opened now.
+        else inTurn(connection) { s -> if (holder.get() == null) once(connection, block) else block(hostOn(s, connection)) }
+    }
+
+    /** [use] to read the status: a call for another printer breaks it off, then this gives null. */
+    suspend fun <T : Any> poll(connection: PrinterConnection, block: (PrintHost) -> T): T? = withContext(Dispatchers.IO) {
+        if (holder.get() == null) once(connection, block)
+        else inTurn(connection) { s ->
+            if (holder.get() == null) return@inTurn once(connection, block)
+            val poll = Poll(connection)
+            fun over() = synchronized(this@LiveHost) { poll.over }
+            synchronized(this@LiveHost) { s.poll = poll }
+            try {
+                val host = hostOn(s, connection)
+                val result = if (over()) null else block(host)
+                result.takeUnless { over() }
+            } finally {
+                synchronized(this@LiveHost) { s.poll = null }
             }
-            block(held)
         }
     }
 
@@ -75,7 +141,7 @@ internal class LiveHost(private val create: (PrinterConnection) -> PrintHost) {
         val me = Upload()
         uploading.set(me)
         return try {
-            withContext(Dispatchers.IO) { if (holder.get() == null) me.run(connection, block) else lock.withLock { me.run(connection, block) } }
+            withContext(Dispatchers.IO) { if (holder.get() == null) me.run(connection, block) else inTurn(connection) { me.run(connection, block) } }
         } finally {
             uploading.compareAndSet(me, null)
         }

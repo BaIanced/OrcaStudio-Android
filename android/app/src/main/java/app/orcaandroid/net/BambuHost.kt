@@ -35,6 +35,7 @@ internal class BambuHost(
 ) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
     @Volatile private var mqtt: MqttClient? = null
+    @Volatile private var connecting: MqttClient? = null
     @Volatile private var closed = false
     private val connectLock = Any()
     private val report = BambuReport()
@@ -50,7 +51,14 @@ internal class BambuHost(
         val client = MqttClient(host, mqttPort, "orca-android-${System.currentTimeMillis()}", "bblp", c.apiKey) { _, payload ->
             report.apply(String(payload))
         }
-        client.connect()
+        connecting = client
+        try {
+            // Closed before [connecting] was set: close() did not see it.
+            if (closed) throw IOException("Not connected")
+            client.connect()
+        } finally {
+            connecting = null
+        }
         try {
             client.subscribe("device/${c.serial}/report")
         } catch (e: IOException) {
@@ -59,7 +67,7 @@ internal class BambuHost(
         }
         synced = false
         mqtt = client
-        // close() does not wait for a connect in progress.
+        // close() came after the connect had ended.
         if (closed) client.close()
         client
     }
@@ -110,7 +118,7 @@ internal class BambuHost(
         if (!synced) {
             val before = report.fullCount
             pushAll()
-            report.await(4_000) { report.fullCount > before }
+            report.await(4_000) { closed || report.fullCount > before }
             synced = true
         }
         return report.status()
@@ -140,6 +148,7 @@ internal class BambuHost(
 
     override fun close() {
         closed = true
+        connecting?.close()
         mqtt?.close()
         mqtt = null
     }

@@ -417,7 +417,9 @@ class DeviceController(private val store: Store) {
     private suspend fun refreshNow(): Boolean {
         val connection = store.value.device.connection ?: return true
         var noStatus = false
-        val result = withHost(connection) { host -> runCatching { host.status().also { noStatus = it == null && host.hasNoStatus }?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
+        val result = container.liveHost.poll(connection) { host -> runCatching { host.status().also { noStatus = it == null && host.hasNoStatus }?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
+            // Broken off by a call for another printer (a switch, a test in the connection dialog).
+            ?: return true
         // A late answer of the printer shown before: its state and job buttons must not appear under this one.
         if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return true
         val now = SystemClock.elapsedRealtime()

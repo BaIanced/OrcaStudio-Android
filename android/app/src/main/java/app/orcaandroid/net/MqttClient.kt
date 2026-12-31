@@ -21,15 +21,19 @@ internal class MqttClient(
     private val idleTimeoutMs: Int = 90_000,
     private val onMessage: (topic: String, payload: ByteArray) -> Unit,
 ) {
-    private var socket: SSLSocket? = null
+    @Volatile private var socket: SSLSocket? = null
     private var out: OutputStream? = null
     @Volatile private var running = false
+    @Volatile private var closed = false
 
     val isConnected get() = running
 
     fun connect(timeoutMs: Int = 8_000) {
         val s = LanTls.socketFactory().createSocket() as SSLSocket
+        // From here on [close] ends the wait for a printer that does not answer.
+        socket = s
         try {
+            if (closed) throw IOException("Not connected")
             open(s, timeoutMs)
         } catch (e: Exception) {
             runCatching { s.close() }
@@ -51,9 +55,9 @@ internal class MqttClient(
         if (type != 0x20 || body.size < 2 || body[1].toInt() != 0)
             throw IOException("MQTT connection refused (access code?)")
         s.soTimeout = idleTimeoutMs
-        socket = s
         out = o
         running = true
+        if (closed) running = false
         thread(name = "mqtt-reader", isDaemon = true) { readLoop(input) }
         thread(name = "mqtt-ping", isDaemon = true) {
             while (running) {
@@ -71,7 +75,9 @@ internal class MqttClient(
         writePacket(out ?: throw IOException("Not connected"), 0x30, utf8(topic) + payload.toByteArray())
     }
 
+    /** Also while [connect] runs on another thread, which then fails at once. */
     fun close() {
+        closed = true
         running = false
         runCatching { synchronized(this) { out?.let { writePacket(it, 0xE0, ByteArray(0)) } } }
         runCatching { socket?.close() }
