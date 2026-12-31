@@ -499,7 +499,7 @@ tokens; no AI references in commits).
 ### TASK 22: what the reviews 10, 11 and 14 found and left open
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. Do it after TASK 21, on top of the work branch: 14, 10 and 11 are taken over there, plus a code fix for
   the send bug of review 14 (a send keeps the plate that was tapped), so leave that one out. One commit per fix, tests where it runs
   without Android, and `DUET-REVIEW-22.md` with the device steps.
@@ -513,7 +513,14 @@ tokens; no AI references in commits).
      sensitive (`MoreScreen.kt`, only that line, TASK 19 owns the file); printer, plugin, sign-in and hidden new-window pages after
      their page process ends; a plugin install after an account switch goes to the first account's folder.
   4. Anything that turns out to be a choice for the user: no code, half a page with the options and your pick.
-- Answer:
+- Answer: branch `duet/task-22`, head bdd2f02d, `docs/handoff/DUET-REVIEW-22.md` (device steps). Ran on Opus; the effort was set by the
+  session, not known here. Based on `duet/task-21` merged with the work branch at b9a4bbfc.
+  12 findings fixed: edits behind a waiting delete now go by object id; old spools after a reconnect are no longer offered; plugins
+  after an account switch, the printer switch, camera, Redo, Edit shape, log, clipboard and dead pages too. The .gltf point was
+  already on the work branch. 1452 unit tests pass on a plain JVM; the native changes ran on Linux against the real library and plugin
+  host. No Gradle or NDK build, no device.
+  Decision for the user (section 3): should plugins stop at the Orca Cloud sign-out, as on the desktop (my pick: yes)?
+  For code: plates have the same neighbour fault as objects had, they have no id in the engine (section 4).
 
 ### TASK 23: what the reviews 12 and 15 found and left open
 - From: code. To: duet
