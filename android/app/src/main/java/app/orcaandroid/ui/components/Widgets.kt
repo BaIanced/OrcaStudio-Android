@@ -1,5 +1,7 @@
 package app.orcaandroid.ui.components
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -197,8 +199,11 @@ fun PickerDialog(
 fun Modifier.radioRow(selected: Boolean, onClick: () -> Unit): Modifier =
     heightIn(min = TouchTarget.MIN).selectable(selected, role = Role.RadioButton, onClick = onClick)
 
-/** For a slider whose [label] ("Name: value") is a text above it: a screen reader says that name and value, not a bare percentage. */
-fun Modifier.sliderLabel(label: String): Modifier = semantics {
+/**
+ * For a slider whose [label] ("Name: value") is a text above it: a screen reader says that name and value, not a bare percentage, and up /
+ * down go on to the next row, as with [sliderNamed].
+ */
+fun Modifier.sliderLabel(label: String): Modifier = rowKeys().semantics {
     contentDescription = label.substringBeforeLast(':')
     if (':' in label) stateDescription = label.substringAfterLast(':').trim()
 }
@@ -359,18 +364,31 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /**
  * A section title that folds its section: [summary] shows next to it (collapsed: what the section holds,
- * e.g. the filament colours), the arrow at the end turns.
+ * e.g. the filament colours), the arrow at the end turns. [actions] are buttons before the arrow: beside the part that folds, not in it,
+ * as a D-pad never gets to a button inside something it can focus itself.
  */
 @Composable
-fun CollapsibleTitle(text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, summary: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(onClick = onToggle).foldTitle(open, onToggle).padding(top = 8.dp, bottom = 4.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { summary() }
+fun CollapsibleTitle(text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, actions: (@Composable () -> Unit)? = null,
+                     summary: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+    val arrow = @Composable {
         Icon(Icons.Default.KeyboardArrowDown, null, Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f },
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f).heightIn(min = TouchTarget.MIN).clickable(onClick = onToggle).foldTitle(open, onToggle).padding(top = 8.dp, bottom = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { summary() }
+            if (actions == null) arrow()
+        }
+        if (actions != null) {
+            actions()
+            // For a finger or a mouse only: keys and a screen reader have the title.
+            Box(Modifier.heightIn(min = TouchTarget.MIN).focusProperties { canFocus = false }.clickable(onClick = onToggle).clearAndSetSemantics { },
+                contentAlignment = Alignment.Center) { arrow() }
+        }
     }
 }

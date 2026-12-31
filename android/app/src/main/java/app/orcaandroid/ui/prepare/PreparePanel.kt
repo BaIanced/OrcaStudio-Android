@@ -231,15 +231,15 @@ private fun PresetsTab(state: UiState, vm: AppViewModel) {
 
     var filamentsOpen by rememberSaveable { mutableStateOf(true) }
     androidx.compose.runtime.LaunchedEffect(ProblemFocus.tick) { if (ProblemFocus.tick > 0) filamentsOpen = true }
-    app.orcaandroid.ui.components.CollapsibleTitle(stringResource(R.string.filaments), filamentsOpen, { filamentsOpen = !filamentsOpen }) {
+    val tilesButton = @Composable {
+        val label = stringResource(if (state.device.filamentTiles) R.string.filament_view_list else R.string.filament_view_tiles)
+        Tip(label) { IconButton(onClick = { vm.presets.setFilamentTiles(!state.device.filamentTiles) }, modifier = Modifier.size(48.dp)) {
+            Icon(if (state.device.filamentTiles) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, label, Modifier.size(20.dp))
+        } }
+    }
+    app.orcaandroid.ui.components.CollapsibleTitle(stringResource(R.string.filaments), filamentsOpen, { filamentsOpen = !filamentsOpen },
+        actions = tilesButton.takeIf { filamentsOpen }) {
         if (!filamentsOpen) state.device.filaments.forEach { ColorDot(it.color, 16) }
-        else {
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            val label = stringResource(if (state.device.filamentTiles) R.string.filament_view_list else R.string.filament_view_tiles)
-            Tip(label) { IconButton(onClick = { vm.presets.setFilamentTiles(!state.device.filamentTiles) }, modifier = Modifier.size(48.dp)) {
-                Icon(if (state.device.filamentTiles) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, label, Modifier.size(20.dp))
-            } }
-        }
     }
     if (filamentsOpen) FilamentSlots(state, vm, userGroup, vendorGroup)
 

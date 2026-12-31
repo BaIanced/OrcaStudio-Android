@@ -35,7 +35,7 @@ fun SectionViewPanel(section: SectionView, modifier: Modifier = Modifier) {
                 Tip(stringResource(R.string.reset)) { IconButton(onClick = { section.set(0f) }, enabled = section.active) { Icon(Icons.Default.Restore, stringResource(R.string.reset)) } }
                 Tip(stringResource(R.string.close)) { IconButton(onClick = { section.panelOpen = false }) { Icon(Icons.Default.Close, stringResource(R.string.close)) } }
             }
-            Slider(section.ratio, section::set, Modifier.padding(end = 12.dp))
+            Slider(section.ratio, section::set, Modifier.padding(end = 12.dp).sliderNamed(stringResource(R.string.section_view) + " %.2f".format(section.ratio)))
         }
     }
 }
