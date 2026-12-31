@@ -83,13 +83,11 @@ json OrcaEngine::deform(int object, int instance, const std::string &kind, int a
             its.indices.emplace_back(f[0], f[1], f[2]);
         ModelVolume *vol = obj.volumes[i];
         vol->set_mesh(std::move(its));
-        vol->supported_facets.reset();
-        vol->seam_facets.reset();
-        vol->mmu_segmentation_facets.reset();
-        vol->fuzzy_skin_facets.reset();
+        vol->reset_extra_facets();
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
+    obj.sync_painted_modifiers(); // they share their part's mesh
     obj.invalidate_bounding_box();
     drop_to_bed(obj);
     return commit();
