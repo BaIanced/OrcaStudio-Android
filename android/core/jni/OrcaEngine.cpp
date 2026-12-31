@@ -774,6 +774,74 @@ static void add_gcode_problems(json &warnings, const GCodeProcessorResult &resul
     }
 }
 
+// The slicer decides which nozzle prints a filament, and takes the filament's values for that kind of nozzle. On a
+// printer whose nozzles differ in kind (X2D: direct drive and Bowden) selection_config() has them for the first nozzle
+// only: this adds the preset's columns for the other kinds, with the user's edits. [calib]'s settings stay for all.
+DynamicPrintConfig with_nozzle_columns(DynamicPrintConfig config, const PresetCollection &presets, const json &filaments, const DynamicPrintConfig *calib)
+{
+    const auto *types    = dynamic_cast<const ConfigOptionEnumsGeneric *>(config.option("extruder_type"));
+    const auto *volumes  = dynamic_cast<const ConfigOptionEnumsGeneric *>(config.option("nozzle_volume_type"));
+    const auto *nozzles  = config.option<ConfigOptionFloats>("nozzle_diameter");
+    const auto *variants = config.option<ConfigOptionStrings>("filament_extruder_variant");
+    if (!types || types->values.empty() || !volumes || volumes->values.empty() || !nozzles || !variants || variants->values.size() != filaments.size())
+        return config;
+    std::set<std::string> kinds;
+    for (size_t i = 0; i < nozzles->values.size(); ++i)
+        kinds.insert(get_extruder_variant_string(ExtruderType(types->get_at(i)), NozzleVolumeType(volumes->get_at(i))));
+    if (kinds.size() < 2)
+        return config;
+
+    struct Column {
+        size_t                    slot;
+        const DynamicPrintConfig *preset; // null: the value the config has now
+        size_t                    entry, entries; // the preset's column, of so many
+    };
+    std::vector<Column>      columns;
+    std::vector<int>         ids;
+    std::vector<std::string> names;
+    auto add = [&](const Column &column, const std::string &name) {
+        columns.push_back(column);
+        ids.push_back(int(column.slot) + 1);
+        names.push_back(name);
+    };
+    for (size_t slot = 0; slot < filaments.size(); ++slot) {
+        const std::string &own = variants->values[slot];
+        add({slot, nullptr, 0, 0}, own);
+        const Preset *preset = find_preset(presets, filaments[slot].at("name").get<std::string>());
+        const auto   *all    = preset ? preset->config.option<ConfigOptionStrings>("filament_extruder_variant") : nullptr;
+        for (size_t i = 0; all && i < all->values.size(); ++i)
+            if (all->values[i] != own && kinds.count(all->values[i]) != 0)
+                add({slot, &preset->config, i, all->values.size()}, all->values[i]);
+    }
+    for (const std::string &key : filament_options_with_variant) {
+        auto *list = dynamic_cast<ConfigOptionVectorBase *>(config.option(key));
+        if (list == nullptr || list->empty())
+            continue;
+        const std::unique_ptr<ConfigOption> now(list->clone());
+        const size_t                        slots = list->size();
+        list->resize(columns.size(), now.get());
+        for (size_t c = 0; c < columns.size(); ++c) {
+            const Column &column = columns[c];
+            list->set_at(now.get(), c, column.slot < slots ? column.slot : 0);
+            if (column.preset == nullptr || (calib && calib->has(key)))
+                continue;
+            const json edits = filaments[column.slot].value("overrides", json::object());
+            DynamicPrintConfig edited;
+            if (edits.contains(key)) {
+                edited.set_key_value(key, now->clone());
+                edited.set_deserialize_strict(key, option_value(edits[key]));
+            }
+            // One edited value is for every nozzle; a whole list has the preset's columns.
+            const auto *source = dynamic_cast<const ConfigOptionVectorBase *>((edits.contains(key) ? edited : *column.preset).option(key));
+            if (source && column.entry < source->size() && (!edits.contains(key) || source->size() == column.entries))
+                list->set_at(source, c, column.entry);
+        }
+    }
+    config.option<ConfigOptionInts>("filament_self_index", true)->values         = ids;
+    config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values = names;
+    return config;
+}
+
 // The slice's info keeps the sliced model for its ids; the meshes would only take memory.
 struct DropMeshesOnExit
 {
@@ -896,7 +964,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
             progress(s.percent, s.text);
     });
     print.set_machine(Machine::from_bambu_flag(m_bundle->is_bbl_vendor()));
-    print.apply(*model, config);
+    print.apply(*model, with_nozzle_columns(config, m_bundle->filaments, m_sel_filaments, m_calib_config.get()));
     print.set_check_multi_filaments_compatibility(!m_allow_mixed_temp);
     if (m_calib)
         print.set_calib_params(*m_calib);
