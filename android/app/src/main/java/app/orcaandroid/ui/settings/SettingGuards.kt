@@ -19,6 +19,7 @@ fun noticeFix(message: String): NoticeFix? {
         "prime tower" in m && "no free spot" in m -> NoticeFix.Option(PresetType.PRINT, "prime_tower_width")
         "spiral" in m && ("vase" in m || "mode" in m) -> NoticeFix.Option(PresetType.PRINT, "spiral_mode")
         "organic support" in m || "tree support" in m -> NoticeFix.Option(PresetType.PRINT, "support_type")
+        "support enforcers are used" in m -> NoticeFix.Option(PresetType.PRINT, "enable_support")
         "nozzle temperatures are incompatible" in m -> NoticeFix.Go(Screen.MORE)
         else -> null
     }
