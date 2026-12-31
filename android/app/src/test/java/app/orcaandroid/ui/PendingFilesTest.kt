@@ -64,4 +64,9 @@ class PendingFilesTest {
             assertEquals(listOf(listOf(uri)), PendingFiles("b").lost("a", files.save()).map { it.uris })
         }
     }
+
+    /** The activity's state outlives an update of the app. */
+    @Test fun whatAnOlderVersionSavedIsLeftOut() {
+        assertTrue(PendingFiles("b").lost("a", listOf("id\ncontent://x/1", "[]")).isEmpty())
+    }
 }

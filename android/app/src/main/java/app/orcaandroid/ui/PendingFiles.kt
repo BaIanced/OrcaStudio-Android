@@ -30,7 +30,10 @@ class PendingFiles(val owner: String = UUID.randomUUID().toString()) {
     /** The shares in [saved] by [savedOwner] that nobody opens any more. */
     fun lost(savedOwner: String?, saved: List<String>?): List<Batch> =
         if (savedOwner == null || savedOwner == owner) emptyList()
-        else saved.orEmpty().map { s -> JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.map { Batch(it.drop(1), it.first()) }
+        else saved.orEmpty().mapNotNull { s ->
+            // An app version before this one saved plain lines: after an update those are left out.
+            runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }.map { Batch(it.drop(1), it.first()) }
 }
 
 /**
