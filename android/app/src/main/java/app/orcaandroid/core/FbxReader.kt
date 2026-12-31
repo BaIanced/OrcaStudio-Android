@@ -25,7 +25,7 @@ import kotlin.math.sin
  * first three properties; Properties70 values start at property index 4;
  * connections are [type (S), source id (L), destination id (L)]; a Model's
  * local matrix is
- *   T x Roff x Rpiv x PreR x R x PostR x RpivInv x Soff x Spiv x S x SpivInv
+ *   T x Roff x Rpiv x PreR x R x PostR^-1 x RpivInv x Soff x Spiv x S x SpivInv
  * with Euler angles in degrees under the model's RotationOrder (for order
  * ABC the matrix is Rc x Rb x Ra), and GeometricTranslation/Rotation/
  * Scaling from the same Model apply to its geometry alone, never to child
@@ -330,6 +330,8 @@ object FbxReader {
         return out
     }
 
+    private fun transposed(m: DoubleArray): DoubleArray = DoubleArray(16) { m[it % 4 * 4 + it / 4] }
+
     private fun translation(v: DoubleArray): DoubleArray =
         identity().also { it[3] = v[0]; it[7] = v[1]; it[11] = v[2] }
 
@@ -371,7 +373,7 @@ object FbxReader {
 
     /**
      * FBX local matrix per the Assimp chain:
-     * T x Roff x Rpiv x PreR x R x PostR x RpivInv x Soff x Spiv x S x SpivInv.
+     * T x Roff x Rpiv x PreR x R x PostR^-1 x RpivInv x Soff x Spiv x S x SpivInv.
      */
     private fun localMatrix(props: Map<String, List<Any>>): DoubleArray {
         val zero = doubleArrayOf(0.0, 0.0, 0.0)
@@ -382,7 +384,7 @@ object FbxReader {
         val rPiv = propVec3(props, "RotationPivot", zero)
         val preR = euler(0, propVec3(props, "PreRotation", zero))
         val r = euler(order, propVec3(props, "Lcl Rotation", zero))
-        val postR = euler(0, propVec3(props, "PostRotation", zero))
+        val postR = transposed(euler(0, propVec3(props, "PostRotation", zero))) // a rotation's inverse
         val sOff = translation(propVec3(props, "ScalingOffset", zero))
         val sPiv = propVec3(props, "ScalingPivot", zero)
         val s = scaling(propVec3(props, "Lcl Scaling", ones))
