@@ -439,4 +439,9 @@ class ReaderHardeningTest {
         val xml = model(convert("a.ply", header.toByteArray() + body.array().copyOf(body.position()))!!)
         assertTrue(xml, xml.contains("""<vertex x="0.0" y="10.0" z="0.0"/>"""))
     }
+
+    /** 1431655766 * 3 wraps to 2, which looked like a corner in the middle of the list. */
+    @Test fun faceIndexThatOverflowsIsRefused() {
+        assertNull(convert("a.off", "OFF\n3 1 0\n0 0 0\n10 0 0\n0 10 5\n3 0 1 1431655766\n".toByteArray()))
+    }
 }

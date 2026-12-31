@@ -261,6 +261,8 @@ object MeshConvert {
     }
 
     private fun polygon(v: FloatArray, idx: IntArray, splitter: PolygonSplitter, out: TriBuilder, color: Int, vcol: IntArray? = null) {
+        // Before anything is multiplied: 1431655766 * 3 wraps to 2.
+        require(idx.size < 3 || idx.all { it in 0 until v.size / 3 }) { "face index" }
         val split = if (out.over) null else splitter.split(idx, v)
         for (i in 1 until idx.size - 1) {
             val p = idx[if (split != null) split[i * 3 - 3] else 0]
