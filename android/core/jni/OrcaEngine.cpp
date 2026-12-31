@@ -1045,6 +1045,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     // Set above from the same two; a printer without plate types has none to name.
     if (!m_plates[plate].bed_type.empty() || !default_bed_type().empty())
         info->config.set_deserialize_strict("curr_bed_type", config.opt_serialize("curr_bed_type"));
+    info->filament_maps            = print.get_filament_maps(); // the slicer's choice of nozzles, not the config's
     info->timelapse_warning_code   = result.timelapse_warning_code;
     info->limit_filament_maps      = result.limit_filament_maps;
     info->layer_filaments          = result.layer_filaments;

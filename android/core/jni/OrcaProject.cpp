@@ -438,6 +438,8 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     pd->is_support_used         = info->is_support_used;
     pd->slice_filaments_info    = info->slice_filaments_info;
     pd->pause_count             = info->pause_count;
+    pd->filament_maps            = info->filament_maps;
+    pd->nozzle_group_result      = info->nozzle_group_result;
     pd->timelapse_warning_code   = info->timelapse_warning_code;
     pd->limit_filament_maps      = info->limit_filament_maps;
     pd->layer_filaments          = info->layer_filaments;
