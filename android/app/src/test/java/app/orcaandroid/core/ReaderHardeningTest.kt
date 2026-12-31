@@ -416,4 +416,15 @@ class ReaderHardeningTest {
             assertTrue(xml, xml.contains("""<vertex x="-5.0" y="0.0" z="0.0"/>"""))
         }
     }
+
+    /** Exporters print a normal they could not work out as nan, -nan(ind) or inf. */
+    @Test fun plyWithNanNormalsOpens() {
+        for (nan in listOf("nan", "-nan", "-nan(ind)", "inf", "-1.#IND")) {
+            val ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\n" +
+                "element face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0 1\n10 0 0 $nan\n0 10 0 1\n3 0 1 2\n"
+            assertEquals(nan, 3 to 1, counts(model(convert("a.ply", ply.toByteArray())!!)))
+        }
+        assertNull(convert("b.ply", ("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+            "element face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n10 0 zero\n0 10 0\n3 0 1 2\n").toByteArray()))
+    }
 }
