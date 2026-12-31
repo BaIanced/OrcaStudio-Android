@@ -164,8 +164,12 @@ class FbxReaderTest {
         N("C", listOf(pS("OO"), pL(src), pL(dst)), emptyList())
 
     private fun scene(version: Int, objects: List<N>, connections: List<N>,
-                      settings: List<Pair<String, List<ByteArray>>> = emptyList()): ByteArray {
+                      settings: List<Pair<String, List<ByteArray>>> = emptyList(),
+                      defaults: Map<String, N> = emptyMap()): ByteArray {
         val top = ArrayList<N>()
+        if (defaults.isNotEmpty()) top.add(N("Definitions", emptyList(), defaults.map { (type, props) ->
+            N("ObjectType", listOf(pS(type)), listOf(N("PropertyTemplate", listOf(pS("Fbx$type")), listOf(props))))
+        }))
         if (settings.isNotEmpty()) top.add(N("GlobalSettings", emptyList(), listOf(p70(*settings.toTypedArray()))))
         top.add(N("Objects", emptyList(), objects))
         top.add(N("Connections", emptyList(), connections))
@@ -461,5 +465,20 @@ class FbxReaderTest {
     @Test fun damagedLengthCheckKeepsWellPackedArrays() {
         val g = geom(100, DoubleArray(300_000), intArrayOf(0, 1, -3), compressVerts = true)
         assertEquals(1, read(scene(7400, listOf(g, model(200)), listOf(conn(100, 200), conn(200, 0)))).second.size)
+    }
+
+    /** Corners (1, 0, 0), (2, 0, 0) and (1, 1, 0) under a model with [props]. */
+    private fun turned(vararg props: Pair<String, List<ByteArray>>, defaults: Map<String, N> = emptyMap()): FloatArray {
+        val g = geom(100, doubleArrayOf(1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 1.0, 1.0, 0.0), intArrayOf(0, 1, -3))
+        return read(scene(7700, listOf(g, model(200, *props)), listOf(conn(100, 200), conn(200, 0)), defaults = defaults)).first
+    }
+
+    private val quarterTurn = listOf(pD(0.0), pD(0.0), pD(90.0))
+    private val unturned = floatArrayOf(10f, 0f, 0f, 20f, 0f, 0f, 10f, 0f, 10f)
+
+    /** The FBX SDK, ufbx, Assimp and Blender all invert it; Maya keeps a joint's rotate axis there. */
+    @Test fun postRotationTurnsTheOtherWay() {
+        assertVerts(floatArrayOf(0f, 0f, -10f, 0f, 0f, -20f, 10f, 0f, -10f), turned("PostRotation" to quarterTurn))
+        assertVerts(unturned, turned("PreRotation" to quarterTurn, "PostRotation" to quarterTurn))
     }
 }
