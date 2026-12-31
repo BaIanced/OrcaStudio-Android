@@ -50,6 +50,9 @@ data class Repeat(
     fun json(): JSONObject = JSONObject().put("circular", circular).put("count", count).put("step", step.json())
         .put("angle", angle).put("center", center.json())
 
+    /** The repeat of a shape whose place is given [by] further along: a circle's centre goes along, a row's step stays. */
+    fun moved(by: D3) = if (circular) copy(center = center + by) else this
+
     /** Degrees between two circular copies: a full turn spreads them evenly, an arc ends on its last one. */
     val angleStep get() = if (angle % 360.0 == 0.0) angle / count else angle / max(1, count - 1)
 
@@ -316,7 +319,8 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         val tops = shapes.filter { it.id in ids }.map { top ->
             if (moved.isEmpty()) top else {
                 val now = pos(top)
-                top.copy(pos = moved.fold(top.pos) { p, i -> p.with(i, now[i] + offset[i]) }, bind = top.bind - moved.map { "pos.${"xyz"[it]}" }.toSet())
+                top.copy(pos = moved.fold(top.pos) { p, i -> p.with(i, now[i] + offset[i]) }, bind = top.bind - moved.map { "pos.${"xyz"[it]}" }.toSet(),
+                    repeat = top.repeat?.moved(offset))
             }
         }
         if (tops.isEmpty()) return null

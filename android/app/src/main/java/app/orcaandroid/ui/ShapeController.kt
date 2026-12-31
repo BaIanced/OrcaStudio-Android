@@ -527,10 +527,11 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val m = d.copy(dims = dims)
         val own = m.bounds(g)
         val z = -own.min.z
-        val placed = if (d.shapes.isEmpty()) g.copy(pos = g.pos.with(2, g.pos.z + z)) else {
+        val pos = if (d.shapes.isEmpty()) g.pos.with(2, g.pos.z + z) else {
             val all = d.shapes.map { m.bounds(it) }.reduce { a, b -> a.union(b) }
-            g.copy(pos = D3(snap(all.max.x + 5 - own.min.x), snap(all.center.y - own.center.y), g.pos.z + z))
+            D3(snap(all.max.x + 5 - own.min.x), snap(all.center.y - own.center.y), g.pos.z + z)
         }
+        val placed = g.copy(pos = pos, repeat = g.repeat?.moved(pos - g.pos))
         commit(d.copy(shapes = d.shapes + placed, dims = dims, nextId = d.nextId + g.all().count()), listOf(placed.id))
     }
 
@@ -830,7 +831,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         var next = d
         shapes.zip(boxes).forEach { (s, b) ->
             val at = when (mode) { -1 -> b.min[axis]; 1 -> b.max[axis]; else -> b.center[axis] }
-            next = shifted(next, s.id, D3().with(axis, target - at))
+            next = next.update(s.id) { movedWhole(next, it, D3().with(axis, target - at)) }
         }
         commit(next)
     }
@@ -859,7 +860,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
         if (members.size < 2) return null
         val b = members.map { d.bounds(it) }.reduce { a, c -> a.union(c) }
         val origin = D3(snap(b.center.x), snap(b.center.y), b.min.z)
-        val kids = members.map { placed(d, it, d.pos(it) - origin, d.rot(it)) }
+        val kids = members.map { inGroup(d, it, origin) }
         // Only a top-level shape's filament counts: the group prints in the one its solids share, else the object's.
         val filament = members.filter { !it.hole }.map { it.filament }.distinct().singleOrNull() ?: 0
         val g = Shape(d.nextId, Shape.Kind.GROUP, store.str(name) + " " + d.nextId, D3(), origin, children = kids, filament = filament)
@@ -961,15 +962,6 @@ class ShapeController(private val store: Store, private val scad: ScadController
         val up = out(D3(0.0, 0.0, 1.0)).z
         val det = (0..2).fold(1.0) { a, i -> if (gm[i] != 0.0) -a else a }
         return r.copy(center = out(r.center - mid) + mid + gp, angle = r.angle * (if (up < 0) -1.0 else 1.0) * det)
-    }
-
-    /** [s] at [pos] turned by [rot]; a field bound to a dimension stays bound only while its value is unchanged. */
-    private fun placed(d: ShapeDesign, s: Shape, pos: D3, rot: D3): Shape {
-        var bind = s.bind
-        for ((k, old, new) in listOf(Triple("pos", d.pos(s), pos), Triple("rot", d.rot(s), rot))) for (i in 0..2) {
-            if (kotlin.math.abs(old[i] - new[i]) > 1e-9) bind = bind - "$k.${"xyz"[i]}"
-        }
-        return s.copy(pos = pos, rot = rot, bind = bind)
     }
 
     // --- Dimensions (sliders) ---------------------------------------------------------------------
@@ -1112,6 +1104,23 @@ class ShapeController(private val store: Store, private val scad: ScadController
             val now = d.pos(s)
             return s.copy(pos = moved.fold(s.pos) { p, i -> p.with(i, now[i] + delta[i]) }, bind = s.bind - moved.map { "pos.${"xyz"[it]}" }.toSet())
         }
+        /** [s] at [pos] turned by [rot]; a field bound to a dimension stays bound only while its value is unchanged. */
+        private fun placed(d: ShapeDesign, s: Shape, pos: D3, rot: D3): Shape {
+            var bind = s.bind
+            for ((k, old, new) in listOf(Triple("pos", d.pos(s), pos), Triple("rot", d.rot(s), rot))) for (i in 0..2) {
+                if (kotlin.math.abs(old[i] - new[i]) > 1e-9) bind = bind - "$k.${"xyz"[i]}"
+            }
+            return s.copy(pos = pos, rot = rot, bind = bind)
+        }
+
+        /** Top-level [s] as a child of a new group at [origin]: it stays where it was, a circle of copies too. */
+        internal fun inGroup(d: ShapeDesign, s: Shape, origin: D3): Shape =
+            placed(d, s, d.pos(s) - origin, d.rot(s)).copy(repeat = s.repeat?.moved(D3() - origin))
+
+        /** [shiftedShape] with a circular repeat's centre taken along, so every copy moves by [delta]. */
+        internal fun movedWhole(d: ShapeDesign, s: Shape, delta: D3): Shape =
+            shiftedShape(d, s, delta).copy(repeat = s.repeat?.moved(delta))
+
         fun partName(p: Part) = when (p) {
             Part.WHEEL -> R.string.part_wheel
             Part.FIGURE -> R.string.part_figure
