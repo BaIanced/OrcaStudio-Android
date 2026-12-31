@@ -663,8 +663,18 @@ class ScadController(private val store: Store) {
         if (st?.autoRender == true) preview() else markPreview()
     }
 
+    /** Every parameter back to its default; Undo in the message brings the values back, while the same design is open. */
     fun resetValues() {
-        set { it.copy(values = emptyMap()) }
+        val before = st ?: return
+        setValues(emptyMap())
+        store.toast(store.str(R.string.changes_reset), MessageAction(store.str(R.string.undo)) {
+            val now = st
+            if (now?.loadId == before.loadId && now.file == before.file) setValues(before.values + now.values)
+        })
+    }
+
+    private fun setValues(values: Map<String, Any>) {
+        set { it.copy(values = values) }
         markPreview()
         saveDraft()
         onCustomizerChange()

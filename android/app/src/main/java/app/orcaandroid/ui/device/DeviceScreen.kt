@@ -779,6 +779,7 @@ private fun ObnCredentialsSection() {
 @Composable
 private fun PrintHistoryCard(state: UiState, vm: AppViewModel, canReprint: Boolean) {
     if (state.device.printHistory.isEmpty()) return
+    var removing by remember { mutableStateOf<app.orcaandroid.core.PrintHistoryEntry?>(null) }
     PanelCard(stringResource(R.string.print_history)) {
         val fmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
         state.device.printHistory.forEach { e ->
@@ -793,10 +794,15 @@ private fun PrintHistoryCard(state: UiState, vm: AppViewModel, canReprint: Boole
                     ).joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { vm.device.reprint(e) }, enabled = canReprint) { Text(stringResource(R.string.reprint)) }
-                androidx.compose.material3.IconButton(onClick = { vm.device.removeHistory(e) }) {
+                androidx.compose.material3.IconButton(onClick = { removing = e }) {
                     androidx.compose.material3.Icon(Icons.Filled.Cancel, stringResource(R.string.history_remove))
                 }
             }
         }
+    }
+    // The entry holds the only copy of the sent file.
+    removing?.let { e ->
+        ConfirmDialog(stringResource(R.string.history_remove), stringResource(R.string.delete_preset_text, e.name), stringResource(R.string.delete),
+            { vm.device.removeHistory(e) }) { removing = null }
     }
 }

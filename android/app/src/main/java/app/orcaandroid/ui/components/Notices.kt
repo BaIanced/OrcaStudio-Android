@@ -66,6 +66,9 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     val sceneProblem by app.orcaandroid.render.SceneProblem.shown.collectAsState()
     // No result: a new slice runs (it writes the same files) or the plate has none. The viewport loads the next one again.
     LaunchedEffect(result == null) { if (result == null) PreviewData.clearProblems() }
+    var discardAsked by remember { mutableStateOf(false) }
+    if (discardAsked) ConfirmDialog(stringResource(R.string.session_discard), stringResource(R.string.session_discard_text),
+        stringResource(R.string.session_discard), { vm.files.discardBadSession() }) { discardAsked = false }
     val notices = buildList {
         // Fit first: an oversized object is usually the cause of the slice error below it, and its Fix
         // stayed below the card's scroll fold when listed second (WSA r524, 2026-11-04).
@@ -83,7 +86,7 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
         }
         if (state.chrome.sessionBad) {
             add(Notice("session", stringResource(R.string.session_bad_title), listOf(Line(stringResource(R.string.session_bad_text), true)),
-                buttons = listOf(R.string.session_try_again to { vm.files.retryBadSession() }, R.string.session_discard to { vm.files.discardBadSession() })))
+                buttons = listOf(R.string.session_try_again to { vm.files.retryBadSession() }, R.string.session_discard to { discardAsked = true })))
         }
         if (state.chrome.engineStuck && state.slicing.slice != app.orcaandroid.ui.SliceStatus.Idle) {
             add(Notice("stuck", stringResource(R.string.slicing_stuck_title), listOf(Line(stringResource(R.string.slicing_stuck_text), true)),

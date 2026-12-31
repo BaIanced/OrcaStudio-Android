@@ -460,6 +460,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { it.copy(chrome = it.chrome.copy(themeSpec = spec)) }
     }
 
+    /** Drops the own colours of [region] (null: all) in the [dark] or light mode; Undo in the message brings them back, colours picked since then stay. */
+    fun resetThemeColors(dark: Boolean, region: String? = null) {
+        val before = state.value.chrome.themeSpec
+        setThemeSpec(before.reset(dark, region))
+        val dropped = before.overrides(dark).filterKeys { region == null || it == region }
+        store.toast(store.str(R.string.changes_reset), MessageAction(store.str(R.string.undo)) {
+            val now = state.value.chrome.themeSpec
+            val back = now.overrides(dark) + dropped.mapValues { (r, slots) -> slots + now.overrides(dark)[r].orEmpty() }
+            setThemeSpec(if (dark) now.copy(dark = back) else now.copy(light = back))
+        })
+    }
+
     /** Picks a colour preset; wallpaper colours would hide it, so they go off. */
     fun setThemePreset(key: String) {
         if (state.value.chrome.dynamicColor) setDynamicColor(false)

@@ -1034,6 +1034,9 @@
     <string name="session_bad_text">Die letzte Sitzung konnte nicht geöffnet werden. Sie wurde aufgehoben.</string>
     <string name="session_try_again">Erneut versuchen</string>
     <string name="session_discard">Verwerfen</string>
+    <string name="session_discard_text">Die aufgehobene Sitzung wird dauerhaft gelöscht.</string>
+    <string name="scad_previous_discard_text">Die ungespeicherten Änderungen an „%1$s“ werden dauerhaft gelöscht.</string>
+    <string name="changes_reset">Änderungen zurückgesetzt</string>
     <string name="session_save_failed">Automatisches Speichern fehlgeschlagen. Prüfe den freien Speicher oder speichere das Projekt in eine Datei.</string>
     <string name="session_retry_empty_plate">Leere zuerst die Platte und versuche es dann erneut.</string>
     <string name="fit_title">Passt nicht in den Drucker</string>

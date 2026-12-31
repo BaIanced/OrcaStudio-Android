@@ -306,12 +306,15 @@ private fun Header(s: ScadEditorState, onHide: (() -> Unit)?, onOpen: (() -> Uni
 /** Another design replaced one with unsaved changes: it is kept, here is the way back. */
 @Composable
 private fun PreviousNotice(name: String, onRestore: () -> Unit, onDiscard: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) app.orcaandroid.ui.components.ConfirmDialog(stringResource(R.string.scad_previous_discard), stringResource(R.string.scad_previous_discard_text, name),
+        stringResource(R.string.scad_previous_discard), onDiscard) { asking = false }
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.scad_previous_kept, name), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
         TextButton(onClick = onRestore) { Text(stringResource(R.string.scad_previous_restore)) }
-        TextButton(onClick = onDiscard) { Text(stringResource(R.string.scad_previous_discard)) }
+        TextButton(onClick = { asking = true }) { Text(stringResource(R.string.scad_previous_discard)) }
     }
 }
 

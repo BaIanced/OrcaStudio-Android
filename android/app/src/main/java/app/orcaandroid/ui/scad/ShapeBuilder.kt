@@ -246,6 +246,11 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
                     leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(16.dp)) })
                 var saved by remember { mutableStateOf(emptyList<String>()) }
                 LaunchedEffect(parts) { if (parts) saved = sh.savedParts() }
+                var deleting by remember { mutableStateOf<String?>(null) }
+                deleting?.let { n ->
+                    app.orcaandroid.ui.components.ConfirmDialog(stringResource(R.string.part_delete, n), stringResource(R.string.delete_preset_text, n),
+                        stringResource(R.string.delete), { sh.deleteSaved(n) }) { deleting = null }
+                }
                 DropdownMenu(parts, { parts = false }) {
                     Part.entries.forEach { p ->
                         DropdownMenuItem(text = { Text(stringResource(ShapeController.partName(p))) },
@@ -255,7 +260,7 @@ fun ShapesTab(s: ScadEditorState, vm: AppViewModel) {
                         DropdownMenuItem(text = { Text(n) },
                             onClick = { parts = false; sh.addSaved(n); runCatching { focus.requestFocus() } },
                             trailingIcon = {
-                                IconButton({ sh.deleteSaved(n); saved = sh.savedParts() }, Modifier.size(48.dp)) {
+                                IconButton({ parts = false; deleting = n }, Modifier.size(48.dp)) {
                                     Icon(Icons.Default.Delete, stringResource(R.string.part_delete, n), Modifier.size(18.dp))
                                 }
                             })

@@ -142,10 +142,10 @@ fun ThemeDesignPanel(state: UiState, vm: AppViewModel, floating: Boolean, onFloa
                             onReset = { set(null) },
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton({ vm.setThemeSpec(spec.reset(dark, region.key)) }, enabled = colors.customCount(region) > 0) {
+                            TextButton({ vm.resetThemeColors(dark, region.key) },enabled = colors.customCount(region) > 0) {
                                 Text(stringResource(R.string.design_reset_part))
                             }
-                            TextButton({ vm.setThemeSpec(spec.reset(dark)) }, enabled = spec.customCount(dark) > 0) {
+                            TextButton({ vm.resetThemeColors(dark) },enabled = spec.customCount(dark) > 0) {
                                 Text(stringResource(R.string.design_reset_all))
                             }
                         }
