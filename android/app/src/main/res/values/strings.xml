@@ -287,7 +287,8 @@
     <string name="guide_skip_hint">Empty plate. Tap %1$s to put a model on it.</string>
     <string name="guide_stop">Stop the guide</string>
     <string name="guide_stopped">Start it again from More &gt; Help.</string>
-    <string name="guide_level">1 of 3. This needs the Push / pull tool. Choose Everything in More &gt; Tools to show, then come back here.</string>
+    <string name="guide_level">1 of 3. This needs the Push / pull tool. You can hide tools again in More &gt; Tools to show.</string>
+    <string name="guide_show_all_tools">Show all tools</string>
     <string name="guide_select">1 of 3. A screw won\'t fit this 3 mm hole. Tap the bracket.</string>
     <string name="guide_open">1 of 3. Now tap More, then Edit shape.</string>
     <string name="guide_room_off">1 of 3. This needs \"%1$s\" turned on.</string>
@@ -304,7 +305,7 @@
     <string name="guide_slicing_auto">3 of 3. It slices by itself. One moment.</string>
     <string name="guide_slice_failed">Slicing failed. Read the notice, then tap Slice again.</string>
     <string name="guide_finish">Done: the hole is 3.4 mm. Print the bracket from the Preview tab.</string>
-    <string name="guide_open_device">Open Device</string>
+    <string name="guide_open_preview">Open Preview</string>
     <string name="guide_gone">The bracket is gone.</string>
     <string name="guide_put_back">Put it back</string>
     <string name="guide_help_title">Help</string>
