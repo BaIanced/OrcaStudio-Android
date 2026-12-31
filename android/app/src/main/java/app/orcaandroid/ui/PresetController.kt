@@ -695,6 +695,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
     /** Installs the found updates in the background; the app stays usable meanwhile. */
     fun installProfileUpdates() {
         if (store.value.device.profileUpdateProgress != null) return
+        // Set at once, not after the first downloads: a second tap would start another update in the same folder.
+        val first = store.value.device.profileUpdates.orEmpty().firstOrNull()?.vendor.orEmpty()
+        store.update { it.copy(device = it.device.copy(profileUpdateProgress = store.str(R.string.updating_vendor, first, 0, 0))) }
         store.launch {
             try {
                 for (u in store.value.device.profileUpdates.orEmpty()) {
