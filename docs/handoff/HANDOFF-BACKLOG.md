@@ -8,7 +8,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (not provoked on r727, 2026-12-30). Mapping it in parts: not done.
 - Blitz 24, not run: r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Passed on the phone (r733, 2026-12-30): live switch, mixed types, badges, selection, from below. Unverified: speed on old tablets and the TV box, shimmer while moving. Faint: inactive plate numbers in the switcher over a light plate at 20 % control opacity. 7-8 bed models without a sheet at z 0 colour only the printable area.
-- Next build, device checks (31 Dec, code): MakerLab 3MF and STL export opens; "Download this file?" answered after more than 60 s still opens the file.
+- Next build, device checks (31 Dec, code): MakerLab 3MF and STL export opens; "Download this file?" answered after more than 60 s still opens the file. Then the device steps of DUET-REVIEW-14 (section 6), -10 (section 3, mostly printer) and -11; and a send of plate 1 while the slice of plate 2 ends sends plate 1.
+- Found by the Duet reviews, not fixed: 14: edits to later objects while a delete waits, Redo of a plate delete, "Edit shape" without a change drops slices. 10: `auto_bed_leveling`, empty slots, old trays shown as current, camera surface race, obn.log never trimmed. 11: download cookies on a redirect, copied AI token not marked sensitive, printer / plugin pages empty after a page process end, plugin install after an account switch.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
 - Crash report: works on WSA (9decd19f). Open: does a real ANR (not a stopped process) carry the main-thread stack? (Claude, 2026-12-24)
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
@@ -30,12 +31,12 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Blitz 25 leftovers (NOTES-b25-phone.md, NOTES-b25-shield.md): held OK from a real remote; Left from Slice can land on Undo after a fresh edit; slices 2-4 s longer on r679 than r677 on the phone, cause unknown; coloured specks in the still preview, likely fixed 79b7f6ea, unverified; `orca-vd.sh start` lights the phone's main screen for about 10 s.
 - Printer, built b7fe5299, not run on a device: a note under the speed chips says a tapped speed waits (max 15 min; lost when leaving the tab). Needs a real print.
 - Printer, fixed: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
-- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Done key passed r739 (2026-12-31). Reopening with OK after a mouse click passed r741 (2026-12-31).
 - Phone: long slice with the screen off (wake lock 5094bfd7).
 - Phone: G lead (draw 12 of 20 box triangles while moving) needs a look comparison.
 - Pen device: palm rejection, pen buttons/eraser, S Pen pressure (built, UI checked on the VD); session when the user says.
 
 ## Needs a user decision
+- Duet reviews (2026-12-31): Undo across an opened project (14); a full storage leaves a cut-off G-code file (14); two-nozzle tray split, engine first (10); plugins get full app access without a warning at install (11); AI tools' "local network" listens on every network (11); the backup text promises printer connections and access codes that are not in it (11; see T-007 below).
 - Upstream PR for patches 0002-0004: no go yet.
 - AppBackup.kt:39 PREFS = app_settings only (T-007): should export include `secure_settings`?
 - Cut list of 2026-10-28 NOT approved (waits on the lighting review): corner resize gate, pie menu / stylus, view cube, PanelEdge/OpenSCAD grip fling, mismatch guard, SHIELD sign-ins, element blocker, EGL loss, nozzle match, Muse Task 12 JNI leftovers. Features and code stay as they are.
@@ -58,8 +59,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
-- [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. The too-many-moves card was only seen in the log, with a file grown by hand (t71, 2026-12-29); auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
+- [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712, thin margin (peak 1236-1306 MB); the too-many-moves card was only seen in the log; memory is not released in the background (archive "Backlog trim 2026-12-31").
 - Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30). Known, on purpose: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
-- Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
+- Bambuddy: a second tab on Bambu connections, passed against its demo server only; no real server or printer. Later idea: a "Bambuddy" connection type (archive "Backlog trim 2026-12-31").
 - Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions keep blocking (user, 2026-12-31).
 - Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-12 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.

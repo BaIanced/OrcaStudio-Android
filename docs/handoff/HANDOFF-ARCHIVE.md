@@ -5835,3 +5835,13 @@ Done items and known limits moved out of the backlog, unchanged.
 - Same page, r741: Cancel, then two more tries by the page: no new question: PASS. File ready after 6 s: opens without a question: PASS.
 - MakerLab export (Parametric Model Maker, 3MF), r741: FAIL, dialog closes and no file. Cause: the WebView has `showSaveFilePicker` but aborts each call (AbortError), which the page takes as a cancel. With the function deleted in the live page the file came ("Open project?", Import models put 2 objects on a new plate): fix in `DOWNLOAD_NAMES_JS` (ModelsScreen.kt), not in r741. STL uses the same page code, not run.
 - Models tab has no file chooser for page uploads: Duet TASK 21.
+
+## 2026-12-31 Duet reviews 14, 10 and 11 taken over (Claude, read and cherry-picked; nothing run on a device yet)
+- Reports: `DUET-REVIEW-14.md` (state, undo, files, slicing order), `DUET-REVIEW-10.md` (Bambu, camera, monitor), `DUET-REVIEW-11.md` (security). Each lists its fixes, device steps and what it left alone.
+- Own fix for review 14's open send bug: a send takes the plate that was tapped, also when another plate's slice ends before its file is made (`DeviceController.upload`, `FileController.exportedGcode`). If that plate was sliced again meanwhile, the send stops with a message.
+- Review 11 needs new page code to watch: the Models tab's page is replaced when its process ends (`pageProcessGone`).
+
+## Backlog trim 2026-12-31
+- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Done key passed r739 (2026-12-31). Reopening with OK after a mouse click passed r741 (2026-12-31).
+- [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. The too-many-moves card was only seen in the log, with a file grown by hand (t71, 2026-12-29); auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
+- Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
