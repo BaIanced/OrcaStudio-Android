@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: check the lift dot double tap by touch on the phone in r734 (backlog "Blitz 17/18 leftovers"), then offer the merge -> SONNET (medium)
+Next step: check the lift dot double tap by touch on the phone in r735 (backlog "Blitz 17/18 leftovers"), then offer the merge -> SONNET (medium)
