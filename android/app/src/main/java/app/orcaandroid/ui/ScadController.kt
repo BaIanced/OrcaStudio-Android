@@ -114,6 +114,21 @@ private const val DRAG_DEBOUNCE = 40L
 /** Starts the last line of a saved shape-builder .scad file; the rest of the line is the design's JSON. */
 private const val SHAPES_MARK = "// OrcaStudio shapes: "
 
+/** A shape design as a .scad file: its [code], then the shapes as a last comment line, with the code's hash ([shapesIn]). */
+internal fun shapesFile(shapes: ShapeDesign, code: String): String =
+    code.trimEnd() + "\n\n" + SHAPES_MARK + shapes.json().put("code", code.trimEnd().hashCode()) + "\n"
+
+/**
+ * The shapes in .scad file [text] when its code is still what the builder wrote: by the hash saved with it, as another app
+ * version or another "Round shapes: detail" writes the same shapes differently; in a file without one, by that code itself.
+ */
+internal fun shapesIn(text: String): ShapeDesign? {
+    val json = runCatching { JSONObject(text.substringAfterLast("\n$SHAPES_MARK", "").trim()) }.getOrNull() ?: return null
+    val shapes = runCatching { ShapeDesign.of(json) }.getOrNull() ?: return null
+    val code = text.substringBeforeLast("\n$SHAPES_MARK").trimEnd()
+    return shapes.takeIf { if (json.has("code")) json.optInt("code") == code.hashCode() else it.toScad().trimEnd() == code }
+}
+
 /** Rendered shape pieces kept in files/openscad/pieces (least recently used go first). */
 private const val PIECE_CACHE = 500
 
@@ -331,10 +346,9 @@ class ScadController(private val store: Store) {
         store.update { it.copy(design = it.design.copy(scadHidden = false)) }
         // A shape-builder design saved by [save] reopens in the builder; if its code was edited since, it opens as
         // code without the (stale) shapes line.
-        val code = source.substringBeforeLast("\n$SHAPES_MARK")
-        val shapes = ShapeDesign.decode(source.substringAfterLast("\n$SHAPES_MARK", "").trim().ifEmpty { null })
-        if (shapes != null && shapes.toScad().trimEnd() == code.trimEnd()) load(file.name, file.path, shapes.toScad(), shapes = shapes)
-        else load(file.name, file.path, if (shapes != null) code.trimEnd() + "\n" else source)
+        val shapes = shapesIn(source)
+        if (shapes != null) load(file.name, file.path, shapes.toScad(), shapes = shapes)
+        else load(file.name, file.path, if ("\n$SHAPES_MARK" in source) source.substringBeforeLast("\n$SHAPES_MARK").trimEnd() + "\n" else source)
     }
 
     fun openUri(uri: Uri) = store.launch {
@@ -1471,7 +1485,7 @@ class ScadController(private val store: Store) {
         val s = st
         saveInto(store.app.contentResolver, target) {
             if (s == null) return@launch
-            val text = s.shapes?.let { s.source.trimEnd() + "\n\n$SHAPES_MARK" + it.encode() + "\n" } ?: s.source
+            val text = s.shapes?.let { shapesFile(it, s.source) } ?: s.source
             withContext(Dispatchers.IO) {
                 store.app.contentResolver.openOutputStream(target, "wt")!!.use { it.write(text.toByteArray()) }
             }
