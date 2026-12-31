@@ -284,7 +284,7 @@ object OrcaCloud {
             val stored = readSecret(context) ?: return
             val user = User(stored.optString("user_id"), stored.optString("username"), stored.optString("nickname"), stored.optString("avatar"))
             val refresh = stored.optString("refresh_token")
-            if (refresh.isEmpty() || user.id.isEmpty()) return
+            if (refresh.isEmpty() || !isAccountId(user.id)) return
             // Like start(): the stored user counts as signed in; the access token is refreshed now.
             session = Session("", refresh, user, 0)
         }
@@ -345,7 +345,7 @@ object OrcaCloud {
                 firstNonEmpty(j.optString("display_name"), j.optString("nickname"), j.optString("full_name"), j.optString("name"), userName),
                 j.optString("avatar"))
         }
-        if (access.isEmpty() || user.id.isEmpty()) throw IOException("Orca Cloud sign-in failed (no token or user in the response)")
+        if (access.isEmpty() || !isAccountId(user.id)) throw IOException("Orca Cloud sign-in failed (no token or user in the response)")
         synchronized(lock) {
             // A refresh response without a new refresh token keeps the old one.
             val keep = refresh.ifEmpty { session?.refresh.orEmpty() }
@@ -458,6 +458,9 @@ object OrcaCloud {
 
     private fun b64url(b: ByteArray) = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
 }
+
+/** An account's id. It names the folder of the account's plugins, so nothing that could lead to another folder counts as one. */
+internal fun isAccountId(id: String): Boolean = id.length in 1..64 && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }
 
 /**
  * Stores a session with [write], then takes it over with [adopt]. A sign-in that can't be stored is none: it throws and
