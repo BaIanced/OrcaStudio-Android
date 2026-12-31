@@ -361,8 +361,12 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 ShortcutDock(state, vm, view, vertical = false)
             }
             // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
-            ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
-                .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified, onHeight = { cardH = it })
+            // Beside the edge menu's handle, which lay over the card's letters (this overlay is already 8 dp in from the edge).
+            val grip = if (edge && !wide) (state.chrome.edgeHandleWidth - 4f).coerceAtLeast(0f).dp else 0.dp
+            Box(if (state.chrome.edgeMenuLeft) Modifier.padding(start = grip) else Modifier.padding(end = grip)) {
+                ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
+                    .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified, onHeight = { cardH = it })
+            }
         }
         // Wide: a column beside the handle (8 dp clear of its touch box, which sits outside this 8 dp inset), above the Slice
         // button (and above the brush strip in Reshape).
