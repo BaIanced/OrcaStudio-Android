@@ -143,7 +143,8 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
 
 @Composable
 private fun NotConnected(state: UiState, vm: AppViewModel, onSetup: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    // Scrolls: in landscape with large text the button below the text had no room left.
+    Column(Modifier.fillMaxSize().verticalFocusScroll().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.no_connection_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.no_connection_text, state.device.printer.orEmpty()), style = MaterialTheme.typography.bodyMedium)

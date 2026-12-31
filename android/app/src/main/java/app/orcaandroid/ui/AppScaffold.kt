@@ -118,6 +118,7 @@ import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.components.Viewport
+import app.orcaandroid.ui.components.verticalFocusScroll
 import app.orcaandroid.ui.device.DeviceScreen
 import app.orcaandroid.ui.prepare.PlateSwitcherBar
 import app.orcaandroid.ui.prepare.PrepareOverlay
@@ -834,7 +835,7 @@ fun Busy(message: String) {
 private fun QuitDialog(onQuit: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.width(320.dp)) {
-            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.verticalFocusScroll().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.quit_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
                     stringResource(R.string.quit_text), Modifier.padding(top = 8.dp, bottom = 24.dp),
@@ -856,7 +857,8 @@ private fun FilamentChoiceDialog(choice: FilamentChoice, onAnswer: (mode: String
     var remember by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = { onAnswer("mine", false) }) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.width(340.dp)) {
-            Column(Modifier.padding(24.dp)) {
+            // Scrolls: a landscape phone or large text has no room for all of it, and the buttons come last.
+            Column(Modifier.verticalFocusScroll().padding(24.dp)) {
                 Text(stringResource(R.string.filament_choice_title), style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(R.string.filament_choice_text), Modifier.padding(top = 8.dp, bottom = 16.dp),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
