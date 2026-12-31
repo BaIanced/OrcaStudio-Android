@@ -3,6 +3,7 @@ package app.orcaandroid.ui.models
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,16 @@ class PageSafetyTest {
         assertFalse(PageKey("https://notmakerworld.com/").mayPost(hosts))
         assertFalse(PageKey("https://makerworld.com.evil.example/").mayPost(hosts))
         assertFalse(PageKey("https://makerworld.com/en").mayPost(emptyList()))
+    }
+
+    @Test
+    fun modelPopUpsOnMakerWorldOnly() {
+        assertEquals("https://makerworld.com/de/models/123", modelPopupPage("https://makerworld.com/de?from=home&modelid=123#x"))
+        assertEquals("https://www.makerworld.com/en/models/7", modelPopupPage("https://www.makerworld.com/?modelid=7"))
+        for (url in listOf("https://makerworld.com/en", "https://makerworld.com/en?modelid=", "https://makerworld.com/en?modelid=1;x",
+            "https://evil-makerworld.com/en?modelid=1", "https://makerworld.com.evil.example/en?modelid=1", "http://makerworld.com/en?modelid=1",
+            // No query to ask Android for: it threw here, which closed the app.
+            "about:blank", "blob:https://makerworld.com/1?modelid=1", "data:text/html,?modelid=1", "", null)) assertNull(url, modelPopupPage(url))
     }
 
     @Test

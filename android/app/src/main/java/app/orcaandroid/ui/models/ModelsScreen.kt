@@ -287,15 +287,9 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
             }
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 updateNav()
-                // MakerWorld's home cards only add ?modelid=<id> to the address, for a model pop-up
-                // that never shows here. Open the model page instead, as the desktop does
-                // (WebViewPanel::get_model_mall_detail_url: <host><lang>/models/<id>).
-                val u = url?.let(Uri::parse) ?: return
-                val id = u.getQueryParameter("modelid")?.takeIf { it.all(Char::isDigit) } ?: return
-                if (site != ModelSite.MAKERWORLD || u.host?.endsWith("makerworld.com") != true) return
-                val lang = u.pathSegments.firstOrNull()?.takeIf { it.length in 2..5 } ?: "en"
+                val model = modelPopupPage(url)?.takeIf { site == ModelSite.MAKERWORLD } ?: return
                 // Replacing the pop-up's history entry: with a new one, Back returned to it and opened the model again.
-                view.evaluateJavascript("location.replace(${JSONObject.quote("https://${u.host}/$lang/models/$id")})", null)
+                view.evaluateJavascript("location.replace(${JSONObject.quote(model)})", null)
             }
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 super.onRenderProcessGone(view, detail)
@@ -905,6 +899,21 @@ internal fun pageFileName(linkName: String?, disposition: String?, guessed: Stri
     if (known != null) return known to known
     val ext = ModelDownloads.extensionOf(guessed)
     return (if (ModelDownloads.isOpenable(guessed)) "model.$ext" else "") to null
+}
+
+/**
+ * MakerWorld's home cards only add ?modelid=<id> to the address, for a model pop-up that never shows here: the model's own
+ * page instead, as the desktop does (WebViewPanel::get_model_mall_detail_url: <host><lang>/models/<id>). Null for any other
+ * address. Text only: Android's Uri throws when it is asked for a query of an address like about:blank or blob:.
+ */
+internal fun modelPopupPage(url: String?): String? {
+    val page = PageKey(url)
+    if (url == null || !page.mayPost(listOf("makerworld.com"))) return null
+    val address = url.substringBefore('#')
+    val id = address.substringAfter('?', "").split('&').firstOrNull { it.startsWith("modelid=") }?.substringAfter('=')
+    if (id.isNullOrEmpty() || !id.all { it in '0'..'9' }) return null
+    val lang = address.substringBefore('?').substringAfter("://").substringAfter('/', "").substringBefore('/')
+    return "${page.origin}/${lang.takeIf { it.length in 2..5 } ?: "en"}/models/$id"
 }
 
 /** Where the page's script keeps [url]'s download name; a data: URL is too long to be the key itself. */
