@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -155,8 +156,7 @@ class ResourceStore(private val context: Context) {
         val index = File(context.cacheDir, "profile_update/$id.json")
         download("$RAW/resources/profiles/${enc(id)}.json", index)
 
-        File(systemDir, id).deleteRecursively()
-        staging.copyRecursively(File(systemDir, id), overwrite = true)
+        replaceFolder(staging, File(systemDir, id))
         index.copyTo(File(systemDir, "$id.json"), overwrite = true)
         staging.deleteRecursively()
         index.delete()
@@ -266,6 +266,26 @@ class ResourceStore(private val context: Context) {
             }
             return 0
         }
+    }
+}
+
+/**
+ * Replaces folder [target] by a copy of [from]. The copy is made beside it and renamed into place, so a full disk or the app being
+ * closed on the way leaves the old folder, not half of the new one (rename alone fails between the cache and the files folder).
+ */
+internal fun replaceFolder(from: File, target: File) {
+    val next = File(target.parentFile, ".${target.name}.new").apply { deleteRecursively() }
+    val old = File(target.parentFile, ".${target.name}.old").apply { deleteRecursively() }
+    try {
+        from.copyRecursively(next)
+        if (target.exists() && !target.renameTo(old)) throw IOException("Can't replace $target")
+        if (!next.renameTo(target)) {
+            old.renameTo(target)
+            throw IOException("Can't replace $target")
+        }
+    } finally {
+        next.deleteRecursively()
+        if (target.exists()) old.deleteRecursively()
     }
 }
 
