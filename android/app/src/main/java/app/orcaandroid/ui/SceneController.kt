@@ -256,29 +256,48 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Deletes the selected part, else the selected copy, else the whole object; or all selected copies. */
     fun deleteSelected() {
         val multi = store.value.workspace.multiSelection
+        val picked = store.value.workspace.scene
         if (multi.isNotEmpty()) {
             store.update { it.copy(workspace = it.workspace.copy(multiSelection = emptyList(), tool = Tool.None)) }
-            store.sceneOp(commits = 1) { engine.deleteItems(multi.map { it.obj to it.instance }) }
+            store.edit {
+                val items = still(multi, picked).ifEmpty { return@edit }
+                store.applyScene(engine.deleteItems(items.map { it.obj to it.instance }), commits = 1)
+            }
             return
         }
-        val sel = selection ?: return
-        val copies = store.value.workspace.scene.objects.getOrNull(sel.obj)?.instances?.size ?: 1
+        val asked = selection ?: return
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
-        val vol = store.value.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.firstOrNull { it.index == sel.volume }
-        store.sceneOp(commits = if (sel.volume >= 0) 0 else 1) {
-            when {
+        store.edit {
+            val sel = still(listOf(asked), picked).firstOrNull() ?: return@edit
+            val obj = store.value.workspace.scene.objects.getOrNull(sel.obj)
+            val vol = obj?.volumes?.firstOrNull { it.index == sel.volume }
+            val scene = when {
                 sel.volume >= 0 -> if (volumeRebuiltByDesign(vol?.type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume)
-                copies > 1 -> engine.deleteInstance(sel.obj, sel.instance)
+                (obj?.instances?.size ?: 1) > 1 -> engine.deleteInstance(sel.obj, sel.instance)
                 else -> engine.deleteObject(sel.obj)
             }
+            store.applyScene(scene, commits = if (sel.volume >= 0) 0 else 1)
         }
+    }
+
+    /**
+     * [items] picked in the scene [picked], as they are once the edits before this one are done. A delete that still waits behind a
+     * slice leaves its object on the screen, and a second one by the old number would take the next object.
+     */
+    private suspend fun still(items: List<Selection>, picked: Scene): List<Selection> {
+        store.afterEarlierEdits()
+        return items.mapNotNull { it.stillIn(store.value.workspace.scene, picked) }.distinct()
     }
 
     /** Deletes every object, as one undo step. */
     fun deleteAll(): Job? {
-        val all = store.value.workspace.scene.objects.flatMap { o -> o.instances.map { o.index to it.index } }.ifEmpty { return null }
+        if (store.value.workspace.scene.isEmpty) return null
         store.update { it.copy(workspace = it.workspace.copy(selection = null, multiSelection = emptyList(), tool = Tool.None)) }
-        return store.sceneOp(commits = 1) { engine.deleteItems(all) }
+        return store.edit {
+            store.afterEarlierEdits()
+            val all = store.value.workspace.scene.objects.flatMap { o -> o.instances.map { o.index to it.index } }.ifEmpty { return@edit }
+            store.applyScene(engine.deleteItems(all), commits = 1)
+        }
     }
 
     /** Opens the cut tool at the middle height of the selected copy. */
@@ -434,7 +453,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     // --- Plates ------------------------------------------------------------------------------------------
 
-    fun addPlate() = store.launch {
+    fun addPlate() = store.edit {
         store.applyScene(engine.addPlate())
         store.update { it.copy(workspace = it.workspace.copy(activePlate = it.workspace.scene.plates.lastIndex)) }
     }
@@ -442,7 +461,11 @@ class SceneController(private val store: Store, private val presets: PresetContr
     fun deletePlate(plate: Int) = deletePlates(listOf(plate))
 
     /** Deletes the plates as one undo step (their objects move off the grid); the active plate stays the same plate. */
-    fun deletePlates(plates: Collection<Int>) = store.launch {
+    fun deletePlates(plates: Collection<Int>) = store.edit {
+        val count = store.value.workspace.scene.plates.size
+        store.afterEarlierEdits()
+        // Another plate delete (or its undo) was still on its way: the numbers may mean other plates now.
+        if (store.value.workspace.scene.plates.size != count) return@edit
         val scene = engine.deletePlates(plates.toList())
         // After the call: it waits behind a running slice, and the user may switch plates meanwhile.
         val active = store.state.value.workspace.activePlate
@@ -500,7 +523,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         revealPlate.tryEmit(plate)
     }
 
-    fun undo() = store.launch {
+    fun undo() = store.edit {
         // The picked region's applied marks would no longer match the model.
         regionPick.value = null
         val before = store.value.workspace.scene.plates.size
@@ -533,7 +556,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (store.value.workspace.calibration != null && !scene.calibrationActive)
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
     }
-    fun redo() = store.launch {
+    fun redo() = store.edit {
         val could = store.value.workspace.scene.canRedo
         val old = store.value.workspace.scene
         var scene = engine.redo()
