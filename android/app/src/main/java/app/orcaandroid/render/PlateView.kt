@@ -166,6 +166,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
     private var dragAnchor: Vec3? = null
     /** The lift drag's box (the gizmo box at its start), null = no lift drag; [liftMm] / [liftSnap] its live lift and snap height. */
     private var liftBox: Pair<Vec3, Vec3>? = null
+    /** Time of the last plain tap on the lift dot: a second one drops the shape to the floor. */
+    private var dotTapAt = 0L
     private var liftMm = 0f
     private var liftSnap: Float? = null
     /** The move lock button: -1 free, 0 along X only, 1 along Y only. The X / Y / Z keys during a drag override it ([keyLock]). */
@@ -299,6 +301,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
             if (mode != InteractionMode.NAVIGATE || rightButton || middleButton) return true
             // The first tap hit a badge (the view may have moved since): the second one does nothing.
             if (badgeTapTime >= e.eventTime) return true
+            // On the lift dot it drops the shape to the floor (see ACTION_UP).
+            if (onLiftDot(e.x, e.y)) return true
             // On another plate: focus that one (user, 2026-10-13); else re-frame the active plate.
             val other = renderer.plateAt(e.x, e.y)?.takeIf { it != renderer.activePlate }
             if (other != null) listener?.onPlateDoubleTap(other)
@@ -749,11 +753,18 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                     // A push that changed nothing (refused, or back to where it was) brings no new arrow: show the current one.
                     faceD = faceArrow?.d ?: 0f
                 } else if (liftBox != null) {
-                    val dz = liftMm
+                    var dz = liftMm
+                    var drop = false
+                    if (!moved && !liftFromDrag) {
+                        val floor = liftBox!!.first.z
+                        val again = event.eventTime - dotTapAt <= ViewConfiguration.getDoubleTapTimeout()
+                        if (again && floor != 0f) { dz = -floor; drop = true }
+                        dotTapAt = if (again) 0L else event.eventTime
+                    }
                     liftBox = null; liftFromDrag = false
                     queueEvent { renderer.liftGrab = false; renderer.axisGuide = null }
                     // As for a move, the listener clears the live offset once the lifted mesh is drawn.
-                    if (moved && dz != 0f) listener?.onLifted(dz) else queueEvent { renderer.dragOffset = floatArrayOf(0f, 0f, 0f) }
+                    if ((moved || drop) && dz != 0f) listener?.onLifted(dz) else queueEvent { renderer.dragOffset = floatArrayOf(0f, 0f, 0f) }
                 } else if (dragging) {
                     val o = dragOffsetAt(event.x, event.y, event.metaState and KeyEvent.META_SHIFT_ON != 0, event.metaState and KeyEvent.META_CTRL_ON != 0)
                     clearDragGuides()
@@ -951,12 +962,18 @@ class PlateView(context: Context) : GLSurfaceView(context) {
         return kotlin.math.round(raw * mm / step) * step / mm
     }
 
-    /** In [liftMode], a touch within 24 dp of the lift dot ([ZRail.handle]) starts a lift drag. */
-    private fun startLift(x: Float, y: Float): Boolean {
+    /** In [liftMode]: within 24 dp of the lift dot ([ZRail.handle])? */
+    private fun onLiftDot(x: Float, y: Float): Boolean {
         if (!liftMode) return false
         val box = gizmoBox() ?: return false
         val (px, py) = camera.project(ZRail.handle(box.first, box.second)) ?: return false
-        if (kotlin.math.hypot(px - x, py - y) > 24 * resources.displayMetrics.density) return false
+        return kotlin.math.hypot(px - x, py - y) <= 24 * resources.displayMetrics.density
+    }
+
+    /** A touch on the lift dot starts a lift drag. */
+    private fun startLift(x: Float, y: Float): Boolean {
+        if (!onLiftDot(x, y)) return false
+        val box = gizmoBox() ?: return false
         liftBox = box; liftMm = 0f; liftSnap = null
         queueEvent { renderer.liftGrab = true }
         return true
