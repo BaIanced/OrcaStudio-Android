@@ -73,6 +73,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
     private val parseJobs = mutableMapOf<Int, Job>()
 
     fun slice(plate: Int = store.value.workspace.activePlate) = store.launch {
+        app.orcaandroid.ui.settings.OpenField.commit()
         val running = store.value.slicing.slice as? SliceStatus.Running
         if (running != null && !running.background) return@launch
         if (store.value.workspace.scene.objectsOn(plate).isEmpty()) {
@@ -308,6 +309,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
     /** Slices every non-empty plate that has no current result, one after the other, stopping at the first error. With nothing left to slice it shows the Preview. */
     fun sliceAll() = store.launch {
         if (batch) return@launch
+        app.orcaandroid.ui.settings.OpenField.commit()
         batch = true
         // Held between the plates too: the background slice would take the active plate first.
         store.holdAutoSlice { sliceAllPlates() }
