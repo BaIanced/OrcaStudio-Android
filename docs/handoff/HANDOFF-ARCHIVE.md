@@ -5758,3 +5758,6 @@ Done items and known limits moved out of the backlog, unchanged.
 - Preview, settled still picture: "Realistic plates" switched on in More, back to Preview: new plate look, toolpaths intact. PASS. Bed texture present after slicing; a texture arriving late under toolpaths was not forced.
 - Changed: double tap on the lift dot in the plate editor's shape builder drops the shape to the floor, as the preview pane does (it re-framed the view before). Needs a build and a touch check.
 - Not run: MeshPreviewView's own fixes (298023cd, ee64a93a, a85234bc); that pane was not reached on the phone.
+
+## 2026-12-30 Plugin default settings (r733, phone hidden display)
+- A plugin put in the plugins folder: at the first load config.json holds its defaults (`{a:1, b:"x"}`, `{n:0}`), Plain settings shows them without Restore, the entry of the other plugin is kept. PASS (1a6ea40c).
