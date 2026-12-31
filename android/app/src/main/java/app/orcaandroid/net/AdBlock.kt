@@ -3,6 +3,8 @@ package app.orcaandroid.net
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -127,6 +129,15 @@ object AdBlock {
             if (enabled != false && blocks(request.url.host) && isEnabled(view.context)) emptyResponse() else null
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = view.evaluateJavascript(applyJs(view.context, url), null)
         override fun onPageFinished(view: WebView, url: String?) = view.evaluateJavascript(applyJs(view.context, url), null)
+
+        /**
+         * The process that draws the pages ended: a page crashed it or used up the memory, or Android took the memory back.
+         * Not handled, that ends the whole app with everything open in it. [view] stays empty from here on.
+         */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            Log.w("OrcaWeb", "the page process ended, crashed: ${detail.didCrash()}")
+            return true
+        }
     }
 
     /** True when [host] or one of its parent domains is an ad host. */
