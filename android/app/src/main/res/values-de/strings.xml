@@ -391,6 +391,9 @@
     <string name="obn_credentials_ok">Slicer-Zugangsdaten: importiert</string>
     <string name="obn_credentials_missing">Slicer-Zugangsdaten fehlen: %1$s</string>
     <string name="obn_import">Zugangsdaten importieren…</string>
+    <string name="obn_remove">Zugangsdaten entfernen</string>
+    <string name="obn_remove_title">Zugangsdaten entfernen?</string>
+    <string name="obn_remove_text">Die importierten Dateien mit den Slicer-Zugangsdaten werden aus dieser App gelöscht. Um wieder ohne LAN-Modus zu drucken, musst du deine eigenen Kopien erneut importieren.</string>
     <string name="obn_imported">Importiert: %1$s</string>
     <string name="bambu_account_hint">Mit dem Bambu-Konto anmelden, um Seriennummer und Zugangscode des Druckers einzutragen.</string>
     <string name="bambu_account_signed_in">Bambu-Konto: %1$s</string>

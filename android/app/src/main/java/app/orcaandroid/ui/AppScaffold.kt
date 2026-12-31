@@ -117,6 +117,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
@@ -299,7 +300,7 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
                                 selected = state.chrome.screen == d.screen,
                                 onClick = { vm.setScreen(d.screen) },
                                 icon = { Icon(d.icon, null) },
-                                label = { TabLabel(d.label) },
+                                label = { TabLabel(stringResource(d.label)) },
                                 colors = androidx.compose.material3.NavigationRailItemDefaults.colors(selectedIconColor = navSelected,
                                     selectedTextColor = navLabel, indicatorColor = navPill, unselectedIconColor = navIcons, unselectedTextColor = navIcons),
                             )
@@ -318,7 +319,7 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
                             selected = state.chrome.screen == d.screen,
                             onClick = { vm.setScreen(d.screen) },
                             icon = { Icon(d.icon, null) },
-                            label = { TabLabel(d.label) },
+                            label = { TabLabel(stringResource(d.label)) },
                             colors = androidx.compose.material3.NavigationBarItemDefaults.colors(selectedIconColor = navSelected,
                                 selectedTextColor = navLabel, indicatorColor = navPill, unselectedIconColor = navIcons, unselectedTextColor = navIcons),
                         )
@@ -329,12 +330,19 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
     }
 }
 
-/** A tab's name. Five share a phone's width: with the largest system text the names broke in the middle of a word. */
+/**
+ * A tab's name. Five share a phone's width: with the largest system text the names broke in the middle of a word,
+ * and a long one ("Vorbereiten") still lost its end. A name that doesn't fit gets smaller letters.
+ */
 @Composable
-private fun TabLabel(label: Int) {
+internal fun TabLabel(label: String) {
     val d = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
-        androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.3f))) { Text(stringResource(label), maxLines = 1) }
+        androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
+        val size = androidx.compose.material3.LocalTextStyle.current.fontSize
+        Text(label, maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size, stepSize = 0.5.sp))
+    }
 }
 
 /**

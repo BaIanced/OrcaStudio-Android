@@ -121,21 +121,24 @@ internal fun FlushDialog(state: UiState, vm: AppViewModel, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.flushing_volumes)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()),
+            Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.flush_matrix_text), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(40.dp))
-                    state.device.filaments.forEach { f -> Box(Modifier.width(84.dp), contentAlignment = Alignment.Center) { ColorDot(f.color, 18) } }
-                }
-                for (from in 0 until n) {
+                // Only the table scrolls sideways: the text above it wraps.
+                Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { ColorDot(state.device.filaments[from].color, 18) }
-                        for (to in 0 until n) {
-                            if (from == to) Box(Modifier.width(84.dp), contentAlignment = Alignment.Center) { Text("—") }
-                            else NumberField(matrix[from * n + to], { v ->
-                                matrix = matrix.toMutableList().also { it[from * n + to] = v.coerceAtLeast(0f) }
-                            }, Modifier.width(84.dp), decimals = 0, live = true)
+                        Spacer(Modifier.width(40.dp))
+                        state.device.filaments.forEach { f -> Box(Modifier.width(84.dp), contentAlignment = Alignment.Center) { ColorDot(f.color, 18) } }
+                    }
+                    for (from in 0 until n) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { ColorDot(state.device.filaments[from].color, 18) }
+                            for (to in 0 until n) {
+                                if (from == to) Box(Modifier.width(84.dp), contentAlignment = Alignment.Center) { Text("—") }
+                                else NumberField(matrix[from * n + to], { v ->
+                                    matrix = matrix.toMutableList().also { it[from * n + to] = v.coerceAtLeast(0f) }
+                                }, Modifier.width(84.dp), decimals = 0, live = true)
+                            }
                         }
                     }
                 }
