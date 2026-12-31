@@ -5781,3 +5781,8 @@ Done items and known limits moved out of the backlog, unchanged.
 - Found: the outline and arrow used the theme orange and were lost on an orange model. Now white on a dark edge, also for mesh edit (37897c56).
 - MeshPreviewView (blitz 17 fixes ee64a93a, a85234bc): shape designs always show on the plate, the pane is only for code designs, which have no
   handles or selection. Those two fixes cannot be reached; 298023cd (three-finger pan) can.
+
+## 2026-12-30 Push / pull colour and code design pan checked on the phone (r737, hidden display)
+- Push / pull outline, arrow and base dot in white on a dark edge: clear on an orange model (37897c56). PASS.
+- Code design preview pane (MeshPreviewView, 298023cd): two fingers + a third that lifts first. Without movement the view stays identical; with a
+  150 x 80 px pan the model follows by about that much, no jump. PASS. That closes both open lines (blitz 3/4 H2, blitz 17/18 MeshPreviewView).
