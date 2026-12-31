@@ -23,6 +23,7 @@
 
 #include <boost/log/trivial.hpp>
 
+#include "libslic3r/AABBMesh.hpp"
 #include "libslic3r/AABBTreeIndirect.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
@@ -2034,6 +2035,96 @@ void delete_volume_keep_ears(ModelObject &obj, size_t idx)
         ear.set_transform(left.inverse());
 }
 
+// Whether an edge or corner of [its] meets (or comes within [gap] of) the surface of [other], whose box is [box].
+static bool touches(const indexed_triangle_set &its, const AABBMesh &other, const BoundingBoxf3 &box, double gap)
+{
+    BoundingBoxf3 near = box;
+    near.offset(gap);
+    for (const stl_triangle_vertex_indices &f : its.indices) {
+        BoundingBoxf3 face;
+        for (int k = 0; k < 3; ++k)
+            face.merge(Vec3d(its.vertices[f[k]].cast<double>()));
+        if (!face.intersects(near))
+            continue;
+        for (int k = 0; k < 3; ++k) {
+            const Vec3d  a = its.vertices[f[k]].cast<double>(), along = its.vertices[f[(k + 1) % 3]].cast<double>() - a;
+            const double length = along.norm();
+            if (other.squared_distance(a) < gap * gap)
+                return true;
+            if (length > 0. && other.query_ray_hit(a, along / length).distance() <= length)
+                return true;
+        }
+    }
+    return false;
+}
+
+// Whether [point] lies in the material of a mesh (shells wound inward are cavities): most of three slanted rays leave it once
+// more than they enter it.
+static bool in_material(const Vec3d &point, const AABBMesh &mesh)
+{
+    int votes = 0;
+    for (const Vec3d &dir : {Vec3d(0.3, 0.5, 0.8), Vec3d(-0.7, 0.2, 0.4), Vec3d(0.1, -0.6, -0.5)}) {
+        const Vec3d d = dir.normalized();
+        int         n = 0;
+        for (const AABBMesh::hit_result &hit : mesh.query_ray_hits(point, d))
+            n += hit.is_inside() ? 1 : -1;
+        votes += n > 0;
+    }
+    return votes >= 2;
+}
+
+// MeshBoolean's difference leaves a part whole when the tool, or a shell of it, lies inside without reaching the surface.
+// Those shells become cavities here, as Hollow makes them: shells wound inward.
+static void cut_cavities(TriangleMesh &part, const TriangleMesh &tool)
+{
+    std::vector<indexed_triangle_set> solids, holes;
+    for (indexed_triangle_set &shell : its_split(tool.its))
+        (its_volume(shell) < 0.f ? holes : solids).push_back(std::move(shell));
+    // The largest first: a smaller one inside it has nothing left to cut.
+    std::stable_sort(solids.begin(), solids.end(), [](const auto &a, const auto &b) { return its_volume(a) > its_volume(b); });
+    for (indexed_triangle_set &solid : solids) {
+        const BoundingBoxf3 box = bounding_box(solid), around = part.bounding_box();
+        if (!around.contains(box.min) || !around.contains(box.max) || its_volume(solid) <= 0.f)
+            continue;
+        const double   gap = 1e-5 * around.size().norm();
+        const AABBMesh part_mesh(part.its), solid_mesh(solid);
+        if (touches(solid, part_mesh, around, gap) || touches(part.its, solid_mesh, box, gap) ||
+            !in_material(solid.vertices.front().cast<double>(), part_mesh))
+            continue;
+        indexed_triangle_set out;
+        // What the part has inside the new cavity, a smaller cavity say, goes; what a hole of the tool spares stays.
+        const auto cut_away = [&](const indexed_triangle_set &shell) {
+            const Vec3d at = shell.vertices.front().cast<double>();
+            return in_material(at, solid_mesh) &&
+                   std::none_of(holes.begin(), holes.end(), [&](indexed_triangle_set hole) { its_flip_triangles(hole); return in_material(at, AABBMesh(hole)); });
+        };
+        for (const indexed_triangle_set &shell : its_split(part.its))
+            if (!cut_away(shell))
+                its_merge(out, shell);
+        for (indexed_triangle_set hole : holes)
+            if (in_material(hole.vertices.front().cast<double>(), solid_mesh)) {
+                its_flip_triangles(hole);
+                its_merge(out, hole);
+            }
+        its_flip_triangles(solid);
+        its_merge(out, solid);
+        part = TriangleMesh(std::move(out));
+    }
+}
+
+// Whether two meshes of one part are the same solid: a boolean that cut nothing gives the faces it got.
+static bool same_solid(const TriangleMesh &a, const TriangleMesh &b)
+{
+    const auto measure = [](const TriangleMesh &mesh) {
+        indexed_triangle_set its = mesh.its;
+        its_remove_degenerate_faces(its);
+        return std::make_pair(its.indices.size(), std::abs(double(its_volume(its))));
+    };
+    const auto [faces_a, volume_a] = measure(a);
+    const auto [faces_b, volume_b] = measure(b);
+    return faces_a == faces_b && std::abs(volume_a - volume_b) <= 1e-6 * volume_a;
+}
+
 // GLGizmoMeshBoolean's Union / Difference / Intersection of two parts of one object. The
 // result replaces part `src`; `tool` goes too unless kept (Union always removes it).
 json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &op, bool keep_tool)
@@ -2064,6 +2155,13 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
                                                               MeshBoolean::ops::subtract_each({src_mesh}, {tool_mesh}).front();
     if (!mesh || mesh->empty())
         throw std::runtime_error("The boolean operation failed or left nothing. The parts may not overlap, or a mesh is not closed; try Repair first.");
+
+    if (op == "difference") {
+        cut_cavities(*mesh, tool_mesh);
+        // Unlike the gizmo, which then takes the tool away and leaves the part as it was.
+        if (same_solid(src_mesh, *mesh))
+            throw std::runtime_error("Nothing was cut: the second part lies outside the first or only touches it, or a mesh is not closed (try Repair first).");
+    }
 
     // VolumeInfo::save_painting: painting moved into object coordinates like the meshes.
     auto painting = [](const ModelVolume *v) {
