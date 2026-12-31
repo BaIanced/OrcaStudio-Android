@@ -78,7 +78,10 @@ internal object HmsCatalog {
                 val json = JSONObject(body)
                 // result 0 with data is a catalog (as HMSQuery checks); anything else keeps the cached copy.
                 if (json.optInt("result", -1) != 0 || !json.has("data")) error("no catalog")
-                f.writeText(body)
+                // Whole or not at all: a cut file (storage full) would count as fresh for a week and hold no texts.
+                val part = File(f.path + ".part")
+                part.writeText(body)
+                if (!part.renameTo(f)) error("not stored")
                 loaded[name] = json
             }.onFailure { failedAt[name] = now }
         }
