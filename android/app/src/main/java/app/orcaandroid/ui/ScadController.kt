@@ -750,8 +750,7 @@ class ScadController(private val store: Store) {
             val params = ScadParam.parse(json)
             set { cur ->
                 // Keep values whose parameter still exists with the same kind.
-                val kept = cur.values.filter { (k, v) -> params.any { p -> p.name == k && p.initial::class == v::class } }
-                cur.copy(params = params, values = kept, parseError = false)
+                cur.copy(params = params, values = ScadParam.keep(cur.values, params), parseError = false)
             }
         }
     }
