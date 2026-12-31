@@ -34,5 +34,30 @@ int main()
     // Nothing for the id, or no name for its column.
     assert(orca::column_of({1, 1}, {standard, high_flow}, 2, standard) == 0);
     assert(orca::column_of({1, 2}, {standard}, 2, high_flow) == 1);
+
+    // Process settings. A two-nozzle preset (H2D): three columns for the left nozzle, four for the right one.
+    const Ids   preset_ids{1, 1, 1, 2, 2, 2, 2};
+    const Names preset_variants{standard, high_flow, "TPU", standard, high_flow, "TPU", "E3D"};
+    const Names speed{"200", "500", "500", "200", "500", "500", "500"};
+    auto edit = [&](const Ids &ids, const Names &names, const Names &values) {
+        return orca::nozzle_edit(ids, names, values, preset_ids, preset_variants, speed);
+    };
+    const Ids   app_ids{1, 2};
+    const Names app_variants{standard, standard};
+    assert(edit(app_ids, app_variants, {"200", "200"}).empty());
+    assert(edit(preset_ids, preset_variants, speed).empty());
+    // Only the right nozzle, only the left one, both.
+    assert(edit(app_ids, app_variants, {"200", "150"}) == "200,150");
+    assert(edit(preset_ids, preset_variants, {"200", "500", "500", "150", "500", "500", "500"}) == "200,150");
+    assert(edit(app_ids, app_variants, {"150", "200"}) == "150,200");
+    assert(edit(app_ids, app_variants, {"150", "150"}) == "150");
+    // One value for all nozzles, and a High Flow column the app does not print with.
+    assert(edit(app_ids, app_variants, {"150"}) == "150");
+    assert(edit(preset_ids, preset_variants, {"200", "300", "500", "200", "500", "500", "500"}).empty());
+    // One nozzle, files without the lists, and an id that makes no sense.
+    assert(orca::nozzle_edit({1}, {standard}, {"180"}, {1, 1}, {standard, high_flow}, {"200", "350"}) == "180");
+    assert(orca::nozzle_edit({1}, {standard}, {"200"}, {1, 1}, {standard, high_flow}, {"200", "350"}).empty());
+    assert(orca::nozzle_edit({}, {}, {"180"}, {}, {}, {"200"}) == "180");
+    assert(edit({2000000000}, {standard}, {"200"}).empty());
     return 0;
 }
