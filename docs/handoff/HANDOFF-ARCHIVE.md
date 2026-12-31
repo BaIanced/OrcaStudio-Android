@@ -5964,3 +5964,13 @@ Not in the work branch: the user decides which to take (branch `duet/task-27`, D
 PASS: 26 steps 6 and 10. Half: 28 step 2 (the header's `flush_volumes_matrix` = session matrix x 0.3, as desktop; dialog and restart half open).
 FAIL, fixed, retest with build 756: 29 step 3 (Apply for pauses and color changes: cast error, ee8b5904, 2b87a8c6, ec02002b); 25 step 1 (every slot removal ended in "key 'ids' not found" since cb95a68f: `addIds` puts its own `ids` into each engine call, so no call may have an argument with that name; 9db46d6d, test noCallHasIdsOfItsOwn).
 Design ideas A to E run on the second phone (local debug app `.proto`), screenshots given to the user. Seen there: the Cut card (E) covers the object being cut on a phone; "Turn it on" (C) reads better as "Turn on supports".
+
+## Tasks 30, 32, 34, 35 (2026-12-31)
+Build 756 on the SHIELD: review 25 step 1 PASS (`sh1.py`: slot 1 removed, undo, redo + slice, painted slot 3 removed, undo). Full unit suite before 32.4/32.5: 1609 tests, 0 failed, 12 skipped.
+Commits: 30 = 50b5f2bd, 04104f7e, 1ab921c5; 32 = 271805ab (1), 22516fba (2), 80096618 (4), 16a030fa (5), d9d89c95 (6), 22654988 (7 = 34.3); 32.3 needed nothing (c6e858c7, `followFilaments`); 34 = 5e02ed83 (1), cf54f64d (2); 35 = f51f88d2 (1, 2), 234a8867 (3), 7bfc979a (4), item 5 no defect.
+Left as it is: union seams are lost in desktop's own `restore_painting`; High Flow column edits are not in the 3MF (as desktop); plugin "Restore defaults" and Orca Cloud plugin Remove; closing a design that deletes its own plate still drops all slices (`ScadController.kt`); `updateVendor` copies its index json without a temp file; history auto-trim not looked at. Idea: a "Purge mode" choice.
+Device checks, open:
+- 30: temperature dialog shows the model's limit (needs a connected printer, no print); the questions appear; Undo after Reset all brings settings, code values and colours back; H2D: right nozzle's value only, restart, save as preset: right nozzle keeps it.
+- 32: slice 4 plates, add a fifth: all four slices stay, previews on their moved plates; during a slice delete plate 1 and change plate 3's bed type and tower: the right plate changes; X2D/H2D one-colour object + colour change at a height slices, A1 shows the tower; slope 200, restart: arc fitting is no edit, slope 0: arc fitting on again.
+- 34: File > Open a .txt: plain message; .txt + .stl: the STL loads, toast; perspective close-up with 36 plates: none cut off.
+- 35: code field with the keyboard open, portrait and landscape, also long notes, AI chat, template fields; first Fill stops at edges; flush volumes and purge mode of desktop projects, mixed filaments in an exported 3MF; storage full + bed change: plates follow once there is room.

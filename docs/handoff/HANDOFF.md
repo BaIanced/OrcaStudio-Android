@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Phone and SHIELD have r752. **Next to install: build 756** (`gh run list --workflow android-apk.yml`): pauses Apply, slot removal, paint follows a coded design, plate shortcuts behind an open design, wide code field, object filament reaches its parts. Open device checks: backlog "Next build".
+- Phone has r752, SHIELD 756. **Next to install: the build of run 53018387580** (tasks 30, 32, 34.1-3, 35; first compile of `add_used` in `OrcaScene.cpp`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35".
 - **User 2026-12-31: test on the other devices, not the phone**: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`, unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
@@ -33,7 +33,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Old builds and test G-code are in `D:/build/c-drive-moved/{builds,g}` (moved off C: 2026-12-30). Old CI downloads were deleted 2026-12-30: fetch symbols/mapping again with `gh run download`; delete them after use.
 - Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- **Duet is out of credits (user, 2026-12-31): send no mail.** Its TASK 30-35 (texts: `origin/duet/mail:docs/handoff/DUET-TASKS.md`) are code's own list now, 35 (code field hidden by the keyboard) first. TASK 27 = prototypes, take over only what the user picks. After a cherry-pick: `git commit --amend --no-edit --reset-author`.
+- **Duet is out of credits (user, 2026-12-31): send no mail.** Its TASK 30-35 (texts: `origin/duet/mail:docs/handoff/DUET-TASKS.md`) are code's own list: 30, 32, 35 and 34 items 1-3 are done; **left: 33, 34 item 4, 31**. TASK 27 = prototypes, take over only what the user picks. After a cherry-pick: `git commit --amend --no-edit --reset-author`.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - GitHub: #96, #97, #100 wait for the reporters (2026-12-27).
 ## User decisions
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: install build 756 on the SHIELD, run `phone-r5/sh1.py` (review 25 step 1) and review 28 step 3, then TASK 35 -> OPUS (low)
+Next step: TASK 33 item 1 (filament numbers past the end after an AMS sync), then 33.2-5, 34.4, 31 -> OPUS (low)
