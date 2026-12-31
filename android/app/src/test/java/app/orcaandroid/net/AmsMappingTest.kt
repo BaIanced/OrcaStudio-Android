@@ -81,4 +81,19 @@ class AmsMappingTest {
         assertEquals(red, m[0])
         assertEquals(red, m[1])
     }
+
+    /** The report keeps the external spool's last filament, so the closest colour there may be an empty holder. */
+    @Test fun autoLeavesTheExternalSpoolToTheUserBesideAnAms() {
+        val amsWhite = tray("PLA", "#FFFFFF", slot = "2")
+        val external = tray("PLA", "#F7F7F7", ams = "255")
+        val used = listOf(UsedFilament(0, "PLA", "#F5F5F5"))
+        assertEquals(amsWhite, AmsMapping.auto(used, listOf(amsWhite, external))[0])
+        // Without an AMS there is no other choice.
+        assertEquals(external, AmsMapping.auto(used, listOf(external))[0])
+        // Only the external spool has the type: the user picks it.
+        assertTrue(AmsMapping.auto(listOf(UsedFilament(0, "TPU", "#F5F5F5")), listOf(amsWhite, tray("TPU", "#F5F5F5", ams = "255"))).isEmpty())
+        // Two external spools: a printer with two nozzles.
+        val left = tray("PLA", "#F5F5F5", ams = "254")
+        assertEquals(left, AmsMapping.auto(used, listOf(amsWhite, external, left))[0])
+    }
 }
