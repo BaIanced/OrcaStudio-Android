@@ -1949,7 +1949,7 @@ static void delete_volume_keep_ears(ModelObject &obj, size_t idx)
         ear.set_transform(left.inverse());
 }
 
-// GLGizmoMeshBoolean's Union / Difference / Intersection of two parts of one object (mcut). The
+// GLGizmoMeshBoolean's Union / Difference / Intersection of two parts of one object. The
 // result replaces part `src`; `tool` goes too unless kept (Union always removes it).
 json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &op, bool keep_tool)
 {
@@ -1960,9 +1960,7 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
         throw std::runtime_error("Pick two different parts");
     if (!obj.volumes[src]->is_model_part() || !obj.volumes[tool]->is_model_part())
         throw std::runtime_error("Booleans work on parts, not on modifiers");
-    static const std::map<std::string, std::string> ops{{"union", "UNION"}, {"difference", "A_NOT_B"}, {"intersection", "INTERSECTION"}};
-    const auto mcut_op = ops.find(op);
-    if (mcut_op == ops.end())
+    if (op != "union" && op != "difference" && op != "intersection")
         throw std::runtime_error("Unknown boolean operation");
 
     const ModelVolume *src_vol = obj.volumes[src];
@@ -1972,9 +1970,14 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
     src_mesh.transform(src_vol->get_matrix(), true);
     TriangleMesh tool_mesh = tool_vol->mesh();
     tool_mesh.transform(tool_vol->get_matrix(), true);
-    std::vector<TriangleMesh> results;
-    MeshBoolean::mcut::make_boolean(src_mesh, tool_mesh, results, mcut_op->second);
-    if (results.empty() || results.front().empty())
+    // The gizmo's operations: mcut alone keeps a shell that lies inside the tool, adds the tool again for every shell it
+    // doesn't reach, and finds no intersection when one part lies inside the other.
+    for (TriangleMesh *m : {&src_mesh, &tool_mesh})
+        MeshBoolean::ops::normalize_input(*m);
+    std::optional<TriangleMesh> mesh = op == "union" ? MeshBoolean::ops::union_all({src_mesh, tool_mesh}) :
+                                       op == "intersection" ? MeshBoolean::ops::intersect_all({src_mesh, tool_mesh}) :
+                                                              MeshBoolean::ops::subtract_each({src_mesh}, {tool_mesh}).front();
+    if (!mesh || mesh->empty())
         throw std::runtime_error("The boolean operation failed or left nothing. The parts may not overlap, or a mesh is not closed; try Repair first.");
 
     // VolumeInfo::save_painting: painting moved into object coordinates like the meshes.
@@ -1992,7 +1995,7 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
     const bool sinking = obj.min_z() < SINKING_Z_THRESHOLD;
     // add_volume centres the mesh and sets the offset to match, so the result stays in place.
     // (The gizmo then sets the old part's offset, which shifts a union with a part off to one side.)
-    ModelVolume *result = obj.add_volume(std::move(results.front()));
+    ModelVolume *result = obj.add_volume(std::move(*mesh));
     for (const auto &saved : paintings)
         result->restore_painting(saved, true);
     result->name = src_vol->name + " - " + op;
