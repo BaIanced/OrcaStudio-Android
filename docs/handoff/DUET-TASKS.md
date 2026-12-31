@@ -706,6 +706,10 @@ tokens; no AI references in commits).
   5. Tab names that break inside a word or are cut: `device/ControlCard.kt`, `device/DeviceScreen.kt`, `settings/SettingsEditor.kt` (two
      rows). `AppScaffold.kt` gets a shared `TabLabel(label: String)` on the work branch (one line, shrinks to fit): use that once it is
      pushed, and do not write a second one. The main tabs and the OpenSCAD editor are done by me.
+  6. (added) Normal sizes, English, panel at its default height: the open Cut card covers the object being cut, so the red line and the
+     rings cannot be used without moving the card first, and its "Cut" button is below the visible part with no sign that the card
+     scrolls. Suggested: keep the main button of a card (Cut, OK, Apply) in a fixed row under the scrolling content, for every card
+     that has one, and when a tool opens, place the card or move the view so that the selected object stays visible.
 - Answer:
 
 ### TASK 32: what the reviews 22 and 28 found and left open
