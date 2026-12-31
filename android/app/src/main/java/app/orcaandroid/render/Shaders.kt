@@ -54,7 +54,7 @@ internal object Shaders {
     const val MESH_VS = """#version 300 es
         uniform mat4 uMvp;
         uniform mat4 uLightMvp;
-        uniform float uSelected[64];
+        uniform vec2 uSelected[$MAX_SELECTED];
         uniform int uSelectedCount;
         uniform int uSolo;
         uniform vec3 uDrag;
@@ -80,7 +80,7 @@ internal object Shaders {
             vBary = vec3(k == 0, k == 1, k == 2);
             float selected = 0.0;
             for (int i = 0; i < uSelectedCount; ++i)
-                if (abs(aInfo.x - uSelected[i]) < 0.5) selected = 1.0;
+                if (aInfo.x > uSelected[i].x - 0.5 && aInfo.x < uSelected[i].y + 0.5) selected = 1.0;
             // Solo (paint shop): only the selection is drawn; everything else goes outside the clip volume.
             if (uSolo == 1 && selected < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
             // Build workspace: only the build object, whose volumes have ids -1000 - volume.
