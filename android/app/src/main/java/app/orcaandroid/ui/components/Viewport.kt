@@ -885,7 +885,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     }
     LaunchedEffect(v, scene.meshVersion, scene.meshFile) {
         if (scene.meshFile.isEmpty()) return@LaunchedEffect
-        val mesh = withContext(Dispatchers.IO) { FloatData.load(scene.meshFile, 8) }
+        val mesh = withContext(Dispatchers.IO) { FloatData.loadMesh(scene.meshFile) }
         val version = scene.meshVersion
         v.onGl { setMesh(mesh, version) }
         // A finished drag: the moved mesh is queued first, so the old offset goes away without a jump back.
@@ -913,7 +913,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     LaunchedEffect(v, scene.paintVersion, scene.paintFile) {
         if (scene.paintFile.isEmpty()) return@LaunchedEffect
         val start = android.os.SystemClock.elapsedRealtime()
-        val paint = withContext(Dispatchers.IO) { FloatData.load(scene.paintFile, 8) }
+        val paint = withContext(Dispatchers.IO) { FloatData.loadMesh(scene.paintFile) }
         val read = android.os.SystemClock.elapsedRealtime() - start
         // Slow reads show next to the engine's "paint:" timings in logcat (paint lag, user r316).
         if (read > 20) android.util.Log.w("OrcaRender", "paint mesh read $read ms")

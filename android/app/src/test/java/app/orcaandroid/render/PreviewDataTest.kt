@@ -173,6 +173,14 @@ class PreviewDataTest {
         assertEquals(null, SceneProblem.of(FloatData(FloatData.directFloats(0), 8), 0))
     }
 
+    @Test fun aMeshThatCannotBeMappedIsNamedNotThrown() {
+        for (e in listOf(OutOfMemoryError("Map failed"), java.io.IOException("Map failed"))) {
+            val mesh = FloatData.loadMesh("scene.bin", warn = {}) { throw e }!!
+            assertEquals(0, mesh.count)
+            assertEquals(SceneProblem.NO_MEMORY, SceneProblem.of(mesh, 0))
+        }
+    }
+
     /** As the engine writes it (Preview.cpp count_bits): a float number would give 16777216 for 16777217. */
     @Test fun gcodeLinesAreExactPastSixteenMillion() {
         val d = FloatData.directFloats(3 * PreviewData.EXTRUSION_STRIDE)

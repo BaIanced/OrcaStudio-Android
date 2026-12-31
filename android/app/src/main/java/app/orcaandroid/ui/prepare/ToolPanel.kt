@@ -632,7 +632,7 @@ private fun paintChangeEstimate(state: UiState): ColourChangeEstimate.Estimate? 
     fun nums(type: PresetType, key: String) = state.device.value(type, key)?.split(',', ';')?.mapNotNull { it.trim().toDoubleOrNull() }.orEmpty()
     fun num(type: PresetType, key: String, default: Double) = nums(type, key).firstOrNull() ?: default
     val matrix = ColourChangeEstimate.parseFlushMatrix(nums(PresetType.PRINT, "flush_volumes_matrix"), n) ?: Array(n) { DoubleArray(n) }
-    val paint = FloatData.load(state.workspace.scene.paintFile, 8)?.data ?: return null
+    val paint = FloatData.loadMesh(state.workspace.scene.paintFile)?.takeIf { !it.noMemory }?.data ?: return null
     val layers = PaintLayers.forPlate(paint, state.workspace.scene.objects, state.workspace.activePlate,
         num(PresetType.PRINT, "initial_layer_print_height", 0.2).toFloat(), num(PresetType.PRINT, "layer_height", 0.2).toFloat(),
         num(PresetType.PRINT, "top_shell_layers", 0.0).toInt(), num(PresetType.PRINT, "bottom_shell_layers", 0.0).toInt())

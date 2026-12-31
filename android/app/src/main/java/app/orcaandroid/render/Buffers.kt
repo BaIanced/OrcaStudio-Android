@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -18,7 +19,8 @@ import java.nio.channels.FileChannel
  * Float data prepared off the GL thread and uploaded by [PlateRenderer]: the scene/paint meshes
  * (8 floats per vertex) and the preview buffers written by the native core.
  */
-class FloatData(val data: FloatBuffer, val stride: Int, /** The file has more records than were read. */ val cut: Boolean = false) {
+class FloatData(val data: FloatBuffer, val stride: Int, /** The file has more records than were read. */ val cut: Boolean = false,
+    /** The file could not be read at all: there was no memory to map it. */ val noMemory: Boolean = false) {
     val count get() = data.limit() / stride
 
     companion object {
@@ -37,6 +39,24 @@ class FloatData(val data: FloatBuffer, val stride: Int, /** The file has more re
             }
         }
 
+        /** [load] for the scene and paint meshes, 8 floats a vertex: a mapping the system refuses gives an empty mesh, not a crash. [warn] and [open] are for the tests. */
+        fun loadMesh(
+            path: String,
+            warn: (Throwable) -> Unit = { android.util.Log.w("OrcaRender", "mesh not read: ${File(path).name}", it) },
+            open: (String) -> FloatData? = { load(it, 8) },
+        ): FloatData? = try {
+            open(path)
+        } catch (e: OutOfMemoryError) {
+            warn(e)
+            unread()
+        } catch (e: IOException) {
+            // FileChannel.map wraps "Map failed" in an IOException.
+            warn(e)
+            unread()
+        }
+
+        private fun unread() = FloatData(directFloats(0), 8, noMemory = true)
+
         fun directFloats(n: Int): FloatBuffer = ByteBuffer.allocateDirect(maxOf(n, 1) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { it.limit(n) }
     }
 }
@@ -52,7 +72,7 @@ enum class SceneProblem(@StringRes val text: Int) {
 
         /** For the scene mesh [mesh] of which [uploaded] vertices are in the graphics memory. */
         fun of(mesh: FloatData, uploaded: Int): SceneProblem? = when {
-            uploaded == 0 && mesh.count > 0 -> NO_MEMORY
+            mesh.noMemory || uploaded == 0 && mesh.count > 0 -> NO_MEMORY
             mesh.cut -> CUT
             else -> null
         }
