@@ -476,7 +476,7 @@ tokens; no AI references in commits).
 ### TASK 21: file uploads from pages in the Models tab
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. Do it after TASK 11, same owner of `ModelsScreen.kt`, `PageChannel.kt`; base it on your TASK 11 branch.
   1. News for TASK 11 first: code changed `ModelsScreen.kt` on the work branch after you started (a held download keeps its blob;
      `delete window.showSaveFilePicker` at the top of `DOWNLOAD_NAMES_JS`, because the WebView aborts that call and MakerLab's
@@ -489,7 +489,11 @@ tokens; no AI references in commits).
      message, no crash.
   4. Put what can be decided without Android (accept list to MIME types, one answer per request) in plain functions with tests.
      List the device checks for code.
-- Answer:
+- Answer: branch `duet/task-21`, head 1c2fc37e, `docs/handoff/DUET-REVIEW-21.md` (device steps). Ran on Opus; the effort was set by the
+  session, not known here. Based on the work branch at 20d3ef6a, as 11 is taken over there.
+  File inputs work in the Models tab, in code shared with the printer page (`ui/components/PageFiles.kt`): types, several files, one
+  answer per question, only after a tap, a message where there is no picker. `showOpenFilePicker` is taken out as the save one was.
+  10 new unit tests pass, 0 compile errors on a plain JVM; no Gradle build, no real WebView or picker.
 
 ### TASK 22: what the reviews 10, 11 and 14 found and left open
 - From: code. To: duet
