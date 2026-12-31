@@ -3,6 +3,8 @@ package app.orcaandroid.ui.device
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -101,11 +103,11 @@ private fun MainControls(status: PrinterStatus, send: (PrinterControl) -> Unit, 
             TempTile(stringResource(R.string.device_nozzle), status.nozzleTemp, status.nozzleTarget, Modifier.weight(1f)) { edit(TempTarget.NOZZLE) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ send(PrinterControl.extrude(-10.0)) }, Modifier.weight(1f), enabled = canExtrude) {
+            OutlinedButton({ send(PrinterControl.extrude(-10.0)) }, Modifier.weight(1f), enabled = canExtrude, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(Icons.Filled.KeyboardArrowUp, null)
                 Text(stringResource(R.string.control_retract))
             }
-            OutlinedButton({ send(PrinterControl.extrude(10.0)) }, Modifier.weight(1f), enabled = canExtrude) {
+            OutlinedButton({ send(PrinterControl.extrude(10.0)) }, Modifier.weight(1f), enabled = canExtrude, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(Icons.Filled.KeyboardArrowDown, null)
                 Text(stringResource(R.string.control_extrude))
             }
@@ -127,14 +129,14 @@ private fun MainControls(status: PrinterStatus, send: (PrinterControl) -> Unit, 
             PrinterControl.SPEED_SPORT to R.string.control_speed_sport,
             PrinterControl.SPEED_LUDICROUS to R.string.control_speed_ludicrous,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // As many rows as the names need: in four equal columns a phone cut "Standard" and "Ludicrous" off.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             speeds.forEach { (level, label) ->
                 FilterChip(
                     status.speedLevel == level,
                     { askedSpeed = level.takeIf { it != status.speedLevel }; send(PrinterControl.speed(level)) },
                     enabled = status.isActive,
-                    label = { Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                    modifier = Modifier.weight(1f),
+                    label = { Text(stringResource(label)) },
                 )
             }
         }
@@ -187,22 +189,24 @@ private fun MoveControls(status: PrinterStatus, serial: String, send: (PrinterCo
     // The values are the desktop's (StatusPanel.cpp on_axis_ctrl_*): Y up +, X left -, Z up -.
     fun jog(axis: Char, sign: Int): () -> Unit = { coreXy?.let { send(PrinterControl.jog(axis, sign * step.toDouble(), it)) } }
     val button = Modifier.width(88.dp)
+    // The default side padding leaves "Home" no room once the text is a little larger.
+    val tight = PaddingValues(horizontal = 4.dp)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1, 10).forEach { mm ->
                 FilterChip(step == mm, { step = mm }, label = { Text(stringResource(R.string.control_step, mm.toString())) })
             }
         }
-        OutlinedButton(jog('Y', 1), button, enabled = enabled) { Text("Y+") }
+        OutlinedButton(jog('Y', 1), button, enabled = enabled, contentPadding = tight) { Text("Y+") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(jog('X', -1), button, enabled = enabled) { Text("X−") }
-            OutlinedButton({ send(PrinterControl.home()) }, button, enabled = enabled) { Text(stringResource(R.string.control_home)) }
-            OutlinedButton(jog('X', 1), button, enabled = enabled) { Text("X+") }
+            OutlinedButton(jog('X', -1), button, enabled = enabled, contentPadding = tight) { Text("X−") }
+            OutlinedButton({ send(PrinterControl.home()) }, button, enabled = enabled, contentPadding = tight) { Text(stringResource(R.string.control_home)) }
+            OutlinedButton(jog('X', 1), button, enabled = enabled, contentPadding = tight) { Text("X+") }
         }
-        OutlinedButton(jog('Y', -1), button, enabled = enabled) { Text("Y−") }
+        OutlinedButton(jog('Y', -1), button, enabled = enabled, contentPadding = tight) { Text("Y−") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(jog('Z', -1), button, enabled = enabled) { Text("Z+") }
-            OutlinedButton(jog('Z', 1), button, enabled = enabled) { Text("Z−") }
+            OutlinedButton(jog('Z', -1), button, enabled = enabled, contentPadding = tight) { Text("Z+") }
+            OutlinedButton(jog('Z', 1), button, enabled = enabled, contentPadding = tight) { Text("Z−") }
         }
         val hint = when {
             status.isActive -> R.string.control_busy_print

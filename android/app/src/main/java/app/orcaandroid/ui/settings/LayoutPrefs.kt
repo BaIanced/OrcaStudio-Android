@@ -40,7 +40,7 @@ internal fun LayoutPrefs(state: UiState, vm: AppViewModel) {
         val sizes = ViewDefaults.INTERFACE_SIZES
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             sizes.forEachIndexed { i, size ->
-                SegmentedButton(state.chrome.interfaceSize == size, { vm.setInterfaceSize(size) }, SegmentedButtonDefaults.itemShape(i, sizes.size)) {
+                SegmentedButton(state.chrome.interfaceSize == size, { vm.setInterfaceSize(size) }, SegmentedButtonDefaults.itemShape(i, sizes.size), icon = {}) {
                     Text("${(size * 100).roundToInt()} %", maxLines = 1)
                 }
             }
