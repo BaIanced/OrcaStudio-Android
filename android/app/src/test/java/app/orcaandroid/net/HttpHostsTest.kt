@@ -712,6 +712,21 @@ class HttpHostsTest {
         assertEquals("M32 \"0:/gcodes/Tom''s part.gcode\"", duetStart("Tom's part.gcode").last())
     }
 
+    /** It refuses M32 while a job runs or is paused (GCodes2.cpp, case 32), and the answer to rr_gcode does not say so. */
+    @Test
+    fun duetWithAJobDoesNotStartAnother() {
+        for (state in listOf("P", "S", "D", "R", "M", "H")) {
+            val sent = mutableListOf<String>()
+            try {
+                duetStart("a.gcode", state, sent)
+                fail("expected IOException in state $state")
+            } catch (e: IOException) {
+                assertTrue(e.message!!, e.message!!.contains("did not start"))
+            }
+            assertTrue("$sent", sent.none { "M32" in it })
+        }
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
