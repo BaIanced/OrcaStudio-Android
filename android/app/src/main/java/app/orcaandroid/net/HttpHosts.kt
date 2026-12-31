@@ -916,15 +916,37 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
 
 // --- MKS WiFi --------------------------------------------------------------------------------------------------
 
-internal class MksHost(private val c: PrinterConnection) : PrintHost {
+internal class MksHost(private val c: PrinterConnection, private val replyMs: Long = 3_000) : PrintHost {
     private val http = Http()
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
 
-    /** MKS boards take G-code commands on a raw TCP port. */
-    private fun send(cmd: String) {
+    /**
+     * MKS boards take G-code commands on a raw TCP port. All of [cmds] go over one connection, each after the answer to the one before, as
+     * on the desktop (TCPConsole.cpp): the board takes one client, so a second connection ends the first or is turned away.
+     */
+    private fun send(vararg cmds: String) {
         Socket().use { s ->
             s.connect(InetSocketAddress(host, 8080), 5_000)
-            s.getOutputStream().write("$cmd\n".toByteArray())
+            val reader = s.getInputStream().bufferedReader()
+            for (cmd in cmds) {
+                s.getOutputStream().write("$cmd\n".toByteArray())
+                awaitOk(s, reader)
+            }
+        }
+    }
+
+    /** Reads up to the board's "ok", which not every version may send: then the next command goes out after a short wait. */
+    private fun awaitOk(s: Socket, reader: java.io.BufferedReader) {
+        val until = System.nanoTime() + replyMs * 1_000_000
+        try {
+            while (true) {
+                val left = (until - System.nanoTime()) / 1_000_000
+                if (left <= 0) return
+                s.soTimeout = left.toInt()
+                if (reader.readLine()?.trim()?.startsWith("ok", ignoreCase = true) != false) return
+            }
+        } catch (_: IOException) {
+            // No answer, or the board closed the connection: the next write tells.
         }
     }
 
@@ -942,8 +964,7 @@ internal class MksHost(private val c: PrinterConnection) : PrintHost {
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
             http.cancel.check()
-            send("M23 $remoteName")
-            send("M24")
+            send("M23 $remoteName", "M24")
         }
     }
 

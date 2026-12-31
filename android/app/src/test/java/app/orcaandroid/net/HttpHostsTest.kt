@@ -532,6 +532,54 @@ class HttpHostsTest {
         }
     }
 
+    /** The console of the MKS firmware (MksWifi.ino, loop) at [address]: it takes one client, and turns a second one away that waits at the same time. */
+    private fun mksConsole(address: String, got: MutableList<String>, answers: Boolean = true) {
+        val console = ServerSocket(8080, 5, InetAddress.getByName(address)).apply { soTimeout = 20 }
+        open += console
+        fun waiting() = try { console.accept() } catch (_: SocketTimeoutException) { null }
+        thread(isDaemon = true) {
+            var client: Socket? = null
+            runCatching {
+                while (true) {
+                    Thread.sleep(200) // What else its loop does.
+                    waiting()?.let { client?.close(); client = it; waiting()?.close() }
+                    val c = client ?: continue
+                    val n = c.getInputStream().available()
+                    if (n == 0) continue
+                    got += String(c.getInputStream().readNBytes(n)).trimEnd('\n').split('\n')
+                    if (answers) c.getOutputStream().write("ok\r\n".toByteArray())
+                }
+            }
+        }
+    }
+
+    private fun mksStart(address: String, name: String): List<String> {
+        val got = CopyOnWriteArrayList<String>()
+        mksConsole(address, got)
+        val s = HttpServer.create(InetSocketAddress(address, 0), 0)
+        s.createContext("/upload") { ex -> ex.requestBody.readBytes(); got += ex.requestURI.query; ex.reply(200, """{"err":0}"""); ex.close() }
+        s.start()
+        servers += s
+        PrintHost.create(PrinterConnection(HostType.MKS, "$address:${s.address.port}")).upload(tempGcode(), name, true) {}
+        Thread.sleep(600)
+        return got
+    }
+
+    /** Uses a loopback address of its own, so that the fixed port 8080 is free. */
+    @Test
+    fun mksGetsTheFileAndTheStartOnOneConnection() {
+        assertEquals(listOf("X-Filename=a.gcode", "M23 a.gcode", "M24"), mksStart("127.0.0.79", "a.gcode"))
+    }
+
+    /** Not every version may answer, so a command goes out without an answer to the one before too. */
+    @Test
+    fun mksWithoutAnAnswerStillGetsTheCommand() {
+        val got = CopyOnWriteArrayList<String>()
+        mksConsole("127.0.0.81", got, answers = false)
+        assertTrue(MksHost(PrinterConnection(HostType.MKS, "127.0.0.81"), replyMs = 500).control(PrintHost.JobAction.PAUSE))
+        assertEquals(listOf("M25"), got)
+    }
+
     // --- Duet -------------------------------------------------------------------------------------
 
     /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
