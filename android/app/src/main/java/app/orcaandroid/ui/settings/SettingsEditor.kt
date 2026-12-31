@@ -46,8 +46,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SegmentedButton
@@ -58,6 +61,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +69,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +117,8 @@ private class EditSource(
     val set: (String, String) -> Unit,
     val reset: (String) -> Unit,
     val modifiedCount: Int,
+    /** The filament slot [set] is for (0 for everything else). */
+    val slot: Int = 0,
 )
 
 @Composable
@@ -162,14 +169,18 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
     var comparePick by remember { mutableStateOf(pickCompare) }
     var menu by remember { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let { u -> vm.presets.exportPreset(type, u) } }
+    val slot = if (type == PresetType.FILAMENT) state.device.activeFilament else 0
     val source = EditSource(
         type,
         value = { k -> state.device.value(type, k) },
         isModified = { k -> state.device.isModified(type, k) },
-        set = { k, v -> vm.presets.setOption(type, k, v) },
+        set = { k, v -> vm.presets.setOption(type, k, v, slot) },
         reset = { k -> vm.presets.resetOption(type, k) },
         modifiedCount = state.device.overridesOf(type).size,
+        slot = slot,
     )
+    val focusManager = LocalFocusManager.current
+    val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
     val name = state.device.presetName(type).orEmpty()
     EditorFrame(vm, state, stringResource(R.string.settings), name, source, objectMode = false, focus = focus, pinMode = pinMode,
         tabs = {
@@ -187,7 +198,8 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
             }
         },
         actions = {
-            TextButton(onClick = { saveDialog = true }) { Text(stringResource(R.string.save_as)) }
+            // A tap leaves the focus in the field: without this the preset is saved without the value just typed there.
+            TextButton(onClick = { if (touch) focusManager.clearFocus(); saveDialog = true }) { Text(stringResource(R.string.save_as)) }
             Box {
                 Tip(stringResource(R.string.more)) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) } }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -253,24 +265,26 @@ private fun EditorFrame(
     // Per-object editors start with only what the object overrides; "all" shows every option.
     var onlyModified by remember { mutableStateOf(objectMode && source.modifiedCount > 0) }
     // Risky values (hot nozzle/bed, printer geometry) wait for a confirm; cancel re-keys the rows to drop the typed text.
-    var pendingDanger by remember { mutableStateOf<Triple<String, String, DangerRule>?>(null) }
+    // The change waits with its question: a tap on another slot or tab may have asked it, so [source] is another one by then.
+    var pendingDanger by remember { mutableStateOf<Pair<DangerRule, () -> Unit>?>(null) }
     // Clumping detection without its prime tower waits for a yes the same way, as on the desktop.
-    var pendingClumping by remember { mutableStateOf<Triple<String, String, ClumpingQuestion>?>(null) }
+    var pendingClumping by remember { mutableStateOf<Pair<ClumpingQuestion, () -> Unit>?>(null) }
     var resetTick by remember { mutableIntStateOf(0) }
     val guardedSet: (String, String) -> Unit = { key, v ->
         val rule = dangerRule(type, key, v)?.takeIf { it.name !in state.device.dangerAllowed }
         val clumping = if (objectMode) null else clumpingQuestion(type, key, v, source.value)
-        if (rule != null) pendingDanger = Triple(key, v, rule)
-        else if (clumping != null) pendingClumping = Triple(key, v, clumping)
-        else source.set(key, v)
+        val apply = { source.set(key, v) }
+        if (rule != null) pendingDanger = rule to apply
+        else if (clumping != null) pendingClumping = clumping to apply
+        else apply()
     }
-    pendingClumping?.let { (key, v, question) ->
-        ClumpingDialog(question, onConfirm = { source.set(key, v); pendingClumping = null }, onDismiss = { pendingClumping = null; resetTick++ })
+    pendingClumping?.let { (question, apply) ->
+        ClumpingDialog(question, onConfirm = { apply(); pendingClumping = null }, onDismiss = { pendingClumping = null; resetTick++ })
     }
-    pendingDanger?.let { (key, v, rule) ->
+    pendingDanger?.let { (rule, apply) ->
         DangerDialog(rule, onConfirm = { always ->
             if (always) vm.presets.allowDanger(rule.name)
-            source.set(key, v); pendingDanger = null
+            apply(); pendingDanger = null
         }, onDismiss = { pendingDanger = null; resetTick++ })
     }
     // Without Expert settings: Simple/Advanced options only, and a vendor printer's fixed hardware stays hidden.
@@ -395,7 +409,7 @@ private fun EditorFrame(
                             SettingHeading(if (showPages) tr.tr(group.title) else group.title, SettingFamily.of(group.title))
                         }
                         items(options, key = { "o:${group.title}:${it.key}" }) { def ->
-                            androidx.compose.runtime.key(resetTick) {
+                            androidx.compose.runtime.key(resetTick, source.slot) {
                                 OptionRow(def, rows[def.key], source.value(def.key).orEmpty(), source.isModified(def.key), def.key !in optionStates.disabled,
                                     wide, tr, { guardedSet(def.key, it) }, { source.reset(def.key) },
                                     pinned = if (pinnable) def.key in state.device.pinnedSettings else null, pinToggle = pinMode) { vm.presets.togglePinned(def.key) }
@@ -648,14 +662,20 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
     var text by remember(value) { mutableStateOf(plain ?: value) }
     val numeric = def.baseType in setOf("int", "float", "percent", "float_or_percent")
     var focused by remember { mutableStateOf(false) }
+    // The text last handed on, so that a refused question doesn't ask again when its row is dropped.
+    var handed by remember { mutableStateOf<String?>(null) }
     val commit = {
         val edited = when {
             plain != null -> quoted(text.trim())
             numeric -> (typedNumber(def, value, text, entries) ?: value).also { text = it }
             else -> text.trim()
         }
+        handed = text
         if (edited != value) onChange(edited)
     }
+    // A tap on another filament slot, a tab or Back takes the field away without a focus event: hand on what was typed for this one.
+    val last by rememberUpdatedState(commit)
+    DisposableEffect(Unit) { onDispose { if (focused && text != handed) last() } }
     KeyboardOnOk { tv, done ->
         OutlinedTextField(
             value = text,
