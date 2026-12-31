@@ -455,6 +455,15 @@ class HttpHostsTest {
         }
     }
 
+    /** Klipper answers {} for an object the printer does not have (webhooks.py, _handle_query). */
+    @Test
+    fun moonrakerWithoutAHeatedBedHasNoBedTemperature() {
+        val s = server("/printer/objects/query" to { ex -> ex.reply(200, """{"result":{"status":{"print_stats":{"state":"standby"},"extruder":{"temperature":21.5,"target":0},"heater_bed":{}}}}""") })
+        val st = moonraker(s).status()!!
+        assertEquals(21.5f, st.nozzleTemp)
+        assertNull(st.bedTemp)
+    }
+
     // --- OctoPrint --------------------------------------------------------------------------------
 
     private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
@@ -732,6 +741,17 @@ class HttpHostsTest {
     fun duetIsToldTheTime() {
         val time = duetStart("a.gcode").first()
         assertTrue(time, Regex("""\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d""").matches(time))
+    }
+
+    @Test
+    fun duetWithoutHeatersHasNoTemperatures() {
+        val s = server(
+            "/rr_connect" to { ex -> ex.reply(200, """{"err":0}""") },
+            "/rr_status" to { ex -> ex.reply(200, """{"status":"I","temps":{"bed":{},"current":[]}}""") },
+        )
+        val st = DuetHost(PrinterConnection(HostType.DUET, url(s))).status()!!
+        assertNull(st.nozzleTemp)
+        assertNull(st.bedTemp)
     }
 
     // --- PrusaLink --------------------------------------------------------------------------------
