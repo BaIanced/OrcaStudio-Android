@@ -22,10 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import app.orcaandroid.R
 import app.orcaandroid.core.ThemeMode
@@ -37,7 +35,8 @@ import kotlin.math.abs
 // Tertiary (modified settings, warnings) is blue so it stays apart from the orange. Elevated surfaces are
 // tinted with the text colour, not the accent, so panels stay neutral grey instead of turning peach.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFD84000),
+    // 4.5:1 as text on a dialog (surfaceContainerHigh), as are the other text colours here (ThemeContrastTest).
+    primary = Color(0xFFC43A00),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFDBCA),
     onPrimaryContainer = Color(0xFF3A1100),
@@ -45,7 +44,7 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE4E5EA),
     onSecondaryContainer = Color(0xFF1E1F24),
-    tertiary = Color(0xFF2F6FD0),
+    tertiary = Color(0xFF2A68C8),
     tertiaryContainer = Color(0xFFD6E4FF),
     onTertiaryContainer = Color(0xFF0B2A55),
     background = Color(0xFFFCFCFD),
@@ -368,7 +367,20 @@ fun contrast(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-private fun hsl(c: Color) = FloatArray(3).also { ColorUtils.colorToHSL(c.toArgb(), it) }
+/** Hue (0..360), saturation and lightness (0..1). In plain Kotlin, so the unit tests can check the schemes. */
+private fun hsl(c: Color): FloatArray {
+    val max = maxOf(c.red, c.green, c.blue)
+    val min = minOf(c.red, c.green, c.blue)
+    val d = max - min
+    val l = (max + min) / 2f
+    if (d == 0f) return floatArrayOf(0f, 0f, l)
+    val h = when (max) {
+        c.red -> (c.green - c.blue) / d
+        c.green -> (c.blue - c.red) / d + 2f
+        else -> (c.red - c.green) / d + 4f
+    } * 60f
+    return floatArrayOf((h + 360f) % 360f, (d / (1f - abs(2f * l - 1f))).coerceIn(0f, 1f), l)
+}
 
 /** Whether [a] is a saturated colour within 60° of [b]'s hue (greys have no hue to clash with). */
 private fun nearHue(a: Color, b: Color): Boolean {
@@ -377,20 +389,20 @@ private fun nearHue(a: Color, b: Color): Boolean {
     return sa >= 0.25f && d < 60f
 }
 
-/** A dark palette's light counterpart: neutrals in the background's hue, accents darkened to 3:1 on the background. */
+/** A dark palette's light counterpart: neutrals in the background's hue, accents darkened to 4.5:1 on panels and dialogs, where they are text. */
 private fun lightFrom(dark: Map<Role, Color>): Map<Role, Color> {
     val (h, s) = hsl(dark.getValue(Role.BACKGROUND))
     fun neutral(l: Float, sat: Float = s) = Color.hsl(h, sat.coerceIn(0f, 1f), l)
-    val bg = neutral(0.985f)
+    val surface = neutral(0.93f)
     fun readable(c: Color): Color {
         val (ch, cs, cl) = hsl(c)
         var l = cl
         var out = c
-        while (contrast(out, bg) < 3f && l > 0.1f) { l -= 0.02f; out = Color.hsl(ch, cs, l) }
+        while (contrast(out, surface) < 4.5f && l > 0.1f) { l -= 0.02f; out = Color.hsl(ch, cs, l) }
         return out
     }
     return mapOf(
-        Role.BACKGROUND to bg, Role.SURFACE to neutral(0.93f), Role.BORDER to neutral(0.85f),
+        Role.BACKGROUND to neutral(0.985f), Role.SURFACE to surface, Role.BORDER to neutral(0.85f),
         Role.MUTED to neutral(0.40f, s * 0.6f), Role.TEXT to neutral(0.12f),
         Role.ACCENT to readable(dark.getValue(Role.ACCENT)), Role.STATUS to readable(dark.getValue(Role.STATUS)),
     )
