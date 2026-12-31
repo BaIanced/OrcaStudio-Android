@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 06:12 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 06:32 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -540,4 +540,46 @@ tokens; no AI references in commits).
      checks before a print starts, AMS sync that keeps the user's presets, what an opened project does to slots and printer. Behaviour
      unchanged; if a test shows a fault, fix it in its own commit.
   5. Tests for `MeshSculpt.hpp` and `MeshRegion.hpp` in `core/tests`, added to the loop "Core C++ tests" of android-apk.yml.
+- Answer:
+
+### TASK 26: what the reviews 17 and 18 found and left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. 17 and 18 are taken over on the work branch: start from it. One commit per fix, `DUET-REVIEW-26.md`
+  with the device steps.
+  1. Review 17 note c: a cleared list field in the settings editor must not stop the slice with "Assigning from an empty vector". Do what
+     the desktop does with an empty field; a test for the check.
+  2. Note a: flushing volumes of an opened project when the user keeps their own filaments: do what the desktop does, name file:line.
+  3. Note b: unsaved printer preset edits survive a restart as the process and filament edits do.
+  4. Note d: the slicer's warnings go into the `.gcode.3mf` as on the desktop.
+  5. Notes e and f: try them with a test or a small program; fix what is real, cross out the rest.
+  6. Smooth blend on a part with a cavity: refuse or warn before it runs, with the reason; no rework of the blend.
+  7. Undo: a limit in MB next to the 200 steps, from the device's memory, oldest steps go first, the newest always stays. A shared mesh
+     counts once. A test in `core/tests` as a plain header.
+  8. Review 18, P1: with one filament, colour paint does what the desktop does (no strokes that are ignored), with a line saying why.
+  9. Review 18, section 6: `sliderNamed` in the listed places, the buttons in `CollapsibleTitle` by D-pad, "Fix" on the message about
+     support enforcers; P4 to P6 where a small change does it.
+- Answer:
+
+### TASK 27: prototypes of the ideas A to E of review 18 (not for the work branch yet)
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: after TASK 26, on a branch of its own `duet/task-27`, one commit per idea so that each can be taken or left alone. The user has not
+  decided on any of them: nothing here goes into the work branch before that. Order: A (Print in view), C (supports are off, only Enable
+  support, no second setting), B (only this layer), D (filament row), E (fixed main button). Use your own suggested answers for the open
+  points. Phone portrait and landscape, tablet, TV by D-pad, 200 % text, light and dark. Tests for the pure parts. Report: per idea what
+  it changes in three lines, a text sketch of the result, and what it costs in screen space.
+- Answer:
+
+### TASK 28: second look at the fixes of this batch
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: when 9 and 16 are done. Read all changes the reviews 8 to 20 brought to the work branch as one diff against `main`, as if someone
+  else wrote them. Look for: two fixes that work against each other, a fix that changed behaviour nobody asked for, new locks or waits on
+  the main thread, state that is now saved but never read back (or the other way round), tests that would pass without their fix. First
+  the parts that decide what gets printed: slot numbers, temperatures, flushing, plate choice, what is sent. One commit per fix,
+  `DUET-REVIEW-28.md` with file:line for each finding and the ones you checked and found right.
 - Answer:
