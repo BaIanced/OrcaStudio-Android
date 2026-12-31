@@ -355,6 +355,9 @@ object MeshConvert {
             }
         }
         var v = FloatArray(0); var vcol: IntArray? = null
+        val faceColor = IntBuf() // per triangle
+        // Decimal colors run 0..1, whole ones 0..255.
+        fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
         var values = 0L // each takes a byte or more
         val out = TriBuilder()
         val splitter = PolygonSplitter()
@@ -367,8 +370,6 @@ object MeshConvert {
                 if (hasColor) vcol = IntArray(e.count) { -1 }
                 for (i in 0 until e.count) {
                     var r = 0; var g = 0; var b = 0
-                    // Decimal colors run 0..1, whole ones 0..255.
-                    fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
                     for (p in e.props) {
                         if (p[1] == "list") { repeat(read(p[2]).toInt()) { read(p[3]) }; continue }
                         val x = read(p[1])
@@ -380,23 +381,33 @@ object MeshConvert {
                     vcol?.set(i, (r shl 16) or (g shl 8) or b)
                 }
             } else if (e.name == "face") {
+                val hasColor = e.props.any { it.last() == "red" }
                 for (i in 0 until e.count) {
                     var idx = IntArray(0)
+                    var r = 0; var g = 0; var b = 0
                     for (p in e.props) {
                         if (p[1] == "list") {
                             val k = read(p[2]).toInt()
                             require(k >= 0 && k <= bytes.size) { "PLY list" }
                             val list = IntArray(k) { read(p[3]).toInt() }
                             if (p.last() == "vertex_indices" || p.last() == "vertex_index") idx = list
-                        } else read(p[1])
+                        } else {
+                            val x = read(p[1])
+                            when (p.last()) { "red" -> r = channel(p[1], x); "green" -> g = channel(p[1], x); "blue" -> b = channel(p[1], x) }
+                        }
                     }
-                    if (idx.size >= 3) polygon(v, idx, splitter, out, -1, vcol)
+                    if (idx.size < 3) continue
+                    if (hasColor && !out.over) repeat(idx.size - 2) { faceColor.add((r shl 16) or (g shl 8) or b) }
+                    polygon(v, idx, splitter, out, -1, vcol)
                 }
             } else {
                 for (i in 0 until e.count) for (p in e.props) if (p[1] == "list") { val k = read(p[2]).toInt(); require(k <= bytes.size) { "PLY list" }; repeat(k) { read(p[3]) } } else read(p[1])
             }
         }
-        return out.finish()
+        val tris = out.finish()
+        // With both, one color for all faces is a program's default: the corners say more then.
+        val painted = faceColor.size == tris.rgb.size && (vcol == null || (1 until faceColor.size).any { faceColor.a[it] != faceColor.a[0] })
+        return if (painted) Tris(tris.xyz, faceColor.a.copyOf(faceColor.size)) else tris
     }
 
     // ---- glTF / GLB
