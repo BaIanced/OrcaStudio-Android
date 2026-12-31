@@ -42,6 +42,7 @@ internal fun KeyboardOnOk(field: @Composable (modifier: Modifier, done: () -> Un
     val interceptor = remember(inputMode) {
         PlatformTextInputInterceptor { request, next ->
             snapshotFlow { asked || inputMode.inputMode == InputMode.Touch }.first { it }
+            asked = true  // also after a mouse click, so that OK shows it again once it was closed with Back
             next.startInputMethod(request)
         }
     }
