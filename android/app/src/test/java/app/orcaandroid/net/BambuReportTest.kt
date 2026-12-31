@@ -82,4 +82,21 @@ class BambuReportTest {
         r.apply("""{"print":{"command":"push_status","msg":1,"vt_tray":{"id":"254","tray_type":"PLA"}}}""")
         assertEquals(2, r.trayCount)
     }
+
+    /** The print command's "ams_mapping" for each kind of unit, as DevMapping.cpp numbers them, and its pair of ids. */
+    @Test
+    fun trayIndexOfEachKindOfAms() {
+        fun tray(id: Int) = """{"id":"$id","tray_type":"PLA"}"""
+        val r = BambuReport()
+        r.apply("""{"print":{"command":"push_status","msg":0,"ams":{"ams":[{"id":"0","info":"1001","tray":[${tray(3)}]},{"id":"1","tray":[${tray(2)}]},
+            {"id":"128","info":"2004","tray":[${tray(0)}]},{"id":"2","info":"5","tray":[${tray(1)}]},{"id":"16","info":"6","tray":[${tray(8)}]},
+            {"id":"17","info":"7","tray":[${tray(4)}]}]},"vir_slot":[{"id":"254","tray_type":"PLA"},{"id":"255","tray_type":"PLA"}]}}""")
+        val trays = r.status().trays
+        val m = AmsMapping(trays.size + 1, trays.withIndex().associate { it.index to it.value })
+        assertEquals("[3,6,128,25,36,41,-1,-1,-1]", m.v0())
+        val pairs = org.json.JSONArray(m.v1())
+        assertEquals(listOf(0 to 3, 1 to 2, 128 to 0, 2 to 1, 16 to 8, 17 to 4, 254 to 0, 255 to 0, 255 to 255),
+            List(pairs.length()) { i -> pairs.getJSONObject(i).let { it.getInt("ams_id") to it.getInt("slot_id") } })
+        assertEquals(listOf("Ext-L", "Ext-R"), trays.takeLast(2).map { it.name })
+    }
 }
