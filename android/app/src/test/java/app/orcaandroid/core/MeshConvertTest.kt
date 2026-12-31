@@ -148,6 +148,33 @@ class MeshConvertTest {
         }
     }
 
+    /** A .gltf with one triangle [size] wide in "scene.bin" and a picture in a folder. */
+    private fun picked(dir: java.io.File, size: Float) = listOf(
+        java.io.File(dir, "scene.bin").apply { writeBytes(floats(0f, 0f, 0f, size, 0f, 0f, 0f, size, 0f)) },
+        java.io.File(dir, "scene.gltf").apply { writeText("""{"asset":{"version":"2.0"},"buffers":[{"uri":"scene.bin","byteLength":36}],
+            "images":[{"uri":"textures/base%20color.png"}],"bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""") },
+        java.io.File(dir, "base color.png").apply { writeText("png") },
+        java.io.File(dir, "readme.txt").apply { writeText("") },
+        java.io.File(dir, "other.stl").apply { writeText("") },
+    )
+
+    @Test fun aGltfPickedWithItsPartsIsOneModel() {
+        val dir = tmp.newFolder()
+        val openable = app.orcaandroid.net.ModelDownloads::isOpenable
+        val (bin, gltf, picture, text, stl) = MeshConvert.gatherGltf(picked(dir, 7f), openable)
+        assertEquals(listOf(null, null, null), listOf(bin, picture, text))
+        assertEquals("other.stl", stl!!.name)
+        assertTrue(java.io.File(gltf!!.parentFile, "textures/base color.png").isFile)
+        assertTrue(modelXml(gltf)!!.contains("x=\"7.0\""))
+        // The next model has parts of the same name; picked without them it must not get the first one's shape.
+        val alone = picked(dir, 9f)[1]
+        assertNull(MeshConvert.convert(MeshConvert.gatherGltf(listOf(alone), openable).single()!!, emptyList()))
+        assertTrue(modelXml(MeshConvert.gatherGltf(picked(dir, 9f), openable)[1]!!)!!.contains("x=\"9.0\""))
+        // Without a .gltf nothing changes, whatever the files are.
+        assertEquals(listOf(java.io.File(dir, "scene.bin")), MeshConvert.gatherGltf(listOf(java.io.File(dir, "scene.bin")), openable))
+    }
+
     @Test fun aPlusInAFileNameIsNotASpace() {
         val f = fixture()
         assertEquals("lid+base 2.bin", MeshConvert.resolveSibling(f, "lid+base%202.bin").name)

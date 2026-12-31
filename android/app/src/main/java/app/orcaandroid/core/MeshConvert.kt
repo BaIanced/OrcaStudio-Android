@@ -99,6 +99,31 @@ object MeshConvert {
     }
 
     /**
+     * Files picked together, each .gltf with the ones it names (its .bin, its pictures) in a new folder of its own, laid out as it asks
+     * for them: picked files arrive without their folders, and a .bin left there by another model must not be taken. One entry per
+     * file, null for a part. Beside a .gltf, a file the app can't open ([openable]) is no model either.
+     */
+    fun gatherGltf(files: List<File>, openable: (String) -> Boolean): List<File?> {
+        val models = files.filter { it.extension.equals("gltf", true) }.toSet()
+        if (models.isEmpty()) return files
+        val parts = HashSet<File>()
+        val own = models.associateWith { model ->
+            val folder = File(model.parentFile, model.name + "_files").apply { deleteRecursively(); mkdirs() }
+            val copy = model.copyTo(File(folder, model.name))
+            for (uri in runCatching { Gltf(copy).fileUris() }.getOrDefault(emptyList())) {
+                val to = runCatching { resolveSibling(copy, uri) }.getOrNull() ?: continue
+                val from = files.firstOrNull { it !in models && it.name == to.name } ?: continue
+                parts += from
+                if (to.exists()) continue
+                to.parentFile?.mkdirs()
+                from.copyTo(to)
+            }
+            copy
+        }
+        return files.map { f -> own[f] ?: f.takeIf { it !in parts && openable(it.name) } }
+    }
+
+    /**
      * A glTF `uri` as a file in the model's folder. Refuses absolute paths, URI schemes (other than the `data:` the
      * callers handle first) and anything that resolves outside the model's parent folder.
      */
@@ -434,6 +459,14 @@ object MeshConvert {
             val scale = if (a.isNotEmpty() && size < 1f) 1000f else 1f
             if (scale != 1f) for (k in a.indices) a[k] *= scale
             return tris
+        }
+
+        /** The other files this one names: buffers and pictures. */
+        fun fileUris(): List<String> {
+            json = parseJson(file.readText())
+            return listOf("buffers", "images").mapNotNull { json.optJSONArray(it) }
+                .flatMap { a -> (0 until a.length()).map { a.optJSONObject(it)?.optString("uri").orEmpty() } }
+                .filter { it.isNotEmpty() && !it.startsWith("data:") }
         }
 
         /** Without a scene, start at the nodes that are nobody's child. */
