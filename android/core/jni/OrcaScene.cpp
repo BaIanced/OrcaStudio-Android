@@ -1905,6 +1905,16 @@ json OrcaEngine::assemble(const Items &items)
     return commit();
 }
 
+// ModelObject::delete_volume() folds the matrix of the last volume left into the copies, which moves the object's frame:
+// the brim ears are kept in that frame, so they have to go along to stay in place.
+static void delete_volume_keep_ears(ModelObject &obj, size_t idx)
+{
+    const Transform3d left = obj.volumes.size() == 2 ? obj.volumes[1 - idx]->get_matrix() : Transform3d::Identity();
+    obj.delete_volume(idx);
+    for (BrimPoint &ear : obj.brim_points)
+        ear.set_transform(left.inverse());
+}
+
 // GLGizmoMeshBoolean's Union / Difference / Intersection of two parts of one object (mcut). The
 // result replaces part `src`; `tool` goes too unless kept (Union always removes it).
 json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &op, bool keep_tool)
@@ -1962,7 +1972,7 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
         gone.push_back(tool);
     std::sort(gone.rbegin(), gone.rend());
     for (int v : gone)
-        obj.delete_volume(size_t(v));
+        delete_volume_keep_ears(obj, size_t(v));
     obj.invalidate_bounding_box();
     if (!sinking)
         drop_to_bed(obj);
@@ -2123,7 +2133,7 @@ json OrcaEngine::replace_mesh(int object, const std::string &path, const std::st
         new_volume->restore_painting(saved);
     }
     std::swap(obj.volumes[old_idx], obj.volumes.back());
-    obj.delete_volume(obj.volumes.size() - 1);
+    delete_volume_keep_ears(obj, obj.volumes.size() - 1);
     if (!module.empty())
         obj.module_name = module;
     obj.invalidate_bounding_box();
@@ -2326,7 +2336,7 @@ json OrcaEngine::delete_volume(int object, int volume)
     if (obj.volumes[volume]->is_model_part() && parts <= 1)
         throw std::runtime_error("The last part of an object cannot be deleted");
     push_undo();
-    obj.delete_volume(size_t(volume));
+    delete_volume_keep_ears(obj, size_t(volume));
     obj.invalidate_bounding_box();
     drop_to_bed(obj);
     return commit();
