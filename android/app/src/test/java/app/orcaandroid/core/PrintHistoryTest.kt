@@ -7,6 +7,7 @@ import java.util.zip.ZipOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** [PrintHistory]: a reprint sends the file kept here, so an entry must stay with its own file, and old files must go. */
@@ -61,5 +62,41 @@ class PrintHistoryTest {
         assertEquals(listOf(first), history.remove(second))
         assertEquals(listOf(first), history.load())
         assertEquals(setOf("1.gcode.3mf", "1.png", "history.json"), folder.list()!!.toSet())
+    }
+
+    private fun names() = folder.list()!!.toSet()
+
+    /** The app is ended while the list is written: what reached the disk is only half a file beside the list. */
+    @Test fun aListThatIsNotWrittenToTheEndLeavesTheOldOne() {
+        history.add(entry("1"), sent("G1"))
+        // The write fails as on a full disk: its second file cannot be made.
+        File(folder, "history.json.tmp").mkdir()
+        assertThrows(Exception::class.java) { history.add(entry("2"), sent("G1")) }
+        assertEquals(listOf("1"), history.load().map { it.id })
+    }
+
+    @Test fun filesNobodyNamesGoAtTheNextStart() {
+        history.add(entry("1"), archive("png"))
+        listOf("0.gcode", "0.png", "history.json.tmp").forEach { File(folder, it).writeText("left") }
+        val now = System.currentTimeMillis()
+        folder.listFiles()!!.forEach { it.setLastModified(now - 60_000) }
+        // One the running app just copied, not in the list yet.
+        File(folder, "2.gcode").writeText("sending")
+        history.removeUnnamed(now - 1000)
+        assertEquals(setOf("1.gcode.3mf", "1.png", "history.json", "2.gcode"), names())
+    }
+
+    @Test fun aDamagedOrMissingListKeepsNoFiles() {
+        history.add(entry("1"), sent("G1"))
+        File(folder, "history.json").run { writeText(readText().dropLast(5)) }
+        folder.listFiles()!!.forEach { it.setLastModified(1000) }
+        history.removeUnnamed(2000)
+        assertEquals(setOf("history.json"), names())
+        history.add(entry("2"), sent("G1"))
+        assertEquals(listOf("2"), history.load().map { it.id })
+        File(folder, "history.json").delete()
+        folder.listFiles()!!.forEach { it.setLastModified(1000) }
+        history.removeUnnamed(2000)
+        assertEquals(emptySet<String>(), names())
     }
 }

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import app.orcaandroid.core.AppSettings
 import app.orcaandroid.core.Engine
 import app.orcaandroid.core.Tuning
+import app.orcaandroid.core.PrintHistory
 import app.orcaandroid.core.ResourceStore
 import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterStatus
@@ -34,6 +35,11 @@ class AppContainer(app: Application) {
     val printerStatus = MutableStateFlow<PrinterStatus?>(null)
     /** For work that must finish even when the activity and its view model are gone. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        val started = System.currentTimeMillis()
+        appScope.launch(Dispatchers.IO) { runCatching { PrintHistory(app).removeUnnamed(started) } }
+    }
 
     /** The connection to the printer, shared by all windows, so that each can end the send of another. */
     internal val liveHost = LiveHost(PrintHost::create)

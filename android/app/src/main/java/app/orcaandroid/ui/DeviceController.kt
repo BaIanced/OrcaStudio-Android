@@ -249,7 +249,10 @@ class DeviceController(private val store: Store) {
 
     fun historyThumbnail(entry: PrintHistoryEntry): File? = store.printHistory.thumbnail(entry)
 
-    fun removeHistory(entry: PrintHistoryEntry) = store.update { it.copy(device = it.device.copy(printHistory = store.printHistory.remove(entry))) }
+    fun removeHistory(entry: PrintHistoryEntry) = store.launch {
+        val all = withContext(Dispatchers.IO) { store.printHistory.remove(entry) }
+        store.update { it.copy(device = it.device.copy(printHistory = all)) }
+    }
 
     /** Logs what was just sent, with the sent file for a reprint (reprints themselves are not logged again). */
     private suspend fun logSent(out: Outgoing) {
