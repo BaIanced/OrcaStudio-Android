@@ -984,7 +984,10 @@ json OrcaEngine::scene_json()
         if (auto it = m_model->plates_custom_gcodes.find(int(p)); it != m_model->plates_custom_gcodes.end())
             for (const CustomGCode::Item &item : it->second.gcodes)
                 items.push_back({{"z", item.print_z},
-                                 {"type", item.type == CustomGCode::ColorChange ? "color" : item.type == CustomGCode::Custom ? "custom" : "pause"},
+                                 // set_layer_gcodes() stores a colour change as a tool change; sent back as "pause", the app's next
+                                 // edit of the list turned it into one.
+                                 {"type", item.type == CustomGCode::ColorChange || item.type == CustomGCode::ToolChange ? "color" :
+                                          item.type == CustomGCode::Custom ? "custom" : "pause"},
                                  {"extra", item.extra},
                                  {"color", item.color},
                                  {"extruder", item.extruder}});
