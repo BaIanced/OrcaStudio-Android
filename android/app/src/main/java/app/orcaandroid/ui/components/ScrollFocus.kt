@@ -2,6 +2,8 @@ package app.orcaandroid.ui.components
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +22,7 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -148,3 +151,18 @@ private class FieldKeysNode : Modifier.Node(), KeyInputModifierNode, Composition
 @Composable
 internal fun Modifier.verticalFocusScroll(state: ScrollState = rememberScrollState()): Modifier =
     scrollingFocus(state).verticalScroll(state)
+
+/**
+ * verticalScroll for plain text, which has no rows to focus: the text itself takes focus while it is longer than its
+ * place, and a D-pad's up and down scroll it. At an end the keys leave it for the buttons.
+ */
+@Composable
+internal fun Modifier.verticalTextScroll(state: ScrollState = rememberScrollState()): Modifier {
+    val scope = rememberCoroutineScope()
+    val step = with(LocalDensity.current) { 96.dp.toPx() }
+    return onKeyEvent {
+        val down = it.rowDown()
+        if (down == null || !holdsFocus(down, state.canScrollBackward, state.canScrollForward)) false
+        else { scope.launch { state.animateScrollBy(if (down) step else -step) }; true }
+    }.focusable(state.canScrollBackward || state.canScrollForward).verticalScroll(state)
+}
