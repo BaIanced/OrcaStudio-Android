@@ -29,6 +29,7 @@ import org.tukaani.xz.XZInputStream
  *   filesDir/data           data_dir; data/system/<Vendor>.json + <Vendor>/ are installed vendors
  *   filesDir/projects       projects saved by the user
  *   cacheDir/models         imported model files (original names: the core picks the loader by extension)
+ *   cacheDir/downloads      files from model sites, copied to cacheDir/models when opened ([app.orcaandroid.net.ModelDownloads])
  *   cacheDir/out            scene mesh, previews and G-code
  */
 class ResourceStore(private val context: Context) {
@@ -39,8 +40,8 @@ class ResourceStore(private val context: Context) {
     private val systemDir = File(dataDir, "system")
     private val importDir = File(context.cacheDir, "models")
 
-    /** Extracts bundled resources on first start or after an app update. */
-    suspend fun prepare() = withContext(Dispatchers.IO) {
+    /** Extracts bundled resources on first start or after an app update, and clears old files from the cache except those at [inUse] (recent files). */
+    suspend fun prepare(inUse: Set<String> = emptySet()) = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
         if (prefs.getLong("resources_version", -1) != version || !resourcesDir.isDirectory) {
@@ -56,16 +57,9 @@ class ResourceStore(private val context: Context) {
         }
         listOf(dataDir, projectsDir, importDir).forEach { it.mkdirs() }
         // Nothing of this session is imported yet at start, so anything old in the cache is unreferenced.
-        pruneOld(importDir, System.currentTimeMillis() - 7L * 24 * 3600 * 1000)
-    }
-
-    private fun pruneOld(dir: File, olderThan: Long) {
-        runCatching {
-            dir.listFiles()?.forEach { f ->
-                if (f.isDirectory) { pruneOld(f, olderThan); if (f.listFiles().isNullOrEmpty()) f.delete() }
-                else if (f.lastModified() < olderThan) f.delete()
-            }
-        }
+        val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+        pruneOld(importDir, weekAgo)
+        pruneOld(File(context.cacheDir, "downloads"), weekAgo, inUse)
     }
 
     fun availableVendors(): List<Vendor> {
@@ -264,6 +258,16 @@ class ResourceStore(private val context: Context) {
                 if (d != 0) return d
             }
             return 0
+        }
+    }
+}
+
+/** Deletes what is in [dir] from before [olderThan] (ms), and folders left empty, but no file at a path in [keep]. */
+internal fun pruneOld(dir: File, olderThan: Long, keep: Set<String> = emptySet()) {
+    runCatching {
+        dir.listFiles()?.forEach { f ->
+            if (f.isDirectory) { pruneOld(f, olderThan, keep); if (f.listFiles().isNullOrEmpty()) f.delete() }
+            else if (f.lastModified() < olderThan && f.path !in keep) f.delete()
         }
     }
 }
