@@ -5995,3 +5995,8 @@ Device checks, open:
 - 34.4: Build workspace, two shapes with a hole between, select both: the hole stays unlit and in place. Filament override: type a value, untick with the keyboard open: stays unticked.
 - 31 (German, interface 120 %, text 130 %, phone portrait): panel at half height, open Cut or Paint: panel goes low, Done brings the height back; dragged while the tool is open: stays, also afterwards; Details with a tool open still raises the panel.
 - 31: Cut button always in sight, unless the view is very low (then it scrolls); the selected object is centred above the card, folding the card moves it; Measure and Lay on face don't move it. Edge handle left and right: beside the card. Tab names of Control, Device and preset types whole. Shapes hint readable over the grid.
+
+## Device checks of r758 on the SHIELD (2026-12-31)
+Scripts `phone-r5/sh33.py`, `sh331.py` (the latter enables a second printer in the app's prefs: MCP `preset_select` only takes visible printers).
+- 33.1 PASS: object on filament 3 and painting on 2 and 4, switch to a printer never used (one slot): numbers 1, painting gone; Undo brings slots 2-4, numbers and painting back (slot 1 keeps the new printer's colour, as designed); Redo takes them away again; no crash. AMS sync with fewer trays: not checked.
+- 33.5 part PASS: MCP remove of slot 1 and Undo sent 0.7 s into a slice: slots, numbers and painting as before, slice finished, no crash. Still open: setting an object's filament, a filament change, a colour swap, two plate deletes and two range settings during a slice.
