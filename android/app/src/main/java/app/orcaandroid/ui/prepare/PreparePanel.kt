@@ -2,6 +2,7 @@ package app.orcaandroid.ui.prepare
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import app.orcaandroid.ui.components.hexToRgb
 import app.orcaandroid.ui.components.sliderNamed
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -105,6 +107,8 @@ import app.orcaandroid.ui.components.scrollingFocus
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 
 /** A setup problem that will make slicing fail: filament slot [slot] holds [have] where the printer's tray [synced] holds [tray]. */
@@ -399,14 +403,14 @@ private fun FilamentTile(state: UiState, vm: AppViewModel, i: Int, userGroup: St
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, shape)
         .border(if (selected || problem != null) 2.dp else 1.dp, outline, shape)
         .slotSelectGesture(selecting) { toggle(i) }
-        .clickable { picker = true }
-        .padding(start = 4.dp, end = 8.dp),
+        .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             val rgb = hexToRgb(slot.color ?: "#FF7F27")
             val fill = Color(rgb[0], rgb[1], rgb[2])
             val ink = if (0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2] > 0.6f) Color.Black else Color.White
-            Box(Modifier.size(48.dp).clickable { menu = true }, contentAlignment = Alignment.Center) {
+            val chip = stringResource(R.string.filament) + " ${i + 1}"
+            Box(Modifier.size(48.dp).clickable(role = Role.Button) { menu = true }.clearAndSetSemantics { contentDescription = chip }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(34.dp)
                     .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(3.dp) else Modifier)
                     .background(fill, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
@@ -439,6 +443,9 @@ private fun FilamentTile(state: UiState, vm: AppViewModel, i: Int, userGroup: St
                 }
             }
         }
+        // The name part opens the picker, not the whole tile: a D-pad never gets to a chip inside something it can focus itself.
+        Row(Modifier.weight(1f).heightIn(min = 52.dp).clickable { picker = true }.padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f)) {
             Text(shortFilamentName(slot.preset, ref?.brandName.orEmpty()), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -451,6 +458,7 @@ private fun FilamentTile(state: UiState, vm: AppViewModel, i: Int, userGroup: St
                 color = if (slot.overrides.isNotEmpty()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (problem != null) Icon(Icons.Default.PriorityHigh, null, tint = Color.Red, modifier = Modifier.size(16.dp))
+        }
     }
     if (picker) app.orcaandroid.ui.components.PickerDialog("${i + 1}", slot.preset,
         presetItems(filaments, userGroup, vendorGroup, { it.name }, { it.system }, { it.color }) { listOf(it.brandName, it.type.ifEmpty { "?" }) },
@@ -630,8 +638,10 @@ private fun ObjectDetails(state: UiState, vm: AppViewModel, objIndex: Int) {
             Text(stringResource(R.string.parts_and_modifiers), style = MaterialTheme.typography.labelLarge)
             o.volumes.forEach { v ->
                 val vSel = sel.volume == v.index
-                Row(Modifier.fillMaxWidth().clickable { vm.scene.select(sel.copy(volume = if (vSel) -1 else v.index)) }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(volumeLabel(v.type) + " · " + v.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // The name takes the tap, not the row: a D-pad never gets to buttons inside something it can focus itself.
+                    Text(volumeLabel(v.type) + " · " + v.name, Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(vSel) { vm.scene.select(sel.copy(volume = if (vSel) -1 else v.index)) }.wrapContentHeight(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium, color = if (vSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     if (v.type == VolumeType.PART || v.type == VolumeType.MODIFIER) {
                         Tip(stringResource(R.string.settings)) { IconButton(onClick = { vm.presets.openEditor(EditorTarget.Object(objIndex, v.index)) }) { Icon(Icons.Default.Tune, stringResource(R.string.settings)) } }
