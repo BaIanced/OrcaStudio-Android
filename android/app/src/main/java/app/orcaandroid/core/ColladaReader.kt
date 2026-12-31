@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  *
  * Supports COLLADA 1.4 and 1.5 plain XML: <asset> unit scale and up_axis,
  * float_array sources behind <vertices>/POSITION, <triangles>, <polylist>
- * (via <vcount>) and <polygons> primitives (fanned), per-primitive material
+ * (via <vcount>) and <polygons> primitives, per-primitive material
  * symbols resolved through the instancing node's <bind_material> to the
  * material's effect diffuse colour, and node transforms (<matrix>,
  * <translate>, <rotate>, <scale>, nested nodes, in document order).
@@ -140,7 +140,7 @@ object ColladaReader {
         return out
     }
 
-    private fun parseGeometry(geomEl: Element, fileBytes: Long): Geometry {
+    private fun parseGeometry(geomEl: Element, splitter: PolygonSplitter, fileBytes: Long): Geometry {
         val sources = HashMap<String, Element>()
         val verticesById = HashMap<String, String>() // vertices id -> position source id
         val prims = ArrayList<Prim>()
@@ -162,7 +162,7 @@ object ColladaReader {
             for (prim in primEls) {
                 if (prim.child("p") == null && prim.getAttribute("count") == "0") continue
                 val (parsed, srcId, srcPositions) =
-                    parsePrimitive(prim, sources, verticesById, parsedSources, fileBytes)
+                    parsePrimitive(prim, sources, verticesById, parsedSources, splitter, fileBytes)
                 if (positionSourceId == null) {
                     positionSourceId = srcId
                     positions = srcPositions
@@ -182,6 +182,7 @@ object ColladaReader {
         sources: Map<String, Element>,
         verticesById: Map<String, String>,
         parsedSources: MutableMap<String, FloatArray>,
+        splitter: PolygonSplitter,
         fileBytes: Long,
     ): Triple<Prim, String, FloatArray> {
         val inputs = prim.children("input")
@@ -224,6 +225,7 @@ object ColladaReader {
         }
 
         fun fan(poly: IntArray) {
+            splitter.split(poly, positions)?.let { split -> split.forEach { tris.add(poly[it]) }; return }
             for (i in 1 until poly.size - 1) {
                 tris.add(poly[0]); tris.add(poly[i]); tris.add(poly[i + 1])
             }
@@ -424,8 +426,9 @@ object ColladaReader {
 
         // geometries
         val geometries = HashMap<String, Geometry>()
+        val splitter = PolygonSplitter()
         root.child("library_geometries")?.children("geometry")?.forEach { geom ->
-            geometries[geom.idAttr()] = parseGeometry(geom, bytes.size.toLong())
+            geometries[geom.idAttr()] = parseGeometry(geom, splitter, bytes.size.toLong())
         }
         if (geometries.isEmpty()) fail("no geometry")
 

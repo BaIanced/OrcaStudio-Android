@@ -224,11 +224,12 @@ object MeshConvert {
             if (perLine) {
                 val v = FloatArray(nv * 3) { lines[at + it / 3][it % 3].toFloat() }
                 val out = TriBuilder()
+                val splitter = PolygonSplitter()
                 for (i in 0 until nf) {
                     val l = lines[at + nv + i]
                     val k = l[0].toInt()
                     require(k >= 0) { "OFF face" }
-                    fan(v, IntArray(k) { l[it + 1].toInt() }, out, offColor(l.drop(k + 1)))
+                    polygon(v, IntArray(k) { l[it + 1].toInt() }, splitter, out, offColor(l.drop(k + 1)))
                 }
                 return out.finish()
             }
@@ -241,11 +242,12 @@ object MeshConvert {
         require(nv >= 0 && nv <= tokens.size / 3 && nf >= 0 && nf <= tokens.size) { "OFF counts" }
         val v = FloatArray(nv * 3) { tokens[p++].toFloat() }
         val out = TriBuilder()
+        val splitter = PolygonSplitter()
         repeat(nf) {
             val k = tokens[p++].toInt()
             require(k >= 0 && k <= tokens.size - p) { "OFF face" }
             val idx = IntArray(k) { tokens[p++].toInt() }
-            fan(v, idx, out, -1)
+            polygon(v, idx, splitter, out, -1)
         }
         return out.finish()
     }
@@ -258,11 +260,15 @@ object MeshConvert {
         return (c[0] shl 16) or (c[1] shl 8) or c[2]
     }
 
-    private fun fan(v: FloatArray, idx: IntArray, out: TriBuilder, color: Int, vcol: IntArray? = null) {
+    private fun polygon(v: FloatArray, idx: IntArray, splitter: PolygonSplitter, out: TriBuilder, color: Int, vcol: IntArray? = null) {
+        val split = if (out.over) null else splitter.split(idx, v)
         for (i in 1 until idx.size - 1) {
-            val a = idx[0] * 3; val b = idx[i] * 3; val c = idx[i + 1] * 3
+            val p = idx[if (split != null) split[i * 3 - 3] else 0]
+            val q = idx[if (split != null) split[i * 3 - 2] else i]
+            val r = idx[if (split != null) split[i * 3 - 1] else i + 1]
+            val a = p * 3; val b = q * 3; val c = r * 3
             out.add(v[a], v[a + 1], v[a + 2], v[b], v[b + 1], v[b + 2], v[c], v[c + 1], v[c + 2],
-                if (vcol != null) avg(vcol[idx[0]], vcol[idx[i]], vcol[idx[i + 1]]) else color)
+                if (vcol != null) avg(vcol[p], vcol[q], vcol[r]) else color)
         }
     }
 
@@ -320,6 +326,7 @@ object MeshConvert {
         }
         var v = FloatArray(0); var vcol: IntArray? = null
         val out = TriBuilder()
+        val splitter = PolygonSplitter()
         for (e in elems) {
             require(e.count >= 0 && e.count.toLong() * maxOf(1, e.props.size) <= bytes.size) { "PLY element count" }
             if (e.name == "vertex") {
@@ -350,7 +357,7 @@ object MeshConvert {
                             if (p.last() == "vertex_indices" || p.last() == "vertex_index") idx = list
                         } else read(p[1])
                     }
-                    if (idx.size >= 3) fan(v, idx, out, -1, vcol)
+                    if (idx.size >= 3) polygon(v, idx, splitter, out, -1, vcol)
                 }
             } else {
                 for (i in 0 until e.count) for (p in e.props) if (p[1] == "list") { val k = read(p[2]).toInt(); require(k <= bytes.size) { "PLY list" }; repeat(k) { read(p[3]) } } else read(p[1])

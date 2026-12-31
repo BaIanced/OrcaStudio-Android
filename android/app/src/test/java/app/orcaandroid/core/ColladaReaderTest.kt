@@ -357,4 +357,21 @@ class ColladaReaderTest {
         }
         assertEquals(2, ColladaReader.read(poly("3")).second.size)
     }
+
+    /** A 10 x 10 square's corners: 0 and 1 below, 2 and 3 above them. */
+    private fun square(prims: String) = """
+        <geometry id="geom"><mesh>
+          <source id="p"><float_array count="12">0 0 0 10 0 0 0 10 0 10 10 0</float_array></source>
+          <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+          $prims
+        </mesh></geometry>"""
+    private val instance = """<node><instance_geometry url="#geom"/></node>"""
+
+    @Test fun aNotchInAPolygonStaysOpen() {
+        val geom = """<geometry id="geom"><mesh>
+          <source id="p"><float_array count="18">20 0 0 20 10 0 10 10 0 10 20 0 0 20 0 0 0 0</float_array></source>
+          <vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+          <polylist count="1"><input semantic="VERTEX" source="#v" offset="0"/><vcount>6</vcount><p>0 1 2 3 4 5</p></polylist></mesh></geometry>"""
+        PolygonSplitterTest.assertFills(ColladaReader.read(dae(doc(scene = instance, geoms = geom))).first, 300.0)
+    }
 }

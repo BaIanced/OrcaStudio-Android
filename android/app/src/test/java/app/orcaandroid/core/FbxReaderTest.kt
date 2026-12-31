@@ -518,4 +518,16 @@ class FbxReaderTest {
             assertEquals(listOf(-1), colours.toList())
         }
     }
+
+    @Test fun aNotchInAPolygonStaysOpen() {
+        // An L from the end of one arm: a fan from the first corner would cover the notch.
+        val g = geom(100, doubleArrayOf(20.0, 0.0, 0.0, 20.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0, 20.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0),
+            intArrayOf(0, 1, 2, 3, 4, -6))
+        val mirrored = model(200, "Lcl Scaling" to listOf(pD(-1.0), pD(1.0), pD(1.0)))
+        for (m in listOf(model(200), mirrored)) {
+            val verts = read(scene(7400, listOf(g, m), listOf(conn(100, 200), conn(200, 0)))).first
+            assertEquals(4, verts.size / 9)
+            PolygonSplitterTest.assertFills(verts, 30_000.0)
+        }
+    }
 }
