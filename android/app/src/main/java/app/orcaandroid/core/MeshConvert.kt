@@ -295,9 +295,9 @@ object MeshConvert {
         val bytes = file.readBytes()
         val end = indexOf(bytes, "end_header".toByteArray(Charsets.ISO_8859_1))
         require(end > 0)
+        // The header's last line ends with LF, CR LF or, in files from old Macs, CR.
         var body = end + "end_header".length
-        if (bytes[body] == '\r'.code.toByte()) body++
-        body++
+        body += if (bytes[body] == '\r'.code.toByte() && bytes.getOrNull(body + 1) == '\n'.code.toByte()) 2 else 1
         val header = String(bytes, 0, end, Charsets.ISO_8859_1).lines().map { it.trim().split(Regex("\\s+")) }
         val format = header.first { it[0] == "format" }[1]
         class Elem(val name: String, val count: Int, val props: MutableList<List<String>> = mutableListOf())
