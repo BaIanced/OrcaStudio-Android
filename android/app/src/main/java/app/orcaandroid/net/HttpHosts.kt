@@ -921,8 +921,9 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
         val name = if (serial) shortName(remoteName) else "/${Http.plainName(remoteName)}"
         val answer = taken(if (serial) http.multipart("$base/upload_serial", file, name, emptyMap(), onProgress = onProgress)
         else http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "${name}S" to file.length().toString()), fileField = "myfile[]", onProgress = onProgress))
-        // {"status":"Upload failed"} comes with HTTP 200 too.
-        if (answer.contains("fail", ignoreCase = true)) throw IOException("The printer did not take the file")
+        // {"status":"Upload failed"} comes with HTTP 200 too. Only the status counts: the answer may also list files, whose names can hold "fail".
+        val result = runCatching { JSONObject(answer).optString("status") }.getOrDefault(answer)
+        if (result.contains("fail", ignoreCase = true)) throw IOException("The printer did not take the file")
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
             http.cancel.check()

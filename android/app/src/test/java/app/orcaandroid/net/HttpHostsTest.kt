@@ -595,6 +595,17 @@ class HttpHostsTest {
         }
     }
 
+    @Test
+    fun esp3dFileListWithFailInANameIsNoFailure() {
+        val sent = mutableListOf<String>()
+        esp3dUpload(server(
+            "/upload" to { ex -> ex.requestBody.readBytes(); ex.reply(200, """{"files":[{"name":"failsafe.gcode"}],"status":"ok"}""") },
+            "/upload_serial" to { ex -> ex.requestBody.readBytes(); ex.reply(404) },
+            "/command" to { ex -> sent += ex.requestURI.query; ex.reply(200, "ok") },
+        ), "a.gcode")
+        assertEquals(listOf("plain=M23 /a.gcode", "plain=M24"), sent)
+    }
+
     /** ESP3D 3 on an MKS board, which has /upload and answers 404 to a path it does not have (http_server.cpp). */
     @Test
     fun esp3dNameWithALineBreakIsNoCommand() {
