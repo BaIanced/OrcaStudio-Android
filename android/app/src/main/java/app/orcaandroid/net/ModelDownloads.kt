@@ -48,11 +48,7 @@ object ModelDownloads {
 
     /** Downloads [url] with the WebView's cookies and user agent; returns the saved file. Throws for a type the app can't open. */
     fun download(context: Context, url: String, name: String, userAgent: String?): File {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 20_000
-        c.readTimeout = 60_000
-        userAgent?.let { c.setRequestProperty("User-Agent", it) }
-        CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
+        val c = connect(url, userAgent) { CookieManager.getInstance().getCookie(it) }
         try {
             if (c.responseCode !in 200..299) throw IllegalStateException("HTTP ${c.responseCode}")
             // The page's name, the server's or the URL's; a guessed one (WebView makes "x.bin" of
@@ -69,6 +65,35 @@ object ModelDownloads {
             c.disconnect()
         }
     }
+
+    /**
+     * Opens [url] and follows its redirects here: HttpURLConnection sends the cookies it was given on to whatever site
+     * the first one names. Each site gets its own [cookies]. As there, https is never left for http.
+     */
+    internal fun connect(url: String, userAgent: String?, cookies: (String) -> String?): HttpURLConnection {
+        var at = URL(url)
+        repeat(MAX_REDIRECTS) {
+            val c = at.openConnection() as HttpURLConnection
+            try {
+                c.instanceFollowRedirects = false
+                c.connectTimeout = 20_000
+                c.readTimeout = 60_000
+                userAgent?.let { c.setRequestProperty("User-Agent", it) }
+                cookies(at.toString())?.let { c.setRequestProperty("Cookie", it) }
+                val next = if (c.responseCode in REDIRECTS) c.getHeaderField("Location")?.let { URL(at, it) } else null
+                if (next == null || next.protocol != "https" && next.protocol != at.protocol) return c
+                at = next
+            } catch (e: Exception) {
+                c.disconnect()
+                throw e
+            }
+            c.disconnect()
+        }
+        throw IllegalStateException("Too many redirects")
+    }
+
+    private const val MAX_REDIRECTS = 20
+    private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
     /** Saves a base64 file the page hands over (MakerWorld's generator tools). */
     fun saveBase64(context: Context, data: String, name: String): File {
