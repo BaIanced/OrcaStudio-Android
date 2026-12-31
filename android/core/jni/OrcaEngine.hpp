@@ -419,7 +419,7 @@ public:
     // The presets and overrides used for slicing and the tools above. filaments:
     // [{ "name", "color" (optional, "#RRGGBB"), "overrides": {...} }]; overrides apply to the
     // process and printer. Validates the preset names. Returns bed_json() and "bed_changed": the edits changed the bed,
-    // so the scene has to be read again (objects keep their place relative to the bed centre).
+    // so the scene has to be read again (objects keep their place relative to the bed centre); true until it has been.
     json set_selection(const std::string &print, const json &filaments, const json &overrides);
 
     // Slices one plate with the current selection and exports G-code (with thumbnails) to
@@ -564,6 +564,7 @@ private:
     Step                                  m_step;   // the running edit's, from push_undo() until its scene files are written
     Step                                  m_stroke; // a sculpt stroke's, mesh edit drag's or fill's: several calls, one step
     bool                                  m_mesh_behind = false; // the mesh file isn't this model's triangle for triangle (take_back())
+    bool                                  m_bed_behind = false;  // the bed changed and the scene files haven't followed yet
     size_t                                m_undo_limit = 200;
     // The focus room: m_room.open / floor / tool_floor are the spec's m_room_open, m_room_floor, m_room_tool_floor.
     roomundo::Room                        m_room;

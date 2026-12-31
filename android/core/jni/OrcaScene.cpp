@@ -925,6 +925,7 @@ void OrcaEngine::write_files(bool mesh, bool paint)
     }
     ++m_mesh_version;
     m_mesh_behind = false;
+    m_bed_behind  = false;
 }
 
 void OrcaEngine::show_edit(bool mesh, Step &step)

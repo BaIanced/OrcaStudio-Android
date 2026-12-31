@@ -277,8 +277,10 @@ json OrcaEngine::select_printer_locked(const std::string &printer)
     refresh_bed_edit();
     // Keep objects on their plates when the bed size changes. An empty scene too: a prime tower placed by hand outlives
     // the objects and moves along.
-    if (m_model && bed_rect() != m_layout_rect)
+    if (m_model && bed_rect() != m_layout_rect) {
         relayout(m_plates.size(), m_layout_rect);
+        m_bed_behind = true;
+    }
     m_layout_rect = bed_rect();
 
     const DynamicPrintConfig &cfg  = m_bundle->printers.get_selected_preset().config;
@@ -518,7 +520,9 @@ json OrcaEngine::set_selection(const std::string &print, const json &filaments, 
     }
     m_layout_rect = bed_rect();
     json out = bed_json();
-    out["bed_changed"] = changed;
+    // Said again until the scene has been written: with full storage the app's scene() fails, and the plates would stay as they were.
+    m_bed_behind |= changed;
+    out["bed_changed"] = m_bed_behind;
     return out;
 }
 
