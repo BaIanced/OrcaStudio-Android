@@ -478,7 +478,8 @@ void OrcaEngine::drop_to_bed(ModelObject &obj)
     // Volumes made by cutting/splitting come without convex hull, but ensure_on_bed() and the
     // arrange polygons are computed from it.
     for (ModelVolume *vol : obj.volumes) {
-        if (vol->get_convex_hull().empty())
+        // A mesh of a single triangle has none at all: get_convex_hull() would follow a null pointer.
+        if (vol->get_convex_hull_shared_ptr() == nullptr || vol->get_convex_hull().empty())
             vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
