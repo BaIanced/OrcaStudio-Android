@@ -7,6 +7,9 @@ import app.orcaandroid.scad.D3
 internal val UiState.editsDesign: Boolean get() = chrome.screen == Screen.PREPARE && !design.scadHidden &&
     design.scad?.let { it.shapes != null || !design.scadOnPlate } == true
 
+/** The plate's own editing keys: with a design open they would change objects behind it, unseen. Esc only closes and deselects. */
+internal fun UiState.plateTakesKey(keyCode: Int): Boolean = !editsDesign || keyCode == KeyEvent.KEYCODE_ESCAPE
+
 /** What a hardware key does to the shapes of the open design. */
 internal sealed interface DesignKey {
     data object Delete : DesignKey

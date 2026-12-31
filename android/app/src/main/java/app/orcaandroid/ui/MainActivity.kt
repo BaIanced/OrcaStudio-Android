@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
         val view = PlateView.active?.get()
         // Selection and camera shortcuts only while the 3D view has focus, so Ctrl+A/C/V keep
         // working in text fields.
-        val onPlate = viewFocused && s.chrome.editor == null && s.chrome.screen == Screen.PREPARE
+        val onPlate = viewFocused && s.chrome.editor == null && s.chrome.screen == Screen.PREPARE && s.plateTakesKey(keyCode)
         val onView = viewFocused && s.chrome.editor == null && (s.chrome.screen == Screen.PREPARE || s.chrome.screen == Screen.PREVIEW)
         val shift = event.isShiftPressed
         if (android.util.Log.isLoggable("OrcaInput", android.util.Log.DEBUG))
@@ -369,6 +369,7 @@ class MainActivity : ComponentActivity() {
             vm.shapes.press(key)
             return true
         }
+        if (!s.plateTakesKey(keyCode)) return false
         val any = s.workspace.selectedItems.isNotEmpty()
         val single = s.workspace.selection != null
         val step = if (event.isShiftPressed) 1f else 10f

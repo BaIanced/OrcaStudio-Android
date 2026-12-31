@@ -31,6 +31,17 @@ class DesignKeysTest {
         assertNull(designKey(KeyEvent.KEYCODE_ESCAPE, ctrl = false, shift = false))
     }
 
+    @Test fun thePlatesKeysRestWhileADesignIsOpen() {
+        for (key in listOf(KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_PLUS)) {
+            assertFalse(state(shapes = false, onPlate = false).plateTakesKey(key))
+            assertFalse(state(shapes = true, onPlate = true).plateTakesKey(key))
+            assertTrue(state(shapes = false, onPlate = true).plateTakesKey(key))
+            assertTrue(state(shapes = false, onPlate = false, hidden = true).plateTakesKey(key))
+            assertTrue(UiState().plateTakesKey(key))
+        }
+        assertTrue(state(shapes = false, onPlate = false).plateTakesKey(KeyEvent.KEYCODE_ESCAPE))
+    }
+
     @Test fun theBuilderHasThemOnlyWhileTheViewShowsIt() {
         assertTrue(state(shapes = true, onPlate = true).editsDesign)
         assertTrue(state(shapes = false, onPlate = false).editsDesign)
