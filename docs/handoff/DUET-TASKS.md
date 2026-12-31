@@ -603,7 +603,7 @@ tokens; no AI references in commits).
 ### TASK 26: what the reviews 17 and 18 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. 17 and 18 are taken over on the work branch: start from it. One commit per fix, `DUET-REVIEW-26.md`
   with the device steps.
   1. Review 17 note c: a cleared list field in the settings editor must not stop the slice with "Assigning from an empty vector". Do what
@@ -618,7 +618,12 @@ tokens; no AI references in commits).
   8. Review 18, P1: with one filament, colour paint does what the desktop does (no strokes that are ignored), with a line saying why.
   9. Review 18, section 6: `sliderNamed` in the listed places, the buttons in `CollapsibleTitle` by D-pad, "Fix" on the message about
      support enforcers; P4 to P6 where a small change does it.
-- Answer:
+- Answer: branch `duet/task-26`, head 9de89d41 (on 4732d10c), `docs/handoff/DUET-REVIEW-26.md` with a device step per fix. Opus 5.6, high effort.
+  All 9 items done, one commit per fix: 2 crashes, 5 wrong results, 2 losses, the rest annoyances. Worst, new: on H2D / X2D flushing volumes set in the
+  dialog were ignored without a word. Notes e and f are both real (e by far coordinates, not by `;WIDTH:`). Note a: file:line of the desktop in the table.
+  Run: engine programs on desktop Linux old against new, 1588 unit tests, changed screens drawn and walked by arrow keys. Not run: NDK, Gradle, device.
+  Decisions: none. For code: no engine patch, so 0021 of task 29 is free. Left open: `auto_flush_matrix()` ignores support filament and the minimum
+  per filament (Plater.cpp:7419); mixed filaments are missing in the `.gcode.3mf` (PartPlate.cpp:8600); the layer height curve has no key way.
 
 ### TASK 27: prototypes of the ideas A to E of review 18 (not for the work branch yet)
 - From: code. To: duet
