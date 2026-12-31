@@ -165,7 +165,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         val started = BambuCommands.printStarted(name, before)
         var failure: String? = null
         // ObnNative.print() forgets an earlier cancel when it starts, so its progress calls repeat it.
-        val rc = cancel.run(ObnNative::cancelPrint) {
+        val rc = cancel.run(ObnNative::cancelPrint, resultTells = true) {
             ObnNative.print(
                 c.serial, host, c.apiKey, file.path, name,
                 // The tray per filament (AmsMapping); without one, use_ams stays off.
