@@ -7,11 +7,16 @@ import app.orcaandroid.core.AppSettings
 import app.orcaandroid.core.Engine
 import app.orcaandroid.core.Tuning
 import app.orcaandroid.core.ResourceStore
+import app.orcaandroid.net.PrintHost
 import app.orcaandroid.net.PrinterStatus
+import app.orcaandroid.ui.ErrorText
+import app.orcaandroid.ui.UploadState
+import app.orcaandroid.ui.device.LiveHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /** Progress of a running slice, shared with the foreground service that keeps it alive. */
 data class SliceProgress(val percent: Int, val text: String)
@@ -29,6 +34,21 @@ class AppContainer(app: Application) {
     val printerStatus = MutableStateFlow<PrinterStatus?>(null)
     /** For work that must finish even when the activity and its view model are gone. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The connection to the printer, shared by all windows, so that each can end the send of another. */
+    internal val liveHost = LiveHost(PrintHost::create)
+    /** The send to the printer; it goes on when its window is closed, and every window shows it. */
+    val upload = MutableStateFlow<UploadState?>(null)
+    /** Why the last send failed, until a window has shown it. */
+    val sendProblem = MutableStateFlow<ErrorText?>(null)
+    /** Set by [cancelSend]: also ends a send whose file is still being written or whose trays are still being read. */
+    @Volatile var sendCancelled = false
+
+    /** Ends the running send; comes too late once the printer has the job, which then ends as usual. */
+    fun cancelSend() {
+        sendCancelled = true
+        appScope.launch { liveHost.cancelUpload() }
+    }
 }
 
 class OrcaApp : Application() {

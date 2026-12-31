@@ -413,11 +413,12 @@ public:
     //   travels.bin     6 floats per travel: x0,y0,z0,x1,y1,z1
     //   markers.bin     4 floats per marker: x,y,z, kind (0 retract, 1 unretract, 2 seam, 3 wipe)
     // all in plate coordinates and G-code order. Returns
-    // { "gcode", "print_time_s", "filament_mm", "filament_g", "cost", "warnings", "origin",
+    // { "gcode", "print_time_s", "filament_mm", "filament_g", "cost", "warnings", "blockers", "origin",
     //   "layers": [{ "z", "extrusion", "travel", "marker", "time" }],
     //   "roles": [{ "role", "time", "filament_m", "filament_g" }], "travel_time",
     //   "ranges": { "speed": [min,max], "fan": ..., "temperature": ..., "volumetric": ..., "width": ..., "height": ... },
     //   "filaments": [{ "m", "g" }] }.
+    // "blockers" are those of the "warnings" found in the finished G-code; such a plate must not be printed.
     json slice(int plate, const std::string &gcode_out, const std::string &preview_dir, const ProgressFn &progress);
 
     // Previews an external G-code file (same outputs as slice(), without G-code export).

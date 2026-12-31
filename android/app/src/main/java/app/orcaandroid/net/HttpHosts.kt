@@ -7,6 +7,7 @@ import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
@@ -74,6 +75,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         } catch (e: SocketTimeoutException) {
             // A ConnectException, so callers report an unreachable printer and not a broken reply.
             throw ConnectException("The printer did not answer in time (timeout)").apply { initCause(e) }
+        } catch (e: IOException) {
+            throw brokenOff(e) ?: e
         }
     }
 
@@ -209,6 +212,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         const val MAX_SNAPSHOT = 10 * 1024 * 1024
         const val MAX_TEXT = 16 * 1024 * 1024
         private const val MAX_ERROR_TEXT = 64 * 1024
+        const val BROKE_OFF = "The connection broke off before the answer came"
+        private val BROKEN_TEXTS = listOf("reset", "broken pipe", "connection abort")
 
         private fun readCapped(input: java.io.InputStream, limit: Int, truncate: Boolean): String {
             val out = java.io.ByteArrayOutputStream()
@@ -224,6 +229,16 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 out.write(buf, 0, n)
             }
             return out.toString("UTF-8")
+        }
+
+        /** The connection broke while a request ran; the system's own texts for this name its internals. */
+        fun brokenOff(e: IOException): IOException? {
+            val text = e.message.orEmpty()
+            return when {
+                e is SocketException && e !is ConnectException && BROKEN_TEXTS.any { text.contains(it, ignoreCase = true) } -> SocketException(BROKE_OFF).apply { initCause(e) }
+                text.startsWith("unexpected end of", ignoreCase = true) -> IOException(BROKE_OFF, e)
+                else -> null
+            }
         }
 
         fun copyWithProgress(file: File, out: OutputStream, onProgress: (Float) -> Unit) {

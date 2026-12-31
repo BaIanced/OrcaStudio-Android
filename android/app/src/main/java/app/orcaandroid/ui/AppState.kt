@@ -133,6 +133,9 @@ sealed interface UploadState {
     data class Done(val message: String) : UploadState
 }
 
+/** An error dialog's text: the sentence, what to do about it, and the raw text under "Details". */
+data class ErrorText(val error: String, val hint: String? = null, val details: String? = null)
+
 /** A button on the message bar ([UiState.message]). */
 class MessageAction(val label: String, val run: () -> Unit)
 

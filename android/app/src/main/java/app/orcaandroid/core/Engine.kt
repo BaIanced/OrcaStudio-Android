@@ -551,6 +551,7 @@ class Engine(private val cacheDir: File) {
             filamentUse = o.optJSONArray("filaments")?.map { val f = it as JSONObject; f.optDouble("m").toFloat() to f.optDouble("g").toFloat() }.orEmpty(),
             extrusionCount = o.optJSONObject("counts")?.optInt("extrusions") ?: 0,
             external = external,
+            blockers = o.optJSONArray("blockers")?.map { it as String }.orEmpty(),
         )
     }
 }

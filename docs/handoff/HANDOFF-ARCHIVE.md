@@ -5697,3 +5697,28 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 ## 2026-12-30 GitHub report form (user)
 - PASS, user: "both fields were filled in". A link built like `CrashReport.issueUrl` (build 0.2.0-r728, made-up device) filled App build and Device on github.com. The tap in the crash dialog itself was not tested.
 - User: "yes merge" for `claude/handoff-continuation-rseql3` (r728).
+- Merged: PR #116 (7952772b), r728's code. All PR checks passed.
+- User decisions: "block print on slice warnings, keep sends going."
+
+## 2026-12-30 Build 730 on the phone (hidden display): print block and app-wide sends (4f541a56)
+- Fake OctoPrint on the PC over adb reverse; no real printer touched.
+- PASS block: a plate with a G-code collision disables Print and Send and shows the red line; saving the G-code stays possible. The desktop only warns on collisions; ours block too (user can still choose warn only). A clipped brim gives no block. The plate-boundary case was not provoked.
+- PASS sends: with the window closed (task removed) a send finishes, progress and Cancel in the notification, then "Sent to the printer"; the service stops. Print with the window closed: job starts, notification hands over to the print monitor, history entry has `started`.
+- PASS Cancel (the notification's service intent, 325 MB file): send, service and wake lock end. Small files are already in the socket buffers, then the printer's answer decides (by design).
+- PASS failure: with the window closed a notification, and the error dialog in the next window; with the window open the dialog only.
+- Found: raw texts "Connection reset" / "unexpected end of stream on com.android.okhttp...". Now "The connection broke off before the answer came" (`HttpHosts.kt brokenOff`, unit test); not seen on a device.
+- After closing and reopening the window the slice result is gone, so the Preview does not show a running send; the notification does.
+- App data restored and compared. Tools: `phone-r5/{prep,pr,notif,closewin}.sh`, `big.py`, `fakeprinter.py` (slow it with `fp_rate.txt`; `relay.sh` hangs on the last bytes, don't use it).
+
+## 2026-12-30 Backlog trim 2026-12-30
+Done items and known limits moved out of the backlog, unchanged.
+- Real keyboard Ctrl+1 = system hotkey; inactive-plate double tap re-frames (fine); badges ~23 dp at plate zoom; HMS texts fetched at runtime; Flatpak, upstream bump, obn follow-ups: archive.
+- Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test.
+- Sweep path open while the device turns: works on r727 (Claude, 2026-12-30). Align in a focus room is not reachable (one copy).
+- The Device tab and the print monitor follow one printer at a time.
+- Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
+- MCP: batch requests of 2025-03-26 clients are not supported.
+- A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. More needs streamed `moves`.
+- Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: works on r727 (Claude, 2026-12-30).
+- Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User, 2026-12-30: "block print on slice warnings". Built (Print and Send off, collisions included; the desktop only warns on collisions); phone check open.
+- Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made (not on ColorOS Downloads: archive "Build 726 on the phone"). (`preset_save` during its confirm: PASS r718.)

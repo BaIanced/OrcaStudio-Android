@@ -305,6 +305,20 @@ class HttpHostsTest {
         }
     }
 
+    /** The texts Android gave when a connection broke during an upload. */
+    @Test
+    fun aBrokenConnectionIsNamedInPlainWords() {
+        val reset = Http.brokenOff(java.net.SocketException("Connection reset"))
+        assertEquals(Http.BROKE_OFF, reset?.message)
+        assertTrue(reset is java.net.SocketException)
+        assertEquals(Http.BROKE_OFF, Http.brokenOff(java.net.SocketException("sendto failed: EPIPE (Broken pipe)"))?.message)
+        assertEquals(Http.BROKE_OFF, Http.brokenOff(IOException("unexpected end of stream on com.android.okhttp.Address@1"))?.message)
+        assertNull(Http.brokenOff(ConnectException("Connection refused")))
+        assertNull(Http.brokenOff(java.net.SocketException("Socket closed")))
+        assertNull(Http.brokenOff(HttpStatusException(500, "HTTP 500", null)))
+        assertNull(Http.brokenOff(UploadCancelledException()))
+    }
+
     @Test
     fun onlyASilentAddressEndsTheSearchForMoonraker() {
         assertTrue(Http.nobodyThere(NoRouteToHostException("Host unreachable")))

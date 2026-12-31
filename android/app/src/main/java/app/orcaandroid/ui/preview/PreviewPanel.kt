@@ -186,16 +186,18 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     var menu by remember { mutableStateOf(false) }
     val connection = state.device.connection
     val upload = state.device.upload
+    val canSend = upload !is UploadState.Running && r.blockers.isEmpty()
 
     if (connection?.isConfigured == true && connection.type.canUpload) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.device.upload(true) }, enabled = upload !is UploadState.Running, modifier = Modifier.weight(1f)) {
+            Button(onClick = { vm.device.upload(true) }, enabled = canSend, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.PlayArrow, null); Text(stringResource(R.string.print))
             }
-            FilledTonalButton(onClick = { vm.device.upload(false) }, enabled = upload !is UploadState.Running, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(onClick = { vm.device.upload(false) }, enabled = canSend, modifier = Modifier.weight(1f)) {
                 Icon(Icons.AutoMirrored.Filled.Send, null); Text(stringResource(R.string.send))
             }
         }
+        if (r.blockers.isNotEmpty()) Text(stringResource(R.string.print_blocked), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     } else {
         // A "web UI only" connection cannot receive files; say so instead of asking to connect.
         val label = if (connection?.isConfigured == true) stringResource(R.string.connection_cannot_upload, connection.type.label)

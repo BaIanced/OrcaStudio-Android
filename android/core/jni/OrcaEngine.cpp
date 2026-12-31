@@ -682,7 +682,8 @@ void release_free_heap()
 }
 
 /// What the engine found wrong in the finished G-code. The desktop shows these from its G-code viewer (GLCanvas3D::_set_warning_notification)
-/// and doesn't let the plate print; Print::validate() runs before slicing and can't see them.
+/// and, but for path conflicts, doesn't let the plate print (PartPlate::update_slice_ready_status); this app blocks all of them.
+/// Print::validate() runs before slicing and can't see them.
 static void add_gcode_problems(json &warnings, const GCodeProcessorResult &result, const Model &model, bool bbl)
 {
     using Infos = std::map<int, std::vector<std::pair<int, int>>>; // extruder -> (filament, object label)
@@ -971,7 +972,9 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     json warnings = json::array();
     for (const auto &w : validate_warnings)
         warnings.push_back(w.string);
-    add_gcode_problems(warnings, result, *model, m_bundle->is_bbl_vendor());
+    json blockers = json::array();
+    add_gcode_problems(blockers, result, *model, m_bundle->is_bbl_vendor());
+    warnings.insert(warnings.end(), blockers.begin(), blockers.end());
 
     json roles = json::array();
     for (auto &r : out["roles"]) {
@@ -1001,6 +1004,7 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     out["filament_g"]   = stats.total_weight;
     out["cost"]         = stats.total_cost;
     out["warnings"]     = warnings;
+    out["blockers"]     = blockers;
 
     const std::array<double, 2> origin = plate_origin(plate);
     out["origin"]       = {origin[0], origin[1]};
