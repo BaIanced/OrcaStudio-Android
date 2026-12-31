@@ -67,9 +67,15 @@ object BedShape {
         var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
         for (poly in polys) for (i in 0 until poly.size / 2) { val d = poly[2 * i] - poly[2 * i + 1]; lo = minOf(lo, d); hi = maxOf(hi, d) }
         val out = ArrayList<Float>()
-        var c = Math.floor((lo / spacing).toDouble()).toFloat() * spacing + spacing / 2
+        // An outline of kilometres (a wrong number in a preset) gets fewer lines, not millions of them.
+        val step = maxOf(spacing, (hi - lo) / MAX_HATCH)
+        if (!step.isFinite()) return FloatArray(0)
+        val first = Math.floor((lo / step).toDouble()).toFloat() * step + step / 2
         val hits = ArrayList<Float>()
-        while (c < hi) {
+        // Counted: far out a float no longer changes by the spacing, and adding it up would never get to the end.
+        for (line in 0..MAX_HATCH + 1) {
+            val c = first + line * step
+            if (c >= hi) break
             hits.clear()
             for (poly in polys) {
                 val n = poly.size / 2
@@ -94,7 +100,6 @@ object BedShape {
                 if (b - a > 1e-3f) { out += (a + c) / 2; out += (a - c) / 2; out += (b + c) / 2; out += (b - c) / 2 }
                 k += 2
             }
-            c += spacing
         }
         return out.toFloatArray()
     }
@@ -207,6 +212,8 @@ object BedShape {
     }
 
     private const val NOZZLE_HATCH = 8f
+    /** Most hatch lines of an area: 8 m at the usual spacing. */
+    private const val MAX_HATCH = 2000
     /** Letter width and the height of its box, in letter heights. */
     private const val LETTER_W = 0.6f
     private const val LETTER_BOX_H = 1.4f

@@ -164,4 +164,14 @@ class BedShapeTest {
         assertEquals((BedShape.outlineSegments(p) + BedShape.hatch(p)).toList(), BedShape.keepOutMarks(p).toList())
         assertEquals(0, BedShape.keepOutMarks(FloatArray(4)).size)
     }
+
+    /** A wrong number in a preset: at 100 km a float no longer changes by the 4 mm between two lines, and the loop never ended. */
+    @Test(timeout = 10_000) fun anAbsurdOutlineEndsWithFewLines() {
+        for (size in listOf(1e5f, 1e8f, 1e12f, 3e38f)) {
+            val lines = BedShape.hatch(floatArrayOf(0f, 0f, size, 0f, size, size, 0f, size)).size / 4
+            assertTrue("$size: $lines", lines <= 2002)
+        }
+        val far = 2e8f
+        assertTrue(BedShape.hatch(floatArrayOf(far, 0f, far + 64, 0f, far + 64, 64f, far, 64f)).size / 4 < 100)
+    }
 }
