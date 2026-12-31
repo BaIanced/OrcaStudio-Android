@@ -157,7 +157,7 @@ class DeviceController(private val store: Store) {
         if (container.upload.value is UploadState.Running) return
         container.sendCancelled = false
         container.sendProblem.value = null
-        container.upload.value = UploadState.Running(0f, startPrint)
+        container.upload.value = UploadState.Running(0f, startPrint, target.printer)
         store.update { it.copy(device = it.device.copy(amsPrompt = null)) }
         PrintMonitorService.startSend(store.app, target.printer)
         container.appScope.launch(Dispatchers.Main.immediate) {
@@ -303,7 +303,7 @@ class DeviceController(private val store: Store) {
         try {
             if (container.sendCancelled) throw UploadCancelledException()
             container.liveHost.upload(out.target.connection) { host ->
-                host.upload(out.file, out.name, startPrint, ams) { p -> container.upload.value = UploadState.Running(p, startPrint) }
+                host.upload(out.file, out.name, startPrint, ams) { p -> container.upload.value = UploadState.Running(p, startPrint, out.target.printer) }
             }
         } catch (_: UploadCancelledException) {
             return sendEnded(out)
