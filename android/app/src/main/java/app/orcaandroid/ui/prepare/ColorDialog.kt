@@ -51,6 +51,7 @@ import app.orcaandroid.R
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.verticalFocusScroll
+import app.orcaandroid.ui.theme.TouchTarget
 
 /** Common filament colours (roughly a basic PLA range), light to dark per hue family. */
 private val PALETTE = listOf(
@@ -133,13 +134,14 @@ internal fun ColorDialog(current: String?, onPick: (String) -> Unit, onDismiss: 
                     drawCircle(Color.Black, size.height / 2 - 2.dp.toPx(), p, style = Stroke(3.dp.toPx()))
                     drawCircle(Color.White, size.height / 2 - 2.dp.toPx(), p, style = Stroke(1.5.dp.toPx()))
                 }
-                @Composable fun swatches(list: List<String>) = FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                @Composable fun swatches(list: List<String>) = FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     list.forEach { c ->
                         val on = c.equals(hex, true)
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(colorOf(c))
-                            .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else outline, CircleShape)
-                            .selectable(on) { set(c) }.semantics { contentDescription = c })
+                        // The dots stay 30 dp; the taps next to them count too.
+                        Box(Modifier.size(TouchTarget.FLOOR).clip(CircleShape).selectable(on) { set(c) }.semantics { contentDescription = c }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(colorOf(c))
+                                .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else outline, CircleShape))
+                        }
                     }
                 }
                 val used = inUse.filter { HEX.matches(it) }.map { it.uppercase() }.distinct()
