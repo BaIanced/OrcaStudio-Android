@@ -303,14 +303,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
             if (badgeTapTime >= e.eventTime) return true
             // On the lift dot it drops the shape to the floor (see ACTION_UP).
             if (onLiftDot(e.x, e.y)) return true
-            // On another plate: focus that one (user, 2026-10-13); else re-frame the active plate.
-            val other = renderer.plateAt(e.x, e.y)?.takeIf { it != renderer.activePlate }
-            if (other != null) listener?.onPlateDoubleTap(other)
-            // Selecting another plate leaves the camera alone (user, 2026-10-15); only the active plate is re-framed.
-            if (other == null) {
-                val x = e.x; val y = e.y
-                listener?.onCopyAt(x, y) { copy, lo, hi -> focusCopy(copy, lo, hi) } ?: queueEvent { renderer.frame(renderer.activePlate) }
-            }
+            doubleTapAt = e.x to e.y
             return true
         }
 
@@ -338,6 +331,20 @@ class PlateView(context: Context) : GLSurfaceView(context) {
             listener?.onLongPressTouch(e.x, e.y, true)
         }
     })
+
+    /**
+     * Where a double tap landed; [doubleTap] runs when the finger lifts, after the second tap itself. At the touch-down the
+     * camera moved under the finger: the second tap then picked in the new view, and a drag from it jumped.
+     */
+    private var doubleTapAt: Pair<Float, Float>? = null
+
+    private fun doubleTap(x: Float, y: Float) {
+        // On another plate: focus that one (user, 2026-10-13); else re-frame the active plate.
+        val other = renderer.plateAt(x, y)?.takeIf { it != renderer.activePlate }
+        // Selecting another plate leaves the camera alone (user, 2026-10-15); only the active plate is re-framed.
+        if (other != null) listener?.onPlateDoubleTap(other)
+        else listener?.onCopyAt(x, y) { copy, lo, hi -> focusCopy(copy, lo, hi) } ?: queueEvent { renderer.frame(renderer.activePlate) }
+    }
 
     /** The copy a double tap focused on and the camera from before it (user 2026-10-19), or null. */
     private var focused: Pair<Int, Int>? = null
@@ -523,6 +530,7 @@ class PlateView(context: Context) : GLSurfaceView(context) {
             return true
         }
         if (event.actionMasked == MotionEvent.ACTION_MOVE && mouseDown) lateButton(event.buttonState)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) doubleTapAt = null
         scaleDetector.onTouchEvent(event)
         gestureDetector.onTouchEvent(event)
         when (event.actionMasked) {
@@ -792,9 +800,11 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                     if (badge == null) tap(event.x, event.y, additive, part)
                     else if (event.eventTime - badgeTapTime > ViewConfiguration.getDoubleTapTimeout()) {
                         badgeTapTime = event.eventTime
+                        doubleTapAt = null
                         listener?.onPlateBadge(badge.first, badge.second, event.x, event.y)
                     }
                 }
+                if (!moved && !multiTouch && !longPressed) doubleTapAt?.let { (x, y) -> doubleTap(x, y) }
             }
             MotionEvent.ACTION_CANCEL -> {
                 stopFling(); orbitedLast = false
