@@ -52,7 +52,7 @@ internal class PresetTools(
                 "slot" to slot, "discard_edits" to p("boolean", "true = drop the current preset's unsaved edits"))) { select(it) },
         McpTools.Tool("filament_slots", "Edit: changes how many filament slots the print has (a new slot copies the last slot's preset " +
             "with the next colour; recolour or reassign with settings_edit slot_colour / preset_select), or removes one slot " +
-            "(later slots move up; objects painted with it keep the number). Clears slice results. Give count or remove.",
+            "(later slots move up and objects and painting follow them; what used the removed one goes to slot 1; undo brings it back). Clears slice results. Give count or remove.",
             obj(emptyList(), "count" to p("integer", "Total slots wanted, at least 1"),
                 "remove" to p("integer", "Slot (1 = first) to remove"))) { slots(it) },
         McpTools.Tool("preset_save", "Confirm: saves the selected preset with its unsaved edits as the user's preset name (a " +

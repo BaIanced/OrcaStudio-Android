@@ -206,6 +206,11 @@ public:
     // several objects, the setting goes to each of them (volume must be < 0).
     json set_object_setting(const std::vector<int> &objects, int volume, const std::string &key, const json &value);
 
+    // [slots] of the [count] filament slots go, one after the other: every filament number of the model follows (FilamentSlots.hpp),
+    // as one undo step. [ids]: the app's names for these removals, one each; the scene lists those in force ("removed_slots").
+    // [modules]: (object, module_name) of the designs that hold filament numbers of their own.
+    json remove_filaments(const std::vector<int> &slots, const std::vector<int> &ids, int count, const std::vector<std::pair<int, std::string>> &modules);
+
     json add_plate();
     // Deletes the plates and the objects on them as one undo step; later plates move up.
     json delete_plates(std::vector<int> plates);
@@ -457,6 +462,7 @@ private:
         std::shared_ptr<Slic3r::Model> model;
         std::vector<PlateInfo>         plates;
         std::array<double, 4>          layout_rect; // m_layout_rect then: the bed the positions are for
+        std::vector<int>               removed_slots; // m_removed_slots then
     };
 
     json select_printer_locked(const std::string &printer);
@@ -524,6 +530,9 @@ private:
     std::unique_ptr<Slic3r::Model>        m_model;
     std::vector<PlateInfo>                m_plates{1};
     std::array<double, 4>                 m_layout_rect{0., 0., 200., 200.}; // bed the objects are laid out for
+    // The removals of filament slots (remove_filaments) whose numbers the model has, by the app's ids and in their order. Part of
+    // every undo step, so the app can tell from any scene which of its slots go or come back. Kept when the history is dropped.
+    std::vector<int>                      m_removed_slots;
     std::deque<Snapshot>                  m_undo, m_redo;
     size_t                                m_undo_limit = 200;
     // The focus room: m_room.open / floor / tool_floor are the spec's m_room_open, m_room_floor, m_room_tool_floor.

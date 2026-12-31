@@ -218,6 +218,8 @@ data class Scene(
     val samePlates: Set<Int>? = null,
     /** Per object of [objects]; beside them, so that two scenes can be compared by what they show. */
     val ids: List<ObjectIds> = emptyList(),
+    /** The removals of filament slots ([Engine.removeFilaments]) whose numbers this scene has: an undo takes the last one out again. */
+    val removedSlots: List<Int> = emptyList(),
 ) {
     val isEmpty get() = objects.isEmpty()
     fun objectsOn(plate: Int) = objects.filter { o -> o.instances.any { it.plate == plate } }

@@ -1,0 +1,167 @@
+package app.orcaandroid.ui
+
+import app.orcaandroid.core.FilamentSlot
+import app.orcaandroid.core.Mix
+import app.orcaandroid.core.PresetRef
+import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.PrinterSetup
+import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SceneObject
+import app.orcaandroid.scad.D3
+import app.orcaandroid.scad.ScadDesign
+import app.orcaandroid.scad.Shape
+import app.orcaandroid.scad.ShapeDesign
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Filament slots go and come back with the scene that names them: a removal, its undo and its redo. */
+class SlotRemovalTest {
+    private val red = FilamentSlot("A", "#FF0000")
+    private val green = FilamentSlot("B", "#00FF00", mapOf("nozzle_temperature" to "230"))
+    private val blue = FilamentSlot("C", "#0000FF")
+    private val mix = FilamentSlot("A", "#777700", mapOf(Mix.IS_MIXED to "1", Mix.COMPONENTS to "1,2", Mix.RATIOS to "0.500,0.500"))
+
+    private fun state(slots: List<FilamentSlot> = listOf(red, green, blue), edits: Map<String, String> = emptyMap(), preset: Map<String, String> = emptyMap()) =
+        UiState().let { it.copy(device = it.device.copy(filaments = slots, overrides = mapOf(PresetType.PRINT to edits), presetValues = mapOf(PresetType.PRINT to preset))) }
+            .withRemovedSlots(Scene())
+
+    /** Removes [slots] as PresetController does: noted first, then the engine's scene takes them. */
+    private fun UiState.remove(vararg slots: Int): UiState = removing(slots.asList()).let { (s, ids) -> s.withRemovedSlots(Scene(removedSlots = device.removedSlots.orEmpty() + ids)) }
+    private fun UiState.at(vararg removals: Int) = withRemovedSlots(Scene(removedSlots = removals.asList()))
+    private val UiState.edits get() = device.overrides[PresetType.PRINT].orEmpty()
+
+    @Test fun undoBringsTheSlotBackAndRedoTakesItAgain() {
+        val before = state(edits = mapOf("support_filament" to "2", "brim_filament_id" to "3"), preset = mapOf("outer_wall_filament_id" to "3"))
+        val gone = before.remove(1)
+        assertEquals(listOf(red, blue), gone.device.filaments)
+        assertEquals(mapOf("support_filament" to "0", "brim_filament_id" to "2", "outer_wall_filament_id" to "2"), gone.edits)
+        val back = gone.at()
+        assertEquals(before.device.filaments, back.device.filaments)
+        assertEquals(before.edits, back.edits)
+        assertEquals(gone.device.filaments to gone.edits, back.at(1).device.filaments to back.at(1).edits)
+        assertTrue(gone.workspace.projectDirty && back.workspace.projectDirty)
+    }
+
+    /** The first scene a window sees may be without slots already: the window's slots are the ones that are left. */
+    @Test fun theFirstSceneTakesNothing() {
+        val s = UiState().let { it.copy(device = it.device.copy(filaments = listOf(red, blue))) }.withRemovedSlots(Scene(removedSlots = listOf(4)))
+        assertEquals(listOf(red, blue), s.device.filaments)
+        assertSame(s, s.withRemovedSlots(Scene(removedSlots = listOf(4))))
+        // A new removal never gets the id of one the engine still knows.
+        assertEquals(listOf(5), s.removing(listOf(0)).second)
+    }
+
+    @Test fun aMixComesBackWithItsParts() {
+        val before = state(listOf(red, green, blue, mix))
+        val gone = before.remove(0)
+        assertFalse(Mix.isMixed(gone.device.filaments.last()))
+        assertEquals(before.device.filaments, gone.at().device.filaments)
+        // Its colour was the mix's own, unless the user gave it another one since.
+        val named = gone.copy(device = gone.device.copy(filaments = gone.device.filaments.dropLast(1) + gone.device.filaments.last().copy(color = "#ABCDEF")))
+        assertEquals(mix.copy(color = "#ABCDEF"), named.at().device.filaments.last())
+        // Mixed anew since: that stays, by its new numbers.
+        val other = gone.copy(device = gone.device.copy(filaments = listOf(green, blue, mix.copy(preset = "C"))))
+        assertEquals("2,3", other.at().device.filaments.last().overrides[Mix.COMPONENTS])
+        // Another filament in its place since (an AMS sync): no mix.
+        val synced = gone.copy(device = gone.device.copy(filaments = listOf(green, blue, FilamentSlot("D", "#777700"))))
+        assertEquals(listOf(red, green, blue, FilamentSlot("D", "#777700")), synced.at().device.filaments)
+    }
+
+    @Test fun flushingVolumesSetByHandComeBackWithTheSlot() {
+        val before = state(edits = mapOf("flush_volumes_matrix" to "0,12,13,21,0,23,31,32,0"))
+        val gone = before.remove(0)
+        assertEquals("0,23,32,0", gone.edits["flush_volumes_matrix"])
+        assertEquals(before.edits, gone.at().edits)
+        // Typed again for the two that were left: not for three.
+        val typed = gone.copy(device = gone.device.copy(overrides = mapOf(PresetType.PRINT to mapOf("flush_volumes_matrix" to "0,99,99,0"))))
+        assertEquals(emptyMap<String, String>(), typed.at().edits)
+        val two = state(listOf(red, green), mapOf("flush_volumes_matrix" to "0,12,21,0"))
+        assertEquals(two.edits, two.remove(1).at().edits)
+    }
+
+    @Test fun whatChangedSinceStays() {
+        val gone = state(edits = mapOf("support_filament" to "3")).remove(0)
+        val changed = gone.withOverrides(PresetType.PRINT, 0) { it + ("brim_filament_id" to "2") + ("wall_loops" to "4") }
+            .let { it.copy(device = it.device.copy(filaments = listOf(green.copy(color = "#123456"), blue, mix.copy(overrides = emptyMap())))) }
+        val back = changed.at()
+        assertEquals(listOf(red, green.copy(color = "#123456"), blue, mix.copy(overrides = emptyMap())), back.device.filaments)
+        assertEquals(mapOf("support_filament" to "3", "brim_filament_id" to "3", "wall_loops" to "4"), back.edits)
+    }
+
+    /** The engine refuses every setting while a slot names a preset it does not have. */
+    @Test fun aSlotWhosePresetIsGoneComesBackWithTheDefault() {
+        val gone = state().remove(1)
+        val setup = PrinterSetup(emptyList(), listOf("A", "C").map { PresetRef(it, "", true) }, FloatArray(0), 200f, "", "A", emptyList(), "")
+        val back = gone.copy(device = gone.device.copy(setup = setup)).at()
+        assertEquals(listOf(red, FilamentSlot("A", "#00FF00"), blue), back.device.filaments)
+    }
+
+    @Test fun severalSlotsAreOneStep() {
+        val before = state(listOf(red, green, blue, mix))
+        val gone = before.remove(3, 2)
+        assertEquals(listOf(1, 2), gone.device.removedSlots)
+        assertEquals(listOf(red, green), gone.device.filaments)
+        assertEquals(before.device.filaments, gone.at().device.filaments)
+        assertEquals(before.device.filaments, before.remove(0, 0).at().device.filaments)
+        // A discarded visit: one removal back, another one instead.
+        val (noted, ids) = gone.at(1).removing(listOf(0))
+        assertEquals(listOf(green, blue), noted.at(1, ids.single()).device.filaments)
+        assertEquals(listOf(red, green), noted.at(1, ids.single()).at(1, 2).device.filaments)
+    }
+
+    @Test fun oneSlotStays() {
+        val (s, ids) = state(listOf(red, green)).removing(listOf(1, 0, 7))
+        assertEquals(listOf(1), ids)
+        assertEquals(1, s.device.slotRemovals.getValue(1).slot)
+        assertEquals(2, s.device.filaments.size)
+    }
+
+    @Test fun theOpenSlotAndTheBrushKeepTheirFilament() {
+        val s = state().let { it.copy(device = it.device.copy(activeFilament = 2), workspace = it.workspace.copy(tool = Tool.Paint("color", 3, 3f, hidden = 0b101, locked = 0b110))) }
+        val gone = s.remove(1)
+        assertEquals(1, gone.device.activeFilament)
+        assertEquals(Tool.Paint("color", 2, 3f, hidden = 0b11, locked = 0b10), gone.workspace.tool)
+        assertEquals(2, gone.at().device.activeFilament)
+        assertEquals(Tool.Paint("color", 3, 3f, hidden = 0b101, locked = 0b100), gone.at().workspace.tool)
+        assertEquals(1, (s.remove(2).workspace.tool as Tool.Paint).state)
+        // Support painting: 2 is "block", no filament.
+        val supports = s.copy(workspace = s.workspace.copy(tool = Tool.Paint("support", 2, 3f)))
+        assertEquals(2, (supports.remove(0).workspace.tool as Tool.Paint).state)
+    }
+
+    private fun obj(i: Int, name: String, module: String = "") = SceneObject(i, name, 1, emptyMap(), emptyList(), emptyList(), emptyList(), false, module)
+    private fun design(vararg filaments: Int) = ScadDesign("d.scad", "x", mapOf("w" to 5.0), pieces = true,
+        shapes = ShapeDesign(filaments.mapIndexed { i, f -> Shape(i + 1, Shape.Kind.BOX, "s$i", D3(10.0, 10.0, 10.0), filament = f) }, nextId = 9))
+    private fun scene(d: ScadDesign, vararg removed: Int) = Scene(objects = listOf(obj(0, "plain"), obj(1, "d", d.encode())), removedSlots = removed.asList())
+
+    @Test fun designsFollow() {
+        val s = scene(design(1, 3, 2, 0))
+        val now = s.designsWithout(listOf(1))
+        assertEquals(setOf(1), now.keys)
+        // The removed one becomes the first, as the part does in the engine.
+        assertEquals(design(1, 2, 1, 0).shapes, ScadDesign.of(obj(0, "d", now.getValue(1)))!!.shapes)
+        assertEquals(s.objects[1].module.replace("\"filament\":3", "\"filament\":-").replace("\"filament\":2", "\"filament\":1").replace("\"filament\":-", "\"filament\":2"), now.getValue(1))
+        assertTrue(s.designsWithout(listOf(3)).isEmpty())
+    }
+
+    @Test fun theOpenDesignFollowsItsObject() {
+        val was = scene(design(1, 3, 2))
+        fun open(d: ScadDesign) = state().let { it.copy(workspace = it.workspace.copy(scene = was), design = it.design.copy(scad = ScadEditorState("d", "d.scad", "", shapes = d.shapes, onPlate = "d", onPlateAt = 1))) }
+        fun UiState.shapes() = design.scad!!.shapes!!.shapes.map { it.filament }
+        val gone = open(design(1, 3, 2)).removing(listOf(1)).first.withRemovedSlots(scene(design(1, 2, 1), 1))
+        assertEquals(listOf(1, 2, 1), gone.shapes())
+        // Back as the object has it: the numbers alone could not tell which of the two ones was the removed filament.
+        val there = gone.copy(workspace = gone.workspace.copy(scene = scene(design(1, 2, 1), 1)))
+        assertEquals(listOf(1, 3, 2), there.withRemovedSlots(was).shapes())
+        // An edit that is not on the plate yet stays, with its numbers moved.
+        assertEquals(listOf(2, 0), open(design(3, 0)).removing(listOf(1)).first.withRemovedSlots(scene(design(1, 2, 1), 1)).shapes())
+        // Nothing to move: the same design, which the builder's own undo goes by.
+        val plain = open(design(1, 0))
+        assertSame(plain.design, plain.removing(listOf(2)).first.withRemovedSlots(scene(design(1, 3, 2), 1)).design)
+        assertNull(state().remove(0).design.scad)
+    }
+}
