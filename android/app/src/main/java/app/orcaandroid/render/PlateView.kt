@@ -395,7 +395,11 @@ class PlateView(context: Context) : GLSurfaceView(context) {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean { wake(); return super.dispatchTouchEvent(event) }
 
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean { wake(); return super.dispatchGenericMotionEvent(event) }
+    // A pointer that only hovers changes nothing by itself: what it moves (camera, brush ring, loupe) wakes the view on its own.
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked != MotionEvent.ACTION_HOVER_MOVE) wake()
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     // Compose would otherwise use arrow keys and Tab to move its focus before the activity sees them.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
