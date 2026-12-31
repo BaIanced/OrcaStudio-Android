@@ -142,6 +142,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -920,7 +921,8 @@ private fun ToolButton(icon: ImageVector, label: String, active: Boolean = false
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) else
                 androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = alpha)),
-            modifier = Modifier.size(ViewDefaults.TOOL_BUTTON_DP.dp),
+            modifier = Modifier.focusRing(if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                .semantics { if (active) selected = true }.size(ViewDefaults.TOOL_BUTTON_DP.dp),
         ) { if (face != null) face() else Icon(icon, label) }
     }
 }

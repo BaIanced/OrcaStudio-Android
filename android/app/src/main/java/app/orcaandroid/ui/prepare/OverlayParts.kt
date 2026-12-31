@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -124,11 +126,17 @@ class FocusWay {
     var enter: () -> Boolean = { false }
 }
 
-/** A thick ring on a round button while it has the focus: the default tint doesn't show on a TV. */
+/**
+ * A thick ring on a round button while it has the focus: the default tint doesn't show on a TV. In the text colour, like the
+ * Slice button's (the accent is under 3:1 on some light themes); not for the focus a mouse click leaves behind.
+ */
 @Composable
-internal fun Modifier.focusRing(): Modifier {
+internal fun Modifier.focusRing(color: Color = MaterialTheme.colorScheme.onSurface): Modifier {
     var focused by remember { mutableStateOf(false) }
-    return onFocusChanged { focused = it.isFocused }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
+    val pressed = remember { booleanArrayOf(false) }
+    return onFocusChanged { focused = it.isFocused && (focused || !pressed[0]) }
+        .pointerInput(Unit) { awaitPointerEventScope { while (true) pressed[0] = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } } }
+        .then(if (focused) Modifier.border(3.dp, color, CircleShape) else Modifier)
 }
 
 /**
