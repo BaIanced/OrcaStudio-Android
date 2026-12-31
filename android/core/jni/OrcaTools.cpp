@@ -1180,8 +1180,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
             const ModelObject &obj = object_at(h.object);
             const SlicingParameters params = slicing_params(selection_config(), obj);
             std::vector<coordf_t> profile = obj.layer_height_profile.get();
-            if (profile.empty())
-                PrintObject::update_layer_height_profile(obj, params, profile);
+            PrintObject::update_layer_height_profile(obj, params, profile);
             const std::vector<coordf_t> tops = generate_object_layers(params, profile, false);
             std::vector<float> edges{0.f};
             for (size_t i = 1; i < tops.size(); i += 2)
@@ -1491,8 +1490,9 @@ json OrcaEngine::layer_result(ModelObject &obj)
 {
     const SlicingParameters params = slicing_params(selection_config(), obj);
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
-    if (profile.empty())
-        PrintObject::update_layer_height_profile(obj, params, profile);
+    // Also with a profile: one made before the object's height or the first layer changed is not printed. The slicer starts
+    // from the plain one then, so the tool shows and edits that one (here and in layer_smooth() and layer_adjust()).
+    PrintObject::update_layer_height_profile(obj, params, profile);
     json out = commit();
     out["profile"] = profile;
     out["min"]     = params.min_layer_height;
@@ -1524,8 +1524,7 @@ json OrcaEngine::layer_smooth(int object, int radius, bool keep_min)
     const SlicingParameters params = slicing_params(selection_config(), obj);
     push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
-    if (profile.empty())
-        PrintObject::update_layer_height_profile(obj, params, profile);
+    PrintObject::update_layer_height_profile(obj, params, profile);
     obj.layer_height_profile.set(smooth_height_profile(profile, params, HeightProfileSmoothingParams(unsigned(std::max(1, radius)), keep_min)));
     return layer_result(obj);
 }
@@ -1537,8 +1536,7 @@ json OrcaEngine::layer_adjust(int object, double z, double delta, double band)
     const SlicingParameters params = slicing_params(selection_config(), obj);
     push_undo();
     std::vector<coordf_t> profile = obj.layer_height_profile.get();
-    if (profile.empty())
-        PrintObject::update_layer_height_profile(obj, params, profile);
+    PrintObject::update_layer_height_profile(obj, params, profile);
     adjust_layer_height_profile(obj, params, profile, z, std::abs(delta), band,
                                 delta >= 0 ? LAYER_HEIGHT_EDIT_ACTION_INCREASE : LAYER_HEIGHT_EDIT_ACTION_DECREASE);
     obj.layer_height_profile.set(profile);
