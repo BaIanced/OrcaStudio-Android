@@ -98,8 +98,8 @@ internal class BambuReport {
             "RUNNING", "PREPARE", "SLICING" -> PrinterStatus.State.PRINTING
             "PAUSE" -> PrinterStatus.State.PAUSED
             "FINISH" -> PrinterStatus.State.FINISHED
-            // A print the user stopped also ends in FAILED, but without an error code or message.
-            "FAILED" -> if (alerts.isEmpty()) PrinterStatus.State.STOPPED else PrinterStatus.State.ERROR
+            // A print the user stopped also ends in FAILED, but without an error code or message, or with the code for just that. HMS items may be about something else.
+            "FAILED" -> if (alerts.isEmpty() || r.optInt("print_error") == PRINT_CANCELLED) PrinterStatus.State.STOPPED else PrinterStatus.State.ERROR
             "" -> PrinterStatus.State.OFFLINE
             else -> PrinterStatus.State.IDLE
         }
@@ -212,6 +212,9 @@ internal class BambuReport {
     companion object {
         /** Without "msg", a report with this many fields is a full one (untested threshold: pushall answers carry far more than a delta). */
         private const val FULL_REPORT_KEYS = 20
+
+        /** "The task was canceled", also one of the codes that are never shown ([PrinterAlert.ignored]). */
+        private const val PRINT_CANCELLED = 0x0300400C
 
         private val sequence = AtomicLong(20_000)
 

@@ -57,4 +57,17 @@ class BambuReportTest {
         assertEquals("SUCCESS", r.reply("20000", "pause")!!.getString("result"))
         assertNull(r.reply("20000", "pause"))
     }
+
+    /** A user's stop comes with its own code; an HMS item such as a door or humidity notice can stand beside it. */
+    @Test
+    fun aStoppedPrintIsNotAFailedOneBecauseOfAnotherMessage() {
+        fun state(error: Int, hms: String) = BambuReport().apply {
+            apply("""{"print":{"command":"push_status","msg":0,"gcode_state":"FAILED","print_error":$error,"hms":[$hms]}}""")
+        }.status().state
+        val notice = """{"attr":50331904,"code":65543}"""
+        assertEquals(PrinterStatus.State.STOPPED, state(0x0300400C, notice))
+        assertEquals(PrinterStatus.State.STOPPED, state(0x0300400C, ""))
+        assertEquals(PrinterStatus.State.ERROR, state(0x03008001, ""))
+        assertEquals(PrinterStatus.State.ERROR, state(0, notice))
+    }
 }
