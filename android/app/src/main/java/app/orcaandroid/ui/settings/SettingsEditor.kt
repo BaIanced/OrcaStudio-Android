@@ -707,6 +707,7 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
     val commit = {
         val edited = when {
             plain != null -> quoted(text.trim())
+            text.isBlank() -> clearedValue(def, value).also { if (it == value) text = value }
             numeric -> (typedNumber(def, value, text, entries) ?: value).also { text = it }
             else -> text.trim()
         }
@@ -755,6 +756,18 @@ private fun unquoted(def: OptionDef, value: String): String? {
 }
 
 private fun quoted(text: String) = "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+/**
+ * What a cleared field of [def], which held [shown], stands for, as in the desktop's fields (src-orca src/slic3r/GUI/Field.cpp:948):
+ * no text is a text, and one empty entry in a list of them; a list of points can be empty, except the bed. Anything else gets back what it
+ * held: a list without an entry stops the slice ("Assigning from an empty vector").
+ */
+internal fun clearedValue(def: OptionDef, shown: String): String = when {
+    shown.isEmpty() || def.type == "string" -> ""
+    def.type == "strings" -> quoted("")
+    def.type == "points" && def.key != "printable_area" -> ""
+    else -> shown
+}
 
 private val TYPED_NUMBER = Regex("[+-]?(\\d+\\.?\\d*|\\.\\d+)")
 private val DECIMAL_COMMA = Regex("[+-]?\\d*,\\d+%?")
