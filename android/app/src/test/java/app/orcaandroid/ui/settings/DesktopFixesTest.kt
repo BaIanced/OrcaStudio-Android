@@ -28,6 +28,18 @@ class DesktopFixesTest {
         assertEquals(mapOf(flow to "0"), withPelletDiameter(setOf(flow), mapOf(flow to "0")))
     }
 
+    @Test fun aProjectBringsBackOnlyTheUsersOwnEdits() {
+        val slope = "max_volumetric_extrusion_rate_slope" to "200"
+        val inner = "overhang_reverse_internal_only" to "1"
+        val off = "enable_arc_fitting" to "disabled"
+        assertEquals(mapOf(slope, inner), withoutDesktopFixes(mapOf(slope, off, inner, "overhang_reverse_threshold" to "0%"), bambu))
+        // Without the cause, or with another value, it is an edit. The cause may be the preset's.
+        assertEquals(mapOf(off), withoutDesktopFixes(mapOf(off), bambu))
+        assertEquals(mapOf(inner, "overhang_reverse_threshold" to "20%"), withoutDesktopFixes(mapOf(inner, "overhang_reverse_threshold" to "20%"), bambu))
+        assertEquals(emptyMap<String, String>(), withoutDesktopFixes(mapOf(off), bambu + slope))
+        assertEquals(mapOf(off), withoutDesktopFixes(mapOf(off), emptyMap()))
+    }
+
     @Test fun nothingToFixOrNothingLoaded() {
         assertEquals(emptyMap<String, String>(), fixes())
         assertEquals(emptyMap<String, String>(), desktopFixes { null })

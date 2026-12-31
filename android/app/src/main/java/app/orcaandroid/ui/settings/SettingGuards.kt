@@ -99,6 +99,13 @@ fun desktopFixes(value: (String) -> String?): Map<String, String> = buildMap {
 }.filter { (key, fixed) -> value(key).let { it != null && it != fixed } }
 
 /**
+ * A project's process [edits] without those that only repeat [desktopFixes]: they were saved with what the slicer got, and as edits
+ * they would stay after their cause is gone. [preset]: the process preset's own values.
+ */
+fun withoutDesktopFixes(edits: Map<String, String>, preset: Map<String, String>): Map<String, String> =
+    edits.filterNot { (key, value) -> desktopFixes { if (it == key) preset[it] else edits[it] ?: preset[it] }[key] == value }
+
+/**
  * The filament [edits] with the filament_diameter that goes with a change of pellet_flow_coefficient, if that is among the options
  * [changed]: the slicer reads only the diameter, and the desktop's filament tab sets it along (src-orca src/slic3r/GUI/Tab.cpp:2500,
  * Preset.hpp:436). A change that sets the diameter itself keeps what it set.

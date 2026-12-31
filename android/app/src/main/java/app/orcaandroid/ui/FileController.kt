@@ -20,6 +20,7 @@ import app.orcaandroid.core.sessionSaveStep
 import app.orcaandroid.net.FilamentProfiles
 import app.orcaandroid.net.ModelDownloads
 import app.orcaandroid.plugins.Plugins
+import app.orcaandroid.ui.settings.withoutDesktopFixes
 import java.io.File
 import java.util.zip.ZipFile
 import org.json.JSONObject
@@ -374,6 +375,10 @@ class FileController(
         if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null })
         store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides + flush).withPrinterEdits(session)) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
+        store.update {
+            val own = withoutDesktopFixes(it.device.overrides[PresetType.PRINT].orEmpty(), it.device.presetValues[PresetType.PRINT].orEmpty())
+            it.copy(device = it.device.copy(overrides = it.device.overrides + (PresetType.PRINT to own)))
+        }
         // Selecting the printer re-laid the plates for its bed, and the project's settings may change the prime tower: [loaded] is outdated.
         store.applyScene(engine.scene(), dirty = false)
         uri?.let { rememberRecent(it, file.name, true) }
