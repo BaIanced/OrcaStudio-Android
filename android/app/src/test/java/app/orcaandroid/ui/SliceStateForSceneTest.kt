@@ -168,6 +168,19 @@ class SliceStateForSceneTest {
         assertEquals(setOf(0, 1, 2), kept(edited { it.copy(plates = plates(4)) }))
     }
 
+    /** From four plates to five, the grid gets a third column: the third and later plates stand elsewhere. */
+    @Test fun aPlateTheNewGridMovesTakesItsResultAlong() {
+        fun grid(nudge: Float) = edited { s ->
+            s.copy(plates = plates(4).map { if (it.index == 2) it.copy(originX = 0f, originY = -307.2f) else it })
+                .withObject(3) { o -> o.copy(instances = o.instances.map { it.copy(offset = it.offset + Vec3(nudge - 400f, -307.2f, 0f), min = it.min + Vec3(-400f, -307.2f, 0f)) }) }
+        }
+        val next = sliced.forScene(before, grid(0f), 1)
+        assertEquals(setOf(0, 1, 2), next.results.keys)
+        assertEquals(0f to -307.2f, next.results.getValue(2).let { it.originX to it.originY })
+        // Moved on the plate too.
+        assertEquals(setOf(0, 1), kept(grid(1f)))
+    }
+
     @Test fun thePreviewLeavesADeletedPlate() {
         assertEquals(1, sliced.forScene(before, edited { it.copy(plates = plates(2)) }).previewPlate)
         assertEquals(0, sliced.forScene(before, Scene()).previewPlate)

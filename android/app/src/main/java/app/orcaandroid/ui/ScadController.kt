@@ -335,7 +335,7 @@ class ScadController(private val store: Store) {
         // At the plate limit (or without a printer) the design stays on the active plate.
         val scene = runCatching { engine.addPlate() }.getOrNull() ?: return
         val added = AddedPlate(scene.plates.lastIndex, store.value.workspace.activePlate, scene)
-        store.applyScene(scene)
+        store.applyScene(scene, commits = 1)
         addedPlate = added
         store.addedPlate = added
         store.update { it.copy(workspace = it.workspace.copy(activePlate = scene.plates.lastIndex)) }

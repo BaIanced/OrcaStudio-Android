@@ -436,7 +436,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
     // --- Plates ------------------------------------------------------------------------------------------
 
     fun addPlate() = store.edit {
-        store.applyScene(engine.addPlate())
+        store.applyScene(engine.addPlate(), commits = 1)
         store.update { it.copy(workspace = it.workspace.copy(activePlate = it.workspace.scene.plates.lastIndex)) }
     }
 

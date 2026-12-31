@@ -928,7 +928,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
     // The other sliced plates stay on screen next to the selected one (whole; the layer sliders drive the selected plate).
     val extraCache = remember { HashMap<String, PreviewData>() }
     val extraKey = if (showPreview && state.slicing.external == null) state.slicing.results.filter { it.key != state.slicing.previewPlate }.map { Triple(it.key, it.value.previewDir, it.value.gcodeFile) } else emptyList()
-    LaunchedEffect(v, extraKey, state.slicing.preview.scheme) {
+    LaunchedEffect(v, extraKey, extraKey.map { (plate) -> state.slicing.results[plate]?.let { it.originX to it.originY } }, state.slicing.preview.scheme) {
         val list = extraKey.mapNotNull { (plate, dir, gcode) ->
             val r = state.slicing.results[plate] ?: return@mapNotNull null
             val data = extraCache["$dir|$gcode"]

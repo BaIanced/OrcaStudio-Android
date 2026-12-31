@@ -10,6 +10,7 @@ import app.orcaandroid.core.FitIssue
 import app.orcaandroid.core.PickedIn
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
+import app.orcaandroid.core.SliceResult
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
@@ -64,13 +65,27 @@ internal fun objectNow(index: Int, before: Scene, now: Scene): Int? {
 /** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
 private fun Vec3.flat() = copy(z = (z * 1e4f).roundToInt() / 1e4f)
 
-/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out, and the design tag, which is only kept in the project. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). */
-private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
+/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out, and the design tag, which is only kept in the project. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). With [onPlate] the places are those on the plate, wherever the grid puts it. */
+private fun Scene.printOn(index: Int, tower: Boolean = true, onPlate: Boolean = false): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
+    fun Vec3.placed() = if (onPlate) Vec3(fromOrigin(x, plate.originX), fromOrigin(y, plate.originY), z) else this
+    val print = if (onPlate) plate.copy(originX = 0f, originY = 0f) else plate
     // The tower is an array, which equals only itself.
-    return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
-        o.copy(index = 0, module = "", instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null, offset = it.offset.flat(), min = it.min.flat()) })
+    return listOf(print.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
+        o.copy(index = 0, module = "", instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null, offset = it.offset.flat().placed(), min = it.min.flat().placed()) })
     }
+}
+
+/** [world] from a plate's [origin], without the rounding of the move there and back. */
+private fun fromOrigin(world: Float, origin: Float) = ((world - origin) * 1e3f).roundToInt() / 1e3f
+
+/** The result of plate [index] for the scene [after], null when its print is another one. A plate that the grid only put elsewhere takes its result along. */
+private fun SliceResult.keptFor(index: Int, before: Scene, after: Scene): SliceResult? {
+    val was = before.plates.getOrNull(index) ?: return null
+    val now = after.plates.getOrNull(index) ?: return null
+    val moved = was.originX != now.originX || was.originY != now.originY
+    if (before.printOn(index, onPlate = moved) != after.printOn(index, onPlate = moved)) return null
+    return if (moved) copy(originX = now.originX, originY = now.originY) else this
 }
 
 /** The plates no copy of object [obj] is on. */
@@ -122,7 +137,7 @@ private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boole
  * size; a move doesn't make it fit.
  */
 internal fun SliceState.forScene(before: Scene, after: Scene, commits: Int = 0, shaping: Boolean = false): SliceState = copy(
-    results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.filterKeys { p -> after.samePlates?.contains(p) != false && before.printOn(p).let { it != null && it == after.printOn(p) } }
+    results = if (results.isNotEmpty() && onlyVisibleChanges(before, after, commits)) results.mapNotNull { (p, r) -> if (after.samePlates?.contains(p) == false) null else r.keptFor(p, before, after)?.let { p to it } }.toMap()
         else emptyMap(),
     previewPlate = previewPlate.coerceIn(0, (after.plates.size - 1).coerceAtLeast(0)),
     sliceError = sliceError?.takeIf { (p) ->
