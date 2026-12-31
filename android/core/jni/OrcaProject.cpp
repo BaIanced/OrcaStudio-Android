@@ -132,6 +132,39 @@ json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &b
     return out;
 }
 
+// The same for the process. Its lists are one column per nozzle and nozzle type, or a whole (a flow compensation model):
+// comparing the first entries lost an edit of the second nozzle, or of any other line.
+json diff_print_options(const DynamicPrintConfig &project, const DynamicPrintConfig &base)
+{
+    auto ids = [](const DynamicPrintConfig &c) {
+        const auto *opt = c.option<ConfigOptionInts>("print_extruder_id");
+        return opt ? opt->values : std::vector<int>();
+    };
+    auto variants = [](const DynamicPrintConfig &c) {
+        const auto *opt = c.option<ConfigOptionStrings>("print_extruder_variant");
+        return opt ? opt->values : std::vector<std::string>();
+    };
+    auto whole = [](const ConfigOption &opt) {
+        const std::string text = opt.serialize();
+        return text == "\"\"" ? std::string() : text; // a list with one empty text is as good as an empty one
+    };
+    json out = json::object();
+    for (const std::string &key : Preset::print_options()) {
+        // "plugins" as above; the other two name the columns.
+        if (key == "plugins" || key == "print_extruder_id" || key == "print_extruder_variant" || !project.has(key) || !base.has(key))
+            continue;
+        const ConfigOption *a = project.option(key), *b = base.option(key);
+        if (a->is_vector() && b->is_vector() && print_options_with_variant.count(key) != 0) {
+            const std::string edit = nozzle_edit(ids(project), variants(project), static_cast<const ConfigOptionVectorBase *>(a)->vserialize(),
+                                                 ids(base), variants(base), static_cast<const ConfigOptionVectorBase *>(b)->vserialize());
+            if (!edit.empty())
+                out[key] = edit;
+        } else if (const std::string value = whole(*a); value != whole(*b))
+            out[key] = value;
+    }
+    return out;
+}
+
 std::array<double, 4> rect_of(const DynamicPrintConfig &config, const std::array<double, 4> &fallback)
 {
     const auto *area = config.option<ConfigOptionPoints>("printable_area");
@@ -324,7 +357,7 @@ json OrcaEngine::load_project(const std::string &path, bool restore)
         colors.push_back(value_at(config, "filament_colour", i));
     }
     const Preset *print_base = find_by_name(m_bundle->prints, project["print"].get<std::string>());
-    project["print_overrides"]    = print_base ? diff_options(config, print_base->config, Preset::print_options(), 0) : json::object();
+    project["print_overrides"]    = print_base ? diff_print_options(config, print_base->config) : json::object();
     project["filaments"]          = filaments;
     project["filament_overrides"] = filament_overrides;
     project["filament_colors"]    = colors;

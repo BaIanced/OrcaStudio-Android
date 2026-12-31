@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -29,6 +30,33 @@ inline std::size_t slot_entry(const std::vector<int> &ids, const std::vector<std
                               const std::string &variant)
 {
     return size == ids.size() ? column_of(ids, variants, int(slot) + 1, variant) : slot;
+}
+
+// A process setting with one column per nozzle type in a project ([ids], [variants], [values] as text) against its
+// preset's: empty when no nozzle prints with another value, else the project's value, one per nozzle when they differ.
+// The app prints with the first nozzle type the preset lists for a nozzle.
+inline std::string nozzle_edit(const std::vector<int> &ids, const std::vector<std::string> &variants, const std::vector<std::string> &values,
+                               const std::vector<int> &preset_ids, const std::vector<std::string> &preset_variants,
+                               const std::vector<std::string> &preset_values)
+{
+    if (values.empty() || preset_values.empty())
+        return {};
+    auto at = [](const std::vector<std::string> &v, std::size_t i) { return v[i < v.size() ? i : 0]; };
+    // Every nozzle has a column, so an odd id from a file cannot make this loop long.
+    const int  last    = ids.empty() ? 1 : *std::max_element(ids.begin(), ids.end());
+    const int  nozzles = std::clamp(last, 1, std::max(1, int(ids.size())));
+    bool       edited = false, same = true;
+    std::string first, all;
+    for (int nozzle = 1; nozzle <= nozzles; ++nozzle) {
+        const std::size_t preset = column_of(preset_ids, preset_variants, nozzle, "");
+        const std::string value  = at(values, column_of(ids, variants, nozzle, preset < preset_variants.size() ? preset_variants[preset] : ""));
+        edited |= value != at(preset_values, preset);
+        if (nozzle == 1)
+            first = value;
+        same &= value == first;
+        all += (nozzle > 1 ? "," : "") + value;
+    }
+    return !edited ? "" : same ? first : all;
 }
 
 } // namespace orca
