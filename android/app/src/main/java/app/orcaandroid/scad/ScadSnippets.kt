@@ -170,7 +170,8 @@ object ScadSnippets {
         val id = label.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
         return when {
             id.isEmpty() -> "value"
-            id[0].isDigit() -> "v_$id"
+            // A keyword as a name ("Module" of a gear) does not parse.
+            id[0].isDigit() || id in Dim.RESERVED -> "v_$id"
             else -> id
         }
     }

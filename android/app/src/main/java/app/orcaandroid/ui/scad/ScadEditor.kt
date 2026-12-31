@@ -234,8 +234,9 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
             }
             return@AddSettingDialog
         }
-        val name = ScadSnippets.identifier(label)
         val apply = { text: String -> ScadSnippets.addParameter(text, label, mm, value, min, max, step) }
+        // The name it really gets ("width_2" when the code has a width already).
+        val name = apply(s.source).third
         if (current == "code" && !builder) codeEdit = { v -> apply(v.text).let { (t, at, _) -> TextFieldValue(t, TextRange(at)) } }
         else vm.scad.edit(apply(s.source).first)
         android.widget.Toast.makeText(context, context.getString(R.string.scad_setting_added, name), android.widget.Toast.LENGTH_LONG).show()
