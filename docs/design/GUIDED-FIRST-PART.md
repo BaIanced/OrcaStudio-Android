@@ -8,7 +8,7 @@ Spec for a Sonnet build agent. Why: F-07 (`docs/audit/05-features.md:30`), U-18 
 
 "An M3 screw won't go through this bracket's hole: it is 3.0 mm. Make it 3.4 mm, then slice it." Three steps on a bundled
 bracket that drive the real tools: (1) open the bracket in Edit shape, (2) pick the hole wall and type 3.4 in **Diameter**,
-(3) slice. Then a finish line with Open Device.
+(3) slice. Then a finish line with Open Preview.
 
 Decisions (each a deviation the user pre-approved, if it is one):
 - **D1 Sample made at run time, not committed.** `core/GuideSample.kt` writes a 160-triangle binary STL (8,084 bytes) to
@@ -98,7 +98,7 @@ Decisions (each a deviation the user pre-approved, if it is one):
 | guide_slicing_auto | 3 of 3. It slices by itself. One moment. |
 | guide_slice_failed | Slicing failed. Read the notice, then tap Slice again. |
 | guide_finish | Done: the hole is 3.4 mm and the bracket is ready to print. |
-| guide_open_device | Send to printer |
+| guide_open_preview | Open Preview |
 | guide_gone | The bracket is gone. |
 | guide_put_back | Put it back |
 | guide_help_title | Help |
@@ -133,7 +133,7 @@ Inputs, from Kotlin state (built in `GuideController.inputs()`):
 
 Resolution, first match wins (`fixed` = `hole` within 3.4 +- 0.05; `original` = within 3.0 +- 0.05):
 1. `sample == null` -> GONE: `guide_gone`, button `guide_put_back` (writes and loads the bracket again).
-2. `fixed && result && !slicing` -> FINISHED: `guide_finish`, button `guide_open_device` (`vm.setScreen(Screen.DEVICE)`);
+2. `fixed && result && !slicing` -> FINISHED: `guide_finish`, button `guide_open_preview` (`vm.setScreen(Screen.PREVIEW)`);
    sets `guide_done`. The x closes the bar.
 3. `fixed && inRoom` -> LEAVE_ROOM: `guide_leave_room` (room Done = `vm.closeRoom()`, `ui/AppViewModel.kt:190`; it keeps
    the work and the visit becomes one plate step, BASELINE:83).

@@ -443,6 +443,8 @@ data class DeviceState(
     val printerStatus: PrinterStatus? = null,
     /** Why the last status request failed, shown instead of waiting forever. */
     val printerStatusError: String? = null,
+    /** The printer answers, but this model reports no job state ([app.orcaandroid.net.PrintHost.hasNoStatus]). */
+    val printerNoStatus: Boolean = false,
     val discovered: List<DiscoveredPrinter> = emptyList(),
     val discovering: Boolean = false,
     /** Files sent to a printer, newest first (Device tab). */

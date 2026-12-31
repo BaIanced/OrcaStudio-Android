@@ -148,10 +148,74 @@ class MeshConvertTest {
         }
     }
 
+    /** A .gltf with one triangle [size] wide in "scene.bin" and a picture in a folder. */
+    private fun picked(dir: java.io.File, size: Float) = listOf(
+        java.io.File(dir, "scene.bin").apply { writeBytes(floats(0f, 0f, 0f, size, 0f, 0f, 0f, size, 0f)) },
+        java.io.File(dir, "scene.gltf").apply { writeText("""{"asset":{"version":"2.0"},"buffers":[{"uri":"scene.bin","byteLength":36}],
+            "images":[{"uri":"textures/base%20color.png"}],"bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""") },
+        java.io.File(dir, "base color.png").apply { writeText("png") },
+        java.io.File(dir, "readme.txt").apply { writeText("") },
+        java.io.File(dir, "other.stl").apply { writeText("") },
+    )
+
+    @Test fun aGltfPickedWithItsPartsIsOneModel() {
+        val dir = tmp.newFolder()
+        val openable = app.orcaandroid.net.ModelDownloads::isOpenable
+        val (bin, gltf, picture, text, stl) = MeshConvert.gatherGltf(picked(dir, 7f), openable)
+        assertEquals(listOf(null, null, null), listOf(bin, picture, text))
+        assertEquals("other.stl", stl!!.name)
+        assertTrue(java.io.File(gltf!!.parentFile, "textures/base color.png").isFile)
+        assertTrue(modelXml(gltf)!!.contains("x=\"7.0\""))
+        // The next model has parts of the same name; picked without them it must not get the first one's shape.
+        val alone = picked(dir, 9f)[1]
+        assertNull(MeshConvert.convert(MeshConvert.gatherGltf(listOf(alone), openable).single()!!, emptyList()))
+        assertTrue(modelXml(MeshConvert.gatherGltf(picked(dir, 9f), openable)[1]!!)!!.contains("x=\"9.0\""))
+        // Without a .gltf nothing changes, whatever the files are.
+        assertEquals(listOf(java.io.File(dir, "scene.bin")), MeshConvert.gatherGltf(listOf(java.io.File(dir, "scene.bin")), openable))
+    }
+
     @Test fun aPlusInAFileNameIsNotASpace() {
         val f = fixture()
         assertEquals("lid+base 2.bin", MeshConvert.resolveSibling(f, "lid+base%202.bin").name)
         assertEquals("a+b.bin", MeshConvert.resolveSibling(f, "a%2Bb.bin").name)
+    }
+
+    @Test fun aBigEndianPlyReadsLikeALittleEndianOne() {
+        fun ply(order: java.nio.ByteOrder) = java.io.File(tmp.newFolder(), "m.ply").apply {
+            val body = java.nio.ByteBuffer.allocate(4 * 14 + 11).order(order)
+            for (p in listOf(listOf(0, 0, 0), listOf(300, 0, 0), listOf(0, 300, 0), listOf(0, 0, 300))) {
+                body.putDouble(p[0] / 10.0).putFloat(p[1] / 10f).putShort(p[2].toShort())
+            }
+            body.putInt(7).put(3).putShort(0).putShort(1).putShort(2)
+            writeBytes(("ply\nformat binary_${if (order == java.nio.ByteOrder.BIG_ENDIAN) "big" else "little"}_endian 1.0\nelement vertex 4\nproperty double x\n" +
+                "property float y\nproperty short z\nelement face 1\nproperty int flags\nproperty list uchar short vertex_indices\nend_header\n").toByteArray() + body.array())
+        }
+        val little = modelXml(ply(java.nio.ByteOrder.LITTLE_ENDIAN))
+        assertTrue(little!!.contains("x=\"30.0\""))
+        assertEquals(little, modelXml(ply(java.nio.ByteOrder.BIG_ENDIAN)))
+    }
+
+    /** Extruder slot of each part, by its first vertex: the slots are red, green, blue. */
+    private fun plySlots(vertexProps: String, vertexColor: String, faceProps: String, vararg faces: String): String {
+        val f = java.io.File(tmp.newFolder(), "m.ply")
+        f.writeText("ply\nformat ascii 1.0\nelement vertex 5\nproperty float x\nproperty float y\nproperty float z\n${vertexProps}element face ${faces.size}\n" +
+            "property list uchar int vertex_indices\n${faceProps}end_header\n" +
+            listOf("0 0 0", "10 0 0", "10 10 0", "0 10 0", "0 0 10").joinToString("\n") { "$it $vertexColor" } + "\n" + faces.joinToString("\n") + "\n")
+        val out = MeshConvert.convert(f, listOf(0xFF0000, 0x00FF00, 0x0000FF))!!
+        val cfg = java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("Metadata/model_settings.config")).readBytes().toString(Charsets.UTF_8) }
+        return Regex("""key="extruder" value="(\d)"/></part>""").findAll(cfg).joinToString(",") { it.groupValues[1] }
+    }
+
+    @Test fun plyFacesKeepTheirColours() {
+        val whole = "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+        // The square is cut into two triangles, both green.
+        assertEquals("2,3", plySlots("", "", whole, "4 0 1 2 3 0 250 0", "3 0 1 4 10 0 240"))
+        assertEquals("2,3", plySlots("", "", whole.replace("uchar", "float"), "4 0 1 2 3 0 0.9 0", "3 0 1 4 0 0 1"))
+        // Colours on corners and faces: the faces win, unless they are all the same.
+        assertEquals("2,3", plySlots(whole, "255 0 0", whole, "4 0 1 2 3 0 250 0", "3 0 1 4 10 0 240"))
+        assertEquals("1", plySlots(whole, "255 0 0", whole, "4 0 1 2 3 0 0 255", "3 0 1 4 0 0 255"))
+        assertEquals("1", plySlots(whole, "255 0 0", "", "4 0 1 2 3", "3 0 1 4"))
     }
 
     private fun floats(vararg v: Float) =

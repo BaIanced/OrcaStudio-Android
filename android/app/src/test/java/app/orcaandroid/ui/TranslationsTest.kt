@@ -33,9 +33,24 @@ class TranslationsTest {
         }.toSet()
     }
 
+    private val english = texts(File(res, "values"))
+    private val folders = res.listFiles { f -> f.name.startsWith("values-") }!!
+
+    /** Every "%…" of the text as it is written, sorted: a value left out is a sentence without its number or name. */
+    private fun placeholders(text: String) = Regex("""%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[a-zA-Z%]""").findAll(text).map { it.value }.sorted().toList()
+
+    @Test fun aTranslationKeepsThePlaceholdersOfItsOriginal() {
+        val wrong = folders.flatMap { folder ->
+            texts(folder).mapNotNull { (name, text) ->
+                // "1 file" may do without the number where English does.
+                val original = english[name] ?: english[name.substringBefore('/') + "/other"] ?: return@mapNotNull null
+                "${folder.name}: $name has ${placeholders(text)}, not ${placeholders(original)}".takeIf { placeholders(text) != placeholders(original) }
+            }
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
     @Test fun aTranslationAsksForNoOtherValuesThanTheEnglishText() {
-        val english = texts(File(res, "values"))
-        val folders = res.listFiles { f -> f.name.startsWith("values-") }!!
         assertTrue(folders.isNotEmpty() && english.size > 1000)
         val wrong = folders.flatMap { folder ->
             texts(folder).mapNotNull { (name, text) ->

@@ -132,7 +132,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun start() {
         val resources = store.resources
         translator = withContext(Dispatchers.IO) { Translator.load(store.app) }
-        resources.prepare()
+        // Recent files from a model site open from the download itself.
+        resources.prepare(inUse = store.settings.recents.mapNotNull { r -> Uri.parse(r.uri).takeIf { it.scheme == "file" }?.path }.toSet())
         store.engine.init(resources.resourcesDir, resources.dataDir)
         runCatching { store.engine.setUndoLimit(store.settings.undoLimit) }
         val vendors = withContext(Dispatchers.IO) { resources.availableVendors() }

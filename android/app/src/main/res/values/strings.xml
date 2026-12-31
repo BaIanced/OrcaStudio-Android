@@ -287,7 +287,8 @@
     <string name="guide_skip_hint">Empty plate. Tap %1$s to put a model on it.</string>
     <string name="guide_stop">Stop the guide</string>
     <string name="guide_stopped">Start it again from More &gt; Help.</string>
-    <string name="guide_level">1 of 3. This needs the Push / pull tool. Choose Everything in More &gt; Tools to show, then come back here.</string>
+    <string name="guide_level">1 of 3. This needs the Push / pull tool. You can hide tools again in More &gt; Tools to show.</string>
+    <string name="guide_show_all_tools">Show all tools</string>
     <string name="guide_select">1 of 3. A screw won\'t fit this 3 mm hole. Tap the bracket.</string>
     <string name="guide_open">1 of 3. Now tap More, then Edit shape.</string>
     <string name="guide_room_off">1 of 3. This needs \"%1$s\" turned on.</string>
@@ -304,7 +305,7 @@
     <string name="guide_slicing_auto">3 of 3. It slices by itself. One moment.</string>
     <string name="guide_slice_failed">Slicing failed. Read the notice, then tap Slice again.</string>
     <string name="guide_finish">Done: the hole is 3.4 mm. Print the bracket from the Preview tab.</string>
-    <string name="guide_open_device">Open Device</string>
+    <string name="guide_open_preview">Open Preview</string>
     <string name="guide_gone">The bracket is gone.</string>
     <string name="guide_put_back">Put it back</string>
     <string name="guide_help_title">Help</string>
@@ -625,6 +626,8 @@
     <string name="send_cancelled">Sending cancelled</string>
     <string name="serial_number">Serial number</string>
     <string name="set_position">Set position</string>
+    <string name="remove_connection">Remove connection?</string>
+    <string name="remove_connection_text">The address and the key or access code of %1$s are deleted from this app.</string>
     <string name="set_up_connection">Set up connection</string>
     <string name="settings">Settings</string>
     <string name="shape_cone">Cone</string>
@@ -940,7 +943,7 @@
     <string name="models_bad_link">This link has no model file.</string>
     <string name="import_cannot_open">Couldn\'t open that file.</string>
     <string name="models_no_files">The download has no model files.</string>
-    <string name="mesh_convert_failed">Couldn\'t read this 3D file (compressed glTF files aren\'t supported).</string>
+    <string name="mesh_convert_failed">Couldn\'t read this 3D file. Pick a .gltf together with its .bin file; compressed glTF files aren\'t supported.</string>
     <string name="mesh_too_large">This model has %1$s million triangles. The limit is 5 million.</string>
     <string name="mesh_data_too_large">This model is too large to open.</string>
     <string name="archive_too_large">This archive is too large to open.</string>
@@ -1479,6 +1482,8 @@
     <string name="control_light">Light</string>
     <string name="control_part_fan">Part fan: %1$d %%</string>
     <string name="control_set_temp">Set %1$s temperature (°C, 0 = off)</string>
+    <string name="control_temp_max">Up to %1$d °C</string>
+    <string name="control_temp_over">Too high: it will be set to %1$d °C</string>
     <string name="control_step">Step: %1$s mm</string>
     <string name="control_home">Home</string>
     <string name="control_busy_print">Moving and extruding are off while a print runs.</string>

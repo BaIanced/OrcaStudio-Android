@@ -1,7 +1,7 @@
 /* OrcaStudio Android colour tokens. Source: android/app/src/main/java/app/orcaandroid/ui/theme/AppColors.kt
    (default "Prusa" preset: orange on neutral greys). Light is the default; dark follows the system or [data-theme="dark"]. */
 :root {
-  --md-sys-color-primary: #D84000;
+  --md-sys-color-primary: #C43A00;
   --md-sys-color-on-primary: #FFFFFF;
   --md-sys-color-primary-container: #FFDBCA;
   --md-sys-color-on-primary-container: #3A1100;
@@ -9,7 +9,7 @@
   --md-sys-color-on-secondary: #FFFFFF;
   --md-sys-color-secondary-container: #E4E5EA;
   --md-sys-color-on-secondary-container: #1E1F24;
-  --md-sys-color-tertiary: #2F6FD0;
+  --md-sys-color-tertiary: #2A68C8;
   --md-sys-color-on-tertiary: #FFFFFF;
   --md-sys-color-tertiary-container: #D6E4FF;
   --md-sys-color-on-tertiary-container: #0B2A55;
@@ -25,7 +25,7 @@
   --md-sys-color-surface-container: #F0F0F3;
   --md-sys-color-surface-container-high: #EDEEF0;
   --md-sys-color-surface-container-highest: #E4E5EA;
-  --md-sys-color-outline: #8B8D98;
+  --md-sys-color-outline: #868893;
   --md-sys-color-outline-variant: #D9DAE0;
   --md-sys-color-error: #CE2C31;
   --md-sys-color-on-error: #FFFFFF;

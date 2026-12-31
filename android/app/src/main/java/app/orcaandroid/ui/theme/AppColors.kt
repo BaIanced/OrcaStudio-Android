@@ -59,7 +59,8 @@ private val LightColors = lightColorScheme(
     surfaceContainer = Color(0xFFF0F0F3),
     surfaceContainerHigh = Color(0xFFEDEEF0),
     surfaceContainerHighest = Color(0xFFE4E5EA),
-    outline = Color(0xFF8B8D98),
+    // Field borders: 3:1 on the background and on dialogs.
+    outline = Color(0xFF868893),
     outlineVariant = Color(0xFFD9DAE0),
     error = Color(0xFFCE2C31),
     errorContainer = Color(0xFFFFDBDC),
@@ -130,7 +131,7 @@ enum class ThemePreset(val key: String, @StringRes val label: Int, private val p
         Role.BACKGROUND to 0xFF0F172A, Role.SURFACE to 0xFF1E293B, Role.BORDER to 0xFF334155, Role.MUTED to 0xFF94A3B8,
         Role.TEXT to 0xFFF8FAFC, Role.ACCENT to 0xFFFF7F00, Role.STATUS to 0xFF0091FF)),
     PRUSA_MINIMAL("prusa_minimal", R.string.preset_prusa_minimal, mapOf(
-        Role.BACKGROUND to 0xFF141210, Role.SURFACE to 0xFF1C1917, Role.BORDER to 0xFF292524, Role.MUTED to 0xFF78716C,
+        Role.BACKGROUND to 0xFF141210, Role.SURFACE to 0xFF1C1917, Role.BORDER to 0xFF292524, Role.MUTED to 0xFF8A827C,
         Role.TEXT to 0xFFFAFAF9, Role.ACCENT to 0xFFEB5403, Role.STATUS to 0xFFD97706));
 
     /** The preset's role colours in the given mode, or null for the hand-made Prusa schemes. */
@@ -294,7 +295,9 @@ fun ColorScheme.withRoles(roles: Map<Role, Color>, dark: Boolean): ColorScheme =
     Role.entries.fold(this) { s, r -> roles[r]?.let { s.with(r, it, dark) } ?: s }
         // inversePrimary = the snackbar's action text on inverseSurface (the Text colour): the accent, shaded until it
         // reads. Set for every scheme; Material's default was purple on the plain Prusa schemes.
-        .let { it.copy(inversePrimary = legibleOn(it.primary, it.inverseSurface)) }
+        // The outline is what shows where a text field is: 3:1 on the background and on dialogs, whatever the border colour.
+        .let { it.copy(inversePrimary = legibleOn(it.primary, it.inverseSurface),
+            outline = legibleOn(legibleOn(it.outline, it.background, 3f), it.surfaceContainerHigh, 3f)) }
 
 private fun ColorScheme.with(role: Role, c: Color, dark: Boolean): ColorScheme = when (role) {
     // Blend towards the flipped cards (s), not this scheme's: a dark Background in light mode gave grey sheets/menus.
@@ -353,9 +356,9 @@ private fun ColorScheme.readableOn(c: Color): ColorScheme {
 
 private val INK = Color(0xFF1E1F24)
 
-/** [c], shaded towards ink or white just enough to reach 4.5:1 on [back]. */
-private fun legibleOn(c: Color, back: Color): Color = (0..10).map { lerp(c, onColor(back), it / 10f) }
-    .firstOrNull { contrast(it, back) >= 4.5f } ?: onColor(back)
+/** [c], shaded towards ink or white just enough to reach [ratio] on [back]. */
+private fun legibleOn(c: Color, back: Color, ratio: Float = 4.5f): Color = (0..10).map { lerp(c, onColor(back), it / 10f) }
+    .firstOrNull { contrast(it, back) >= ratio } ?: onColor(back)
 
 /** Dark ink or white, whichever reads better on [c]. */
 fun onColor(c: Color): Color = if (contrast(c, INK) >= contrast(c, Color.White)) INK else Color.White

@@ -5896,3 +5896,12 @@ Not fixed: section 4 (Repetier with several printers, PrusaLink without PUT, Due
 ## Duet review 16 taken over (2026-12-31)
 Report: DUET-REVIEW-16.md (native scene and tools; 15 fixes in OrcaScene.cpp and OrcaTools.cpp). Diff read by code; Duet compiled it for x86-64 and ran a test program, nothing run on a device. Worst: scaling a mirrored object dropped the mirror (a left part printed as a right one); a filament change at a height became a pause at the next Apply; Split removed all painting; Arrange all plates reset the plate types (bed temperature); an OBJ with one triangle ended the app.
 Not fixed: section 3 of the report, now Duet TASK 29.
+
+## Device checks on r745, phone (2026-12-31, code)
+- Review 17 step 1 PASS: A1, PLA + PETG, mixed temperatures allowed: PLA 220; PETG 240 first layer, then 250, pressure advance 0.04, flush 240/260; `filament_self_index = 1,2`, flow 0.98/0.97. Without the option the slice stops with "Selected nozzle temperatures are incompatible" (correct).
+- Review 17 steps 2 and 6 PASS (H2D): outer wall `200,500,500,150,...` gives `outer_wall_speed = 200,150` in the G-code, also after a restart (the edit then shows as `200,150`).
+- Review 17 step 5 PASS: a two-line filament start G-code is still an unsaved edit after force-stop and restart. A force-stop within the 60 s auto-save loses it (expected; Home on the virtual display does not trigger the save).
+
+## Duet review 24 taken over (2026-12-31)
+Report: DUET-REVIEW-24.md (leftovers of 19 and 8). Diff read by code; nothing run on a device. Panel grips, borders at 3:1, Connection Remove asks first, guide "Show all tools" (replaces code's `guideNeedsTools`), glTF with its .bin and pictures, big-endian PLY, PLY face colours, 3DS mirrored objects, week-old downloads removed, 788 German texts.
+Known limits: a finger starting in the outermost 8 dp of the 3D view at a grip moves the panel; "scene (1).bin" is not matched to "scene.bin". For the user: 3DS mirrored vertices stay as they are (right for Blender) or flip like Assimp and lib3ds.

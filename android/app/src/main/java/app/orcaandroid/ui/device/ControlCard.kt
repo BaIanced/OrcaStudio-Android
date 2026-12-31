@@ -88,7 +88,7 @@ internal fun PrinterControlCard(status: PrinterStatus, serial: String, vm: AppVi
             TempTarget.NOZZLE -> stringResource(R.string.device_nozzle) to status.nozzleTarget
             TempTarget.BED -> stringResource(R.string.device_bed) to status.bedTarget
         }
-        TempDialog(label, current, onDismiss = { editing = null }) { celsius ->
+        TempDialog(label, current, if (target == TempTarget.NOZZLE) PrinterControl.MAX_NOZZLE else PrinterControl.MAX_BED, onDismiss = { editing = null }) { celsius ->
             editing = null
             send(if (target == TempTarget.NOZZLE) PrinterControl.nozzleTemp(celsius) else PrinterControl.bedTemp(celsius))
         }
@@ -229,8 +229,9 @@ private fun TempTile(label: String, current: Float?, target: Float?, modifier: M
 }
 
 @Composable
-private fun TempDialog(label: String, current: Float?, onDismiss: () -> Unit, onSet: (Int) -> Unit) {
+private fun TempDialog(label: String, current: Float?, max: Int, onDismiss: () -> Unit, onSet: (Int) -> Unit) {
     var text by remember { mutableStateOf(current?.roundToInt()?.toString().orEmpty()) }
+    val over = (text.toIntOrNull() ?: 0) > max
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.control_set_temp, label)) },
@@ -238,7 +239,8 @@ private fun TempDialog(label: String, current: Float?, onDismiss: () -> Unit, on
             KeyboardOnOk { tv, _ ->
                 OutlinedTextField(
                     text, { text = it.filter(Char::isDigit).take(3) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = tv.rowKeys(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = tv.rowKeys(), isError = over,
+                    supportingText = { Text(stringResource(if (over) R.string.control_temp_over else R.string.control_temp_max, max)) },
                 )
             }
         },

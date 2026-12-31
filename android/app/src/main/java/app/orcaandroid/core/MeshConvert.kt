@@ -99,6 +99,31 @@ object MeshConvert {
     }
 
     /**
+     * Files picked together, each .gltf with the ones it names (its .bin, its pictures) in a new folder of its own, laid out as it asks
+     * for them: picked files arrive without their folders, and a .bin left there by another model must not be taken. One entry per
+     * file, null for a part. Beside a .gltf, a file the app can't open ([openable]) is no model either.
+     */
+    fun gatherGltf(files: List<File>, openable: (String) -> Boolean): List<File?> {
+        val models = files.filter { it.extension.equals("gltf", true) }.toSet()
+        if (models.isEmpty()) return files
+        val parts = HashSet<File>()
+        val own = models.associateWith { model ->
+            val folder = File(model.parentFile, model.name + "_files").apply { deleteRecursively(); mkdirs() }
+            val copy = model.copyTo(File(folder, model.name))
+            for (uri in runCatching { Gltf(copy).fileUris() }.getOrDefault(emptyList())) {
+                val to = runCatching { resolveSibling(copy, uri) }.getOrNull() ?: continue
+                val from = files.firstOrNull { it !in models && it.name == to.name } ?: continue
+                parts += from
+                if (to.exists()) continue
+                to.parentFile?.mkdirs()
+                from.copyTo(to)
+            }
+            copy
+        }
+        return files.map { f -> own[f] ?: f.takeIf { it !in parts && openable(it.name) } }
+    }
+
+    /**
      * A glTF `uri` as a file in the model's folder. Refuses absolute paths, URI schemes (other than the `data:` the
      * callers handle first) and anything that resolves outside the model's parent folder.
      */
@@ -309,8 +334,8 @@ object MeshConvert {
         val elems = mutableListOf<Elem>()
         for (h in header) when (h[0]) { "element" -> elems += Elem(h[1], h[2].toInt()); "property" -> elems.last().props += h }
         val ascii = format == "ascii"
-        require(ascii || format == "binary_little_endian") { "PLY format" }
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).also { it.position(body) }
+        require(ascii || format == "binary_little_endian" || format == "binary_big_endian") { "PLY format" }
+        val buf = ByteBuffer.wrap(bytes).order(if (format == "binary_big_endian") ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN).also { it.position(body) }
         var wp = body // ASCII body: tokens are read in place instead of splitting the whole text into strings
         fun word(): String {
             while (wp < bytes.size && isSpace(bytes[wp])) wp++
@@ -330,6 +355,9 @@ object MeshConvert {
             }
         }
         var v = FloatArray(0); var vcol: IntArray? = null
+        val faceColor = IntBuf() // per triangle
+        // Decimal colors run 0..1, whole ones 0..255.
+        fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
         var values = 0L // each takes a byte or more
         val out = TriBuilder()
         val splitter = PolygonSplitter()
@@ -342,8 +370,6 @@ object MeshConvert {
                 if (hasColor) vcol = IntArray(e.count) { -1 }
                 for (i in 0 until e.count) {
                     var r = 0; var g = 0; var b = 0
-                    // Decimal colors run 0..1, whole ones 0..255.
-                    fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
                     for (p in e.props) {
                         if (p[1] == "list") { repeat(read(p[2]).toInt()) { read(p[3]) }; continue }
                         val x = read(p[1])
@@ -355,23 +381,33 @@ object MeshConvert {
                     vcol?.set(i, (r shl 16) or (g shl 8) or b)
                 }
             } else if (e.name == "face") {
+                val hasColor = e.props.any { it.last() == "red" }
                 for (i in 0 until e.count) {
                     var idx = IntArray(0)
+                    var r = 0; var g = 0; var b = 0
                     for (p in e.props) {
                         if (p[1] == "list") {
                             val k = read(p[2]).toInt()
                             require(k >= 0 && k <= bytes.size) { "PLY list" }
                             val list = IntArray(k) { read(p[3]).toInt() }
                             if (p.last() == "vertex_indices" || p.last() == "vertex_index") idx = list
-                        } else read(p[1])
+                        } else {
+                            val x = read(p[1])
+                            when (p.last()) { "red" -> r = channel(p[1], x); "green" -> g = channel(p[1], x); "blue" -> b = channel(p[1], x) }
+                        }
                     }
-                    if (idx.size >= 3) polygon(v, idx, splitter, out, -1, vcol)
+                    if (idx.size < 3) continue
+                    if (hasColor && !out.over) repeat(idx.size - 2) { faceColor.add((r shl 16) or (g shl 8) or b) }
+                    polygon(v, idx, splitter, out, -1, vcol)
                 }
             } else {
                 for (i in 0 until e.count) for (p in e.props) if (p[1] == "list") { val k = read(p[2]).toInt(); require(k <= bytes.size) { "PLY list" }; repeat(k) { read(p[3]) } } else read(p[1])
             }
         }
-        return out.finish()
+        val tris = out.finish()
+        // With both, one color for all faces is a program's default: the corners say more then.
+        val painted = faceColor.size == tris.rgb.size && (vcol == null || (1 until faceColor.size).any { faceColor.a[it] != faceColor.a[0] })
+        return if (painted) Tris(tris.xyz, faceColor.a.copyOf(faceColor.size)) else tris
     }
 
     // ---- glTF / GLB
@@ -434,6 +470,14 @@ object MeshConvert {
             val scale = if (a.isNotEmpty() && size < 1f) 1000f else 1f
             if (scale != 1f) for (k in a.indices) a[k] *= scale
             return tris
+        }
+
+        /** The other files this one names: buffers and pictures. */
+        fun fileUris(): List<String> {
+            json = parseJson(file.readText())
+            return listOf("buffers", "images").mapNotNull { json.optJSONArray(it) }
+                .flatMap { a -> (0 until a.length()).map { a.optJSONObject(it)?.optString("uri").orEmpty() } }
+                .filter { it.isNotEmpty() && !it.startsWith("data:") }
         }
 
         /** Without a scene, start at the nodes that are nobody's child. */
