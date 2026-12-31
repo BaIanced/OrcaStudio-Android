@@ -78,6 +78,15 @@ fun clumpingQuestion(type: PresetType, key: String, value: String, current: (Str
     else -> null
 }
 
+/** Characters the desktop's save dialog refuses in a preset name (src-orca src/slic3r/GUI/SavePresetDialog.cpp:186): the name is also the file's. */
+const val PRESET_NAME_REFUSED = "<>[]:/\\|?*\""
+
+/**
+ * Whether a preset can be saved as [name] (spaces around it don't count). libslic3r only logs a file it couldn't write, so a
+ * preset called "PLA 0.4/0.6" would look saved and be gone after a restart.
+ */
+fun isPresetName(name: String): Boolean = name.isNotBlank() && name.trim().none { it in PRESET_NAME_REFUSED || it.isISOControl() }
+
 
 /**
  * The process options the desktop sets by itself when others rule them out (src-orca src/slic3r/GUI/ConfigManipulation.cpp:823

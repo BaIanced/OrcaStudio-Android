@@ -526,6 +526,21 @@ class PresetController(private val store: Store, private val device: DeviceContr
 
     fun savePresetAs(type: PresetType, name: String) = store.launch(store.str(R.string.saving_preset)) { savePresetNow(type, name) }
 
+    /**
+     * Whether saving as [name] would replace another preset of the user's. Asks the engine, whose list also has the presets
+     * made for other printers; the ones here don't. A system preset is refused by the engine itself.
+     */
+    suspend fun replacesPreset(type: PresetType, name: String): Boolean {
+        val d = store.value.device
+        if (name == d.presetName(type)) return false
+        val system = when (type) {
+            PresetType.PRINTER -> d.printers.any { it.name == name && it.system }
+            PresetType.PRINT -> d.setup?.prints.orEmpty().any { it.name == name && it.system }
+            PresetType.FILAMENT -> d.setup?.filaments.orEmpty().any { it.name == name && it.system }
+        }
+        return !system && try { engine.presetValues(type, name); true } catch (e: OrcaException) { false }
+    }
+
     /** Saves the selected preset of [type] (filament: the active slot's) with its edits as user preset [name] and selects it. */
     suspend fun savePresetNow(type: PresetType, name: String) {
         val s = store.value
