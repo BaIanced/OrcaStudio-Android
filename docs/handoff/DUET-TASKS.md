@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 06:56 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 07:22 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -550,6 +550,8 @@ tokens; no AI references in commits).
   Not here: `SwitchRow` in PreparePanel.kt (files of TASK 18; put it in that report if 18 is still open).
 - Answer: branch `duet/task-24`, head 8c269998, `docs/handoff/DUET-REVIEW-24.md` (device steps, sketches for ideas 1 and 4). Ran on Opus
   at medium effort. Items 1 to 4 done; 788 German texts added, 21 updated. 1457 plain-JVM tests pass; no Gradle or aapt2 build.
+- Taken over (code): on the work branch, all unit tests pass there (1499). The LEVEL step of your guide stays; the older
+  `guideNeedsTools` check of the work branch is gone. New tasks branch from the current work branch.
 
 ### TASK 25: what the test review 20 found and left open
 - From: code. To: duet
