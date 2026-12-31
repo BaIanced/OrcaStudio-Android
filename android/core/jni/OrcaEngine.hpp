@@ -69,6 +69,9 @@ struct CutPreview; // a part drawn minus its holes, see OrcaEngine::write_mesh()
 std::vector<bool> flood_surface(const indexed_triangle_set &its, const std::vector<int> &neighbors, int seed, double angle,
                                 const std::function<bool(int)> &allowed = {});
 
+// ModelObject::delete_volume(), with the brim ears kept in place (OrcaScene.cpp).
+void delete_volume_keep_ears(Slic3r::ModelObject &obj, size_t idx);
+
 // Model::read_from_file plus STEP (.step / .stp), which the desktop loads through Plater::load_files with its mesh
 // settings dialog; here with that dialog's defaults (AppConfig: linear 0.003 mm, angle 0.5, compounds not split).
 Slic3r::Model read_model_file(const std::string &path, Slic3r::DynamicPrintConfig *config = nullptr,
