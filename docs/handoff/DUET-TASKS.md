@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 05:55 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 06:12 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -522,4 +522,22 @@ tokens; no AI references in commits).
   5. No code: the layout ideas 1 to 5 of your report. For 1 (fold "Tools to show") and 4 (the job first on Device) a sketch each for
      phone portrait and TV, so that the user can say yes or no.
   Not here: `SwitchRow` in PreparePanel.kt (files of TASK 18; put it in that report if 18 is still open).
+- Answer:
+
+### TASK 25: what the test review 20 found and left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. After TASK 16 and 17, on top of the work branch (20 is taken over there with `mesh_deform` in CI). One commit
+  per fix, `DUET-REVIEW-25.md` with the device steps.
+  1. First, because it prints with the wrong filament: removing a filament slot leaves the objects, parts, layer ranges and painted
+     colours on their old numbers (your finding 2). Do what the desktop does (Plater.cpp, `on_filaments_delete` and what it calls):
+     numbers above the removed slot move down, the removed one goes to the slot the desktop picks. One undo step brings back slot and
+     numbers. The settings part of TASK 15 stays as it is. A test in `core/tests` for the renumbering of painted colours, as a plain header.
+  2. `history.json` is written to a second file and renamed; files that no entry names are removed at the next start.
+  3. The German licence text gets the OrcaSlicer commit and the source hint (leave it to TASK 24 if that one is open and has the file).
+  4. Small pure functions with tests for the first three rows of your table "still untested": which file a 3MF export or a send takes, the
+     checks before a print starts, AMS sync that keeps the user's presets, what an opened project does to slots and printer. Behaviour
+     unchanged; if a test shows a fault, fix it in its own commit.
+  5. Tests for `MeshSculpt.hpp` and `MeshRegion.hpp` in `core/tests`, added to the loop "Core C++ tests" of android-apk.yml.
 - Answer:
