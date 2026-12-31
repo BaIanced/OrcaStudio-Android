@@ -466,7 +466,10 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
                      {"sparse_infill_pattern", "rectilinear"}, {"fill_multiline", "1"}, {"top_surface_line_width", num(nozzle * 1.2)},
                      {"internal_solid_infill_line_width", num(nozzle * 1.2)}, {"top_surface_pattern", params.value("pattern", "monotonic")},
                      {"infill_direction", "45"}, {"solid_infill_direction", "135"}, {"ironing_type", "no ironing"},
-                     {"seam_slope_type", "none"}, {"calib_flowrate_topinfill_special_order", "1"}, {"top_surface_global_fill", "0"}}) {
+                     {"seam_slope_type", "none"}, {"calib_flowrate_topinfill_special_order", "1"}, {"top_surface_global_fill", "0"},
+                     {"enable_extra_bridge_layer", "disabled"}, {"top_solid_infill_flow_ratio", "1"}, {"gap_fill_target", "nowhere"},
+                     {"center_of_surface_pattern", "each_surface"}, {"separated_infills", "0"},
+                     {"align_infill_direction_to_model", "1"}, {"top_surface_fill_order", "default"}}) {
                 try {
                     set_object(*o, k, v);
                 } catch (...) {
@@ -491,10 +494,12 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
         set("initial_layer_print_height", num(first_layer));
         set("reduce_crossing_wall", "1");
         set("max_volumetric_extrusion_rate_slope", "0");
+        set("enable_volumetric_speeds", "0");
     } else if (type == "pa_line" || type == "pa_tower") {
         set("overhang_reverse", "0");
         set("precise_z_height", "0");
         set("wipe_inward", "0");
+        set("retract_after_outer_wall", "0");
         if (type == "pa_tower") {
             set("slow_down_layer_time", "1");
             set("max_volumetric_extrusion_rate_slope", "0");
@@ -508,6 +513,7 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
     } else if (type == "retraction") {
         const double lh = nozzle <= 0.1 ? 0.05 : nozzle <= 0.2 ? 0.1 : 0.2;
         set("wipe_inward", "0");
+        set("retract_after_outer_wall", "0");
         set("use_firmware_retraction", "0");
         set("initial_layer_print_height", num(lh));
         if (first_float(full, "max_layer_height", lh) < lh)
@@ -529,7 +535,9 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
             set("max_layer_height", num(lh));
         set("filament_max_volumetric_speed", num(std::max(first_float(full, "filament_max_volumetric_speed", 0.), 200.)));
         set("slow_down_layer_time", "0");
+        set("timelapse_type", "0");
         set("spiral_mode", "1");
+        set("spiral_starting_flow_ratio", "1");
         set("max_volumetric_extrusion_rate_slope", "0");
         for (const auto &[k, v] : std::vector<std::pair<std::string, std::string>>{
                  {"enable_overhang_speed", "0"}, {"wall_loops", "1"}, {"alternate_extra_wall", "0"}, {"top_shell_layers", "0"},
@@ -551,7 +559,7 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
         for (const auto &[k, v] : std::vector<std::pair<std::string, std::string>>{
                  {"slow_down_layer_time", "0"}, {"enable_overhang_speed", "0"}, {"wall_loops", "1"}, {"alternate_extra_wall", "0"},
                  {"top_shell_layers", "0"}, {"bottom_shell_layers", "1"}, {"sparse_infill_density", "0%"}, {"detect_thin_wall", "0"},
-                 {"spiral_mode", "1"}, {"precise_z_height", "0"}, {"initial_layer_print_height", num(lh)}})
+                 {"spiral_mode", "1"}, {"precise_z_height", "0"}, {"initial_layer_print_height", num(lh)}, {"timelapse_type", "0"}})
             set(k, v);
         set_object(*obj, "layer_height", num(lh));
         set_object(*obj, "brim_type", "outer_only");
@@ -565,6 +573,8 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
             if (!junction)
                 set("machine_max_jerk_y", num(end));
             set("input_shaping_emit", "1");
+            set("input_shaping_type", "Disable");
+            set("filament_max_volumetric_speed", num(std::max(first_float(full, "filament_max_volumetric_speed", 0.), 200.)));
         } else {
             const bool klipper = full.opt_serialize("gcode_flavor") == "klipper";
             if (junction) {
@@ -576,9 +586,11 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
             }
             set("input_shaping_emit", "0");
             set("layer_height", "0.2");
+            // Klipper: a cruise ratio of 0 for the whole test.
+            set("accel_to_decel_enable", "1");
+            set("accel_to_decel_factor", "100%");
         }
         set(junction ? "default_junction_deviation" : "default_jerk", "0");
-        set("filament_max_volumetric_speed", num(std::max(first_float(full, "filament_max_volumetric_speed", 0.), 200.)));
         const double max_speed = std::min(first_float(full, "machine_max_speed_x", 200.), first_float(full, "machine_max_speed_y", 200.));
         const double max_accel = first_float(full, "machine_max_acceleration_extruding", 5000.);
         for (const auto &[k, v] : std::vector<std::pair<std::string, std::string>>{
@@ -586,7 +598,8 @@ json OrcaEngine::calib_start_locked(const std::string &type, const json &params)
                  {"enable_overhang_speed", "0"}, {"wall_loops", "1"}, {"top_shell_layers", "0"}, {"bottom_shell_layers", "1"},
                  {"sparse_infill_density", "0%"}, {"detect_thin_wall", "0"}, {"spiral_mode", "1"}, {"spiral_mode_smooth", "0"},
                  {"bottom_surface_pattern", "rectilinear"}, {"outer_wall_speed", num(max_speed)},
-                 {"default_acceleration", num(max_accel)}, {"outer_wall_acceleration", num(max_accel)}, {"precise_z_height", "0"}})
+                 {"default_acceleration", num(max_accel)}, {"outer_wall_acceleration", num(max_accel)}, {"precise_z_height", "0"},
+                 {"timelapse_type", "0"}})
             set(k, v);
         set_object(*obj, "brim_type", "outer_only");
         set_object(*obj, "brim_width", "3");
