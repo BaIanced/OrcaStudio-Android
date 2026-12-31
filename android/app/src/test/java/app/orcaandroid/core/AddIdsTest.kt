@@ -33,6 +33,13 @@ class AddIdsTest {
         assertEquals("items=[[1,11],[2,13]]", ids("items" to listOf(listOf(0, 0), listOf(1, 1)), "dx" to 1.5f))
     }
 
+    /** Pauses and color changes are "items" too; taken for copies, Apply failed with a cast error (r752). */
+    @Test fun itemsThatAreNoCopies() {
+        assertEquals("", ids("plate" to 0, "items" to listOf(mapOf("z" to 5f, "type" to "pause"))))
+        assertEquals("", ids("plate" to 0, "items" to listOf(mapOf("z" to 5f, "type" to "pause"), mapOf("z" to 9f, "type" to "color"))))
+        assertEquals("", ids("plate" to 0, "items" to emptyList<Any>())) // the last one removed: the engine would say "gone"
+    }
+
     /** What the scene does not have keeps its number: the engine says itself that it is wrong. A list goes with all its ids or none. */
     @Test fun numbersTheSceneDoesNotHave() {
         assertEquals("", ids("object" to 3))

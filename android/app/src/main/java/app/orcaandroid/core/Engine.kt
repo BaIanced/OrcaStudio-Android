@@ -54,9 +54,10 @@ internal fun addIds(args: JSONObject, picked: Scene): JSONObject {
     // Of a list all or none: the engine reads them side by side.
     args.optJSONArray("objects")?.map { picked.ids.getOrNull(it as Int)?.obj }?.takeIf { null !in it }?.let { out.put("objects", JSONArray(it)) }
     args.optJSONArray("items")?.map { item ->
-        val (o, i) = item as? List<*> ?: (item as JSONArray).map { it }
+        // setLayerGcodes also sends "items": heights, not copies on the plate. An empty list (the last pause removed) has no ids either.
+        val (o, i) = item as? List<*> ?: (item as? JSONArray)?.map { it } ?: return@map null
         picked.ids.getOrNull(o as Int)?.let { ids -> ids.copies.getOrNull(i as Int)?.let { JSONArray(listOf(ids.obj, it)) } }
-    }?.takeIf { null !in it }?.let { out.put("items", JSONArray(it)) }
+    }?.takeIf { it.isNotEmpty() && null !in it }?.let { out.put("items", JSONArray(it)) }
     return if (out.length() == 0) args else args.put("ids", out)
 }
 
