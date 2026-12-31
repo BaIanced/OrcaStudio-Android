@@ -133,6 +133,7 @@
     <string name="cancel">Cancel</string>
     <string name="cancel_print">Cancel print</string>
     <string name="cancel_print_text">Really cancel the running print?</string>
+    <string name="keep_printing">Keep printing</string>
     <string name="channel_print">Print progress</string>
     <string name="channel_slicing">Slicing</string>
     <string name="check_profile_updates">Check for profile updates</string>

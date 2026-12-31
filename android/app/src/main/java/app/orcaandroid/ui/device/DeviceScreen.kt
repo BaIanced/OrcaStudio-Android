@@ -238,7 +238,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     if (prompt != null && prompt.code != dismissedPrompt) AlertPrompt(prompt, vm) { dismissedPrompt = prompt.code }
     if (showAlerts && status != null) AlertList(status.alerts, { showAlerts = false }) { dismissedPrompt = null; showAlerts = false }
     if (confirmCancel) ConfirmDialog(stringResource(R.string.cancel_print), stringResource(R.string.cancel_print_text), stringResource(R.string.cancel_print),
-        { vm.device.controlJob(PrintHost.JobAction.CANCEL) }) { confirmCancel = false }
+        { vm.device.controlJob(PrintHost.JobAction.CANCEL) }, dismiss = stringResource(R.string.keep_printing)) { confirmCancel = false }
     // The list must not come back by itself with the next job's objects; a missed poll (no status) only hides it for a moment.
     LaunchedEffect(status?.offersSkip) { if (status?.offersSkip == false) { showObjects = false; skipName = null } }
     if (status?.offersSkip == true) {
