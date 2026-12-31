@@ -700,7 +700,7 @@ tokens; no AI references in commits).
 ### TASK 31: tool cards and tab rows on a phone at large text
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, `DUET-REVIEW-31.md` with the device steps. Seen on a phone in portrait, German,
   interface 120 %, text 130 %.
   1. With the bottom panel at half height, an open tool card (`ui/prepare/ToolPanel.kt`, `maxHeight`) shows one line of its content,
