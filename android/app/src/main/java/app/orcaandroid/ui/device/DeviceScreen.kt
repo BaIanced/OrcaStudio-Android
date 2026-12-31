@@ -96,7 +96,6 @@ import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.prepare.ColorDot
 import app.orcaandroid.ui.prepare.SwitchRow
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -136,7 +135,7 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
                 Tab(bambuddyTab, { vm.device.bambuddyTab = true }, text = { Text(stringResource(R.string.bambuddy)) })
             }
             if (connection.type.hasWebUi || connection.hasBambuddy && bambuddyTab)
-                key(connection.webUiUrl()) { WebUi(connection, Modifier.weight(1f).fillMaxWidth()) }
+                key(connection.webUiUrl()) { WebUi(connection, vm::toast, Modifier.weight(1f).fillMaxWidth()) }
             else PrinterPanel(state, vm, Modifier.weight(1f).fillMaxWidth())
         }
     }
@@ -494,7 +493,7 @@ private fun Temperature(label: String, current: Float?, target: Float?) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
+private fun WebUi(connection: PrinterConnection, say: (String) -> Unit, modifier: Modifier) {
     if (!connection.type.hasWebUi && !connection.hasBambuddy) {
         Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_web_ui), style = MaterialTheme.typography.bodyMedium)
@@ -507,14 +506,7 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
     // Android's back button goes back in the page history first, as in the Models tab.
     var canGoBack by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = canGoBack) { web?.goBack() }
-    // The page's file question, which must be answered (also with "nothing") before it can ask again.
-    val chooser = remember { AtomicReference<ValueCallback<Array<Uri>>?>(null) }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        chooser.getAndSet(null)?.onReceiveValue(uri?.let { arrayOf(it) })
-    }
-    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        chooser.getAndSet(null)?.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
-    }
+    val files = app.orcaandroid.ui.components.rememberPageFiles(say)
     Surface(modifier) {
         Box {
             val dark = app.orcaandroid.ui.components.appIsDark()
@@ -528,14 +520,14 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
                         settings.mediaPlaybackRequiresUserGesture = false
                         // Also makes the page's own "Are you sure?" dialogs show; without a chrome client they count as "no".
                         webChromeClient = object : WebChromeClient() {
-                            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                                chooser.getAndSet(callback)?.onReceiveValue(null)
-                                // Any type: pages ask for endings such as .3mf, which the system's picker does not know.
-                                val picker = if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) pickFiles else pickFile
-                                return runCatching { picker.launch(arrayOf("*/*")) }.onFailure { chooser.set(null) }.isSuccess
-                            }
+                            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =
+                                files.ask(callback, params)
                         }
                         webViewClient = object : app.orcaandroid.net.AdBlock.Client() {
+                            override fun onPageStarted(view: WebView, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                                super.onPageStarted(view, pageUrl, favicon)
+                                files.leave()
+                            }
                             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
                                 if (request.isForMainFrame) loadError = "${error.description} (${error.errorCode})"
                             }
@@ -566,7 +558,12 @@ private fun WebUi(connection: PrinterConnection, modifier: Modifier) {
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            files.leave()
+            web?.destroy()
+        }
+    }
 }
 
 /** The address at which the search found the printer with this [serial] number; null: not found (yet). */
