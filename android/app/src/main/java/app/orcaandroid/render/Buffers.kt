@@ -93,7 +93,7 @@ class PreviewLoad(val data: PreviewData?, val problem: PreviewProblem?, val deta
 
 /** The three preview buffers of one slice result. */
 class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData,
-    /** How many extrusions come before each travel / marker; null for the files of an older version. */
+    /** How many extrusions come before each travel / marker; null for the files of an older version and for files that do not fit the preview. */
     val travelsAt: FloatData? = null, val markersAt: FloatData? = null) {
     /** Of the travels [from] until [end], the end of those before extrusion [extrusion] is done. */
     fun travelsUntil(extrusion: Int, from: Int, end: Int): Int = before(travelsAt, extrusion, from, end)
@@ -177,8 +177,13 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
                 ?.let { return PreviewLoad(null, PreviewProblem.TOO_LARGE, "${it.first.name}: ${it.first.length()} bytes") }
             return try {
                 val (extrusions, travels, markers) = files.map { (file, stride) -> open(file.path, stride)!! }
-                fun at(name: String) = File("$dir/$name.bin").takeIf { it.exists() }?.let { open(it.path, 1) }
-                PreviewLoad(PreviewData(extrusions, travels, markers, at("travels_at"), at("markers_at")), null)
+                // Without these two the preview only shows the travels and markers of the whole layer: no reason to show nothing.
+                fun at(name: String, of: FloatData): FloatData? {
+                    val file = File("$dir/$name.bin").takeIf { it.exists() } ?: return null
+                    val data = try { open(file.path, 1) } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                    return data?.takeIf { it.count == of.count }
+                }
+                PreviewLoad(PreviewData(extrusions, travels, markers, at("travels_at", travels), at("markers_at", markers)), null)
             } catch (e: OutOfMemoryError) {
                 PreviewLoad(null, PreviewProblem.NO_MEMORY, e.toString())
             } catch (e: Exception) {

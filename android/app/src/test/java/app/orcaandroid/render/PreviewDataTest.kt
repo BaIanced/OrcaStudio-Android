@@ -66,6 +66,38 @@ class PreviewDataTest {
         assertEquals(44, data.gcodeLine(2))
     }
 
+    private fun counts(dir: String, name: String, n: Int) = File(dir, name).apply {
+        val bytes = ByteBuffer.allocate(n * 4).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(n) { bytes.putInt(it + 1) }
+        writeBytes(bytes.array()); deleteOnExit()
+    }
+
+    @Test fun `the counts before each travel and marker load with the preview`() {
+        val dir = folder().also { counts(it, "travels_at.bin", 2); counts(it, "markers_at.bin", 1) }
+        val data = PreviewData.read(dir).data!!
+        assertEquals(listOf(2, 1), listOf(data.travelsAt!!.count, data.markersAt!!.count))
+        assertEquals(1, data.travelsUntil(2, 0, 2))
+    }
+
+    @Test fun `counts that do not fit the travels and markers are left out`() {
+        val dir = folder().also { counts(it, "travels_at.bin", 5); counts(it, "markers_at.bin", 0) }
+        val load = PreviewData.read(dir)
+        assertNull(load.problem)
+        assertNull(load.data!!.travelsAt)
+        assertNull(load.data!!.markersAt)
+        assertEquals(2, load.data!!.travelsUntil(1, 0, 2))
+    }
+
+    @Test fun `counts that cannot be read leave the preview`() {
+        val dir = folder().also { counts(it, "travels_at.bin", 2); counts(it, "markers_at.bin", 1) }
+        for (error in listOf(IOException("gone"), OutOfMemoryError())) {
+            val load = PreviewData.read(dir) { path, stride -> if (path.endsWith("_at.bin")) throw error else FloatData.load(path, stride) }
+            assertNull(load.problem)
+            assertEquals(3, load.data!!.extrusions.count)
+            assertNull(load.data!!.travelsAt)
+        }
+    }
+
     @Test fun `empty files are a preview without moves, not a problem`() {
         val load = PreviewData.read(folder(0, 0, 0))
         assertNull(load.problem)
