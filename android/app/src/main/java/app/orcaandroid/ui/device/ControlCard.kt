@@ -81,8 +81,8 @@ internal fun PrinterControlCard(status: PrinterStatus, serial: String, vm: AppVi
     val limits by produceState(TempLimits.UNKNOWN, serial) { value = vm.device.tempLimits(serial) }
     PanelCard(stringResource(R.string.control_title)) {
         TabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.control_tab_main)) })
-            Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.control_tab_xyz)) })
+            Tab(tab == 0, { tab = 0 }, text = { app.orcaandroid.ui.TabLabel(stringResource(R.string.control_tab_main)) })
+            Tab(tab == 1, { tab = 1 }, text = { app.orcaandroid.ui.TabLabel(stringResource(R.string.control_tab_xyz)) })
         }
         if (tab == 0) MainControls(status, send) { editing = it } else MoveControls(status, serial, send)
     }

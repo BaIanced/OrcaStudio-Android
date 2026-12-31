@@ -193,7 +193,7 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
         tabs = {
             PrimaryTabRow(selectedTabIndex = type.ordinal) {
                 PresetType.entries.forEach { t ->
-                    Tab(t == type, { vm.presets.openEditor(EditorTarget.Preset(t)) }, Modifier.inactiveTabLine(t == type), text ={ Text(stringResource(TYPE_TITLES.getValue(t))) })
+                    Tab(t == type, { vm.presets.openEditor(EditorTarget.Preset(t)) }, Modifier.inactiveTabLine(t == type), text = { app.orcaandroid.ui.TabLabel(stringResource(TYPE_TITLES.getValue(t))) })
                 }
             }
             if (type == PresetType.FILAMENT && state.device.filaments.size > 1) {

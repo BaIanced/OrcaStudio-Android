@@ -131,8 +131,8 @@ fun DeviceScreen(state: UiState, vm: AppViewModel) {
             // A page (and its load error) per address: another printer must not keep the page of the one before.
             val bambuddyTab = vm.device.bambuddyTab
             if (connection.hasBambuddy) TabRow(selectedTabIndex = if (bambuddyTab) 1 else 0) {
-                Tab(!bambuddyTab, { vm.device.bambuddyTab = false }, text = { Text(stringResource(R.string.printer)) })
-                Tab(bambuddyTab, { vm.device.bambuddyTab = true }, text = { Text(stringResource(R.string.bambuddy)) })
+                Tab(!bambuddyTab, { vm.device.bambuddyTab = false }, text = { app.orcaandroid.ui.TabLabel(stringResource(R.string.printer)) })
+                Tab(bambuddyTab, { vm.device.bambuddyTab = true }, text = { app.orcaandroid.ui.TabLabel(stringResource(R.string.bambuddy)) })
             }
             if (connection.type.hasWebUi || connection.hasBambuddy && bambuddyTab)
                 key(connection.webUiUrl()) { WebUi(connection, vm::toast, Modifier.weight(1f).fillMaxWidth()) }
