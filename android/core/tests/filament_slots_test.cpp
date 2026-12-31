@@ -40,6 +40,9 @@ struct Volume
 {
     Config config;
     Facets mmu_segmentation_facets;
+    bool   part = true, modifier = false;
+    bool   is_model_part() const { return part; }
+    bool   is_region_modifier() const { return modifier; }
 };
 struct Object
 {
@@ -68,8 +71,68 @@ static Volume &part(Object &o, int extruder, std::vector<int> painted = {})
     return *o.volumes.back();
 }
 
+static std::set<int> used(const Object &o, const Config &print = {}, int count = 4)
+{
+    const int     no_brim = 6;
+    std::set<int> found;
+    add_used(found, o, print, count, no_brim,
+             [](const Config &c, const char *key) { return c.has(key) ? c.opt_int(key) : -1; },
+             [](const Volume &v) { return v.mmu_segmentation_facets.states; });
+    return found;
+}
+static Config config(std::map<std::string, int> values) { return Config{std::move(values)}; }
+
+static void check_used()
+{
+    using Set = std::set<int>;
+    Object o;
+    part(o, -1);
+    assert(used(o) == Set{1});
+    o.config.set("extruder", 2);
+    assert(used(o) == Set{2});
+    part(o, 9, {3});
+    assert((used(o) == Set{1, 2, 3}));
+
+    // A modifier counts, a support blocker does not.
+    Object m;
+    part(m, 1);
+    Volume &modifier = part(m, 3);
+    modifier.part = false;
+    assert(used(m) == Set{1});
+    modifier.modifier = true;
+    assert((used(m) == Set{1, 3}));
+    m.layer_config_ranges[{1., 2.}] = config({{"extruder", 0}, {"top_surface_filament_id", 4}});
+    assert((used(m) == Set{1, 3, 4}));
+
+    // Supports: the object's switch before the print's, and only while they are on.
+    Object s;
+    part(s, 1);
+    const Config support = config({{"support_filament", 2}, {"support_interface_filament", 3}, {"brim_type", 6}});
+    assert(used(s, support) == Set{1});
+    Config on = support;
+    on.set("enable_support", 1);
+    assert((used(s, on) == Set{1, 2, 3}));
+    assert((used(s, on, 2) == Set{1, 2}));
+    s.config.set("support_filament", 4);
+    assert((used(s, on) == Set{1, 3, 4}));
+    s.config.set("enable_support", 0);
+    assert(used(s, on) == Set{1});
+    s.config.set("raft_layers", 2);
+    assert((used(s, support) == Set{1, 3, 4}));
+
+    // Features and brim: the object's before the print's, one past the last slot of the print is none.
+    Object f;
+    part(f, 1);
+    assert((used(f, config({{"inner_wall_filament_id", 2}, {"brim_type", 0}, {"brim_filament_id", 3}})) == Set{1, 2, 3}));
+    assert(used(f, config({{"inner_wall_filament_id", 5}, {"brim_type", 0}, {"brim_filament_id", 5}})) == Set{1});
+    f.config.set("brim_type", 6);
+    f.config.set("inner_wall_filament_id", 4);
+    assert((used(f, config({{"outer_wall_filament_id", 2}, {"brim_type", 0}, {"brim_filament_id", 3}})) == Set{1, 4}));
+}
+
 int main()
 {
+    check_used();
     // One slot, then several, each counted in the list the ones before it left (the last ones go from the end).
     assert(number_after(0, {0}) == 0 && number_after(1, {1}) == 1 && number_after(2, {1}) == 0 && number_after(3, {1}) == 2);
     assert(number_after(4, {3, 2}) == 0 && number_after(3, {3, 2}) == 0 && number_after(2, {3, 2}) == 2);

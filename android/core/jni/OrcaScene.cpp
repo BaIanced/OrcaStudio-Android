@@ -21,6 +21,7 @@
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <type_traits>
 
 #include <unistd.h>
 
@@ -30,6 +31,7 @@
 #include "libslic3r/AABBTreeIndirect.hpp"
 #include "libslic3r/ClipperUtils.hpp"
 #include "libslic3r/CustomGCode.hpp"
+#include "libslic3r/FilamentMixer.hpp"
 #include "libslic3r/GCode/WipeTower.hpp"
 #include "libslic3r/GCode/WipeTowerEstimate.hpp"
 #include "libslic3r/CutUtils.hpp"
@@ -351,32 +353,50 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     if (!config.has("enable_prime_tower") || !config.opt_bool("enable_prime_tower") || !config.has("prime_tower_width"))
         return std::nullopt;
     std::set<int> used;
+    const auto *colours = config.option<ConfigOptionStrings>("filament_colour");
+    const int   count   = colours ? int(colours->values.size()) : 1;
+    // A number, choice or switch of any of the configs, -1 where it is not set.
+    const auto number = [](const auto &from, const char *key) {
+        const ConfigOption *option = nullptr;
+        if constexpr (std::is_base_of_v<ModelConfig, std::decay_t<decltype(from)>>)
+            option = from.get().option(key);
+        else
+            option = from.option(key);
+        if (option == nullptr)
+            return -1;
+        return option->type() == coBool ? int(option->getBool()) : option->getInt();
+    };
+    const auto painted = [](const ModelVolume &volume) {
+        std::vector<int> filaments;
+        for (size_t e : volume.get_extruders_from_multi_material_painting())
+            filaments.push_back(int(e) + 1);
+        return filaments;
+    };
     double height = 0.;
     const std::array<double, 2> origin = plate_origin(plate);
     std::vector<BoundingBoxf3> footprints; // plate-local, to keep the tower clear of the objects
     int copies = 0;                        // the ones that print
-    for (const ModelObject *obj : m_model->objects)
+    for (const ModelObject *obj : m_model->objects) {
+        bool here = false;
         for (size_t i = 0; i < obj->instances.size(); ++i) {
             if (plate_of(*obj, i) != plate)
                 continue;
+            here = true;
             const BoundingBoxf3 ibb = obj->instance_bounding_box(i);
             footprints.push_back(ibb);
             copies += obj->printable && obj->instances[i]->printable ? 1 : 0;
             height = std::max(height, ibb.max.z());
-            const DynamicPrintConfig &oc = obj->config.get();
-            const int obj_ext = oc.has("extruder") ? oc.opt_int("extruder") : 0;
-            for (const ModelVolume *vol : obj->volumes) {
-                if (!vol->is_model_part())
-                    continue;
-                const DynamicPrintConfig &vc = vol->config.get();
-                const int ext = vc.has("extruder") ? vc.opt_int("extruder") : 0;
-                used.insert(ext > 0 ? ext : obj_ext > 0 ? obj_ext : 1);
-                // Each painted colour is a filament of its own: a rib tower grows in both axes with the count, so
-                // counting them as one placed it too close to the edge ("partially outside", user 2026-10-19).
-                for (size_t e : vol->get_extruders_from_multi_material_painting())
-                    used.insert(int(e) + 1);
-            }
         }
+        // Every filament counts, painted ones, supports and single features too: a rib tower grows in both axes with the count, so
+        // too few placed it too close to the edge ("partially outside", user 2026-10-19).
+        if (here)
+            filamentslots::add_used(used, *obj, config, count, int(btNoBrim), number, painted);
+    }
+    // A colour change at a height brings its filament along.
+    if (const auto gcodes = m_model->plates_custom_gcodes.find(plate); gcodes != m_model->plates_custom_gcodes.end())
+        for (const CustomGCode::Item &item : gcodes->second.gcodes)
+            if (item.type == CustomGCode::ToolChange && item.extruder > 0 && item.extruder <= count)
+                used.insert(item.extruder);
     // Clumping detection prints a tower without a filament change too: on a printer with a probe area, or with more than one
     // filament slot, used or not, outside spiral vase (Print::has_wipe_tower(), ToolOrdering).
     const auto *wrapping_on   = config.option<ConfigOptionBool>("enable_wrapping_detection");
@@ -388,7 +408,10 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
     // So does a smooth timelapse, which parks at the tower on every layer (Print::enable_timelapse_print(), ToolOrdering).
     const auto *timelapse     = config.option<ConfigOptionEnum<TimelapseType>>("timelapse_type");
     const bool  smooth        = timelapse && timelapse->value == TimelapseType::tlSmooth;
-    if (used.size() < (clumping || smooth ? 1u : 2u) || height <= 0.)
+    // And a mixed filament, which changes between its own two.
+    const auto *is_mixed      = config.option<ConfigOptionBools>("filament_is_mixed");
+    const bool  mixed         = is_mixed && has_any_mixed_filament(is_mixed->values);
+    if (used.size() < (clumping || smooth || mixed ? 1u : 2u) || height <= 0.)
         return std::nullopt;
     // Printing by object, a plate with several copies gets no tower for filament changes (normalize_fdm_2()).
     const auto *sequence      = config.option<ConfigOptionEnum<PrintSequence>>("print_sequence");
@@ -487,7 +510,7 @@ std::optional<OrcaEngine::TowerBox> OrcaEngine::tower_box(const DynamicPrintConf
             excluded_polys.push_back(region.polygon);
     // With clumping detection on, Print::validate() also rejects a tower on the printer's wrapping_exclude_area
     // (Print.cpp:1844, "too close to the clumping detection area").
-    if (clumping) {
+    if (clumping && wrapping_area && wrapping_area->values.size() > 2) {
         Polygon wrapping = Polygon::new_scale(wrapping_area->values);
         wrapping.make_counter_clockwise();
         excluded_polys.push_back(std::move(wrapping));
