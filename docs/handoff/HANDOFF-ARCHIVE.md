@@ -5765,3 +5765,9 @@ Done items and known limits moved out of the backlog, unchanged.
 ## 2026-12-30 Realistic plates on a real GPU (r733, phone hidden display)
 - 9 plates with six bed types (phone-r5/beds.py): the switch in More applies at once in Prepare, each plate gets its own colour and lettering, cubes and badges stay readable, the selection outline shows, the view from below is see-through with grid as with dark plates. PASS.
 - Noted: with "Control background opacity" at 20 %, the numbers of the inactive plates in the plate switcher are faint over a light plate.
+
+## 2026-12-30 Lift dot double tap, plugin settings keyboard (r735, phone hidden display)
+- Lift dot, box + cylinder: drag lifts the cylinder to z 20; one tap changes nothing; a double tap puts z at 0, camera unchanged, one undo gives z 20 back. Double tap on empty space still re-frames. PASS (a9a3ad0d).
+- A lone lifted shape: the plate shows it on the bed whatever its z, so a double tap leaves the design's z (20) as it is. Same placed result; left as is.
+- Plugin settings, JSON editor with the keyboard open: Save and Restore defaults sit above the keyboard, title and Close stay visible; the custom web page still fills the screen. PASS (d4153d36). The hidden display has no status bar, so the space under a real one was not seen.
+- Test helpers: phone-r5/dot.py (double tap, find the lift dot), uit.py (list the texts on screen).
