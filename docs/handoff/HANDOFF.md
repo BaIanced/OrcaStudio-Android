@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: Blitz 17 leftover on the phone: Home during the update install prompt, r730 -> r732 (backlog) -> SONNET (medium)
+Next step: Blitz 17 leftover on the phone: plugin page and plugin settings over the message channel (PluginChannel.kt, archive "3ac67540") -> SONNET (medium)

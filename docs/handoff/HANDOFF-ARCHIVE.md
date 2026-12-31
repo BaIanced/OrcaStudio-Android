@@ -5736,3 +5736,9 @@ Done items and known limits moved out of the backlog, unchanged.
 - Crash records: crash of the `:scad` helper only -> no dialog. Crash of the app, then of the helper -> the dialog shows the app's crash. The dialog returns on each start until Close is pressed (saved report, intended). PASS.
 - Recipe: `am start -f` replaces all flags, so `--grant-read-uri-permission` before it is lost; put the grant bit in the number (0x10000001). Without it: "That file could not be opened".
 - Main build for PR #117 succeeded, prerelease android-v0.2.0-r732 published.
+
+## 2026-12-30 Leaving the app during the update install prompt (r730 -> r732, phone hidden display)
+- Prompt open, Settings opened over it, back to the app: "Ready to install r732" with Install. Install again: prompt; Cancel: ready again. PASS.
+- App left right after Install, before the prompt: the prompt still appears, over Settings; back in the app: ready. PASS.
+- Each new try abandons the earlier install session (one 103 MB copy left at most). Update never confirmed; phone stays on r730. Leaving was done by starting Settings, not with the Home key.
+- Recipe: the UI dump gives 0,0 bounds for rows low on the hidden display; take tap positions from a screenshot. Afterwards: `pm install-abandon <id>` and delete `cache/updates`.
