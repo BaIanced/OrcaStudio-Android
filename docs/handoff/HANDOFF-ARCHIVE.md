@@ -5974,3 +5974,14 @@ Device checks, open:
 - 32: slice 4 plates, add a fifth: all four slices stay, previews on their moved plates; during a slice delete plate 1 and change plate 3's bed type and tower: the right plate changes; X2D/H2D one-colour object + colour change at a height slices, A1 shows the tower; slope 200, restart: arc fitting is no edit, slope 0: arc fitting on again.
 - 34: File > Open a .txt: plain message; .txt + .stl: the STL loads, toast; perspective close-up with 36 plates: none cut off.
 - 35: code field with the keyboard open, portrait and landscape, also long notes, AI chat, template fields; first Fill stops at edges; flush volumes and purge mode of desktop projects, mixed filaments in an exported 3MF; storage full + bed change: plates follow once there is room.
+
+## Task 33 (2026-12-31)
+Commits: 8ab690b9 (1), 8f495867 (2, 3), e0772f50 (4), dd87ab75 (5). JVM tests and `filament_slots_test.cpp` pass; the engine C++ is compiled by CI only. Nothing of it was on a device yet.
+Item 5 found by reading and tests: an edit made during a slice kept the filament numbers of before a slot removal that waited too; two range settings in a row lost the first; a second plate or slot delete was dropped instead of finding its number again; a plate whose delete was undone counted as gone for a waiting edit; a stroke queued behind another one was painted with that one's brush.
+Limits: `selectPrinter`, the AMS sync and the MCP slot count are no `Store.edit`, so later edits don't wait for them; a stroke queued before a removal that waits keeps its number; the exact way back of builder designs is in memory only (after an app restart the numbers alone move back); a closed draft the builder holds in memory is not moved; a project without filament info keeps its numbers; a gradient needs a mix of 2 and the process option "Mixed color sublayer".
+Device checks, open:
+- 33.1: objects and painting on filament 4, switch to a printer with one saved slot, and an AMS sync with fewer trays: numbers 1, painting gone, Undo brings slots and numbers back.
+- 33.2: a design with shapes on filaments 1-3 that is not on the plate, builder closed, remove slot 2, reopen: numbers moved; project Undo: as before.
+- 33.3: builder open, some edits, remove a slot: the builder's Undo and Redo go through all steps with the right colours; project Undo: the original filaments.
+- 33.4: desktop project with a gradient mix (2 parts, sub-layers on): slot says gradient, the preview's share changes over the height, save and reopen (desktop too) keeps it, changing the shares makes it flat.
+- 33.5: during a slice remove slot 1, then set an object to the last filament, add a filament change at a height and swap two colours: all end on the filament picked. During a slice delete plate 1, then plate 3: both go. Two settings of one layer range during a slice: both stay.
