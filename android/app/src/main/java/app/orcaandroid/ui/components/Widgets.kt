@@ -361,8 +361,9 @@ fun formatDuration(seconds: Double): String {
 @Composable
 fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+        // The value is the long one: it wraps, instead of squeezing the label to one letter a line.
+        Text(label, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
