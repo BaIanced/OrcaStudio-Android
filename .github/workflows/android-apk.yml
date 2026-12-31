@@ -139,7 +139,7 @@ jobs:
         working-directory: android/core/tests
         run: |
           set -e
-          for t in filament_slots find_again flush_volumes mesh_deform mesh_edit printer_config project_columns room_undo undo_plates; do
+          for t in filament_slots find_again flush_volumes mesh_deform mesh_edit mesh_region mesh_sculpt printer_config project_columns room_undo undo_plates; do
             g++ -std=c++17 -I../jni -I../../../src-orca/deps_src "${t}_test.cpp" -o "/tmp/${t}_test"
             "/tmp/${t}_test"
           done
