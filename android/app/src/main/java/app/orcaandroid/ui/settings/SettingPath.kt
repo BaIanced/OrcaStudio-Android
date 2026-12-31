@@ -16,9 +16,14 @@ enum class SettingPath(val section: Int, val label: Int) {
     fun text(): String = "${stringResource(R.string.more)} > ${stringResource(section)} > ${stringResource(label)}"
 }
 
-/** OrcaSlicer's sentence that sends the user to its Preferences dialog (Print.cpp, check_multi_filament_valid). */
-private const val UPSTREAM_MIXED_TEMPS_HINT =
-    "If you still want to print, you can enable the option in Preferences / Control / Slicing / Remove mixed temperature restriction."
+/** OrcaSlicer's sentence that sends the user to its Preferences dialog (Print.cpp, check_multi_filament_valid); the pages it names change between versions. */
+private val UPSTREAM_MIXED_TEMPS_HINT =
+    Regex("If you still want to print, you can enable the option in Preferences / [^.]*Remove mixed temperature restriction\\.")
+
+/** What [message] says before and after that sentence; null without it. */
+internal fun aroundMixedTempsHint(message: String): Pair<String, String>? = UPSTREAM_MIXED_TEMPS_HINT.find(message)?.let {
+    message.substring(0, it.range.first).trim() to message.substring(it.range.last + 1).trim()
+}
 
 /**
  * An engine error as shown to the user: translated, with the pointers to OrcaSlicer's desktop Preferences
@@ -26,8 +31,7 @@ private const val UPSTREAM_MIXED_TEMPS_HINT =
  */
 @Composable
 fun engineErrorText(message: String, translator: Translator): String {
-    if (UPSTREAM_MIXED_TEMPS_HINT !in message) return translator.tr(message)
-    val head = translator.tr(message.substringBefore(UPSTREAM_MIXED_TEMPS_HINT).trim())
-    val tail = message.substringAfter(UPSTREAM_MIXED_TEMPS_HINT).trim().let { if (it.isEmpty()) "" else " " + translator.tr(it) }
-    return head + " " + stringResource(R.string.mixed_temps_hint, SettingPath.MIXED_TEMPS.text()) + tail
+    val (before, after) = aroundMixedTempsHint(message) ?: return translator.tr(message)
+    return translator.tr(before) + " " + stringResource(R.string.mixed_temps_hint, SettingPath.MIXED_TEMPS.text()) +
+        if (after.isEmpty()) "" else " " + translator.tr(after)
 }
