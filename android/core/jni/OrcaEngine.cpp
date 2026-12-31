@@ -672,6 +672,15 @@ DynamicPrintConfig OrcaEngine::selection_config()
             matrix->values.clear();
         align_flush_volumes(heads, filaments, normal, fast, matrix->values, [&] { return auto_flush_matrix(config); });
     }
+    // A project's purge mode only where the printer has it (Tab.cpp TabPrinter::update).
+    if (auto *mode = config.option<ConfigOptionEnum<PrimeVolumeMode>>("prime_volume_mode"); mode && mode->value != pvmDefault) {
+        const auto *fast   = config.option<ConfigOptionBool>("support_fast_purge_mode");
+        const auto *counts = dynamic_cast<const ConfigOptionVector<int> *>(config.option("extruder_max_nozzle_count"));
+        const bool  several = counts && std::any_of(counts->values.begin(), counts->values.end(),
+                                                    [](int v) { return v > 1 && v != ConfigOptionIntsNullable::nil_value(); });
+        if (mode->value == pvmFast ? !(fast && fast->value) : !several)
+            mode->value = pvmDefault;
+    }
     // An active calibration test overrides whatever it needs (see OrcaExtras.cpp).
     if (m_calib_config)
         config.apply(*m_calib_config);
@@ -1057,6 +1066,19 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     info->is_label_object_enabled = result.label_object_enabled;
     info->is_support_used         = print.is_support_used();
     info->parse_filament_info(&result);
+    // The mixes used, which the list above names only by their parts (PartPlate.cpp store_to_3mf_structure).
+    for (const unsigned slot : result.used_mixed_filaments) {
+        auto text = [&config, slot](const char *key) {
+            const auto *option = config.option<ConfigOptionStrings>(key);
+            return option && slot < option->values.size() ? option->values[slot] : std::string();
+        };
+        PlateMixedFilamentInfo mix;
+        mix.id         = int(slot) + 1;
+        mix.type       = text("filament_type");
+        mix.color      = text("filament_colour");
+        mix.components = text("filament_mixed_components");
+        info->mixed_filaments_info.push_back(std::move(mix));
+    }
     // Set above from the same two; a printer without plate types has none to name.
     if (!m_plates[plate].bed_type.empty() || !default_bed_type().empty())
         info->config.set_deserialize_strict("curr_bed_type", config.opt_serialize("curr_bed_type"));

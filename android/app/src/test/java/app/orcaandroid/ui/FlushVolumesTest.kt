@@ -39,10 +39,10 @@ class FlushVolumesTest {
     }
 
     @Test fun volumesOutliveTheProcessPreset() {
-        val edits = mapOf(FLUSH_MATRIX to "0,90,60,0", "layer_height" to "0.3")
+        val edits = mapOf(FLUSH_MATRIX to "0,90,60,0", "prime_volume_mode" to "Saving", "layer_height" to "0.3")
         val state = UiState().let { it.copy(device = it.device.copy(print = "A", filaments = listOf(FilamentSlot("PLA")), overrides = mapOf(PresetType.PRINT to edits))) }
         val other = state.withPrint("B")
-        assertEquals(mapOf(FLUSH_MATRIX to "0,90,60,0"), other.device.overrides[PresetType.PRINT])
+        assertEquals(mapOf(FLUSH_MATRIX to "0,90,60,0", "prime_volume_mode" to "Saving"), other.device.overrides[PresetType.PRINT])
         assertTrue(other.workspace.projectDirty)
         // The process picked again, without edits of its own: nothing changed.
         val clean = other.copy(workspace = other.workspace.copy(projectDirty = false)).withPrint("B")

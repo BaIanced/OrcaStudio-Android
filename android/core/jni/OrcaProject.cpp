@@ -398,7 +398,8 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
     json flush = json::object();
     const auto *preset = print_config_def.get("flush_volumes_matrix")->get_default_value<ConfigOptionFloats>();
     if (const auto *volumes = config.option<ConfigOptionFloats>("flush_volumes_matrix"); volumes && config.has("filament_colour") &&
-        flush_set_by_hand(volumes->values, auto_flush_matrix(config), preset->values))
+        flush_set_by_hand(volumes->values, auto_flush_matrix(config), preset->values) &&
+        flush_set_by_hand(volumes->values, auto_flush_matrix(config, true), preset->values))
         flush["flush_volumes_matrix"] = volumes->serialize();
     for (const char *key : {"flush_multiplier", "flush_multiplier_fast"}) {
         const auto *file = config.option<ConfigOptionFloats>(key), *own = m_bundle->project_config.option<ConfigOptionFloats>(key);
@@ -406,6 +407,8 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
             std::any_of(file->values.begin(), file->values.end(), [own](double v) { return std::abs(v - own->values.front()) > 1e-6; }))
             flush[key] = file->serialize();
     }
+    if (const auto *mode = config.option<ConfigOptionEnum<PrimeVolumeMode>>("prime_volume_mode"); mode && mode->value != pvmDefault)
+        flush["prime_volume_mode"] = mode->serialize();
     project["flush"]              = flush;
     project["filaments"]          = filaments;
     project["filament_overrides"] = filament_overrides;
@@ -480,6 +483,7 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     pd->is_label_object_enabled = info->is_label_object_enabled;
     pd->is_support_used         = info->is_support_used;
     pd->slice_filaments_info    = info->slice_filaments_info;
+    pd->mixed_filaments_info    = info->mixed_filaments_info;
     pd->warnings                = info->warnings; // the printer and its app name them (slice_info.config)
     pd->pause_count             = info->pause_count;
     pd->filament_maps            = info->filament_maps;

@@ -4,11 +4,11 @@ import app.orcaandroid.core.PresetType
 import kotlin.math.sqrt
 
 /**
- * The flushing volumes set by hand or by an opened project. They are kept with the process edits but belong to the project, as the
+ * The flushing volumes set by hand or by an opened project, and the project's purge mode. They are kept with the process edits but belong to the project, as the
  * desktop's project options do (src-orca src/libslic3r/PresetBundle.cpp:330): another process keeps them, and no preset stores them.
  */
 internal const val FLUSH_MATRIX = "flush_volumes_matrix"
-internal val FLUSH_KEYS = setOf(FLUSH_MATRIX, "flush_multiplier", "flush_multiplier_fast")
+internal val FLUSH_KEYS = setOf(FLUSH_MATRIX, "flush_multiplier", "flush_multiplier_fast", "prime_volume_mode")
 
 /** The state without the edits of the process preset. */
 internal fun DeviceState.withoutPrintEdits(): DeviceState {

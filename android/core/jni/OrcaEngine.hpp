@@ -486,8 +486,9 @@ private:
     // Full config of the current selection (presets + overrides + per-filament overrides).
     Slic3r::DynamicPrintConfig selection_config();
     OrientFor orient_for();
-    /** Flushing volumes between all filaments from their colours (filaments x filaments, row = from). */
-    static std::vector<double> auto_flush_matrix(const Slic3r::DynamicPrintConfig &config);
+    /** Flushing volumes between all filaments (filaments x filaments, row = from) as the desktop calculates them. [colours_only]: as
+        older versions of the app did, without support material, mixes and the pull back before the cut. */
+    static std::vector<double> auto_flush_matrix(const Slic3r::DynamicPrintConfig &config, bool colours_only = false);
     // The objects of `plate`, moved to plate coordinates, with the plate's custom G-code.
     std::unique_ptr<Slic3r::Model> plate_model(int plate) const;
     void                  write_paint_mesh();

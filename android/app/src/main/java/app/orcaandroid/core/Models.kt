@@ -262,7 +262,7 @@ data class ProjectInfo(
     val printOverrides: Map<String, String>,
     val filamentOverrides: List<Map<String, String>>,
     val filamentColors: List<String>,
-    /** The project's flushing volumes and multipliers where they are not the calculated ones ([app.orcaandroid.ui.FLUSH_KEYS]). They are for its filaments. */
+    /** The project's flushing volumes and multipliers where they are not the calculated ones, and its purge mode where not the default ([app.orcaandroid.ui.FLUSH_KEYS]). They are for its filaments. */
     val flush: Map<String, String> = emptyMap(),
 )
 

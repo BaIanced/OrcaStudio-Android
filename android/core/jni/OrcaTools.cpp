@@ -1846,27 +1846,83 @@ json OrcaEngine::set_wipe_tower(int plate, double x, double y)
     return commit();
 }
 
-std::vector<double> OrcaEngine::auto_flush_matrix(const DynamicPrintConfig &config)
+// The least volume each filament leaves in the nozzle: less where it is pulled back before the cut (Plater.cpp get_min_flush_volumes).
+static std::vector<int> min_flush_volumes(const DynamicPrintConfig &config, size_t filaments)
+{
+    auto floats = [&config](const char *key) { return dynamic_cast<const ConfigOptionVector<double> *>(config.option(key)); };
+    auto bools  = [&config](const char *key) { return dynamic_cast<const ConfigOptionVector<unsigned char> *>(config.option(key)); };
+    const auto *nozzle        = floats("nozzle_volume");
+    const auto *enabled       = config.option<ConfigOptionInt>("enable_long_retraction_when_cut");
+    const auto *machine_on    = bools("long_retractions_when_cut");
+    const auto *machine_pull  = floats("retraction_distances_when_cut");
+    const auto *filament_on   = bools("filament_long_retractions_when_cut");
+    const auto *filament_pull = floats("filament_retraction_distances_when_cut");
+    const auto *columns       = config.option<ConfigOptionInts>("filament_self_index");
+    const int    volume = nozzle && !nozzle->values.empty() ? int(nozzle->values.front()) : 0;
+    const int    level  = enabled ? enabled->value : 0;
+    const double pull   = machine_pull && !machine_pull->values.empty() ? machine_pull->values.front() : 18.;
+    const bool   active = level != 0 && machine_on && !machine_on->values.empty() && machine_on->values.front() == 1;
+
+    std::vector<int> out;
+    for (size_t i = 0; i < filaments; ++i) {
+        // A project for two nozzles has more than one column for a filament.
+        size_t column = i;
+        if (columns)
+            if (const auto it = std::find(columns->values.begin(), columns->values.end(), int(i) + 1); it != columns->values.end())
+                column = size_t(it - columns->values.begin());
+        const auto own = [column](const auto *option, auto fallback) {
+            if (!option || option->values.empty())
+                return fallback;
+            return decltype(fallback)(column < option->values.size() ? option->values[column] : option->values.front());
+        };
+        const int    on     = own(filament_on, 0);
+        const double length = own(filament_pull, 18.);
+        int retract = active ? int(pull) : 0;
+        if (on == 0)
+            retract = 0;
+        else if (on == 1 && level == LongRectrationLevel::EnableFilament)
+            retract = int(std::isnan(length) ? pull : length);
+        out.push_back(std::max(0, int(volume - PI * 1.75 * 1.75 / 4 * retract)));
+    }
+    return out;
+}
+
+std::vector<double> OrcaEngine::auto_flush_matrix(const DynamicPrintConfig &config, bool colours_only)
 {
     const auto  *colours = config.option<ConfigOptionStrings>("filament_colour");
     const size_t n       = colours ? colours->values.size() : 0;
-    int min_volume = 0;
+    int nozzle_volume = 0;
     if (const auto *vol = config.option<ConfigOptionFloatsNullable>("nozzle_volume"); vol && !vol->values.empty())
-        min_volume = int(vol->get_at(0));
+        nozzle_volume = int(vol->get_at(0));
+    const std::vector<int> least = colours_only ? std::vector<int>(n, nozzle_volume) : min_flush_volumes(config, n);
+    auto set = [&config, colours_only](const char *key, size_t i) {
+        const auto *option = colours_only ? nullptr : config.option<ConfigOptionBools>(key);
+        return option && i < option->values.size() && option->values[i] == 1;
+    };
     int dataset = 0;
     if (const auto *ds = config.option<ConfigOptionIntsNullable>("nozzle_flush_dataset"); ds && !ds->values.empty())
         dataset = ds->values.front();
 
     std::vector<double> matrix(n * n, 0.);
-    FlushVolCalculator  calc(min_volume, g_max_flush_volume, dataset);
     auto byte = [](float v) { return (unsigned char)std::clamp(int(std::lround(v * 255.f)), 0, 255); };
-    for (size_t from = 0; from < n; ++from)
+    for (size_t from = 0; from < n; ++from) {
+        FlushVolCalculator calc(least[from], g_max_flush_volume, dataset);
         for (size_t to = 0; to < n; ++to) {
-            if (from == to)
+            // A mix never reaches a nozzle.
+            if (from == to || set("filament_is_mixed", from) || set("filament_is_mixed", to))
                 continue;
+            double &volume = matrix[from * n + to];
+            if (set("filament_is_support", to)) {
+                volume = g_flush_volume_to_support;
+                continue;
+            }
             const auto a = parse_color(colours->values[from]), b = parse_color(colours->values[to]);
-            matrix[from * n + to] = calc.calc_flush_vol(255, byte(a[0]), byte(a[1]), byte(a[2]), 255, byte(b[0]), byte(b[1]), byte(b[2]));
+            volume = calc.calc_flush_vol(255, byte(a[0]), byte(a[1]), byte(a[2]), 255, byte(b[0]), byte(b[1]), byte(b[2]));
+            // Support material left in the nozzle weakens the part.
+            if (set("filament_is_support", from))
+                volume = std::max<double>(g_min_flush_volume_from_support, volume);
         }
+    }
     return matrix;
 }
 
