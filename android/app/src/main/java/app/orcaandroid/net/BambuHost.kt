@@ -30,7 +30,7 @@ internal fun md5Hex(file: File): String {
 internal class BambuHost(
     private val c: PrinterConnection,
     private val mqttPort: Int = 8883,
-    replyMs: Long = 5_000,
+    private val replyMs: Long = 5_000,
     confirmMs: Long = 15_000,
 ) : PrintHost {
     private val host = c.baseUrl().substringAfter("://").substringBefore(':').substringBefore('/')
@@ -41,6 +41,8 @@ internal class BambuHost(
     private val report = BambuReport()
     /** A pushall has refreshed the snapshot since the last (re)connect; the printer otherwise sends only what changed. */
     @Volatile private var synced = false
+    /** The complete reports there were at the last (re)connect: only with a newer one the snapshot misses no change. */
+    @Volatile private var fullAtConnect = 0
     private val cancel = UploadCancel()
     private val commands = BambuCommands(replyMs, confirmMs) { request(it); report }
 
@@ -66,6 +68,7 @@ internal class BambuHost(
             throw e
         }
         synced = false
+        fullAtConnect = report.fullCount
         mqtt = client
         // close() came after the connect had ended.
         if (closed) client.close()
@@ -124,13 +127,14 @@ internal class BambuHost(
         return report.status()
     }
 
-    override fun fullStatus(): PrinterStatus {
+    override fun fullStatus(): PrinterStatus? {
         val before = report.trayCount
         val full = report.fullCount
         pushAll()
         // A model without tray data sends none, also not in its complete report.
-        report.await(5_000) { report.trayCount > before || report.fullCount > full }
-        return report.status()
+        val answered = report.await(replyMs) { report.trayCount > before || report.fullCount > full }
+        // Without an answer the trays are only right when no change of them can have been missed.
+        return if (answered || report.fullCount > fullAtConnect) report.status() else null
     }
 
     override fun command(print: JSONObject): JSONObject? = commands.send(print, report)
