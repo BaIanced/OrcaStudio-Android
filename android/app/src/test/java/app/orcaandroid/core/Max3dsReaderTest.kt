@@ -148,6 +148,27 @@ class Max3dsReaderTest {
         assertArrayEquals(tri(101f, 202f, 303f, 104f, 202f, 303f, 101f, 206f, 303f), v, 0f)
     }
 
+    /** Six times the signed volume: positive when the faces look outwards. */
+    private fun volume(v: FloatArray) = (v.indices step 9).sumOf { t ->
+        fun p(k: Int, a: Int) = v[t + k * 3 + a].toDouble()
+        p(0, 0) * (p(1, 1) * p(2, 2) - p(1, 2) * p(2, 1)) + p(0, 1) * (p(1, 2) * p(2, 0) - p(1, 0) * p(2, 2)) + p(0, 2) * (p(1, 0) * p(2, 1) - p(1, 1) * p(2, 0))
+    }
+
+    /** As Blender 4.0's exporter and lib3ds 1.3 write an object mirrored in X: the corners in their old order, so the faces look inwards. */
+    @Test fun aMirroredObjectIsNotInsideOut() {
+        val corners = verts(40f, 0f, 0f, 34f, 0f, 0f, 40f, 4f, 0f, 40f, 0f, 2f) // a corner of a box, mirrored at x = 40
+        val inwards = arrayOf(intArrayOf(0, 2, 1), intArrayOf(0, 1, 3), intArrayOf(1, 2, 3), intArrayOf(2, 0, 3))
+        val mirrored = matrix(-1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 40f, 0f, 0f)
+        val (v, _) = read(fileOf(obj("m", mesh(corners, faces(*inwards), mirrored))))
+        assertEquals(48.0, volume(v), 1e-6)
+        // The vertices stay where the file has them.
+        assertEquals(34f, v.filterIndexed { i, _ -> i % 3 == 0 }.min(), 0f)
+        // Turned by the writer already: left alone. So is a wrong order the matrix does not explain.
+        val outwards = inwards.map { it.reversedArray() }.toTypedArray()
+        assertEquals(48.0, volume(read(fileOf(obj("m", mesh(corners, faces(*outwards), mirrored)))).first), 1e-6)
+        assertEquals(-48.0, volume(read(fileOf(obj("m", mesh(corners, faces(*inwards))))).first), 1e-6)
+    }
+
     @Test fun coordinatesPassThroughUnchanged() {
         // 3DS is unitless (treated as mm) and natively Z up: no scaling, no axis swap.
         val bytes = fileOf(
