@@ -479,7 +479,7 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
                 if (adding) {
                     HorizontalDivider()
                     NumberField(z, { z = it }, Modifier.fillMaxWidth(), stringResource(R.string.height), "mm", live = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         types.forEach { (id, label) -> FilterChip(type == id, { type = id }, label = { Text(stringResource(label)) }) }
                     }
                     when (type) {
