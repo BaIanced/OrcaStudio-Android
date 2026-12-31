@@ -178,8 +178,8 @@ object ModelDownloads {
 
     /**
      * Model files to open: the file itself, or the model files inside a zip. A zip with OpenSCAD
-     * sources is unpacked whole with its folders, so include <lib/x.scad> and import("part.stl")
-     * still resolve; model files a source names stay out of the list (they are the design's data).
+     * sources or a .gltf is unpacked whole with its folders, so include <lib/x.scad>, import("part.stl")
+     * and the .bin and textures of the glTF still resolve; model files a source names stay out of the list (they are the design's data).
      */
     fun modelFiles(file: File): List<File> {
         if (!file.name.endsWith(".zip", true)) return listOf(file)
@@ -189,14 +189,17 @@ object ModelDownloads {
         var entryCount = 0
         var declared = 0L
         var hasScad = false
+        var hasGltf = false
         LooseZip(file).use { z ->
             for (e in z.entries) {
                 entryCount++
                 if (e.size > 0) declared += e.size
                 if (e.name.endsWith(".scad", true)) hasScad = true
+                if (e.name.endsWith(".gltf", true)) hasGltf = true
                 checkArchiveLimits(entryCount, declared)
             }
         }
+        val whole = hasScad || hasGltf
         // The declared sizes can be wrong: the bytes actually written are counted too.
         var written = 0L
         val buf = ByteArray(64 * 1024)
@@ -207,8 +210,8 @@ object ModelDownloads {
                 val base = e.name.substringAfterLast('/')
                 if (e.isDirectory || base.startsWith("._") || e.name.startsWith("__MACOSX/")) continue
                 val model = base.substringAfterLast('.', "").lowercase() in MODEL_EXTENSIONS
-                if (!model && !hasScad) continue
-                var f = if (hasScad) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
+                if (!model && !whole) continue
+                var f = if (whole) File(dir, e.name).takeIf { it.canonicalPath.startsWith(root) } ?: continue
                     else File(dir, safeName(base))
                 // Two files can have the same name: Printables cuts long ones.
                 val first = f
