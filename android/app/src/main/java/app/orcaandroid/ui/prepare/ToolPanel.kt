@@ -3,6 +3,7 @@ package app.orcaandroid.ui.prepare
 import app.orcaandroid.ui.SCULPT_MAX_MM
 import app.orcaandroid.ui.SCULPT_MIN_MM
 import app.orcaandroid.ui.components.ScrubLabel
+import app.orcaandroid.ui.components.sliderNamed
 import app.orcaandroid.ui.components.ScrubSlider
 import app.orcaandroid.ui.components.Vec3Fields
 import app.orcaandroid.ui.components.ownAxes
@@ -349,7 +350,8 @@ private fun SculptOptions(vm: AppViewModel, tool: Tool.Sculpt) {
         ScrubLabel("sculpt_strength", { stringResource(R.string.sculpt_strength, (it * 100).roundToInt()) }, tool.strength, 0.05f..1f, 0.01f) {
             vm.scene.setTool(tool.copy(strength = it))
         }
-        Slider(tool.strength, { vm.scene.setTool(tool.copy(strength = it)) }, valueRange = 0.05f..1f, modifier = Modifier.weight(1f).padding(start = 8.dp))
+        Slider(tool.strength, { vm.scene.setTool(tool.copy(strength = it)) }, valueRange = 0.05f..1f,
+            modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(stringResource(R.string.sculpt_strength, (tool.strength * 100).roundToInt())))
         if (tool.brush != "smooth")
             FilterChip(tool.invert, { vm.scene.setTool(tool.copy(invert = !tool.invert)) }, label = { Text(stringResource(R.string.sculpt_invert)) },
                 modifier = Modifier.padding(start = 6.dp))
@@ -694,7 +696,8 @@ private fun CleanSpecks(vm: AppViewModel, tool: Tool.Paint) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilledTonalButton(onClick = { vm.scene.paintGapFill(tool.kind, gapArea, tool.locked) }) { Text(stringResource(R.string.paint_clean_specks)) }
         ScrubLabel("paint_gap_area", { stringResource(R.string.paint_gap_area, it) }, gapArea, 0.1f..5f, 0.1f, Modifier.padding(start = 8.dp)) { gapArea = it }
-        Slider(gapArea, { gapArea = it }, valueRange = 0.1f..5f, modifier = Modifier.weight(1f).padding(start = 8.dp))
+        Slider(gapArea, { gapArea = it }, valueRange = 0.1f..5f,
+            modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(stringResource(R.string.paint_gap_area, gapArea)))
     }
 }
 
@@ -751,7 +754,8 @@ private fun EdgeRow(vm: AppViewModel, tool: Tool.Paint) {
             ScrubLabel("paint_edge", { stringResource(R.string.paint_edge_angle, it.roundToInt()) }, tool.edgeAngle, 5f..89f, 1f,
                 Modifier.padding(start = 8.dp)) { edgeAngle = it; vm.scene.setTool(tool.copy(edgeAngle = it)) }
             Slider(tool.edgeAngle, { edgeAngle = it; vm.scene.setTool(tool.copy(edgeAngle = it)) }, valueRange = 5f..89f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp))
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                    .sliderNamed(stringResource(R.string.paint_stop_at_edges) + " " + stringResource(R.string.paint_edge_angle, tool.edgeAngle.roundToInt())))
         }
     }
 }
@@ -774,7 +778,8 @@ private fun GuardRow(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
             ScrubLabel("paint_guard", { stringResource(R.string.paint_guard_z, it) }, tool.guardZ.coerceIn(range), range, 0.1f,
                 Modifier.padding(start = 8.dp)) { vm.scene.setTool(tool.copy(guardZ = it)) }
             Slider(tool.guardZ.coerceIn(range), { vm.scene.setTool(tool.copy(guardZ = it)) }, valueRange = range,
-                modifier = Modifier.weight(1f).padding(start = 8.dp))
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                    .sliderNamed(stringResource(R.string.paint_guard) + " " + stringResource(R.string.paint_guard_z, tool.guardZ.coerceIn(range))))
         }
     }
 }
@@ -812,7 +817,7 @@ private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut) {
         Text("Z = %.2f mm,  %.1f°".format(Locale.ROOT, tool.z, tilt), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         if (tilt > 0.05f) TextButton(onClick = { vm.scene.setTool(Tool.Cut(tool.z)) }) { Text(stringResource(R.string.cut_level)) }
     }
-    Slider(tool.z.coerceIn(lo, hi), { vm.scene.setTool(tool.copy(z = it, placing = true)) }, valueRange = lo..hi,
+    Slider(tool.z.coerceIn(lo, hi), { vm.scene.setTool(tool.copy(z = it, placing = true)) }, Modifier.sliderNamed("Z = %.2f mm".format(Locale.ROOT, tool.z)), valueRange = lo..hi,
         onValueChangeFinished = { (vm.state.value.workspace.tool as? Tool.Cut)?.let { vm.scene.setTool(it.copy(placing = false)) } })
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.toggleRow(keepUpper, Role.Checkbox) { keepUpper = it }, verticalAlignment = Alignment.CenterVertically) {
@@ -952,7 +957,7 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
     Text("%.2f – %.2f mm".format(Locale.ROOT, profile.min, profile.max), style = MaterialTheme.typography.labelSmall)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.quality), style = MaterialTheme.typography.bodySmall)
-        Slider(quality, { quality = it }, Modifier.weight(1f).padding(horizontal = 8.dp))
+        Slider(quality, { quality = it }, Modifier.weight(1f).padding(horizontal = 8.dp).sliderNamed(stringResource(R.string.quality)))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilledTonalButton(onClick = { vm.scene.layerAdaptive(quality) }) { Text(stringResource(R.string.adaptive)) }
@@ -972,8 +977,9 @@ private fun BrimEarOptions(state: UiState, vm: AppViewModel, tool: Tool.BrimEars
     }
     Text(stringResource(R.string.brim_ears_hint), style = small)
     val radius = if (tool.radius > 0f) tool.radius else ears.radius
-    Text(stringResource(R.string.brim_ears_radius, "%.1f".format(Locale.ROOT, radius)), style = small)
-    Slider(radius.coerceIn(BRIM_EAR_RADIUS), { vm.scene.setTool(tool.copy(radius = it)) }, valueRange = BRIM_EAR_RADIUS)
+    val radiusText = stringResource(R.string.brim_ears_radius, "%.1f".format(Locale.ROOT, radius))
+    Text(radiusText, style = small)
+    Slider(radius.coerceIn(BRIM_EAR_RADIUS), { vm.scene.setTool(tool.copy(radius = it)) }, Modifier.sliderNamed(radiusText), valueRange = BRIM_EAR_RADIUS)
     Text(stringResource(R.string.brim_ears_auto_hint), style = small)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         NumberField(tool.angle, { vm.scene.setTool(tool.copy(angle = it.coerceIn(0f, 180f))) }, Modifier.weight(1f),

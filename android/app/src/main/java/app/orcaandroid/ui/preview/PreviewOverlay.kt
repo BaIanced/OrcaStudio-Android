@@ -47,6 +47,7 @@ import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.CutoutRow
+import app.orcaandroid.ui.components.sliderNamed
 import app.orcaandroid.ui.components.showPlate
 import java.io.File
 import java.util.Locale
@@ -180,7 +181,7 @@ private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier, f
             if (movesInLayer > 1) {
                 val movesLabel = stringResource(R.string.layer_moves_slider)
                 Slider(
-                    modifier = Modifier.semantics { contentDescription = movesLabel },
+                    modifier = Modifier.sliderNamed(movesLabel),
                     value = (p.moveEnd ?: movesInLayer).toFloat(),
                     onValueChange = { v -> vm.slicing.updatePreview { it.copy(moveEnd = v.roundToInt().takeIf { m -> m < movesInLayer }) } },
                     valueRange = 1f..movesInLayer.toFloat(),
