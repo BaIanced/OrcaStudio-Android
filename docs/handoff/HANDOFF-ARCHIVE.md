@@ -5761,3 +5761,7 @@ Done items and known limits moved out of the backlog, unchanged.
 
 ## 2026-12-30 Plugin default settings (r733, phone hidden display)
 - A plugin put in the plugins folder: at the first load config.json holds its defaults (`{a:1, b:"x"}`, `{n:0}`), Plain settings shows them without Restore, the entry of the other plugin is kept. PASS (1a6ea40c).
+
+## 2026-12-30 Realistic plates on a real GPU (r733, phone hidden display)
+- 9 plates with six bed types (phone-r5/beds.py): the switch in More applies at once in Prepare, each plate gets its own colour and lettering, cubes and badges stay readable, the selection outline shows, the view from below is see-through with grid as with dark plates. PASS.
+- Noted: with "Control background opacity" at 20 %, the numbers of the inactive plates in the plate switcher are faint over a light plate.
