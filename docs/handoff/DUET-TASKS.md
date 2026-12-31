@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 07:50 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 08:03 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -657,4 +657,22 @@ tokens; no AI references in commits).
   3. H2D and X2D settings with two values (standard and High Flow): after an edit in the app and a restart the list is stored with 2
      values. Compare with the desktop's rule for `extruder_variant` lists: is the High Flow value lost or right as it is? Only a fix with
      a test, or a short reason why none is needed.
+- Answer:
+
+### TASK 31: tool cards and tab rows on a phone at large text
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, `DUET-REVIEW-31.md` with the device steps. Seen on a phone in portrait, German,
+  interface 120 %, text 130 %.
+  1. With the bottom panel at half height, an open tool card (`ui/prepare/ToolPanel.kt`, `maxHeight`) shows one line of its content,
+     while the panel below shows printer settings that have nothing to do with the tool. Suggested: lower the panel while a tool is open
+     and restore its height after Done or Cancel; a height the user drags to while the tool is open wins. Wide layouts stay as they are.
+     Put the height decision in a pure function with tests.
+  2. The grip of the edge menu lies over the card's left padding and touches its text.
+  3. The top bar title is shortened to "Bearbeit...". Find room for it or a shorter text.
+  4. The hint text over the model in the shapes room is hard to read when the model is behind it. Give it a background, light and dark.
+  5. Tab names that break inside a word or are cut: `device/ControlCard.kt`, `device/DeviceScreen.kt`, `settings/SettingsEditor.kt` (two
+     rows). `AppScaffold.kt` gets a shared `TabLabel(label: String)` on the work branch (one line, shrinks to fit): use that once it is
+     pushed, and do not write a second one. The main tabs and the OpenSCAD editor are done by me.
 - Answer:
