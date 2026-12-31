@@ -5796,3 +5796,4 @@ Done items and known limits moved out of the backlog, unchanged.
 - Button only while printing; list with names, centers and "Printing now"; a very long name wraps. Cancel and a tap outside send nothing; confirming
   excludes exactly that object, the list shows it as "Skipped". With one object left the list says so and ignores taps; after the job ends button and list go away. PASS.
 - Found: next to six icons the status text was cut to "Printing", without temperatures and progress. On narrow screens it now has its own line while a job runs.
+- r738 on the phone: "Printing", both temperatures, percent and file name are all readable on their own line; after the job is cancelled the bar is back to one row. PASS.
