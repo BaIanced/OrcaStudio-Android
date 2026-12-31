@@ -161,13 +161,15 @@ val AutoOrientIcon: ImageVector by lazy {
     }.build()
 }
 
-/** The move lock button's face: the move arrows when free, else the locked axis' letter in its handle colour (X red, Y green). */
+/** The move lock button's face: the move arrows when free, else the locked axis' letter over a bar in its handle colour (X red, Y green). */
 @androidx.compose.runtime.Composable
 fun MoveLockFace(lock: Int) {
     if (lock < 0) { androidx.compose.material3.Icon(Icons.Default.OpenWith, stringResource(R.string.move_lock)); return }
     val c = app.orcaandroid.render.ScaleGizmo.color(lock)
-    androidx.compose.material3.Text(if (lock == 0) "X" else "Y", color = androidx.compose.ui.graphics.Color(c[0], c[1], c[2]),
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (lock == 0) "X" else "Y", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Box(Modifier.size(18.dp, 4.dp).background(Color(c[0], c[1], c[2]), RoundedCornerShape(2.dp)))
+    }
 }
 
 /** Snap toggle: a horseshoe magnet (Material has none). */

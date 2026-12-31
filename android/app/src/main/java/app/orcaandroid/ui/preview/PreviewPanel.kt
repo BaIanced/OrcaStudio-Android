@@ -292,7 +292,7 @@ private fun Legend(state: UiState, vm: AppViewModel, r: SliceResult) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(14.dp).background(roleColor(role.role), RoundedCornerShape(3.dp)))
                     Text(vm.translator.tr(ROLE_NAMES.getOrElse(role.role) { "?" }), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall, color = if (hidden) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface)
+                        style = MaterialTheme.typography.bodySmall, color = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                     Text("${formatDuration(role.time.toDouble())} · ${(role.time / total * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
                     Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, Modifier.size(16.dp))
                 }
