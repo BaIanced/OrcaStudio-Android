@@ -124,6 +124,8 @@ public:
     //                 "instances": [{ "plate", "offset", "rotation" (deg), "scale", "mirror", "size", "min" }] }] }
 
     json scene();
+    // The scene as last written, without writing it: after a stroke that could not be shown was taken back.
+    json scene_state();
 
     // Brings the object, copy and part numbers of a call that names them by id too up to date (FindAgain.hpp).
     void find_again(json &args);
@@ -493,6 +495,13 @@ private:
     void                  require_printer() const;
     Slic3r::ModelObject  &object_at(int object);
     Items                 checked_items(Items items) const; // validated, sorted, without duplicates
+    // An undo step whose edit the app doesn't show yet: the step and what push_undo() dropped for it. See take_back().
+    struct Step
+    {
+        std::shared_ptr<Slic3r::Model> model;
+        std::deque<Snapshot>           redo;
+        bool                           room_changed = false;
+    };
     void                  push_undo();
     void                  trim_undo();
     // The scene becomes the snapshot's, moved onto the current bed if it was taken on another one.
@@ -500,15 +509,26 @@ private:
     // Runs an edit that replaces the scene; if it throws, the scene, history and calibration
     // state are put back as they were (Muse Task 12 finding 7).
     json                  rollback_on_error(const std::function<json()> &edit);
+    // The scene goes back to before [step], and Redo with it; false when the step isn't the last one any more.
+    bool                  take_back(Step &step);
+    // take_back() of a stroke whose triangles the app has drawn already: it reads the scene file again (scene_state()).
+    void                  take_back_stroke();
+    // An undo, a redo or a discarded room visit: if its scene can't be shown, the scene [now] and the history stay.
+    json                  stay_on_error(const std::shared_ptr<Slic3r::Model> &now, const std::function<json()> &change);
     json                  load_project_locked(const std::string &path, bool restore);
     json                  load_models_locked(const std::vector<std::string> &paths, bool append, int plate, bool own_plates = false);
     json                  calib_start_locked(const std::string &type, const json &params);
     json                  scene_json();
-    json                  commit(); // writes the mesh and returns scene_json()
+    json                  commit(); // writes the mesh and returns scene_json(); on a failure the edit is taken back
+    json                  commit(Step &step); // the same for the edit of [step]
+    json                  commit_stroke(); // commit() of a stroke's end: its step is m_stroke
+    // The scene files of an edit, both or neither. When they can't be written (full storage), [step] is taken back.
+    void                  show_edit(bool mesh, Step &step);
+    void                  write_files(bool mesh, bool paint);
     std::vector<undoplates::Copies> copies_by_plate() const;
     // commit() after an undo or redo of the scene [was], whose copies stood on [was_on]: with "same_plates".
     json                  commit_step(const Slic3r::Model &was, const std::vector<undoplates::Copies> &was_on);
-    void                  write_mesh();
+    void                  write_mesh(); // to a file beside the scene mesh; write_files() puts it in place
     std::array<double, 4> bed_rect() const; // min x, min y, max x, max y of plate 0
     std::array<double, 2> plate_origin(int plate) const;
     // The prime tower the plate prints, in plate coordinates: the plate's own or the preset's position kept on the bed using the
@@ -538,6 +558,9 @@ private:
     // every undo step, so the app can tell from any scene which of its slots go or come back. Kept when the history is dropped.
     std::vector<int>                      m_removed_slots;
     std::deque<Snapshot>                  m_undo, m_redo;
+    Step                                  m_step;   // the running edit's, from push_undo() until its scene files are written
+    Step                                  m_stroke; // a sculpt stroke's, mesh edit drag's or fill's: several calls, one step
+    bool                                  m_mesh_behind = false; // the mesh file isn't this model's triangle for triangle (take_back())
     size_t                                m_undo_limit = 200;
     // The focus room: m_room.open / floor / tool_floor are the spec's m_room_open, m_room_floor, m_room_tool_floor.
     roomundo::Room                        m_room;
@@ -583,6 +606,7 @@ private:
     void                                  sculpt_build(int object, int instance, int volume);
     void                                  sculpt_copies();
     std::string                           sculpt_patch(const std::vector<int> &faces); // session faces -> patch file
+    std::string                           stroke_patch(const std::vector<int> &faces); // the same; the stroke is taken back when it fails
     bool                                  sculpting(size_t object, size_t volume) const; // a live session sculpts this part
     bool                                  sculpt_flush_locked();
     bool                                  sculpt_finish_locked();

@@ -158,6 +158,8 @@ class Engine(private val cacheDir: File) {
     // --- Scene -----------------------------------------------------------------------------------
 
     suspend fun scene() = parseScene(call("scene"))
+    /** The scene as the engine holds it, without writing its files again. */
+    suspend fun sceneState() = parseScene(call("sceneState"))
     /** The new scene if the settings sent last changed a prime tower (size, brim, whether there is one), else null. */
     suspend fun refreshTowers(): Scene? = call("refreshTowers").let { if (it.has("mesh")) parseScene(it) else null }
     suspend fun loadModels(paths: List<String>, append: Boolean, plate: Int, ownPlates: Boolean = false) =

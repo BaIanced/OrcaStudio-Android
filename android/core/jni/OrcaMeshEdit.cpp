@@ -58,11 +58,16 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
     if (m_sculpt && (m_sculpt->object != oi || m_sculpt->volume != vi))
         sculpt_flush_locked();
     bool committed = false;
+    // The patches index the mesh file's triangles.
+    if (m_mesh_behind) {
+        write_files(true, true);
+        committed = true;
+    }
     if (!(m_sculpt && m_sculpt->object == oi && m_sculpt->volume == vi && m_sculpt->current == vol->mesh_ptr())) {
         sculpt_build(oi, ii, vi);
         // The scene shows this part cut by a negative volume: redraw it whole, the patches index its own triangles.
         if (m_cut_previews.count(vol)) {
-            write_mesh();
+            write_files(true, true);
             committed = true;
         }
     }
@@ -105,7 +110,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
             faces.insert(faces.end(), ss.topo.faces.begin() + ss.topo.fstart[v], ss.topo.faces.begin() + ss.topo.fstart[v + 1]);
         std::sort(faces.begin(), faces.end());
         faces.erase(std::unique(faces.begin(), faces.end()), faces.end());
-        return sculpt_patch(faces);
+        return stroke_patch(faces);
     };
     // A drag's start: one undo step for the whole drag, from the selection's start positions about its centroid.
     auto start_drag = [](SculptSession &ss) {
@@ -123,7 +128,9 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
     // (the scene file can't be written) the session must go: its lists are the old mesh's.
     auto show_new_mesh = [&] {
         try {
-            scene = commit();
+            Step step = m_step; // a copy: an extrude goes on as a drag
+            m_stroke  = std::exchange(m_step, {});
+            scene = commit(step);
         } catch (...) {
             m_sculpt.reset();
             throw;
@@ -172,6 +179,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         if (!ss.edit_moving) {
             sculpt_flush_locked();
             push_undo();
+            m_stroke = std::exchange(m_step, {});
             start_drag(ss);
         }
         patch = move(ss);
@@ -378,10 +386,17 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.edit_extruded = false;
         if (flat && !m_undo.empty()) {
             const std::vector<int> before = ss.edit_before;
-            restore_snapshot(m_undo.back());
-            m_undo.pop_back();
+            if (!take_back(m_stroke)) {
+                restore_snapshot(m_undo.back());
+                m_undo.pop_back();
+            }
             m_sculpt.reset();
-            scene = commit();
+            try {
+                scene = commit();
+            } catch (...) {
+                ++m_mesh_version; // the app shows the extrude: it reads the scene again (scene_state())
+                throw;
+            }
             sculpt_build(oi, ii, vi);
             sculpt_copies();
             m_sculpt->edit_sel = before;
@@ -401,7 +416,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
             // The drag may have stretched edges past the brush's refine length: the next stroke checks them again.
             ss.refined_to = std::numeric_limits<double>::max();
             drop_to_bed(obj);
-            scene = commit();
+            scene = commit_stroke();
             // The drop moved the copy: overlay positions follow the new frame.
             sculpt_copies();
         }

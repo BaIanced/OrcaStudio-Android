@@ -171,6 +171,8 @@ void OrcaEngine::push_undo()
 {
     m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect, m_removed_slots});
     trim_undo();
+    m_stroke = {};
+    m_step   = {m_undo.back().model, std::move(m_redo), m_room.changed};
     m_redo.clear();
     if (m_room.open)
         m_room.changed = true;
@@ -227,6 +229,60 @@ json OrcaEngine::rollback_on_error(const std::function<json()> &edit)
         m_calib_name       = std::move(calib_name);
         m_calib_undo_depth = calib_depth;
         m_room             = room;
+        throw;
+    }
+}
+
+bool OrcaEngine::take_back(Step &step)
+{
+    const Step taken = std::move(step);
+    step = {};
+    if (!taken.model || m_undo.empty() || m_undo.back().model != taken.model)
+        return false;
+    restore_snapshot(m_undo.back());
+    m_undo.pop_back();
+    m_redo         = taken.redo;
+    m_room.changed = taken.room_changed;
+    // They hold the volumes and meshes of the model that went.
+    m_fill_preview.reset();
+    m_sculpt.reset();
+    m_mesh_behind = true;
+    return true;
+}
+
+void OrcaEngine::take_back_stroke()
+{
+    take_back(m_stroke);
+    ++m_mesh_version;
+    // The file may be a later one than the scene now (an extrude's first call): the smaller mesh may still fit.
+    try {
+        write_files(true, true);
+    } catch (const std::exception &) {}
+}
+
+json OrcaEngine::stay_on_error(const std::shared_ptr<Model> &now, const std::function<json()> &change)
+{
+    const Snapshot       scene{now, m_plates, m_layout_rect, m_removed_slots};
+    const auto           undo = m_undo, redo = m_redo, room_redo = m_room_redo;
+    const roomundo::Room room         = m_room;
+    const auto           calib        = m_calib;
+    const auto           calib_config = m_calib_config;
+    const auto           calib_name   = m_calib_name;
+    const size_t         calib_depth  = m_calib_undo_depth;
+    try {
+        return change();
+    } catch (...) {
+        restore_snapshot(scene);
+        m_undo             = undo;
+        m_redo             = redo;
+        m_room_redo        = room_redo;
+        m_room             = room;
+        m_calib            = calib;
+        m_calib_config     = calib_config;
+        m_calib_name       = calib_name;
+        m_calib_undo_depth = calib_depth;
+        m_fill_preview.reset(); // its volume went with the model
+        m_mesh_behind      = true;
         throw;
     }
 }
@@ -811,6 +867,44 @@ static void run_cut(CutPreview &cut)
     cut.result = std::make_shared<const TriangleMesh>(std::move(mesh));
 }
 
+void OrcaEngine::write_files(bool mesh, bool paint)
+{
+    // These describe the mesh file.
+    const auto        first = m_mesh_first;
+    const auto        boxes = m_tower_boxes;
+    const std::string tmp   = m_mesh_path + ".tmp";
+    try {
+        // The mesh goes in place last: a paint file that can't be written leaves both as they were.
+        if (mesh)
+            write_mesh();
+        if (paint)
+            write_paint_mesh();
+        if (!mesh)
+            return;
+        if (std::rename(tmp.c_str(), m_mesh_path.c_str()) != 0)
+            throw std::runtime_error("Cannot write " + m_mesh_path);
+    } catch (...) {
+        std::remove(tmp.c_str());
+        m_mesh_first  = first;
+        m_tower_boxes = boxes;
+        throw;
+    }
+    ++m_mesh_version;
+    m_mesh_behind = false;
+}
+
+void OrcaEngine::show_edit(bool mesh, Step &step)
+{
+    try {
+        write_files(mesh, true);
+    } catch (...) {
+        // The app keeps the scene it has, so the model must not be ahead of it.
+        take_back(step);
+        throw;
+    }
+    step = {};
+}
+
 void OrcaEngine::write_mesh()
 {
     // Written next to the target and renamed over it, so the app never reads a half-written file.
@@ -896,11 +990,8 @@ void OrcaEngine::write_mesh()
     }
     f.close();
     // A cut file (full storage) must not replace the good one.
-    if (f.fail() || std::rename(tmp.c_str(), m_mesh_path.c_str()) != 0) {
-        std::remove(tmp.c_str());
+    if (f.fail())
         throw std::runtime_error("Cannot write " + m_mesh_path);
-    }
-    ++m_mesh_version;
 }
 
 // The 3MF loader drops the filament of an object's only volume and uses the object's (bbs_3mf.cpp:2407), so a project came
@@ -1054,7 +1145,9 @@ json OrcaEngine::scene_json()
     return scene;
 }
 
-json OrcaEngine::commit()
+json OrcaEngine::commit() { return commit(m_step); }
+
+json OrcaEngine::commit(Step &step)
 {
     // Painted modifiers (of desktop projects) lie on their part and share its mesh. The desktop brings them in line before each
     // slice and save (Plater.cpp:12240, :22033); here after each edit, as they are drawn too.
@@ -1062,8 +1155,7 @@ json OrcaEngine::commit()
         obj->sync_painted_modifiers();
     m_aabb.clear();
     m_neighbors.clear();
-    write_mesh();
-    write_paint_mesh();
+    show_edit(true, step);
     return scene_json();
 }
 
@@ -1093,6 +1185,12 @@ void OrcaEngine::find_again(json &args)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     findagain::apply(args, m_model->objects);
+}
+
+json OrcaEngine::scene_state()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return scene_json();
 }
 
 json OrcaEngine::refresh_towers()
@@ -2293,8 +2391,13 @@ json OrcaEngine::set_build_object(int object)
     std::lock_guard<std::mutex> lock(m_mutex);
     if (object >= 0)
         object_at(object);
-    m_build_object = object;
-    return commit();
+    const int old = std::exchange(m_build_object, object);
+    try {
+        return commit();
+    } catch (...) {
+        m_build_object = old;
+        throw;
+    }
 }
 
 std::optional<std::array<double, 3>> OrcaEngine::design_offset(size_t object, size_t instance) const
@@ -2314,8 +2417,13 @@ json OrcaEngine::set_object_module(int object, const std::string &module, bool u
     ModelObject &obj = object_at(object);
     if (undo)
         push_undo();
-    obj.module_name = module;
-    return commit();
+    const std::string old = std::exchange(obj.module_name, module);
+    try {
+        return commit();
+    } catch (...) {
+        object_at(object).module_name = old; // without an undo step nothing was taken back
+        throw;
+    }
 }
 
 json OrcaEngine::add_volume(int object, int type, const std::string &shape, const std::array<double, 3> &size,
@@ -2558,18 +2666,20 @@ json OrcaEngine::undo()
     // In the focus room Undo stops at the tool floor.
     if (!roomundo::can_undo(m_room, m_undo))
         throw std::runtime_error("Nothing to undo");
-    if (m_room.open)
-        m_room.changed = true;
     const auto was    = std::make_shared<Model>(*m_model);
     const auto was_on = copies_by_plate();
-    m_redo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
-    restore_snapshot(m_undo.back());
-    m_undo.pop_back();
-    // Back before the calibration started: its test settings no longer apply (the desktop starts
-    // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
-    if (roomundo::undo_leaves_test(m_undo, m_redo, m_calib_undo_depth, m_calib_config != nullptr))
-        clear_calibration();
-    return commit_step(*was, was_on);
+    return stay_on_error(was, [&] {
+        if (m_room.open)
+            m_room.changed = true;
+        m_redo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
+        restore_snapshot(m_undo.back());
+        m_undo.pop_back();
+        // Back before the calibration started: its test settings no longer apply (the desktop starts
+        // a calibration as a new project, so it has no undo across it). Redo goes too (RoomUndo.hpp).
+        if (roomundo::undo_leaves_test(m_undo, m_redo, m_calib_undo_depth, m_calib_config != nullptr))
+            clear_calibration();
+        return commit_step(*was, was_on);
+    });
 }
 
 json OrcaEngine::redo()
@@ -2577,14 +2687,16 @@ json OrcaEngine::redo()
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_redo.empty())
         throw std::runtime_error("Nothing to redo");
-    if (m_room.open)
-        m_room.changed = true;
     const auto was    = std::make_shared<Model>(*m_model);
     const auto was_on = copies_by_plate();
-    m_undo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
-    restore_snapshot(m_redo.back());
-    m_redo.pop_back();
-    return commit_step(*was, was_on);
+    return stay_on_error(was, [&] {
+        if (m_room.open)
+            m_room.changed = true;
+        m_undo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
+        restore_snapshot(m_redo.back());
+        m_redo.pop_back();
+        return commit_step(*was, was_on);
+    });
 }
 
 json OrcaEngine::room_begin()
@@ -2610,11 +2722,13 @@ json OrcaEngine::room_end(bool discard)
         // The visit leaves nothing behind: the model is the entry snapshot again, no step stays, Redo is as at entry.
         const auto was    = std::make_shared<Model>(*m_model);
         const auto was_on = copies_by_plate();
-        if (m_undo.size() > m_room.floor)
-            restore_snapshot(m_undo[m_room.floor]);
-        roomundo::discard(m_room, m_undo, m_redo, m_room_redo, m_calib_undo_depth);
-        m_room_redo.clear();
-        return commit_step(*was, was_on);
+        return stay_on_error(was, [&] {
+            if (m_undo.size() > m_room.floor)
+                restore_snapshot(m_undo[m_room.floor]);
+            roomundo::discard(m_room, m_undo, m_redo, m_room_redo, m_calib_undo_depth);
+            m_room_redo.clear();
+            return commit_step(*was, was_on);
+        });
     }
     roomundo::end(m_room, m_undo, m_redo, m_calib_undo_depth);
     return scene_json();

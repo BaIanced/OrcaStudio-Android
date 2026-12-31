@@ -14,6 +14,7 @@ import app.orcaandroid.core.LayerGcode
 import app.orcaandroid.core.LayerProfile
 import app.orcaandroid.core.LayerRange
 import app.orcaandroid.core.MeshPatch
+import app.orcaandroid.core.OrcaException
 import app.orcaandroid.core.PickHit
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
@@ -1091,13 +1092,16 @@ class SceneController(private val store: Store, private val presets: PresetContr
     }
 
     /** Runs a [step] that may change the mesh without a new scene to tell of it: the slice results go, also when it fails half way. */
-    private suspend fun <T> unseen(step: suspend () -> T): T = try { step() } finally { store.dropResults() }
+    private suspend fun <T> unseen(step: suspend () -> T): T = try { shown(step) } finally { store.dropResults() }
+
+    /** Runs a [step] of a stroke or drag whose triangles the view has drawn already; when it fails, the view goes back to the engine's scene. */
+    private suspend fun <T> shown(step: suspend () -> T): T = try { step() } catch (e: OrcaException) { store.sceneAgain(); throw e }
 
     /** Mesh edit typed transform: [matrix] ([meshEditMatrix]) about the selection's centroid, one undo step. */
     fun meshEditTransform(matrix: List<Double>) = store.launch {
         val sel = liveMeshEditSel() ?: return@launch
         unseen { engine.meshEdit(sel.target, "move", matrix = matrix) }
-        val step = engine.meshEdit(sel.target, "end", kind = (store.value.workspace.tool as? Tool.MeshEdit)?.kind ?: "face", angle = meshEditAngle())
+        val step = shown { engine.meshEdit(sel.target, "end", kind = (store.value.workspace.tool as? Tool.MeshEdit)?.kind ?: "face", angle = meshEditAngle()) }
         step.scene?.let { store.applyScene(it) }
         meshEditSel.value = meshEditSelOf(sel.target, step.selection)
     }
@@ -1121,7 +1125,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         val step = if (op != "extrude") engine.meshEdit(sel.target, op, kind = kind, angle = meshEditAngle(), amount = mm)
         else {
             unseen { engine.meshEdit(sel.target, "extrude", matrix = translation(t)) }
-            engine.meshEdit(sel.target, "end", kind = kind, angle = meshEditAngle())
+            shown { engine.meshEdit(sel.target, "end", kind = kind, angle = meshEditAngle()) }
         }
         step.scene?.let { store.applyScene(it) }
         meshEditSel.value = meshEditSelOf(sel.target, step.selection)
@@ -1158,11 +1162,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
                     }
                     if (end && meshEditMoved) {
                         meshEditMoved = false
-                        val step = engine.meshEdit(sel.target, "end", kind = (store.value.workspace.tool as? Tool.MeshEdit)?.kind ?: "face", angle = meshEditAngle())
+                        val step = shown { engine.meshEdit(sel.target, "end", kind = (store.value.workspace.tool as? Tool.MeshEdit)?.kind ?: "face", angle = meshEditAngle()) }
                         step.scene?.let { store.applyScene(it) }
                         meshEditSel.value = meshEditSelOf(sel.target, step.selection)
                     }
                 }
+            } catch (e: OrcaException) {
+                meshEditMoved = false // the engine took the drag back, or it never started
+                throw e
             } finally {
                 synchronized(meshEditLock) { meshEditRunning = false }
             }
@@ -1278,7 +1285,14 @@ class SceneController(private val store: Store, private val presets: PresetContr
                         val t0 = android.os.SystemClock.elapsedRealtime()
                         // Pen pressure scales the strength (mean over the batch, floor 5 % so a light touch still marks).
                         val strength = tool.strength * batch.filter { !it.end }.map { it.pressure }.average().toFloat().coerceAtLeast(0.05f)
-                        val step = unseen { engine.sculpt(target, rays, tool.brush, tool.radius, strength, tool.invert, first.newStroke, mirror = tool.mirror) }
+                        val before = store.value.workspace.scene.meshVersion
+                        val step = try {
+                            unseen { engine.sculpt(target, rays, tool.brush, tool.radius, strength, tool.invert, first.newStroke, mirror = tool.mirror) }
+                        } catch (e: OrcaException) {
+                            // A stroke that was refused or taken back has no undo step: its other samples are left out.
+                            if (first.newStroke || store.value.workspace.scene.meshVersion != before) sculptTarget = null
+                            throw e
+                        }
                         android.util.Log.d("OrcaSculpt", "${rays.size} ray(s) ${android.os.SystemClock.elapsedRealtime() - t0} ms, patch ${step.patch?.counts?.sum() ?: 0} tris")
                         step.scene?.let { store.applyScene(it) }
                         step.patch?.let { meshPatches.tryEmit(it) }
@@ -1299,7 +1313,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
                     }
                     if (batch.last().end && target != null) {
                         sculptTarget = null
-                        store.applyScene(engine.sculptEnd())
+                        store.applyScene(shown { engine.sculptEnd() })
                     }
                 }
             }

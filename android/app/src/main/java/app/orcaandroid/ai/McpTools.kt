@@ -991,6 +991,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
             try {
                 plateOp(summary, busy, commits, op)
             } catch (e: Throwable) {
+                store.sceneAgain()
                 if (dropped) undoTag()
                 throw e
             }
