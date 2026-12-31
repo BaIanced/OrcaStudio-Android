@@ -497,6 +497,8 @@ class EngineTest {
         if (!pause.isNullOrBlank()) assertTrue("pause G-code '$pause'", gcode.contains(pause))
         // A colour change is a change to filament 2 (T1), running the printer's filament change G-code.
         assertTrue("colour change", gcode.contains("\nT1"))
+        // The printer's template G-code of a desktop project comes back as itself, not as a pause.
+        assertEquals("template", engine.setLayerGcodes(0, listOf(LayerGcode(5f, "template"))).plates[0].layerGcodes.single().type)
         engine.setLayerGcodes(0, emptyList())
     }
 

@@ -1788,7 +1788,9 @@ json OrcaEngine::set_layer_gcodes(int plate, const json &items)
         const std::string type = it.value("type", "pause");
         // OrcaSlicer no longer emits ColorChange (see ProcessLayer::emit_custom_gcode_per_print_z): a
         // colour change is a change to another filament slot, which runs change_filament_gcode.
-        item.type     = type == "color" ? CustomGCode::ToolChange : type == "custom" ? CustomGCode::Custom : CustomGCode::PausePrint;
+        // "template" (the printer's template G-code) comes from desktop projects only.
+        item.type     = type == "color" ? CustomGCode::ToolChange : type == "custom" ? CustomGCode::Custom :
+                        type == "template" ? CustomGCode::Template : CustomGCode::PausePrint;
         item.extruder = it.value("extruder", 1);
         item.color    = it.value("color", std::string());
         item.extra    = it.value("extra", std::string());
