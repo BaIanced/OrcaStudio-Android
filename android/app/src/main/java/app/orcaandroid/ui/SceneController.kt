@@ -460,11 +460,20 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     private fun showActive(plate: Int, scene: Scene) = selectPlate(plate.coerceIn(0, scene.plates.lastIndex))
 
+    /** [Store.sceneOp] for an edit of [plate]: [block] gets the number it has once the edits before it are done, and does not run when one deleted it. */
+    private fun plateOp(plate: Int, block: suspend (Int) -> Scene): Job {
+        val picked = plateDeletes.moment
+        return store.edit {
+            store.afterEarlierEdits()
+            store.applyScene(block(plateDeletes.now(plate, picked) ?: return@edit), commits = 1)
+        }
+    }
+
     /**
      * Sets the plate's type. It also becomes the default for new plates until the user picks another
      * (user, 2026-10-13); other plates that followed the old default keep it.
      */
-    fun setPlateBedType(plate: Int, bedType: String) = store.sceneOp(commits = 1) {
+    fun setPlateBedType(picked: Int, bedType: String) = plateOp(picked) { plate ->
         val s = store.value
         val old = s.device.setup?.defaultBedType.orEmpty()
         if (bedType.isNotEmpty() && old.isNotEmpty() && bedType != old)
@@ -472,9 +481,9 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (bedType.isNotEmpty()) presets.rememberBedType(bedType)
         engine.setPlateBedType(plate, bedType)
     }
-    fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = store.sceneOp(commits = 1) { engine.setLayerGcodes(plate, items) }
+    fun setLayerGcodes(plate: Int, items: List<LayerGcode>) = plateOp(plate) { engine.setLayerGcodes(it, items) }
     /** Places [plate]'s prime tower at [pos] (printer coordinates of its lower left corner), or back to automatic with null. */
-    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = store.sceneOp(commits = 1) { engine.setWipeTower(plate, pos?.let { towerSpot(plate, it) }) }
+    fun setWipeTower(plate: Int, pos: Pair<Float, Float>?) = plateOp(plate) { now -> engine.setWipeTower(now, pos?.let { towerSpot(now, it) }) }
 
     /** [pos] kept on the printer's bed ([TowerPlace.asked]). */
     internal fun towerSpot(plate: Int, pos: Pair<Float, Float>): Pair<Float, Float> {

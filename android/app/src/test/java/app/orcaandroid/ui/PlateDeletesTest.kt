@@ -40,6 +40,23 @@ class PlateDeletesTest {
         assertEquals(0, deletes.redone(3, 2, 1))
     }
 
+    @Test fun anEditThatWaitedFindsItsPlateAgain() {
+        val before = deletes.moment
+        deletes.deleted(listOf(1, 3), 6, 0)
+        assertEquals(listOf(0, null, 1, null, 2, 3), (0..5).map { deletes.now(it, before) })
+        val after = deletes.moment
+        // Picked after the delete: the number is right already.
+        assertEquals(3, deletes.now(3, after))
+        deletes.undone(4, 6)
+        assertEquals(listOf(0, 2, 4, 5), (0..3).map { deletes.now(it, after) })
+        val undone = deletes.moment
+        deletes.redone(6, 4, 0)
+        assertEquals(1, deletes.now(2, undone))
+        assertNull(deletes.now(3, undone))
+        // A plate added after the delete stands behind those the undo brings back.
+        assertEquals(4, deletes.now(4, after))
+    }
+
     @Test fun otherStepsAreNoPlateDeletes() {
         assertNull(deletes.undone(2, 2))
         deletes.deleted(listOf(0), 3, 1)
