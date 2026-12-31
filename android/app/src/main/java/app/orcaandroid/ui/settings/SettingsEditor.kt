@@ -131,15 +131,16 @@ fun SettingsEditor(state: UiState, vm: AppViewModel) {
             val o = state.workspace.scene.objects.getOrNull(target.obj) ?: run { LaunchedEffect(Unit) { vm.presets.closeEditor() }; return }
             val settings = (if (target.volume >= 0) o.volumes.getOrNull(target.volume)?.settings.orEmpty() else o.settings).overrides
             val title = if (target.volume >= 0) o.volumes.getOrNull(target.volume)?.name.orEmpty() else o.name
+            // A part prints with its object's settings where it has none of its own.
+            val merged = if (target.volume >= 0) o.settings.overrides + settings else settings
             val source = EditSource(
                 PresetType.PRINT,
-                value = { k -> settings[k] ?: state.device.value(PresetType.PRINT, k) },
+                value = { k -> merged[k] ?: state.device.value(PresetType.PRINT, k) },
                 isModified = { k -> settings.containsKey(k) },
                 set = { k, v -> vm.scene.setObjectSetting(target.obj, target.volume, k, v) },
                 reset = { k -> vm.scene.setObjectSetting(target.obj, target.volume, k, null) },
                 modifiedCount = settings.size,
             )
-            val merged = if (target.volume >= 0) o.settings.overrides + settings else settings
             EditorFrame(vm, state, stringResource(R.string.object_settings_title), title, source, objectMode = true, objectSettings = merged)
         }
         is EditorTarget.Range -> {
