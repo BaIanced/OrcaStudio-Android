@@ -4,6 +4,7 @@ import app.orcaandroid.core.PrintHistoryEntry
 import app.orcaandroid.core.SliceResult
 import app.orcaandroid.net.HostType
 import app.orcaandroid.net.PrinterConnection
+import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterStatus
 
 /** The printer a file goes to, fixed when the user tapped Print or Send: the selected printer may change meanwhile. */
@@ -38,6 +39,41 @@ internal fun trayStep(status: PrinterStatus?, readFrom: PrinterConnection, shown
  */
 private fun hasFullReport(status: PrinterStatus?) = status != null && status.state != PrinterStatus.State.OFFLINE &&
     status.progress != null && status.nozzleTemp != null && status.bedTemp != null
+
+/** The G-code file that Save, Share and Send take: the preview plate's slice, or the G-code file the user [opened] in its place. */
+internal data class ShownGcode(val plate: Int, val file: String, val opened: Boolean)
+
+internal val SliceState.shownGcode: ShownGcode? get() = shownResult?.let { ShownGcode(previewPlate, it.gcodeFile, it.external) }
+
+internal fun archiveName(gcodeName: String) = gcodeName.removeSuffix(".gcode") + ".gcode.3mf"
+
+/**
+ * Whether a send to a [type] printer packs the [shown] G-code: Bambu printers print .gcode.3mf archives. An opened file goes as it is,
+ * as the engine knows no slice to describe in the archive.
+ */
+internal fun sendsArchive(type: HostType, shown: ShownGcode) = type.isBambu && !shown.opened
+
+/** What a tap on Send or Print does first. */
+internal enum class SendStep {
+    /** Nothing to send, no printer, or a send is under way. */
+    NOTHING,
+
+    /** The slice must not be printed ([SliceResult.blockers]). */
+    BLOCKED,
+
+    /** It was sliced for another printer model than the connected one: ask. */
+    ASK_MODEL,
+
+    SEND,
+}
+
+/** [slicedFor]: the printer preset; [confirmed]: the user answered the model question. Nobody knows what an opened file was sliced for. */
+internal fun sendStep(result: SliceResult?, slicedFor: String?, connection: PrinterConnection?, sending: Boolean, confirmed: Boolean): SendStep = when {
+    result == null || connection == null || sending -> SendStep.NOTHING
+    result.blockers.isNotEmpty() -> SendStep.BLOCKED
+    !confirmed && !result.external && PrinterModel.mismatch(slicedFor, connection.serial) != null -> SendStep.ASK_MODEL
+    else -> SendStep.SEND
+}
 
 internal val HostType.isBambu get() = this == HostType.BAMBU || this == HostType.BAMBU_SIGNED
 

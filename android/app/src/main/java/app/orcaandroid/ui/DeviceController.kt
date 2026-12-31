@@ -139,15 +139,19 @@ class DeviceController(private val store: Store) {
         val result = s.slicing.shownResult ?: return@launch
         val target = target() ?: return@launch
         val connection = target.connection
-        if (container.upload.value is UploadState.Running) return@launch
-        if (result.blockers.isNotEmpty()) return@launch store.showError(ErrorText(store.str(R.string.print_blocked), details = result.blockers.joinToString("\n")))
-        if (!confirmed && !result.external &&
-            asksForModel(s.device.printer, connection, startPrint) { upload(s, slicedAt, startPrint, confirmed = true) }) return@launch
+        when (sendStep(result, s.device.printer, connection, container.upload.value is UploadState.Running, confirmed)) {
+            SendStep.NOTHING -> return@launch
+            SendStep.BLOCKED -> return@launch store.showError(ErrorText(store.str(R.string.print_blocked), details = result.blockers.joinToString("\n")))
+            SendStep.ASK_MODEL -> {
+                asksForModel(s.device.printer, connection, startPrint) { upload(s, slicedAt, startPrint, confirmed = true) }
+                return@launch
+            }
+            SendStep.SEND -> Unit
+        }
         inApp(target, startPrint) {
-            val bambu = connection.type.isBambu && !result.external
-            // Bambu printers print .gcode.3mf archives.
+            val bambu = sendsArchive(connection.type, s.slicing.shownGcode!!)
             val gcodeName = files.gcodeFileName(s.slicing.previewPlate)
-            val name = if (bambu) gcodeName.removeSuffix(".gcode") + ".gcode.3mf" else gcodeName
+            val name = if (bambu) archiveName(gcodeName) else gcodeName
             val log = if (result.external) null else historyEntry(s.device, result, gcodeName.removeSuffix(".gcode"), name, startPrint)
             // Under the lock a window opened meanwhile waits for, before it gives the engine other presets.
             val file = SessionFiles.lock.withLock {

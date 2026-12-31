@@ -344,38 +344,19 @@ class FileController(
         syncCalibration(loaded)
         val s = store.value
         // Use the project's presets where they exist here, with its setting changes on top.
-        // A file the user opens or downloads never switches the printer (a MakerWorld project for another printer
-        // or nozzle would slice for the wrong machine; user 2026-10-15). Only the session restore brings its printer back.
-        val projectPrinter = s.device.printers.firstOrNull { it.name == info.printer }?.name
-        val printer = if (uri == null) projectPrinter ?: s.device.printer else s.device.printer ?: projectPrinter
-        val printerKept = uri != null && info.printer.isNotBlank() && s.device.printer != null && info.printer != s.device.printer
+        // A file the user opens or downloads never switches the printer (user 2026-10-15).
+        val (printer, printerKept) = projectPrinter(info.printer, s.device.printer, s.device.printers, restore = uri == null)
         if (printerKept)
-            store.toast(store.str(R.string.project_printer_kept, info.printer, s.device.printer))
-        var filaments = PresetController.withColors(info.filaments.mapIndexed { i, name ->
-            FilamentSlot(name, info.filamentColors.getOrNull(i)?.ifBlank { null }, info.filamentOverrides.getOrNull(i).orEmpty())
-        })
+            store.toast(store.str(R.string.project_printer_kept, info.printer, s.device.printer.orEmpty()))
+        var filaments = info.slots()
         // A project the user opens may bring its own filaments, which would undo their syncs and edits: they choose.
         val mine = s.device.filaments
-        if (uri != null && filaments.isNotEmpty() && mine.isNotEmpty() && filaments.map { it.preset to it.color } != mine.map { it.preset to it.color }) {
+        if (uri != null && slotsDiffer(mine, filaments)) {
             val mode = s.device.projectFilaments.takeIf { it != "ask" } ?: askFilaments(mine, filaments)
-            filaments = when (mode) {
-                "mine" -> List(filaments.size) { mine.getOrNull(it) ?: mine.last() }
-                // Both: the project's slots stay where its objects use them; mine that it lacks come after.
-                "both" -> filaments + mine.filter { m -> filaments.none { it.preset == m.preset && it.color.equals(m.color, true) } }
-                else -> filaments
-            }
+            filaments = chosenSlots(mode, mine, filaments)
         }
         if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null })
-        store.update { st ->
-            val slots = if (filaments.isEmpty()) st.device.filaments
-            else filaments.mapIndexed { i, f ->
-                // Keep the AMS tray, surface look and mix selectPrinterNow found for the slot.
-                val same = st.device.filaments.getOrNull(i)?.takeIf { it.preset == f.preset }
-                if (st.device.setup?.filaments?.any { it.name == f.preset } == true) f.copy(source = same?.source, look = same?.look, overrides = Mix.carry(f, same))
-                else f.copy(preset = st.device.filaments.first().preset)
-            }
-            st.copy(device = st.device.copy(filaments = slots, overrides = if (info.printOverrides.isEmpty()) st.device.overrides else st.device.overrides + (PresetType.PRINT to info.printOverrides)))
-        }
+        store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides)) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
         // Selecting the printer re-laid the plates for its bed, and the project's settings may change the prime tower: [loaded] is outdated.
         store.applyScene(engine.scene(), dirty = false)
@@ -689,13 +670,13 @@ class FileController(
     /** [exportedGcode]; for "File" the caller ends its use of the file with [ExportFiles.delete]. */
     private suspend fun writeGcode(host: String, outputName: String, s: UiState = store.value): File? {
         pluginMessages = emptyList()
-        val r = s.slicing.shownResult ?: return null
-        if (r.external) return File(r.gcodeFile)
+        val shown = s.slicing.shownGcode ?: return null
+        if (shown.opened) return File(shown.file)
         // A send reads its file until the printer has it all, so Save and Share meanwhile write another one.
         val copy = if (host == "File") exports.create(".gcode") else File(outDir, "upload.gcode")
         try {
-            withContext(Dispatchers.IO) { File(r.gcodeFile).copyTo(copy, overwrite = true) }
-            pluginMessages = Plugins.postProcess(s.slicing.previewPlate, copy, host, outputName)
+            withContext(Dispatchers.IO) { File(shown.file).copyTo(copy, overwrite = true) }
+            pluginMessages = Plugins.postProcess(shown.plate, copy, host, outputName)
         } catch (e: Exception) {
             exports.delete(copy)
             throw e
@@ -732,16 +713,15 @@ class FileController(
     /** Writes the shown slice result as .gcode.3mf into the cache; null without a result. */
     suspend fun exportGcode3mf(host: String = "File", s: UiState = store.value): File? {
         // One state for the whole export: another plate may be shown before the copy is made.
-        val name = gcodeFileName(s.slicing.previewPlate).removeSuffix(".gcode") + ".gcode.3mf"
-        val plate = s.slicing.previewPlate
-        val sliced = s.slicing.shownResult?.gcodeFile
+        val shown = s.slicing.shownGcode ?: return null
+        val name = archiveName(gcodeFileName(shown.plate))
         // The engine describes the file as last sliced. Slicing the plate again replaces it, maybe while the copy is made.
-        val slicedAt = sliced?.let { withContext(Dispatchers.IO) { File(it).lastModified() } }
+        val slicedAt = withContext(Dispatchers.IO) { File(shown.file).lastModified() }
         val gcode = writeGcode(host, name, s) ?: return null
         val archive = if (host == "File") exports.create(".gcode.3mf") else File(outDir, "upload.gcode.3mf")
         try {
-            engine.exportGcode3mf(plate, gcode.path, archive.path, sliced ?: gcode.path)
-            check(sliced == null || withContext(Dispatchers.IO) { File(sliced).lastModified() } == slicedAt) { store.str(R.string.gcode_3mf_resliced) }
+            engine.exportGcode3mf(shown.plate, gcode.path, archive.path, shown.file)
+            check(withContext(Dispatchers.IO) { File(shown.file).lastModified() } == slicedAt) { store.str(R.string.gcode_3mf_resliced) }
         } catch (e: Exception) {
             exports.delete(archive)
             throw e
