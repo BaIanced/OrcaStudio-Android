@@ -22,7 +22,7 @@ internal const val MAX_PLUGIN_MESSAGE_CHARS = 4 * 1024 * 1024
 internal fun pluginMessage(data: String?): Pair<Char, String>? =
     data?.takeIf { it.length in 1..MAX_PLUGIN_MESSAGE_CHARS + 1 }?.let { it[0] to it.substring(1) }
 
-/** Only the document the app loaded gets a port, not a web page that a link or script put in its place. */
+/** Only the document the app loaded gets a port and the plugin's data, not a web page that a link or script put in its place. */
 internal fun pluginPortAllowed(url: String?): Boolean = PageKey.originOf(url).let { it == "about://" || it == "data://" }
 
 /**
