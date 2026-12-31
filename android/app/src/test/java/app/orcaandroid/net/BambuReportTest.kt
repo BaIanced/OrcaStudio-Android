@@ -70,4 +70,16 @@ class BambuReportTest {
         assertEquals(PrinterStatus.State.ERROR, state(0x03008001, ""))
         assertEquals(PrinterStatus.State.ERROR, state(0, notice))
     }
+
+    /** A print waits for the first report with trays; a change of the active tray or the humidity has none. */
+    @Test
+    fun onlyAReportWithSlotsCountsAsTrayData() {
+        val r = BambuReport()
+        r.apply("""{"print":{"command":"push_status","msg":1,"ams":{"tray_now":"1","humidity":"3"}}}""")
+        assertEquals(0, r.trayCount)
+        r.apply("""{"print":{"command":"push_status","msg":1,"ams":{"ams":[{"id":"0","tray":[{"id":"0","tray_type":"PLA"}]}]}}}""")
+        assertEquals(1, r.trayCount)
+        r.apply("""{"print":{"command":"push_status","msg":1,"vt_tray":{"id":"254","tray_type":"PLA"}}}""")
+        assertEquals(2, r.trayCount)
+    }
 }

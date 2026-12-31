@@ -38,7 +38,8 @@ internal class BambuReport {
                     complete = true
                 } else merge(print, snapshot)
                 print.optJSONObject("ipcam")?.let { camera = camera(it, camera) }
-                if (print.has("ams") || print.has("vt_tray") || print.has("vir_slot")) trayReports++
+                // Not for a change beside the slots, such as "tray_now" or the humidity.
+                if (print.optJSONObject("ams")?.has("ams") == true || print.has("vt_tray") || print.has("vir_slot")) trayReports++
                 if (full) fullReports++
             }
             lock.notifyAll()
