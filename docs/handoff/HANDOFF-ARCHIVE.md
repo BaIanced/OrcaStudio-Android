@@ -5942,3 +5942,10 @@ Flushing volumes: the help text wraps in two lines, only the table scrolls sidew
 Report: DUET-REVIEW-25.md (leftovers of review 20; device steps in its section 4). Diff read by code; nothing run on a device. Removing a filament slot moves the numbers of objects, parts, height ranges, paint and builder shapes, as one undo step with the slots; print history written atomically; "Keep mine" keeps all of the user's slots; "Use both" moves the parts of a mix; an opened project says which slots are mixes; AmsSync.kt, OpenProject.kt, PrintSteps.kt are functions with tests; core tests for sculpt brushes and region edits.
 Merged with review 28 by code: flushing volumes set by hand follow the removal and come back with an undo (new test in SlotRemovalTest).
 Open (its section 5): gradient mixes open flat; a closed builder draft on no object keeps old numbers; an AMS sync or printer with fewer slots leaves numbers past the end (desktop sets 1); ScadEditor undo starts over after a removal.
+
+## Duet review 23 taken over (2026-12-31)
+Report: DUET-REVIEW-23.md (leftovers of 12 and 15; one device step per fix in its section 2). Diff of the shader, open field, held move and preview writer read by code; not on a device yet. The 3D view says when a plate doesn't fit in it; more than 64 selected copies; orthographic depth; absurd no-go areas; exact G-code line; the move slider stops travels and markers; clear filaments cost nothing while unused; a tap during a released move; Slice takes the setting still being typed; filament overrides with a tick; the print doctor names its filament.
+User decision open (its section 3): another preset with unsaved edits drops them silently (A desktop dialog / B short question, suggested / C line with Undo).
+
+## Review 16 on the phone, r748 (2026-12-31)
+PASS: 1 (OBJ of one triangle imports, no crash), 2 (two loose cubes painted, split to objects: both keep the paint), 14 (Redo works after a split that changes nothing).
