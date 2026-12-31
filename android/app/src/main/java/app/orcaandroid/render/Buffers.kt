@@ -72,7 +72,20 @@ enum class PreviewProblem(@StringRes val text: Int) {
 class PreviewLoad(val data: PreviewData?, val problem: PreviewProblem?, val detail: String = "")
 
 /** The three preview buffers of one slice result. */
-class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData) {
+class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers: FloatData,
+    /** How many extrusions come before each travel / marker; null for the files of an older version. */
+    val travelsAt: FloatData? = null, val markersAt: FloatData? = null) {
+    /** Of the travels [from] until [end], the end of those before extrusion [extrusion] is done. */
+    fun travelsUntil(extrusion: Int, from: Int, end: Int): Int = before(travelsAt, extrusion, from, end)
+    fun markersUntil(extrusion: Int, from: Int, end: Int): Int = before(markersAt, extrusion, from, end)
+
+    private fun before(at: FloatData?, extrusion: Int, from: Int, end: Int): Int {
+        if (at == null || at.count < end) return end
+        var lo = from; var hi = end
+        while (lo < hi) { val mid = (lo + hi) ushr 1; if (countIn(at.data.get(mid)) < extrusion) lo = mid + 1 else hi = mid }
+        return lo
+    }
+
     /** What the renderer's buffers for this preview take, in bytes. */
     val graphicsBytes: Long = extrusions.count.toLong() * PackedExtrusions.BYTES + 4L * (travels.count.toLong() * TRAVEL_STRIDE + markers.count.toLong() * MARKER_STRIDE)
 
@@ -144,7 +157,8 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
                 ?.let { return PreviewLoad(null, PreviewProblem.TOO_LARGE, "${it.first.name}: ${it.first.length()} bytes") }
             return try {
                 val (extrusions, travels, markers) = files.map { (file, stride) -> open(file.path, stride)!! }
-                PreviewLoad(PreviewData(extrusions, travels, markers), null)
+                fun at(name: String) = File("$dir/$name.bin").takeIf { it.exists() }?.let { open(it.path, 1) }
+                PreviewLoad(PreviewData(extrusions, travels, markers, at("travels_at"), at("markers_at")), null)
             } catch (e: OutOfMemoryError) {
                 PreviewLoad(null, PreviewProblem.NO_MEMORY, e.toString())
             } catch (e: Exception) {

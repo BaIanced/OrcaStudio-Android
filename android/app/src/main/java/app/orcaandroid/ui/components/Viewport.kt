@@ -90,17 +90,23 @@ fun hexToRgb(hex: String?): FloatArray {
 private fun Color.rgb() = floatArrayOf(red, green, blue)
 
 /** Visible index ranges of the preview buffers for the chosen layers / moves. */
-fun previewRange(result: SliceResult, low: Int, high: Int, moveEnd: Int?, counts: Triple<Int, Int, Int>): PreviewRange {
+fun previewRange(result: SliceResult, low: Int, high: Int, moveEnd: Int?, data: PreviewData): PreviewRange {
     val layers = result.layers
     if (layers.isEmpty()) return PreviewRange()
     val lo = low.coerceIn(0, layers.lastIndex)
     val hi = high.coerceIn(lo, layers.lastIndex)
     val next = layers.getOrNull(hi + 1)
-    val eEnd = moveEnd?.let { layers[hi].extrusion + it } ?: (next?.extrusion ?: counts.first)
+    val eEnd = moveEnd?.let { layers[hi].extrusion + it } ?: (next?.extrusion ?: data.extrusions.count)
+    var tEnd = next?.travel ?: data.travels.count
+    var mEnd = next?.marker ?: data.markers.count
+    if (moveEnd != null) {
+        tEnd = data.travelsUntil(eEnd, layers[hi].travel, tEnd)
+        mEnd = data.markersUntil(eEnd, layers[hi].marker, mEnd)
+    }
     return PreviewRange(
         layers[lo].extrusion until eEnd,
-        layers[lo].travel until (next?.travel ?: counts.second),
-        layers[lo].marker until (next?.marker ?: counts.third),
+        layers[lo].travel until tEnd,
+        layers[lo].marker until mEnd,
     )
 }
 
@@ -1171,7 +1177,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             showSeams = p.showSeams,
         )
         val range = if (result != null && data != null)
-            previewRange(result, p.layerLow, p.layerHigh, p.moveEnd, Triple(data.extrusions.count, data.travels.count, data.markers.count))
+            previewRange(result, p.layerLow, p.layerHigh, p.moveEnd, data)
         else PreviewRange()
         v.onGl {
             this.showPreview = showPreview && (result != null || extraKey.isNotEmpty())

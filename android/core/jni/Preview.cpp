@@ -218,6 +218,8 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
     FloatWriter extrusions(dir + "/extrusions.bin");
     FloatWriter travels(dir + "/travels.bin");
     FloatWriter markers(dir + "/markers.bin");
+    FloatWriter travels_at(dir + "/travels_at.bin");
+    FloatWriter markers_at(dir + "/markers_at.bin");
 
     size_t n_extrusions = 0, n_travels = 0, n_markers = 0;
     json   layers = json::array();
@@ -299,6 +301,7 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
         case EMoveType::Travel:
             travels.put(prev.position);
             travels.put(m.position);
+            travels_at.put(count_bits(uint32_t(n_extrusions)));
             ++n_travels;
             travel_time += t;
             break;
@@ -309,6 +312,7 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
             const float kind = m.type == EMoveType::Retract ? 0.f : m.type == EMoveType::Unretract ? 1.f : m.type == EMoveType::Seam ? 2.f : 3.f;
             markers.put(m.position);
             markers.put(kind);
+            markers_at.put(count_bits(uint32_t(n_extrusions)));
             ++n_markers;
             break;
         }
@@ -320,6 +324,8 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
     extrusions.finish();
     travels.finish();
     markers.finish();
+    travels_at.finish();
+    markers_at.finish();
 
     json roles = json::array();
     for (const auto &[role, time] : role_times)
