@@ -28,4 +28,10 @@ class ToolCardFooterTest {
         assertEquals(false, ToolCardDefaults.liftsView(Tool.LayOnFace))
         assertEquals(false, ToolCardDefaults.liftsView(Tool.None))
     }
+
+    @Test fun aCardWhoseOptionsLoadGrowsUp() {
+        assertEquals(false, ToolCardDefaults.keepsTitle(moved = false, folding = false))
+        assertEquals(true, ToolCardDefaults.keepsTitle(moved = false, folding = true))
+        assertEquals(true, ToolCardDefaults.keepsTitle(moved = true, folding = false))
+    }
 }

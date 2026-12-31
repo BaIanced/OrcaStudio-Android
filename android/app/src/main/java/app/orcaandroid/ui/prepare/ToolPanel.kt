@@ -120,6 +120,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.orcaandroid.R
 import app.orcaandroid.net.HostType
 import app.orcaandroid.core.ColourChangeEstimate
@@ -164,6 +165,7 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
     // Undragged left and bottom edge in the window (the card sits at the bottom of its column), last laid out size, last placement.
     val anchor = remember { FloatArray(2) { Float.NaN } }
     val laidOut = remember { IntArray(2) }
+    val wasFolded = remember { booleanArrayOf(folded) }
     val placed = remember { arrayOf(Offset.Zero) }
     // Keeps a w x h card inside the 3D view: the window also holds the nav rail and panel, which drew over it (WSA r324).
     // Too tall for the view: the title bar stays visible.
@@ -180,8 +182,10 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
         .layout { measurable, c ->
             val p = measurable.measure(c)
             // A height change (fold, unfold, other options) keeps the title bar where it is: the card is anchored at its bottom,
-            // so it moves by the change (user r335: it folded toward its bottom edge).
-            val shift = if (laidOut[1] > 0) p.height - laidOut[1] else 0
+            // so it moves by the change (user r335: it folded toward its bottom edge). Not a card still in its first place whose
+            // options just loaded: that one grew down under the Slice button.
+            val shift = if (laidOut[1] > 0 && ToolCardDefaults.keepsTitle(drag != Offset.Zero, wasFolded[0] != folded)) p.height - laidOut[1] else 0
+            wasFolded[0] = folded
             laidOut[0] = p.width; laidOut[1] = p.height
             onHeight(p.height)
             // Clamped with the size just measured, not last frame's: an unfold in the top-left corner went past it, then snapped back (r335).
@@ -201,7 +205,10 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
                 }
             }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.DragIndicator, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(toolTitle(tool), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall)
+                Text(toolTitle(tool), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    // Smaller letters before a second line: "Variable Schichthöhe" took three at large text.
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, MaterialTheme.typography.titleSmall.fontSize, 0.5.sp),
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Tip(stringResource(if (folded) R.string.design_unfold else R.string.design_minimize)) { IconButton(onClick = { folded = !folded }, modifier = Modifier.size(48.dp)) {
                     Icon(if (folded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, stringResource(if (folded) R.string.design_unfold else R.string.design_minimize))
                 } }
@@ -990,7 +997,6 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel, share: androidx
     val primary = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outline
     val maxH = profile.max.coerceAtLeast(0.05f)
-    Text(stringResource(R.string.layer_height_hint), style = MaterialTheme.typography.bodySmall)
     Canvas(
         Modifier.fillMaxWidth().height(180.dp)
             .border(1.dp, outline, RoundedCornerShape(4.dp))
@@ -1027,6 +1033,8 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel, share: androidx
         }
     }
     Text("%.2f – %.2f mm".format(Locale.ROOT, profile.min, profile.max), style = MaterialTheme.typography.labelSmall)
+    // Below the graph: at large text it pushed the graph out of a low card.
+    Text(stringResource(R.string.layer_height_hint), style = MaterialTheme.typography.bodySmall)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.quality), style = MaterialTheme.typography.bodySmall)
         Slider(quality, { quality = it }, Modifier.weight(1f).padding(horizontal = 8.dp).sliderNamed(stringResource(R.string.quality)))

@@ -62,6 +62,9 @@ object ToolCardDefaults {
      */
     fun footerFits(max: Dp, body: Dp = ROW): Boolean = max == Dp.Unspecified || max >= HEADER + FOOTER + PAD * 2 + body
 
+    /** Whether a height change leaves a floating card's title bar in place (it grows down), else its bottom edge (it grows up). */
+    fun keepsTitle(moved: Boolean, folding: Boolean): Boolean = moved || folding
+
     /**
      * Whether the camera centres the model above [tool]'s floating card on a narrow view. Not for Measure and Lay on face:
      * one taps the model there, and Measure's card grows with each tap, which would move the model under the finger.

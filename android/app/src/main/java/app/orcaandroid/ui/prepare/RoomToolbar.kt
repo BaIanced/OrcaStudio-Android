@@ -76,7 +76,7 @@ internal fun RoomToolbar(state: UiState, vm: AppViewModel, modifier: Modifier = 
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(e.icon, null, Modifier.size(24.dp), tint = ink)
                     Text(stringResource(e.label), style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1,
-                        // Smaller letters before a cut-off name ("Form…" on a phone at large text).
+                        // Smaller letters before a cut-off name ("Form..." on a phone at large text).
                         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp),
                         overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
