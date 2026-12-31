@@ -31,6 +31,16 @@ class ScadParamTest {
         assertEquals(emptyMap<String, Any>(), ScadParam.keep(ScadParam.decode(ScadParam.encode(old)), params))
     }
 
+    @Test fun aNumberShowsItsOwnDecimals() {
+        fun shown(name: String, v: Double) = params.first { it.name == name }.decimals(v)
+        // No range in the code: OpenSCAD says step 1, and 0.25 was shown as "0".
+        assertEquals(2, shown("gap", 0.25))
+        assertEquals(1, shown("width", 60.5))
+        assertEquals(0, shown("width", 60.0))
+        assertEquals(3, shown("at", 0.125))
+        assertEquals(4, shown("gap", 1.0 / 3))
+    }
+
     @Test fun readingAndWritingAgainGivesTheSameText() {
         val text = ScadParam.encode(mapOf("width" to 80.0, "at" to listOf(3.0, -4.25), "label" to "[x]"))
         assertEquals(text, ScadParam.encode(ScadParam.decode(text)))

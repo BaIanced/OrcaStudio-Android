@@ -22,10 +22,13 @@ data class ScadParam(
 ) {
     enum class Kind { NUMBER, VECTOR, BOOLEAN, STRING, CHOICE }
 
-    /** Decimals the step implies (0.25 -> 2). */
-    val decimals: Int get() = step?.let { s ->
-        java.math.BigDecimal.valueOf(s).toPlainString().substringAfter('.', "").trimEnd('0').length
-    } ?: 2
+    /**
+     * Decimals to show [v] with: what the step implies (0.25 -> 2), and those [v] has itself (up to 4): OpenSCAD gives a number
+     * without a range step 1, and any number can be typed beside a slider.
+     */
+    fun decimals(v: Double): Int = maxOf(step?.let(::places) ?: 2, places(v).coerceAtMost(4))
+
+    private fun places(v: Double) = java.math.BigDecimal.valueOf(v).toPlainString().substringAfter('.', "").trimEnd('0').length
 
     /**
      * [v] as [decode] gives it (numbers and vectors are still text) as a value of this parameter's type; null when it is
