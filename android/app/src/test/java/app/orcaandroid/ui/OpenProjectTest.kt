@@ -71,6 +71,18 @@ class OpenProjectTest {
         assertEquals("mine alone: as they were", mix("1,2"), chosenSlots("mine", listOf(red, green, mix("1,2")), listOf(white)).last())
     }
 
+    /** The slot had a mix of the same preset when the project was opened: its parts would have printed in the wrong filaments. */
+    @Test fun theProjectSaysWhichSlotsAreMixes() {
+        val setup = PrinterSetup(emptyList(), listOf(PresetRef("PLA", "V", true)), FloatArray(0), 0f, "", "PLA", emptyList(), "")
+        val mix = mapOf(Mix.IS_MIXED to "1", Mix.COMPONENTS to "1,2", Mix.RATIOS to "0.500,0.500")
+        val d = DeviceState(setup = setup, filaments = listOf(red, red, red.copy(overrides = mix)))
+        val own = mapOf(Mix.IS_MIXED to "1", Mix.COMPONENTS to "1,3", Mix.RATIOS to "0.300,0.700")
+        fun open(vararg edits: Map<String, String>) = d.withProject(ProjectInfo("", "", edits.map { "PLA" }, emptyMap(), edits.asList(), edits.map { "#FF0000" }).slots(), emptyMap()).filaments.map { it.overrides }
+        val no = mapOf(Mix.IS_MIXED to "0")
+        assertEquals(listOf(emptyMap(), emptyMap(), mapOf("fan" to "1")), open(no, no, no + ("fan" to "1")))
+        assertEquals(listOf(emptyMap(), own, emptyMap()), open(no, own, no))
+    }
+
     @Test fun theSlotsAndEditsInTheApp() {
         val setup = PrinterSetup(emptyList(), listOf("PLA", "PETG").map { PresetRef(it, "V", true) }, FloatArray(0), 0f, "", "PLA", emptyList(), "")
         val tray = TraySource("s/0/1", "GFG00 #00FF00", "PETG")

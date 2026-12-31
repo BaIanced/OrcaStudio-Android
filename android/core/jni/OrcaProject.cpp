@@ -380,7 +380,16 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
         std::string   name = fil_ids->values[i];
         const Preset *base = installed_base(m_bundle->filaments, name, config, i + 1);
         filaments.push_back(name);
-        filament_overrides.push_back(base ? diff_options(config, base->config, Preset::filament_options(), i) : json::object());
+        json edits = base ? diff_options(config, base->config, Preset::filament_options(), i) : json::object();
+        // A mix of other slots is a project option (PresetBundle.cpp s_project_options). Said of every slot: where nothing is said, the
+        // app takes the mix it last had in that slot.
+        const auto *is_mixed = config.option<ConfigOptionBools>("filament_is_mixed");
+        const bool  mixed    = is_mixed && i < is_mixed->values.size() && is_mixed->values[i] && !value_at(config, "filament_mixed_components", i).empty();
+        edits["filament_is_mixed"] = mixed ? "1" : "0";
+        if (mixed)
+            for (const char *key : {"filament_mixed_components", "filament_mixed_sublayer_ratios"})
+                edits[key] = value_at(config, key, i);
+        filament_overrides.push_back(std::move(edits));
         colors.push_back(value_at(config, "filament_colour", i));
     }
     project["print_overrides"]    = print_base ? diff_print_options(config, print_base->config) : json::object();
