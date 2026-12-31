@@ -507,4 +507,15 @@ class FbxReaderTest {
         val extra = N("Extra", listOf(byteArrayOf('B'.code.toByte(), 1), byteArrayOf('Z'.code.toByte(), 5), arrayProp('c', 3, ByteArray(3), false)), emptyList())
         assertEquals(1, read(scene(7400, objects + extra, conns)).second.size)
     }
+
+    /** Other readers leave the colours out then too; the shape is what counts. */
+    @Test fun aMaterialLayerThatCannotBeReadCostsOnlyTheColours() {
+        for (layer in listOf(lem("ByPolygonVertex", intArrayOf(0, 0, 0)), lem("NoMappingInformation", intArrayOf()), lem("AllSame", intArrayOf()),
+            lem("ByPolygon", intArrayOf(0, 0)))) {
+            val g = geom(100, doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0), intArrayOf(0, 1, -3), lem = layer)
+            val (verts, colours) = read(scene(7400, listOf(g, model(200), material(300, 1.0, 0.0, 0.0)), listOf(conn(100, 200), conn(200, 0), conn(300, 200))))
+            assertEquals(9, verts.size)
+            assertEquals(listOf(-1), colours.toList())
+        }
+    }
 }

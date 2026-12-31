@@ -479,25 +479,17 @@ object FbxReader {
             ?: node.childNodes("Layer").firstNotNullOfOrNull { it.child("LayerElementMaterial") }
         var materialForPolygon: IntArray? = null
         if (lem != null) {
-            val mapping = (lem.child("MappingInformationType")?.props?.firstOrNull() as? String)
-                ?: fail("material layer without MappingInformationType")
+            // As in other readers, a layer that can't be used costs the colours, not the model.
+            val mapping = lem.child("MappingInformationType")?.props?.firstOrNull()
             val indices = when (val raw = unpack(lem.child("Materials")?.props?.firstOrNull())) {
                 is IntArray -> raw
                 is LongArray -> IntArray(raw.size) { raw[it].toInt() }
-                else -> fail("material layer without Materials indices")
+                else -> IntArray(0)
             }
-            materialForPolygon = when (mapping) {
-                "AllSame" -> {
-                    if (indices.isEmpty()) fail("AllSame material layer without an index")
-                    IntArray(polygons.size) { indices[0] }
-                }
-                "ByPolygon" -> {
-                    if (indices.size != polygons.size) {
-                        fail("ByPolygon material count ${indices.size} != polygon count ${polygons.size}")
-                    }
-                    indices
-                }
-                else -> fail("unsupported material mapping $mapping")
+            materialForPolygon = when {
+                mapping == "AllSame" && indices.isNotEmpty() -> IntArray(polygons.size) { indices[0] }
+                mapping == "ByPolygon" && indices.size == polygons.size -> indices
+                else -> null
             }
         }
         return MeshData(positions, polygons, materialForPolygon)
