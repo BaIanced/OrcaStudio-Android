@@ -34,6 +34,7 @@ data class AmsMapping(val filamentCount: Int, val trays: Map<Int, PrinterTray>) 
 
         /** DevMappingUtil's tray index: AMS / AMS lite id * 4 + slot, AMS HT (id 128+) id + slot; -1 for an external spool. */
         private fun trayIndex(t: PrinterTray): Int {
+            t.index?.let { return it }
             val ams = t.amsId.toIntOrNull() ?: return -1
             val slot = t.slotId.toIntOrNull() ?: 0
             return when {

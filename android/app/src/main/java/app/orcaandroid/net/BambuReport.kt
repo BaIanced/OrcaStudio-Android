@@ -187,16 +187,25 @@ internal class BambuReport {
             val unit = units.optJSONObject(u) ?: continue
             val amsId = unit.optString("id").toIntOrNull() ?: continue
             val slots = unit.optJSONArray("tray") ?: continue
+            // The unit's type is in the low bits of "info" (hex). These have a fixed place in the tray index (DevMapping.cpp _parse_tray_info).
+            val base = when (unit.optString("info").toLongOrNull(16)?.and(0xF)?.toInt()) {
+                AMS_LITE_MIXED -> 24
+                AMS_3H -> 28
+                AMS_3P -> 37
+                else -> null
+            }
             for (t in 0 until slots.length()) {
                 val tray = slots.optJSONObject(t) ?: continue
                 val slotId = tray.optString("id").toIntOrNull() ?: continue
-                tray(tray, amsId.toString(), slotId.toString(), amsName(amsId, slotId))?.let(out::add)
+                tray(tray, amsId.toString(), slotId.toString(), amsName(amsId, slotId))?.let { out += it.copy(index = base?.plus(slotId)) }
             }
         }
         // Newer firmware lists the external spools in vir_slot; older reports have one vt_tray, which the desktop files under id 255.
         val virtual = r.optJSONArray("vir_slot")?.let { a -> List(a.length()) { a.optJSONObject(it) }.filterNotNull().map { it to it.optString("id") } }
             ?: listOfNotNull(r.optJSONObject("vt_tray")).map { it to "255" }
-        for ((v, id) in virtual) tray(v, id, "0", "Ext")?.let(out::add)
+        // Two of them: the right (main) and the left nozzle's (SelectMachine.cpp "Right-Ext", "Left-Ext").
+        val two = virtual.any { it.second == "254" }
+        for ((v, id) in virtual) tray(v, id, "0", if (two && id == "255") "Ext-R" else if (two && id == "254") "Ext-L" else "Ext")?.let(out::add)
         return out
     }
 
@@ -216,6 +225,11 @@ internal class BambuReport {
 
         /** "The task was canceled", also one of the codes that are never shown ([PrinterAlert.ignored]). */
         private const val PRINT_CANCELLED = 0x0300400C
+
+        // DevDefs.h DevAmsType: the AMS lite of the A2L, and the AMS-3H and AMS-3P of a printer with a nozzle rack.
+        private const val AMS_LITE_MIXED = 5
+        private const val AMS_3H = 6
+        private const val AMS_3P = 7
 
         private val sequence = AtomicLong(20_000)
 
@@ -271,7 +285,7 @@ internal class BambuReport {
     }
 }
 
-/** A loaded filament: an AMS slot or the external spool ("Ext"). Colours are #RRGGBB. */
+/** A loaded filament: an AMS slot or an external spool ("Ext"; with two "Ext-L" and "Ext-R"). Colours are #RRGGBB. */
 data class PrinterTray(
     val amsId: String,
     val slotId: String,
@@ -283,6 +297,8 @@ data class PrinterTray(
     val colorType: String,
     /** The filament's product line as the printer names it ("PLA Matte"); empty for third-party spools. */
     val subBrand: String = "",
+    /** The tray index of a unit whose slots are not numbered AMS id * 4 + slot. */
+    val index: Int? = null,
 )
 
 /**
