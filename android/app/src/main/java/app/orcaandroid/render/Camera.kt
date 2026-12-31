@@ -300,10 +300,11 @@ class Camera {
     /**
      * Near and far clip distances of the projection. The near plane sits well out (distance / 50): the toolpaths' fixed
      * depth order takes 4 depth-buffer steps a rank (fewer let neighbouring top lines z-fight), and a farther near plane
-     * keeps that from turning into millimetres when zoomed out.
+     * keeps that from turning into millimetres when zoomed out. The far plane never comes nearer than [SCENE_MM]: at 20 times
+     * a close-up's distance it cut the model and the bed off behind a small detail (depth precision hangs on the near plane).
      */
     @Synchronized fun clip() =
-        if (perspective) max(1f, distance / 50f) to distance * 20f else 1f to eyeDistance() + ORTHO_BACK
+        if (perspective) max(1f, distance / 50f) to max(distance * 20f, SCENE_MM) else 1f to eyeDistance() + ORTHO_BACK
 
     /** Fills [out] with projection * view. */
     @Synchronized fun viewProjection(out: FloatArray) {
@@ -391,6 +392,8 @@ class Camera {
         /** Two-finger pans grab a camera-facing plane at or below this pitch, a level one from [PAN_LEVEL_DEG] up. */
         const val PAN_FACING_DEG = 10f
         const val PAN_LEVEL_DEG = 45f
+        /** The far plane's least distance (mm): the plates around the one in view fit in it. */
+        const val SCENE_MM = 2000f
         /** How far behind the orbit distance the orthographic eye sits (mm; larger than any bed). */
         const val ORTHO_BACK = 2000f
     }
