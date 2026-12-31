@@ -58,6 +58,12 @@ class AppBackupRestoreTest {
         assertEquals("old a", a.readText())
     }
 
+    @Test fun theTokenOfTheAiToolsNeverComesFromAFile() {
+        val s = stage("prefs/app_settings.json" to
+            """{"ai_token":{"t":"s","v":"known"},"ai_tools":{"t":"b","v":true},"conn:P":{"t":"s","v":"{}"}}""")
+        assertEquals(mapOf("app_settings" to mapOf("ai_tools" to true, "conn:P" to "{}")), s.prefs)
+    }
+
     @Test fun anAccountIdThatIsAPathIsRefused() {
         for (id in listOf("../x", "a/b", "..", ".", "a\\\\b", "x".repeat(65)))
             assertThrows(id, IOException::class.java) { stage("orca_cloud/session.json" to """{"user_id":"$id"}""") }
