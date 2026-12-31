@@ -60,7 +60,8 @@ enum class Part {
             Shape(0, Shape.Kind.TUBE, "Knuckle loose", D3(8.0, 8.0, 8.0), D3(0.0, 0.0, 8.4), extra = mapOf(Shape.WALL to 1.5)),
             Shape(0, Shape.Kind.BOX, "Leaf low", D3(20.0, 3.0, 8.0), D3(-12.0, 0.0, 0.0)),
             Shape(0, Shape.Kind.BOX, "Leaf high", D3(20.0, 3.0, 8.0), D3(-12.0, 0.0, 16.8)),
-            Shape(0, Shape.Kind.BOX, "Leaf loose", D3(20.0, 3.0, 8.0), D3(12.0, 0.0, 8.4)),
+            // Starts inside its knuckle's wall: reaching into the bore, it met the pin and the hinge printed solid.
+            Shape(0, Shape.Kind.BOX, "Leaf loose", D3(19.0, 3.0, 8.0), D3(12.5, 0.0, 8.4)),
         )
         GEAR -> listOf(
             Shape(0, Shape.Kind.CYLINDER, "Blank", D3(30.0, 30.0, 8.0)),
