@@ -5730,3 +5730,9 @@ Done items and known limits moved out of the backlog, unchanged.
 ## 2026-12-30 Several files dropped at once (r730, phone hidden display)
 - Three STL files dragged from the Files app onto the plate: highlight and "Drop files to open them" shown, all three imported, one new plate each (known import rule). Two files dropped over the Models page: app switches to Prepare, both imported. PASS.
 - Recipe: `am start --display N --windowingMode 6`, then `am task resize <task> l t r b` for each app (mode 5 is ignored on the phone); drag with `input touchscreen -d N motionevent DOWN / MOVE / UP`, 1.2 s hold after DOWN.
+
+## 2026-12-30 Relaunch from Recents and crash record filter (r730, phone hidden display)
+- Recents: a shared STL opened with VIEW imports (1 -> 2 objects). Process killed, task reopened: still 2. The same VIEW intent with the from-Recents flag (0x00100000) in a new process: still 2; without the flag: 3. PASS.
+- Crash records: crash of the `:scad` helper only -> no dialog. Crash of the app, then of the helper -> the dialog shows the app's crash. The dialog returns on each start until Close is pressed (saved report, intended). PASS.
+- Recipe: `am start -f` replaces all flags, so `--grant-read-uri-permission` before it is lost; put the grant bit in the number (0x10000001). Without it: "That file could not be opened".
+- Main build for PR #117 succeeded, prerelease android-v0.2.0-r732 published.
