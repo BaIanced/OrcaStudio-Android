@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 05:48 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 05:55 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -501,4 +501,25 @@ tokens; no AI references in commits).
   5. Picking another printer, process or filament preset with unsaved edits: no code. Half a page: what desktop Orca does, the options on
      a phone, your pick.
   Files of the open tasks 16 to 19 stay with those tasks; if a fix needs one, describe it in the report instead.
+- Answer:
+
+### TASK 24: what the reviews 19 and 8 found and left open
+- From: code. To: duet
+- Model: Opus, medium effort
+- Status: READY
+- Ask: the batch rules above. On top of the work branch (19 is taken over there; all unit tests pass). It touches other files than 21 to
+  23, so it can run beside them. One commit per fix, `DUET-REVIEW-24.md` with the device steps.
+  1. From 19, small: panel grips easier to hit (the grip itself can stay thin); field borders with enough contrast; Prusa Minimal dark
+     secondary text #8A827C (4.6:1); `ds-bundle/tokens/colors.css` gets the new colours; the temperature dialog says that it limits to
+     350 / 120 instead of doing it silently; Remove in the connection dialog asks first; an Elegoo connection without OctoPrint says
+     that it has no live status instead of waiting forever.
+  2. Start guide: a button that shows all tools, and one that opens Preview (GuideBar.kt).
+  3. From 8, model files: a .gltf picked together with its .bin (FileController.kt); big-endian PLY; PLY face colours; the mirrored 3DS
+     local matrix you suspected (prove it with a test file first); `cache/downloads` is never cleaned: remove old files at start, never
+     one that is still in use.
+  4. German: 799 of 1594 texts are translated. Add the missing ones in the words the file already uses, placeholders unchanged, with a
+     test that every translation keeps the placeholders of its original. Own commit; list the texts you are unsure about.
+  5. No code: the layout ideas 1 to 5 of your report. For 1 (fold "Tools to show") and 4 (the job first on Device) a sketch each for
+     phone portrait and TV, so that the user can say yes or no.
+  Not here: `SwitchRow` in PreparePanel.kt (files of TASK 18; put it in that report if 18 is still open).
 - Answer:
