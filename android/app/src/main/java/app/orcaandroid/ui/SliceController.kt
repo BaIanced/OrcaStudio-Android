@@ -151,10 +151,10 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 presets.syncSelection()
                 // Cancel tapped while preparing: the native slice clears a cancel from before its start, so it must not start.
                 if (userCancelled && store.value.slicing.isSlicing) return
-                // A repeated run is always one the user waits for.
+                // One the user waits for by now (Slice tapped while it was prepared, or a repeated run) no longer gives way to edits.
                 var writing: Job? = null
                 try {
-                    result = engine.slice(plate, background && runs == 0) { percent, text ->
+                    result = engine.slice(plate, background && !store.value.slicing.isSlicing) { percent, text ->
                         if (userCancelled && store.value.slicing.isSlicing) engine.cancel()
                         val (p, t) = step(plate, percent, text)
                         // Keeps the flag a promote() may have cleared meanwhile.
