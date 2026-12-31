@@ -466,9 +466,9 @@ private fun Properties(shape: Shape, d: ShapeDesign, vm: AppViewModel, filaments
         FieldRow(stringResource(R.string.shape_position), shape, d, vm, "pos", listOf("X", "Y", "Z"), shape.pos, listOf("x", "y", "z"))
         FieldRow(stringResource(R.string.shape_rotation), shape, d, vm, "rot", listOf("X°", "Y°", "Z°"), shape.rot, listOf("turn_x", "turn_y", "turn_z"))
         when (shape.kind) {
-            Shape.Kind.ROUNDED_BOX -> ExtraField(stringResource(R.string.shape_radius), shape, d, vm, Shape.RADIUS, 3.0)
+            Shape.Kind.ROUNDED_BOX -> ExtraField(stringResource(R.string.shape_radius), shape, d, vm, Shape.RADIUS, ShapeController.extraDefault(shape, Shape.RADIUS))
             Shape.Kind.TUBE -> ExtraField(stringResource(R.string.shape_wall), shape, d, vm, Shape.WALL, 2.0)
-            Shape.Kind.TORUS -> ExtraField(stringResource(R.string.shape_ring_thickness), shape, d, vm, Shape.TUBE, 8.0)
+            Shape.Kind.TORUS -> ExtraField(stringResource(R.string.shape_ring_thickness), shape, d, vm, Shape.TUBE, ShapeController.extraDefault(shape, Shape.TUBE))
             Shape.Kind.CONE -> ExtraField(stringResource(R.string.shape_top), shape, d, vm, Shape.TOP, 0.0, slider = false)
             Shape.Kind.PRISM, Shape.Kind.CYLINDER -> ExtraField(stringResource(R.string.shape_sides), shape, d, vm, Shape.SIDES,
                 if (shape.kind == Shape.Kind.PRISM) 6.0 else 0.0, slider = false, decimals = 0)
