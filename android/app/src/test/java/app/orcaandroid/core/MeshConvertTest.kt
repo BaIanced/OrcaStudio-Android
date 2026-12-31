@@ -196,6 +196,28 @@ class MeshConvertTest {
         assertEquals(little, modelXml(ply(java.nio.ByteOrder.BIG_ENDIAN)))
     }
 
+    /** Extruder slot of each part, by its first vertex: the slots are red, green, blue. */
+    private fun plySlots(vertexProps: String, vertexColor: String, faceProps: String, vararg faces: String): String {
+        val f = java.io.File(tmp.newFolder(), "m.ply")
+        f.writeText("ply\nformat ascii 1.0\nelement vertex 5\nproperty float x\nproperty float y\nproperty float z\n${vertexProps}element face ${faces.size}\n" +
+            "property list uchar int vertex_indices\n${faceProps}end_header\n" +
+            listOf("0 0 0", "10 0 0", "10 10 0", "0 10 0", "0 0 10").joinToString("\n") { "$it $vertexColor" } + "\n" + faces.joinToString("\n") + "\n")
+        val out = MeshConvert.convert(f, listOf(0xFF0000, 0x00FF00, 0x0000FF))!!
+        val cfg = java.util.zip.ZipFile(out).use { z -> z.getInputStream(z.getEntry("Metadata/model_settings.config")).readBytes().toString(Charsets.UTF_8) }
+        return Regex("""key="extruder" value="(\d)"/></part>""").findAll(cfg).joinToString(",") { it.groupValues[1] }
+    }
+
+    @Test fun plyFacesKeepTheirColours() {
+        val whole = "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+        // The square is cut into two triangles, both green.
+        assertEquals("2,3", plySlots("", "", whole, "4 0 1 2 3 0 250 0", "3 0 1 4 10 0 240"))
+        assertEquals("2,3", plySlots("", "", whole.replace("uchar", "float"), "4 0 1 2 3 0 0.9 0", "3 0 1 4 0 0 1"))
+        // Colours on corners and faces: the faces win, unless they are all the same.
+        assertEquals("2,3", plySlots(whole, "255 0 0", whole, "4 0 1 2 3 0 250 0", "3 0 1 4 10 0 240"))
+        assertEquals("1", plySlots(whole, "255 0 0", whole, "4 0 1 2 3 0 0 255", "3 0 1 4 0 0 255"))
+        assertEquals("1", plySlots(whole, "255 0 0", "", "4 0 1 2 3", "3 0 1 4"))
+    }
+
     private fun floats(vararg v: Float) =
         java.nio.ByteBuffer.allocate(v.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).also { b -> v.forEach { b.putFloat(it) } }.array()
 
