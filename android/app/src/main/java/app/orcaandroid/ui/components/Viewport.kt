@@ -242,7 +242,11 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                     override fun onDragCheck(x: Float, y: Float, result: (Boolean) -> Unit) {
                         val (o, d) = v.camera.ray(x, y)
                         if (vm.state.value.buildObject != null) vm.shapes.grabAt(o, d) { hit -> v.post { result(hit) } }
-                        else vm.scene.checkDragStart(o, d, v.section.current) { hit -> v.post { result(hit) } }
+                        else {
+                            // This drag moves what is selected now, not what the one before moved.
+                            if (livePreview.selection.waiting) livePreview.end(v)
+                            vm.scene.checkDragStart(o, d, v.section.current) { hit -> v.post { result(hit) } }
+                        }
                     }
                     override fun onTowerCheck(x: Float, y: Float, entry: Vec3, result: (Boolean) -> Unit) {
                         val (o, d) = v.camera.ray(x, y)
@@ -1015,6 +1019,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         val copies = build.instances.takeIf { it.size > 1 }?.let { list ->
             list.flatMap { it.shown.offset.let { o -> listOf(o.x, o.y, o.z) } }.toFloatArray() to buildCopy.coerceIn(0, list.size - 1)
         }
+        livePreview.selection.run {}
         v.onGl { selectedIds = ids; boxOverride = box; buildCopies = copies }
         // The design pose's box: Build draws and picks the copies there, not where they lie on the plate.
         v.selectedBounds = if (ids.isEmpty()) emptyList() else build.instances.map { it.shown.let { s -> s.min to (s.min + s.size) } }
@@ -1031,7 +1036,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         if (build != null) return@LaunchedEffect
         val items = state.workspace.selectedItems
         val ids = FloatArray(items.size) { (items[it].obj * INSTANCE_ID_STRIDE + items[it].instance).toFloat() }
-        v.onGl { selectedIds = ids }
+        // A tap while a released move is applied: its offset moves what is selected, so the tapped object would jump and the moved one go back.
+        livePreview.selection.run { v.onGl { selectedIds = ids } }
         v.towerBoxes = scene.plates.mapNotNull { p -> p.tower?.let { t ->
             val lo = Vec3(p.originX + t[0], p.originY + t[1], 0f)
             TowerBox(p.index, lo, Vec3(lo.x + t[2], lo.y + t[3], t[4]))
@@ -1238,6 +1244,8 @@ private class LivePreview {
     /** The scene mesh version when the newest gesture was released: only a newer mesh ends its preview. */
     private var heldAt = Long.MIN_VALUE
     private var timer: Runnable? = null
+    /** The Prepare selection, which waits for the end. */
+    val selection = HeldChange()
 
     /**
      * A gesture was released with scene mesh version [meshVersion]: its preview stays until [end], at most [wait] ms.
@@ -1246,6 +1254,7 @@ private class LivePreview {
     fun hold(v: PlateView, meshVersion: Long, wait: Long): Long {
         val mine = ++gen
         waiting = true
+        selection.hold()
         heldAt = meshVersion
         restart(v, mine, wait)
         return mine
@@ -1269,6 +1278,7 @@ private class LivePreview {
         if (!waiting) return
         waiting = false
         v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f); resizeScale = floatArrayOf(1f, 1f, 1f); rotateMatrix = null }
+        selection.release()
     }
 }
 
