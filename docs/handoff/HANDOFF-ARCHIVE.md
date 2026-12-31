@@ -6012,3 +6012,8 @@ Scripts `phone-r5/sh33.py`, `sh331.py` (the latter enables a second printer in t
 
 ## Device check of r759 on the SHIELD (2026-12-31)
 - 33.4 PASS (`phone-r5/sh334.py`, fixture `grad.3mf` made from a session, slot 4 = 1+2, gradient 0.10-0.90, sub-layers on): filament 1's share of the extrusion rises from 0.38 (z 0-4) to 0.63 (z 16-20; prime tower and painting are in these numbers); gradient, range and recipe are in the saved session; removing slot 3 moves the mix to slot 3 with its gradient, Undo brings it back; no crash. Not checked: the slot's "gradient" label, opening the saved file on the desktop, changing the shares makes it flat (no MCP tool for it).
+
+## Task 34.4 on the second phone (2026-12-31)
+- Found: the number fields of the Prepare panel (`NumberField`, Widgets.kt) never told `OpenField` that they are open; f3504919 only covered the settings page. Slice all with a layer height still being typed looked at the old results (or sliced plate 1 with the old value) and the value came 60 ms later. Now every NumberField registers. PASS after the fix: 8 sliced plates, type 0.25, keyboard open, Slice all: all eight sliced with 0.25. The main button after typing gives the new layers too.
+- Still open of 34.4: the risky temperature question, a background slice running meanwhile (needs a slow plate), the hole between two selected shapes, unticking an override while typing.
+- Scripts: `orca-android-tools/all344.sh OLD NEW WAIT`, `type.sh`, `trace344.sh`.

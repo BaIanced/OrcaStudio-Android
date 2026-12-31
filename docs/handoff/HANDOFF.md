@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Phone has r752, SHIELD 759 (run 53026697873: tasks 30-35). **Next to install: run 53044119006** (762: layout fixes found on the second phone). Task 31 layouts: `.proto` test copy of the same code on the second phone (`-Porca.debugIdSuffix=.proto :app:assembleDebug`, `op.sh`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
+- Phone has r752, SHIELD 762 (run 53044119006: tasks 30-35, layout fixes). **Next to install: the build after it** (Slice takes a value still typed on the Prepare panel). Task 31 layouts: `.proto` test copy of the same code on the second phone (`-Porca.debugIdSuffix=.proto :app:assembleDebug`, `op.sh`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
 - **User 2026-12-31: test on the other devices, not the phone**: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`, unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: open device checks (33.2, 33.3, the rest of 33.5, 34.4: they need taps, so the second phone's `.proto` copy, else keys) -> OPUS (low)
+Next step: open device checks (33.2, 33.3, the rest of 33.5 and of 34.4: they need taps, so the second phone's `.proto` copy, else keys) -> OPUS (low)
