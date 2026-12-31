@@ -2051,9 +2051,15 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     if (parts.empty())
         throw std::runtime_error("The cut left nothing");
     push_undo(); // after the cut (it works on its own copy): a failed one must not leave an empty undo step
+    // The other copies are cut too: the pieces of each stay on its plate, instead of all coming to this one's.
     const int plate = std::max(0, plate_at(obj.instance_bounding_box(size_t(instance)).center(), m_plates.size(), bed_rect()));
+    std::vector<int> plate_of_copy;
+    for (size_t i = 0; i < obj.instances.size(); ++i) {
+        const int own = plate_at(obj.instance_bounding_box(i).center(), m_plates.size(), bed_rect());
+        plate_of_copy.push_back(own >= 0 ? own : plate);
+    }
 
-    std::vector<std::pair<ModelObject *, size_t>> added;
+    std::map<int, std::vector<std::pair<ModelObject *, size_t>>> added; // by plate
     // The upper part comes first in the result (Cut::post_process).
     bool first = true;
     for (const ModelObject *part : parts) {
@@ -2065,10 +2071,11 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
         first = false;
         drop_to_bed(*copy);
         for (size_t i = 0; i < copy->instances.size(); ++i)
-            added.emplace_back(copy, i);
+            added[plate_of_copy[i]].emplace_back(copy, i);
     }
     m_model->delete_object(size_t(object));
-    arrange_plate(plate, &added);
+    for (auto &[p, list] : added)
+        arrange_plate(p, &list);
     return commit();
 }
 
