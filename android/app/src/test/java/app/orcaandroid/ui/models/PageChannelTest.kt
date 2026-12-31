@@ -54,6 +54,22 @@ class PageChannelTest {
     }
 
     @Test
+    fun aBodyThereIsNoMemoryForIsTooLarge() {
+        val frames = PageFrames(Int.MAX_VALUE)
+        assertNull(frames.add(head("post", Int.MAX_VALUE - 1)))
+        // Threw OutOfMemoryError here, on a thread where that ended the app.
+        assertNull(frames.add("x"))
+        assertNull(frames.add("x"))
+    }
+
+    @Test
+    fun commandsOfAPageThatMaySendNoneAreNotKept() {
+        val frames = PageFrames(100, posts = false)
+        assertEquals(PageMessage.TooLarge, frames.whole("post", "{}"))
+        assertTrue(frames.whole("blob", "data", "url" to "blob:u") is PageMessage.Blob)
+    }
+
+    @Test
     fun messagesWithoutABodyAndNonsense() {
         val frames = PageFrames(100)
         assertEquals(PageMessage.TooLarge, frames.whole("large", ""))

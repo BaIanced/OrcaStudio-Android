@@ -475,7 +475,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
     }
 
     /** The pages' messages, from the main frame only; any web page gets a port, [pageMessage] checks what it sends. */
-    private fun newChannel() = PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, ::pageMessage)
+    private fun newChannel() = PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, { it.mayPost(site.hosts) }, ::pageMessage)
     private var channel = newChannel()
     /** The document in the main frame; replaced whenever another one starts. */
     private val page: PageKey get() = channel.page

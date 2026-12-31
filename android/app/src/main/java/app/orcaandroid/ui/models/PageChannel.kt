@@ -58,9 +58,10 @@ internal fun PageMessage.allowedOn(page: PageKey, hosts: List<String>): Boolean 
 
 /**
  * Puts a port's strings back together. Each message is a JSON head (kind "k", body length "n") followed, when n > 0,
- * by the body in one or more pieces. A body over [maxBody] is read past without being kept.
+ * by the body in one or more pieces. A body over [maxBody] is read past without being kept, and so are one there is no
+ * memory for and, without [posts], the commands of a page that may not send any: any web page can fill a port.
  */
-internal class PageFrames(private val maxBody: Int) {
+internal class PageFrames(private val maxBody: Int, private val posts: Boolean = true) {
     private var head: JSONObject? = null
     private var left = 0
     private var bytes: ByteArrayOutputStream? = null
@@ -72,7 +73,7 @@ internal class PageFrames(private val maxBody: Int) {
             val next = runCatching { JSONObject(part) }.getOrNull() ?: return null
             val n = next.optInt("n", -1)
             if (n == 0) return message(next, "")
-            if (n > 0) { head = next; left = n; tooBig = n > maxBody }
+            if (n > 0) { head = next; left = n; tooBig = n > maxBody || (!posts && next.optString("k") == "post") }
             return null
         }
         val first = left == h.optInt("n")
@@ -80,14 +81,14 @@ internal class PageFrames(private val maxBody: Int) {
         var body: String? = null
         if (!tooBig) {
             if (first && left <= 0) body = part
-            else {
+            else orTooBig {
                 // Bytes, not a StringBuilder: its two bytes per character would double the peak for a large file.
                 val out = bytes ?: ByteArrayOutputStream(h.optInt("n")).also { bytes = it }
                 out.write(part.toByteArray(Charsets.UTF_8))
             }
         }
         if (left > 0) return null
-        val all = body ?: bytes?.toString("UTF-8")
+        val all = body ?: orTooBig { bytes?.toString("UTF-8") }
         val overrun = left < 0
         head = null
         bytes = null
@@ -100,6 +101,15 @@ internal class PageFrames(private val maxBody: Int) {
             overrun || all == null -> null
             else -> message(h, all)
         }
+    }
+
+    /** Runs on a thread where nothing else catches it: running out of memory here would end the app. */
+    private fun <T> orTooBig(keep: () -> T): T? = try {
+        keep()
+    } catch (e: OutOfMemoryError) {
+        tooBig = true
+        bytes = null
+        null
     }
 
     private fun message(h: JSONObject, body: String): PageMessage? = when (h.optString("k")) {
@@ -171,15 +181,16 @@ __API__
 
 /**
  * The app's end of one WebView's page messages. [started] and [loaded] follow the WebViewClient; [deliver] runs on the
- * main thread and only for the page that is still shown, [allow] says which pages get a port at all. Messages are
- * read and parsed on a thread of their own. All functions are called on the main thread; [close] before the WebView
- * is destroyed.
+ * main thread and only for the page that is still shown, [allow] says which pages get a port at all and [posts] which
+ * of them may send commands. Messages are read and parsed on a thread of their own. All functions are called on the
+ * main thread; [close] before the WebView is destroyed.
  */
 internal class PageChannel(
     private val web: WebView,
     private val api: String,
     private val maxChars: Int,
     private val allow: (PageKey) -> Boolean,
+    private val posts: (PageKey) -> Boolean = { true },
     private val deliver: (PageKey, PageMessage) -> Unit,
 ) {
     var page = PageKey(null)
@@ -217,7 +228,7 @@ internal class PageChannel(
 
     private fun handPort(to: PageKey) {
         val (ours, theirs) = web.createWebMessageChannel()
-        val frames = PageFrames(maxChars)
+        val frames = PageFrames(maxChars, posts(to))
         ours.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
             override fun onMessage(port: WebMessagePort?, message: WebMessage?) {
                 val read = frames.add(message?.data ?: return) ?: return
