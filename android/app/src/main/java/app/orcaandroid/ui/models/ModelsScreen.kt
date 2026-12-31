@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -132,7 +133,7 @@ data class ModelSite(val label: String, val home: String, val hosts: List<String
  * The Models tab's browser. It outlives the tab (kept by the caller), so switching tabs keeps the
  * page, its history and the sign-in.
  */
-class ModelBrowser(private val context: Context, private val vm: AppViewModel, dark: Boolean) {
+class ModelBrowser(private val context: Context, private val vm: AppViewModel, private val dark: Boolean) {
     private val scope: CoroutineScope = MainScope()
     private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var site by mutableStateOf(ModelSite.MAKERWORLD)
@@ -184,8 +185,12 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     }
 
 
+    /** Replaced when its page process ends ([pageProcessGone]). */
+    var web: WebView by mutableStateOf(newWeb())
+        private set
+
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-    val web: WebView = app.orcaandroid.ui.components.themedWebView(context.also {
+    private fun newWeb(): WebView = app.orcaandroid.ui.components.themedWebView(context.also {
         // `adb shell setprop log.tag.OrcaWeb DEBUG` (then restart) makes the pages inspectable (chrome://inspect).
         if (Log.isLoggable(WEB_DEBUG_TAG, Log.DEBUG)) WebView.setWebContentsDebuggingEnabled(true)
     }, dark).apply {
@@ -292,6 +297,11 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
                 // Replacing the pop-up's history entry: with a new one, Back returned to it and opened the model again.
                 view.evaluateJavascript("location.replace(${JSONObject.quote("https://${u.host}/$lang/models/$id")})", null)
             }
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                super.onRenderProcessGone(view, detail)
+                pageProcessGone(view)
+                return true
+            }
         }
         webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) { this@ModelBrowser.progress = newProgress }
@@ -347,7 +357,30 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     fun start() {
         if (started) return
         started = true
-        open(ModelSite.MAKERWORLD)
+        open(site)
+    }
+
+    /** When the page process last ended, to not open a page again and again that ends it. */
+    private var goneAt = -GONE_AGAIN_MS
+
+    /** [dead]'s page process ended and it can't be used any more. A new view takes its place, which opens the site when the tab shows. */
+    private fun pageProcessGone(dead: WebView) {
+        if (dead !== web) return
+        loads++
+        channel.close()
+        pendingBlobs.clear()
+        pendingDownload = null
+        picking = false
+        picked = null
+        progress = 100
+        (dead.parent as? ViewGroup)?.removeView(dead)
+        dead.destroy()
+        web = newWeb()
+        channel = newChannel()
+        updateNav()
+        val now = android.os.SystemClock.elapsedRealtime()
+        started = now - goneAt < GONE_AGAIN_MS
+        goneAt = now
     }
 
     /** Opens a site's home page; MakerWorld through the account's sign-in ticket when signed in. */
@@ -448,9 +481,8 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     }
 
     /** The pages' messages, from the main frame only; any web page gets a port, [pageMessage] checks what it sends. */
-    private val channel: PageChannel by lazy {
-        PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, ::pageMessage)
-    }
+    private fun newChannel() = PageChannel(web, BRIDGE_JS, MAX_MESSAGE_CHARS, { it.origin.startsWith("http") }, ::pageMessage)
+    private var channel = newChannel()
     /** The document in the main frame; replaced whenever another one starts. */
     private val page: PageKey get() = channel.page
     private val gate = DownloadGate(android.os.SystemClock::elapsedRealtime)
@@ -643,7 +675,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
 
 @Composable
 fun ModelsScreen(browser: ModelBrowser) {
-    LaunchedEffect(browser) { browser.start() }
+    LaunchedEffect(browser, browser.web) { browser.start() }
     // Android's back button goes back in the page history first.
     androidx.activity.compose.BackHandler(enabled = browser.canGoBack) { browser.back() }
     Column(Modifier.fillMaxSize()) {
@@ -664,10 +696,12 @@ fun ModelsScreen(browser: ModelBrowser) {
         if (browser.picking || browser.picked != null) PickerBar(browser)
         if (browser.progress < 100) LinearProgressIndicator(progress = { browser.progress / 100f }, modifier = Modifier.fillMaxWidth())
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
-                factory = { browser.web.also { (it.parent as? ViewGroup)?.removeView(it) } },
-                modifier = Modifier.fillMaxSize(),
-            )
+            key(browser.web) {
+                AndroidView(
+                    factory = { browser.web.also { (it.parent as? ViewGroup)?.removeView(it) } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
     browser.pendingDownload?.let { asked ->
@@ -813,6 +847,7 @@ private const val TAG = "Models"
 private const val WEB_DEBUG_TAG = "OrcaWeb"
 private const val PREF_INFINITE_SCROLL = "models_infinite_scroll"
 private const val PREF_CUSTOM_SITES = "models_custom_sites"
+private const val GONE_AGAIN_MS = 60_000L
 
 /**
  * MakerWorld's viewport meta has `maximum-scale=1.0, user-scalable=no`, which blocks pinch and
