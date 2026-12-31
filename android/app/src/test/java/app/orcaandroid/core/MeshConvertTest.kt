@@ -181,6 +181,21 @@ class MeshConvertTest {
         assertEquals("a+b.bin", MeshConvert.resolveSibling(f, "a%2Bb.bin").name)
     }
 
+    @Test fun aBigEndianPlyReadsLikeALittleEndianOne() {
+        fun ply(order: java.nio.ByteOrder) = java.io.File(tmp.newFolder(), "m.ply").apply {
+            val body = java.nio.ByteBuffer.allocate(4 * 14 + 11).order(order)
+            for (p in listOf(listOf(0, 0, 0), listOf(300, 0, 0), listOf(0, 300, 0), listOf(0, 0, 300))) {
+                body.putDouble(p[0] / 10.0).putFloat(p[1] / 10f).putShort(p[2].toShort())
+            }
+            body.putInt(7).put(3).putShort(0).putShort(1).putShort(2)
+            writeBytes(("ply\nformat binary_${if (order == java.nio.ByteOrder.BIG_ENDIAN) "big" else "little"}_endian 1.0\nelement vertex 4\nproperty double x\n" +
+                "property float y\nproperty short z\nelement face 1\nproperty int flags\nproperty list uchar short vertex_indices\nend_header\n").toByteArray() + body.array())
+        }
+        val little = modelXml(ply(java.nio.ByteOrder.LITTLE_ENDIAN))
+        assertTrue(little!!.contains("x=\"30.0\""))
+        assertEquals(little, modelXml(ply(java.nio.ByteOrder.BIG_ENDIAN)))
+    }
+
     private fun floats(vararg v: Float) =
         java.nio.ByteBuffer.allocate(v.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).also { b -> v.forEach { b.putFloat(it) } }.array()
 
