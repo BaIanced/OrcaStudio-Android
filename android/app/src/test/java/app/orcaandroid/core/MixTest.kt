@@ -2,6 +2,7 @@ package app.orcaandroid.core
 
 import app.orcaandroid.ui.PresetController
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +27,13 @@ class MixTest {
         assertEquals("a project's slot that is no mix stays none", plain.overrides, Mix.carry(plain, saved))
         assertEquals("its own wins", mixed("2,3", "0.1,0.9").overrides, Mix.carry(mixed("2,3", "0.1,0.9"), saved))
         assertEquals(emptyMap<String, String>(), Mix.carry(FilamentSlot("PLA"), null))
+    }
+
+    @Test fun aGradientIsAMixOfTwo() {
+        assertTrue(Mix.isGradient(mixed("1,2", "0.5,0.5", Mix.GRADIENT to "1")))
+        assertFalse(Mix.isGradient(mixed("1,2", "0.5,0.5")))
+        assertFalse(Mix.isGradient(mixed("1,2,3", "0.4,0.3,0.3", Mix.GRADIENT to "1")))
+        assertFalse("switched off", Mix.isGradient(mixed("1,2", "0.5,0.5", Mix.GRADIENT to "1", Mix.IS_MIXED to "0")))
     }
 
     @Test fun blendedColours() {

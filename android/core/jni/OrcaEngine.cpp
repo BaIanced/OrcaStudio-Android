@@ -622,6 +622,8 @@ DynamicPrintConfig OrcaEngine::selection_config()
         pick_columns(key, printer_options_with_variant_2, printer_preset, "printer_extruder_id", "printer_extruder_variant", 2);
     }
 
+    // The slicer wants these lists to cover every slot, and a list that grows below repeats its first value.
+    resize_mixed_filament_metadata(config, 0, m_sel_filaments.size());
     // Per-filament edits and colours go into their slot of the per-filament vector options.
     for (size_t i = 0; i < m_sel_filaments.size(); ++i) {
         const json &f = m_sel_filaments[i];

@@ -343,7 +343,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             val colors = parts.map { (c, _) -> store.value.device.filaments.getOrNull(c - 1)?.color }
             updateFilamentsNow { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = Mix.blend(colors, parts.map { it.second })) else f } }
         }
-        editOverridesNow(PresetType.FILAMENT, slot) { cur -> if (parts == null) cur - Mix.KEYS else cur + mixRecipe(parts) }
+        editOverridesNow(PresetType.FILAMENT, slot) { cur -> if (parts == null) cur - Mix.KEYS else cur.withMix(parts) }
         store.value.device.printer?.let { settings.setLastFilaments(it, store.value.device.filaments) }
         if (parts != null) editOverridesNow(PresetType.PRINT, slot) { it + ("enable_mixed_color_sublayer" to if (sublayers) "1" else "0") }
     }
@@ -849,6 +849,13 @@ private fun mixRecipe(parts: List<Pair<Int, Float>>) = mapOf(
     Mix.RATIOS to parts.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it.second) },
 )
 
+/** A slot's edits with the mix of [parts]. A gradient goes with the mix it was made for: other parts or shares are a plain mix. */
+internal fun Map<String, String>.withMix(parts: List<Pair<Int, Float>>): Map<String, String> {
+    val recipe = mixRecipe(parts)
+    val same = recipe == mixRecipe(Mix.parts(FilamentSlot("", overrides = this)))
+    return (if (same) this else this - Mix.GRADIENT_KEYS) + recipe
+}
+
 /** The slot with the parts of its mix renumbered by [number]; two that become the same one are one part, and one part alone is no mix. */
 internal fun FilamentSlot.withMixParts(number: (Int) -> Int): FilamentSlot {
     val parts = Mix.parts(this)
@@ -856,7 +863,7 @@ internal fun FilamentSlot.withMixParts(number: (Int) -> Int): FilamentSlot {
     return when {
         now == parts -> this
         now.size < 2 -> copy(overrides = overrides - Mix.KEYS)
-        else -> copy(overrides = overrides + mixRecipe(now))
+        else -> copy(overrides = (if (now.size == parts.size) overrides else overrides - Mix.GRADIENT_KEYS) + mixRecipe(now))
     }
 }
 
@@ -880,7 +887,7 @@ internal fun List<FilamentSlot>.withoutSlot(slot: Int): List<FilamentSlot> {
             else -> {
                 val total = moved.sumOf { it.second.toDouble() }.toFloat()
                 val shares = moved.map { (c, share) -> c to if (total > 0f) share / total else 1f / moved.size }
-                f.copy(color = Mix.blend(left.map { (c, _) -> getOrNull(c - 1)?.color }, shares.map { it.second }), overrides = f.overrides + mixRecipe(shares))
+                f.copy(color = Mix.blend(left.map { (c, _) -> getOrNull(c - 1)?.color }, shares.map { it.second }), overrides = f.overrides - Mix.GRADIENT_KEYS + mixRecipe(shares))
             }
         }
     }

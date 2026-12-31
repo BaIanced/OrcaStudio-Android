@@ -1014,6 +1014,8 @@
     <string name="filament_view_tiles">Filamente als Kacheln zeigen</string>
     <string name="add_mix">Mischung</string>
     <string name="mix_title">Mischung für Filament %1$d</string>
+    <string name="mix_gradient">Verlauf: Die Anteile ändern sich mit der Höhe</string>
+    <string name="mix_gradient_note">Diese Mischung ist ein Verlauf aus dem Projekt: Ihre Anteile ändern sich mit der Höhe. Dafür muss unten „Innerhalb jeder Schicht mischen“ an sein. Andere Filamente oder Anteile machen daraus eine gleichmäßige Mischung.</string>
     <string name="mix_need_two">Zum Mischen mindestens zwei andere Filamente hinzufügen.</string>
     <string name="mix_sublayers">Innerhalb jeder Schicht mischen (Teilschichten)</string>
     <string name="mix_remove">Keine Mischung</string>

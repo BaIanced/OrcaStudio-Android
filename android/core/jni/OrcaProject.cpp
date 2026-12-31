@@ -389,6 +389,17 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
         if (mixed)
             for (const char *key : {"filament_mixed_components", "filament_mixed_sublayer_ratios"})
                 edits[key] = value_at(config, key, i);
+        // A mix whose shares change over the height. Only values the file has for this slot: value_at gives the last one past the end.
+        const auto *gradient = config.option<ConfigOptionBools>("filament_mixed_gradient");
+        if (mixed && gradient && i < gradient->values.size() && gradient->values[i]) {
+            edits["filament_mixed_gradient"] = "1";
+            edits["filament_mixed_gradient_range"] = "0.10,0.90"; // what the slicer takes when there is none (ToolOrdering.cpp)
+            for (const char *key : {"filament_mixed_gradient_range", "filament_mixed_gradient_curve"})
+                if (const auto *texts = config.option<ConfigOptionStrings>(key); texts && i < texts->values.size() && !texts->values[i].empty())
+                    edits[key] = texts->values[i];
+            if (const auto *per_part = config.option<ConfigOptionBools>("filament_mixed_gradient_per_part"); per_part && i < per_part->values.size() && per_part->values[i])
+                edits["filament_mixed_gradient_per_part"] = "1";
+        }
         filament_overrides.push_back(std::move(edits));
         colors.push_back(value_at(config, "filament_colour", i));
     }

@@ -271,6 +271,8 @@
     <string name="filament_view_tiles">Show filaments as tiles</string>
     <string name="add_mix">Mix</string>
     <string name="mix_title">Mix for filament %1$d</string>
+    <string name="mix_gradient">Gradient: the shares change over the height</string>
+    <string name="mix_gradient_note">This mix is a gradient from the project: its shares change over the height. That needs “Blend inside each layer” below. Other filaments or proportions make it an even mix.</string>
     <string name="mix_need_two">Add at least two other filaments to mix.</string>
     <string name="mix_sublayers">Blend inside each layer (sub-layers)</string>
     <string name="mix_remove">Not a mix</string>

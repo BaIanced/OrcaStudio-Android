@@ -7,9 +7,15 @@ object Mix {
     const val IS_MIXED = "filament_is_mixed"
     const val COMPONENTS = "filament_mixed_components"
     const val RATIOS = "filament_mixed_sublayer_ratios"
-    val KEYS = setOf(IS_MIXED, COMPONENTS, RATIOS)
+    const val GRADIENT = "filament_mixed_gradient"
+    /** A mix whose shares change over the height. The app has no editor for it: a project brings it, and it is kept. */
+    val GRADIENT_KEYS = setOf(GRADIENT, "filament_mixed_gradient_range", "filament_mixed_gradient_curve", "filament_mixed_gradient_per_part")
+    val KEYS = setOf(IS_MIXED, COMPONENTS, RATIOS) + GRADIENT_KEYS
 
     fun isMixed(slot: FilamentSlot) = slot.overrides[IS_MIXED] == "1"
+
+    /** The slicer changes the shares over the height only for a mix of two (ToolOrdering.cpp). */
+    fun isGradient(slot: FilamentSlot) = slot.overrides[GRADIENT] == "1" && parts(slot).size == 2
 
     /** [f]'s overrides, plus the mix recipe [same] (the saved slot holding the same preset) has when nothing says whether [f] is a mix (a project does). */
     fun carry(f: FilamentSlot, same: FilamentSlot?): Map<String, String> =

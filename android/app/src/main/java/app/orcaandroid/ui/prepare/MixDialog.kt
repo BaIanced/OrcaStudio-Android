@@ -166,7 +166,7 @@ internal fun MixDialog(slots: List<FilamentSlot>, index: Int, sublayers: Boolean
     val candidates = slots.indices.filter { it != index && !Mix.isMixed(slots[it]) }
     val current = slots.getOrNull(index)
     // Weights per chosen slot (list position); only their proportions matter.
-    val parts = remember { mutableStateMapOf<Int, Float>().apply { current?.let(Mix::parts)?.forEach { (c, r) -> put(c - 1, (r * 10).coerceIn(0.5f, 10f)) } } }
+    val parts = remember { mutableStateMapOf<Int, Float>().apply { current?.let(Mix::parts)?.forEach { (c, r) -> put(c - 1, (r * 10).coerceIn(0.01f, 10f)) } } }
     var blend by remember { mutableStateOf(sublayers) }
     val chosen = candidates.filter { it in parts }
     fun sharesNow(): List<Float> {
@@ -193,6 +193,8 @@ internal fun MixDialog(slots: List<FilamentSlot>, index: Int, sublayers: Boolean
                     chosen.size == 1 -> R.string.mix_hint_one
                     else -> R.string.mix_hint
                 }))
+                if (current != null && Mix.isGradient(current)) Text(stringResource(R.string.mix_gradient_note),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Caption(stringResource(R.string.mix_pick))
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     candidates.forEach { i ->

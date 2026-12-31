@@ -29,6 +29,21 @@ class RemovedFilamentTest {
         assertEquals(Mix.blend(listOf("#00FF00", "#0000FF"), listOf(0.5f, 0.5f)), left.color)
     }
 
+    private val gradient = mapOf(Mix.GRADIENT to "1", "filament_mixed_gradient_range" to "0.10,0.90", "filament_mixed_gradient_curve" to "0,0.1|1,0.9")
+
+    @Test fun aGradientStaysWithItsMix() {
+        val m = FilamentSlot("B", "#00AAAA", mix("2,3", "0.700,0.300") + gradient)
+        assertEquals("renumbered", mix("1,2", "0.700,0.300") + gradient, listOf(red, green, blue, m).withoutSlot(0).last().overrides)
+        assertEquals(mix("4,5", "0.700,0.300") + gradient, m.withMixParts { it + 2 }.overrides)
+        assertEquals("a part gone", emptyMap<String, String>(), listOf(red, green, blue, m).withoutSlot(1).last().overrides)
+        assertEquals("OK without a change", m.overrides, m.overrides.withMix(listOf(2 to 0.7f, 3 to 0.3f)))
+        assertEquals("other shares", mix("2,3", "0.500,0.500"), m.overrides.withMix(listOf(2 to 0.5f, 3 to 0.5f)))
+        assertEquals("other parts", mix("1,3", "0.700,0.300"), m.overrides.withMix(listOf(1 to 0.7f, 3 to 0.3f)))
+        val three = FilamentSlot("A", "#555555", mix("1,2,3", "0.500,0.250,0.250") + gradient)
+        assertFalse("three parts had none: it must not start with two", Mix.isGradient(listOf(red, green, blue, three).withoutSlot(0).last()))
+        assertFalse(Mix.isGradient(three.withMixParts { minOf(it, 2) }))
+    }
+
     @Test fun oneLeftPartIsNoMix() {
         val m = FilamentSlot("A", "#777700", mix("1,2", "0.500,0.500") + ("k" to "1"))
         val left = listOf(red, green, m).withoutSlot(1).last()

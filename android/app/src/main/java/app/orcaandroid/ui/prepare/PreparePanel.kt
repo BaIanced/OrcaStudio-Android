@@ -332,6 +332,7 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
             } }
             if (state.device.filaments.size > 1) Tip(stringResource(R.string.delete)) { IconButton(onClick = { vm.presets.removeFilament(i) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } }
         }
+        if (Mix.isGradient(slot)) Text(stringResource(R.string.mix_gradient), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (problem != null) Text(stringResource(R.string.filament_type_mismatch, problem.have, problem.tray),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (colorDialog) ColorDialog(slot.color, { vm.presets.setFilamentColor(i, it) }, { colorDialog = false },
@@ -426,7 +427,12 @@ private fun FilamentTile(state: UiState, vm: AppViewModel, i: Int, userGroup: St
                 DropdownMenuItem(text = { Text(stringResource(R.string.filament_look)) },
                     leadingIcon = { Icon(Icons.Default.Texture, null, tint = if (slot.look != null) MaterialTheme.colorScheme.primary else LocalContentColor.current) },
                     onClick = { menu = false; lookMenu = true })
-                if (Mix.isMixed(slot)) DropdownMenuItem(text = { Text(stringResource(R.string.mix_title, i + 1)) },
+                if (Mix.isMixed(slot)) DropdownMenuItem(text = {
+                    Column {
+                        Text(stringResource(R.string.mix_title, i + 1))
+                        if (Mix.isGradient(slot)) Text(stringResource(R.string.mix_gradient), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
                     leadingIcon = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
                     onClick = { menu = false; mixDialog = true })
                 DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, leadingIcon = { Icon(Icons.Default.Edit, null) },
