@@ -131,7 +131,7 @@ enum class ThemePreset(val key: String, @StringRes val label: Int, private val p
         Role.BACKGROUND to 0xFF0F172A, Role.SURFACE to 0xFF1E293B, Role.BORDER to 0xFF334155, Role.MUTED to 0xFF94A3B8,
         Role.TEXT to 0xFFF8FAFC, Role.ACCENT to 0xFFFF7F00, Role.STATUS to 0xFF0091FF)),
     PRUSA_MINIMAL("prusa_minimal", R.string.preset_prusa_minimal, mapOf(
-        Role.BACKGROUND to 0xFF141210, Role.SURFACE to 0xFF1C1917, Role.BORDER to 0xFF292524, Role.MUTED to 0xFF78716C,
+        Role.BACKGROUND to 0xFF141210, Role.SURFACE to 0xFF1C1917, Role.BORDER to 0xFF292524, Role.MUTED to 0xFF8A827C,
         Role.TEXT to 0xFFFAFAF9, Role.ACCENT to 0xFFEB5403, Role.STATUS to 0xFFD97706));
 
     /** The preset's role colours in the given mode, or null for the hand-made Prusa schemes. */
