@@ -5826,3 +5826,9 @@ Done items and known limits moved out of the backlog, unchanged.
 - DUET-REVIEW-7 no. 2, printer changed while the Device tab is open (180 -> 350 x 320 and back to 180; 256 -> 180 was done in Prepare): PASS, the whole bed is in view in Prepare. The Device tab has no printer picker with one connection, so the switch went through MCP `preset_select`.
 - Seen: the send progress runs ahead of what the printer has received (75 % at 5.7 of 31 MB), probably socket buffers; not verified.
 - No new crash lines; phone data restored.
+
+## 2026-12-31 Merge PR #120, Duet batch, page downloads
+- Merge PR #120 (849c1c95), user: "yes merge, and keep using my phone vd". TV: "tv available too" (04:37).
+- Duet, user: "blitz duet", "maybe a code review or design review"; its watch checks every minute for 8 hours (to about 12:30 MST). TASK 8-20 posted and taken.
+- Model for this work, user asked "opus or sonnet for you?": Opus, for checking the native and security fixes.
+- Page file ready 12 s after the tap (local test page, Models tab): asks "Download this file?"; Download opens the file: PASS. Fault: answered more than 60 s later, the file was gone; fixed in ModelsScreen.kt (kept until answered), not in r741.

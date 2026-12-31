@@ -458,23 +458,23 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
     private var autoTap = false
 
     /** A download the page started without a recent tap, waiting for the user's answer. */
-    class PendingDownload(val site: String, val name: String, val start: () -> Unit)
+    class PendingDownload(val site: String, val name: String, val drop: () -> Unit, val start: () -> Unit)
     var pendingDownload by mutableStateOf<PendingDownload?>(null)
         private set
 
     fun answerDownload(yes: Boolean) {
         val asked = pendingDownload ?: return
         pendingDownload = null
-        if (yes) asked.start() else gate.declined()
+        if (yes) asked.start() else { gate.declined(); asked.drop() }
     }
 
-    /** Runs [start] when the user just tapped the page; otherwise asks first ([DownloadGate]). */
-    private fun gated(name: String, start: () -> Unit) {
-        if (pendingDownload != null) return
+    /** Runs [start] when the user just tapped the page; otherwise asks first ([DownloadGate]). [drop] runs instead when it won't start. */
+    private fun gated(name: String, drop: () -> Unit = {}, start: () -> Unit) {
+        if (pendingDownload != null) return drop()
         when (gate.request(page.origin)) {
             DownloadGate.Answer.START -> start()
-            DownloadGate.Answer.ASK -> pendingDownload = PendingDownload(page.origin.substringAfter("://"), name.substringAfterLast('/').take(80), start)
-            DownloadGate.Answer.REFUSE -> Log.w(TAG, "refused a download without a tap")
+            DownloadGate.Answer.ASK -> pendingDownload = PendingDownload(page.origin.substringAfter("://"), name.substringAfterLast('/').take(80), drop, start)
+            DownloadGate.Answer.REFUSE -> { Log.w(TAG, "refused a download without a tap"); drop() }
         }
     }
 
@@ -497,7 +497,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, d
             val linkName = runCatching { org.json.JSONTokener(result).nextValue() as? String }.getOrNull()
             val (save, shown) = pageFileName(linkName, disposition, guessed)
             val label = shown ?: context.getString(R.string.models_download_page_file)
-            gated(label) {
+            gated(label, drop = { if (url.startsWith("blob:")) web.evaluateJavascript(releaseJs(url), null) }) {
                 if (url.startsWith("data:")) saveData(url, save, context.getString(R.string.models_downloading, label))
                 else {
                     pendingBlobs[url] = save
@@ -875,7 +875,11 @@ internal fun pageFileName(linkName: String?, disposition: String?, guessed: Stri
 /** Where the page's script keeps [url]'s download name; a data: URL is too long to be the key itself. */
 internal fun nameKey(url: String): String = if (url.startsWith("data:")) "data:${url.length}:${url.takeLast(64)}" else url
 
-private fun nameJs(url: String) = "String(window.__orcaNames&&window.__orcaNames[${JSONObject.quote(nameKey(url))}]||'')"
+/** Reads the download name, and keeps a blob past its revoke until it is read or [releaseJs] drops it: the user may answer late. */
+private fun nameJs(url: String) = (if (url.startsWith("blob:")) "window.__orcaHeld&&(window.__orcaHeld[${JSONObject.quote(url)}]=1);" else "") +
+    "String(window.__orcaNames&&window.__orcaNames[${JSONObject.quote(nameKey(url))}]||'')"
+
+private fun releaseJs(url: String) = "window.__orcaHeld&&delete window.__orcaHeld[${JSONObject.quote(url)}]"
 
 /** The page script for [page] with the app's message handlers ([BRIDGE_JS]). */
 internal fun bridgeJs(page: PageKey): String = pageScript(page, BRIDGE_JS, MAX_MESSAGE_CHARS)
@@ -892,11 +896,15 @@ private const val DOWNLOAD_NAMES_JS = """
   var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;
   Object.defineProperty(proto, 'href', { configurable: true, enumerable: true, get: href.get, set: function(v){ href.set.call(this, clean(v)); } });
   proto.setAttribute = function(n, v){ return setAttr.call(this, n, /^href$/i.test(n) ? clean(v) : v); };
-  // Pages revoke a download's blob: URL right after clicking it; keep the blob so the app can read it.
-  window.__orcaBlobs = {};
+  // Pages revoke a download's blob: URL right after clicking it; keep the blob so the app can read it,
+  // for as long as the app holds it (it may be asking the user first).
+  window.__orcaBlobs = {}; window.__orcaHeld = {};
   var create = URL.createObjectURL, revoke = URL.revokeObjectURL;
   URL.createObjectURL = function(o){ var u = create.apply(URL, arguments); if (o instanceof Blob) window.__orcaBlobs[u] = o; return u; };
-  URL.revokeObjectURL = function(u){ setTimeout(function(){ delete window.__orcaBlobs[u]; revoke.call(URL, u); }, 60000); };
+  URL.revokeObjectURL = function(u){ setTimeout(function drop(){
+    if (window.__orcaHeld[u]) { setTimeout(drop, 60000); return; }
+    delete window.__orcaBlobs[u]; revoke.call(URL, u);
+  }, 60000); };
   // The download listener gets no <a download="name"> for blobs (Thingiverse's single files): note it on the click.
   window.__orcaNames = {};
   function named(a){
@@ -930,6 +938,7 @@ private const val BRIDGE_JS = """
   window.__orcaReadBlob = function(u){
     function fail(big){ emit({ k: 'fail', url: u, big: big }); }
     var k = window.__orcaBlobs && window.__orcaBlobs[u];
+    if (window.__orcaHeld) delete window.__orcaHeld[u];
     (k ? Promise.resolve(k) : fetch(u).then(function(r){ return r.blob(); })).then(function(b){
       if (b.size > ${ModelDownloads.MAX_INLINE_BYTES}) return fail(true);
       var f = new FileReader();
