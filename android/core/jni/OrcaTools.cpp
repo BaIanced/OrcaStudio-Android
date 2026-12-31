@@ -977,8 +977,11 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
     const auto prev_before    = m_paint_prev;
     std::vector<std::pair<FacetsAnnotation *, TriangleSelector::TriangleSplittingData>> facets_before;
     m_step = {};
-    if (new_stroke && !hits.empty())
+    if (new_stroke && !hits.empty()) {
         push_undo();
+        if (shape == "fill")
+            m_stroke = m_step; // paint_fill_cancel() gives Redo back
+    }
     if (new_stroke) {
         m_paint_prev.reset();
         m_band.reset();
@@ -1362,9 +1365,16 @@ json OrcaEngine::paint_fill_cancel()
             facets.set_data(TriangleSelector::TriangleSplittingData(filled)); // the app still shows it
             throw;
         }
-        // The stroke's undo step would undo nothing now. The top is still that step (drop_stale_fill_preview).
-        if (m_fill_preview->own_step)
+        // The stroke's undo step would undo nothing now. The top is still that step (drop_stale_fill_preview). What it dropped
+        // comes back: Redo, and in a room that nothing has changed.
+        if (m_fill_preview->own_step) {
+            if (m_stroke.model == m_undo.back().model) {
+                m_redo         = std::move(m_stroke.redo);
+                m_room.changed = m_stroke.room_changed;
+            }
             m_undo.pop_back();
+        }
+        m_stroke = {};
         m_fill_preview.reset();
         m_paint_prev.reset();
     }
