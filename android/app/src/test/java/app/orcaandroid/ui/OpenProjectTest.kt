@@ -55,6 +55,8 @@ class OpenProjectTest {
         assertEquals(listOf(red, green), chosenSlots("project", listOf(blue), listOf(red, green)))
         // A part on the project's slot 3 needs a slot 3.
         assertEquals(listOf(red, blue, blue), chosenSlots("mine", listOf(red, blue), listOf(green, green, green)))
+        // The user's own that the project has no use for stay too.
+        assertEquals(listOf(red, green, blue), chosenSlots("mine", listOf(red, green, blue), listOf(blue)))
         // The project's numbers stay; what both have is there once.
         assertEquals(listOf(red, green, blue), chosenSlots("both", listOf(green.copy(color = "#00ff00", overrides = mapOf("x" to "1")), blue), listOf(red, green)))
     }

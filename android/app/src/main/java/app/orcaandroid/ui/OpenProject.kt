@@ -29,9 +29,12 @@ internal fun ProjectInfo.slots(): List<FilamentSlot> = PresetController.withColo
 internal fun slotsDiffer(mine: List<FilamentSlot>, project: List<FilamentSlot>): Boolean =
     project.isNotEmpty() && mine.isNotEmpty() && project.map { it.preset to it.color } != mine.map { it.preset to it.color }
 
-/** The slots by the user's choice [mode]: "mine", "both" or the project's. The project's objects name them by number, so there are never fewer than the project has. */
+/**
+ * The slots by the user's choice [mode]: "mine" (all of them), "both" or the project's. The project's objects name them by number, so
+ * there are never fewer than the project has.
+ */
 internal fun chosenSlots(mode: String, mine: List<FilamentSlot>, project: List<FilamentSlot>): List<FilamentSlot> = when (mode) {
-    "mine" -> List(project.size) { mine.getOrNull(it) ?: mine.last() }
+    "mine" -> List(maxOf(mine.size, project.size)) { mine.getOrNull(it) ?: mine.last() }
     // Both: the project's slots stay where its objects use them; mine that it lacks come after.
     "both" -> project + mine.filter { m -> project.none { it.preset == m.preset && it.color.equals(m.color, true) } }
     else -> project
