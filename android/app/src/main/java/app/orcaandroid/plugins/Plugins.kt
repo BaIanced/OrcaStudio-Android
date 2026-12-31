@@ -46,6 +46,8 @@ object Plugins {
     val pageMessages: SharedFlow<PageMessage> = _pageMessages
 
     @Volatile private var started = false
+    /** The Orca Cloud account whose plugins are loaded and into whose folder new ones go. */
+    @Volatile private var account: String? = null
     private lateinit var appContext: Context
 
     private val listener = object : PluginNative.Listener {
@@ -62,9 +64,11 @@ object Plugins {
 
     val isStarted get() = started
 
+    fun runsFor(cloudUserId: String) = started && account == cloudUserId
+
     /**
-     * Starts Python (once) and loads the plugins installed for this Orca Cloud user. The first start
-     * downloads the Python runtime (~9 MB, see [preparePythonHome]).
+     * Starts Python (once) and loads the plugins installed for this Orca Cloud user; those of an account it ran for
+     * before are unloaded. The first start downloads the Python runtime (~9 MB, see [preparePythonHome]).
      */
     suspend fun start(context: Context, dataDir: File, cloudUserId: String) = withContext(thread) {
         appContext = context.applicationContext
@@ -73,6 +77,7 @@ object Plugins {
             JSONObject(PluginNative.start(cloudUserId, Locale.getDefault().toString(), listener))
         }.getOrElse { JSONObject().put("error", it.message ?: it.toString()) }
         apply(result)
+        account = cloudUserId
         started = !result.has("error")
     }
 
