@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  *
  * Supports COLLADA 1.4 and 1.5 plain XML: <asset> unit scale and up_axis,
  * float_array sources behind <vertices>/POSITION, <triangles>, <polylist>
- * (via <vcount>) and <polygons> primitives, per-primitive material
+ * (via <vcount>), <polygons>, <tristrips> and <trifans> primitives, per-primitive material
  * symbols resolved through the instancing node's <bind_material> to the
  * material's effect diffuse colour, and node transforms (<matrix>,
  * <translate>, <rotate>, <scale>, nested nodes, in document order).
@@ -158,7 +158,7 @@ object ColladaReader {
             val primEls = ArrayList<Element>()
             primEls.addAll(mesh.children("triangles"))
             primEls.addAll(mesh.children("polylist"))
-            primEls.addAll(mesh.children("polygons"))
+            for (tag in listOf("polygons", "tristrips", "trifans")) primEls.addAll(mesh.children(tag))
             for (prim in primEls) {
                 if (prim.child("p") == null && prim.getAttribute("count") == "0") continue
                 val (parsed, srcId, srcPositions) =
@@ -256,6 +256,15 @@ object ColladaReader {
             }
             "polygons" -> {
                 for (p in pEls) fan(cornerIndices(intsOf(p.textContent, "<p>")))
+            }
+            "trifans" -> for (p in pEls) {
+                val c = cornerIndices(intsOf(p.textContent, "<p>"))
+                for (i in 1 until c.size - 1) { tris.add(c[0]); tris.add(c[i]); tris.add(c[i + 1]) }
+            }
+            // Every second triangle of a strip has two corners swapped, so that all face the same way.
+            "tristrips" -> for (p in pEls) {
+                val c = cornerIndices(intsOf(p.textContent, "<p>"))
+                for (i in 0 until c.size - 2) { tris.add(c[i + i % 2]); tris.add(c[i + 1 - i % 2]); tris.add(c[i + 2]) }
             }
             else -> fail("unsupported primitive ${prim.tagName}")
         }
