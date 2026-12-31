@@ -66,12 +66,13 @@ object ToolCardDefaults {
     fun keepsTitle(moved: Boolean, folding: Boolean): Boolean = moved || folding
 
     /**
-     * Whether the camera centres the model above [tool]'s floating card on a narrow view. Not for Measure and Lay on face:
-     * one taps the model there, and Measure's card grows with each tap, which would move the model under the finger.
+     * Height the camera leaves free for [tool]'s floating card on a narrow view, of a card now [card] and at most [max] high.
+     * Measure takes [max] from the start: its card grows with each tap, which would move the model under the finger.
      */
-    fun liftsView(tool: Tool): Boolean = when (tool) {
-        is Tool.Sculpt, is Tool.Paint, is Tool.Cut, Tool.LayerHeight, is Tool.BrimEars -> true
-        else -> false
+    fun coveredBy(tool: Tool, card: Int, max: Int): Int = when (tool) {
+        Tool.None, is Tool.MeshEdit -> 0
+        Tool.Measure -> max
+        else -> card
     }
 }
 

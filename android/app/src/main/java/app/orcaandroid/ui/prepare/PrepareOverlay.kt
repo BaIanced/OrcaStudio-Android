@@ -350,7 +350,9 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         // A tool's floating card on a narrow view: the camera centres the model in what the card leaves free (Camera.bottomInset).
         var cardH by remember { mutableStateOf(0) }
         val cardBottom = if (column || edge) 72.dp else 116.dp
-        val cardInset = if (!wide && !editing && sculpt == null && ToolCardDefaults.liftsView(state.workspace.tool)) cardH + with(density) { cardBottom.roundToPx() } else 0
+        val covered = if (wide || editing || sculpt != null) 0 else ToolCardDefaults.coveredBy(state.workspace.tool, cardH,
+            with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()).roundToPx() })
+        val cardInset = if (covered > 0) covered + with(density) { cardBottom.roundToPx() } else 0
         androidx.compose.runtime.LaunchedEffect(view, cardInset) { view?.camera?.bottomInset = cardInset }
         androidx.compose.runtime.DisposableEffect(view) { onDispose { view?.camera?.bottomInset = 0 } }
         if (!editing && sculpt == null) Column(if (rightPanel) Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp)

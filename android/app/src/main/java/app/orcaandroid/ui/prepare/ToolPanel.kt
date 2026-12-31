@@ -187,7 +187,8 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
             val shift = if (laidOut[1] > 0 && ToolCardDefaults.keepsTitle(drag != Offset.Zero, wasFolded[0] != folded)) p.height - laidOut[1] else 0
             wasFolded[0] = folded
             laidOut[0] = p.width; laidOut[1] = p.height
-            onHeight(p.height)
+            // Folded, the title bar stays where it was: a view that moved for it would put the model behind it.
+            if (!folded) onHeight(p.height)
             // Clamped with the size just measured, not last frame's: an unfold in the top-left corner went past it, then snapped back (r335).
             val at = clamped(Offset(drag.x, drag.y + shift), p.width, p.height)
             placed[0] = at

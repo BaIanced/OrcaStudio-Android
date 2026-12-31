@@ -21,12 +21,11 @@ class ToolCardFooterTest {
         assertEquals(true, ToolCardDefaults.footerFits(Dp.Unspecified))
     }
 
-    @Test fun aToolOneTapsTheModelWithLeavesItWhereItIs() {
-        assertEquals(true, ToolCardDefaults.liftsView(Tool.Cut(1f)))
-        assertEquals(true, ToolCardDefaults.liftsView(Tool.LayerHeight))
-        assertEquals(false, ToolCardDefaults.liftsView(Tool.Measure))
-        assertEquals(false, ToolCardDefaults.liftsView(Tool.LayOnFace))
-        assertEquals(false, ToolCardDefaults.liftsView(Tool.None))
+    @Test fun theViewMakesRoomForACardButNotWithEachMeasuredPoint() {
+        assertEquals(300, ToolCardDefaults.coveredBy(Tool.Cut(1f), 300, 600))
+        assertEquals(300, ToolCardDefaults.coveredBy(Tool.LayOnFace, 300, 600))
+        assertEquals(600, ToolCardDefaults.coveredBy(Tool.Measure, 300, 600))
+        assertEquals(0, ToolCardDefaults.coveredBy(Tool.None, 300, 600))
     }
 
     @Test fun aCardWhoseOptionsLoadGrowsUp() {
