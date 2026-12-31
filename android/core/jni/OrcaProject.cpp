@@ -49,6 +49,19 @@ const Preset *find_by_name(const PresetCollection &collection, const std::string
     return nullptr;
 }
 
+// The installed preset to tell a project's settings from: the one it names, else the one that was made from (a user
+// preset of another device), whose name then goes into [name]. inherits_group: process, filaments, printer.
+const Preset *installed_base(const PresetCollection &collection, std::string &name, const DynamicPrintConfig &project, size_t group)
+{
+    const Preset *base    = find_by_name(collection, name);
+    const auto   *parents = project.option<ConfigOptionStrings>("inherits_group");
+    if (base == nullptr && parents != nullptr && group < parents->values.size())
+        base = find_by_name(collection, parents->values[group]);
+    if (base != nullptr)
+        name = base->name;
+    return base;
+}
+
 // The id a Bambu printer knows a filament by. OrcaSlicer re-keyed the Bambu bundle's filament_id
 // (upstream ec207e67a); resources/printers/bambu_filament_ids.json maps back, as
 // BBLPrinterAgent::from_orca_filament_id does on the desktop (libslic3r_gui, not built here).
@@ -357,18 +370,19 @@ json OrcaEngine::load_project_locked(const std::string &path, bool restore)
     // Describe the project settings relative to presets of the same names.
     json project = json::object();
     project["printer"] = config.has("printer_settings_id") ? config.opt_string("printer_settings_id") : "";
-    project["print"]   = config.has("print_settings_id") ? config.opt_string("print_settings_id") : "";
+    std::string print_name = config.has("print_settings_id") ? config.opt_string("print_settings_id") : "";
+    const Preset *print_base = installed_base(m_bundle->prints, print_name, config, 0);
+    project["print"]   = print_name;
     json filaments = json::array(), filament_overrides = json::array(), colors = json::array();
     const auto *fil_ids = config.option<ConfigOptionStrings>("filament_settings_id");
     const size_t n_fil  = fil_ids ? fil_ids->values.size() : 0;
     for (size_t i = 0; i < n_fil; ++i) {
-        const std::string name = fil_ids->values[i];
+        std::string   name = fil_ids->values[i];
+        const Preset *base = installed_base(m_bundle->filaments, name, config, i + 1);
         filaments.push_back(name);
-        const Preset *base = find_by_name(m_bundle->filaments, name);
         filament_overrides.push_back(base ? diff_options(config, base->config, Preset::filament_options(), i) : json::object());
         colors.push_back(value_at(config, "filament_colour", i));
     }
-    const Preset *print_base = find_by_name(m_bundle->prints, project["print"].get<std::string>());
     project["print_overrides"]    = print_base ? diff_print_options(config, print_base->config) : json::object();
     // Flushing volumes set by hand are kept with the process edits, but are no process option: the app's start lost them.
     // Only for its own session: with an opened project the user may keep their own filaments, and the volumes are for its colours.
