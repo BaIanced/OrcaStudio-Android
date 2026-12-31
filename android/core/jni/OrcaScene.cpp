@@ -2611,11 +2611,13 @@ json OrcaEngine::room_end(bool discard)
     std::lock_guard<std::mutex> lock(m_mutex);
     if (discard && m_room.open) {
         // The visit leaves nothing behind: the model is the entry snapshot again, no step stays, Redo is as at entry.
+        const auto was    = std::make_shared<Model>(*m_model);
+        const auto was_on = copies_by_plate();
         if (m_undo.size() > m_room.floor)
             restore_snapshot(m_undo[m_room.floor]);
         roomundo::discard(m_room, m_undo, m_redo, m_room_redo, m_calib_undo_depth);
         m_room_redo.clear();
-        return commit();
+        return commit_step(*was, was_on);
     }
     roomundo::end(m_room, m_undo, m_redo, m_calib_undo_depth);
     return scene_json();

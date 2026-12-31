@@ -212,7 +212,7 @@ data class Scene(
      */
     val nozzleUnreached: List<List<List<Float>>> = emptyList(),
     /**
-     * Only in what an undo or redo returns, null in any other scene: the plates on which the step left everything alone that
+     * Only in what an undo, a redo or a discarded visit of the focus room returns, null in any other scene: the plates on which the step left everything alone that
      * a scene does not show (meshes, paint, layer heights, brim ears).
      */
     val samePlates: Set<Int>? = null,

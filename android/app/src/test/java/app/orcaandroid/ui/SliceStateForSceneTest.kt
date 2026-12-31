@@ -119,6 +119,25 @@ class SliceStateForSceneTest {
         assertEquals(setOf(0, 1), kept(hollowed(3)))
     }
 
+    /** Edit shape opened and left again: marks in the undo history, the object shown in its design pose, a mesh wrapped into a design and back. */
+    @Test fun aVisitOfTheFocusRoomWithoutAChangeKeepsAll() {
+        val all = setOf(0, 1, 2)
+        val began = before.copy(canUndo = false, plates = plates(3))
+        assertEquals(all, kept(began, NO_COMMIT))
+        assertEquals(all, kept(edited { s -> s.withObject(0) { it.copy(module = "openscad:{}") } }))
+        assertEquals(all, kept(edited { s -> s.withObject(0) { o -> o.copy(instances = o.instances.map { it.copy(design = it.copy(offset = v)) }) } }))
+        assertEquals(all, kept(edited().copy(samePlates = all)))
+        // The discarded visit had another mesh on plate 1 for a while, sliced there.
+        assertEquals(setOf(1, 2), kept(edited().copy(samePlates = setOf(1, 2))))
+    }
+
+    /** A scene that says "no commit" but comes after one that did not arrive (yet). */
+    @Test fun aMissedEditDropsAll() {
+        assertEquals(emptySet<Int>(), kept(edited(), NO_COMMIT))
+        assertEquals(emptySet<Int>(), kept(before.copy(paintVersion = 4), NO_COMMIT))
+        assertEquals(emptySet<Int>(), kept(before.copy(canUndo = false), 0))
+    }
+
     @Test fun severalCommitsCount() = assertEquals(setOf(0, 1, 2), kept(edited(commits = 3), commits = 3))
 
     @Test fun theSameSceneAgainKeepsAll() {
