@@ -5699,3 +5699,13 @@ Lines and parts taken out of the backlog, as they stood (settled, or detail behi
 - User: "yes merge" for `claude/handoff-continuation-rseql3` (r728).
 - Merged: PR #116 (7952772b), r728's code. All PR checks passed.
 - User decisions: "block print on slice warnings, keep sends going."
+
+## 2026-12-30 Build 730 on the phone (hidden display): print block and app-wide sends (4f541a56)
+- Fake OctoPrint on the PC over adb reverse; no real printer touched.
+- PASS block: a plate with a G-code collision disables Print and Send and shows the red line; saving the G-code stays possible. The desktop only warns on collisions; ours block too (user can still choose warn only). A clipped brim gives no block. The plate-boundary case was not provoked.
+- PASS sends: with the window closed (task removed) a send finishes, progress and Cancel in the notification, then "Sent to the printer"; the service stops. Print with the window closed: job starts, notification hands over to the print monitor, history entry has `started`.
+- PASS Cancel (the notification's service intent, 325 MB file): send, service and wake lock end. Small files are already in the socket buffers, then the printer's answer decides (by design).
+- PASS failure: with the window closed a notification, and the error dialog in the next window; with the window open the dialog only.
+- Found: raw texts "Connection reset" / "unexpected end of stream on com.android.okhttp...". Now "The connection broke off before the answer came" (`HttpHosts.kt brokenOff`, unit test); not seen on a device.
+- After closing and reopening the window the slice result is gone, so the Preview does not show a running send; the notification does.
+- App data restored and compared. Tools: `phone-r5/{prep,pr,notif,closewin}.sh`, `big.py`, `fakeprinter.py` (slow it with `fp_rate.txt`; `relay.sh` hangs on the last bytes, don't use it).
