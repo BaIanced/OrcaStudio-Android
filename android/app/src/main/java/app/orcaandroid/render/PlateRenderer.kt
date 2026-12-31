@@ -624,6 +624,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         tegra = glGetString(GL_RENDERER)?.contains("Tegra") == true
         drawnSinceWait = 0
+        gpuTimer.newContext()
         glEnable(GL_DEPTH_TEST)
         meshProgram = program(Shaders.MESH_VS, Shaders.MESH_FS)
         lineProgram = program(Shaders.LINE_VS, Shaders.LINE_FS)
