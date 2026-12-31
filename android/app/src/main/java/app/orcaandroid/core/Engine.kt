@@ -8,6 +8,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * Whether the running slice is a background one that gives way to other engine calls, and whether it was told to stop for one.
+ * Asked and answered on any thread.
+ */
+internal class BackgroundSlice {
+    private var open = false
+    private var stopped = false
+
+    @Synchronized fun begin() { open = true; stopped = false }
+    @Synchronized fun end() { open = false }
+
+    /** An engine call needs the engine: true when the slice has to be cancelled for it. */
+    @Synchronized fun preempt(): Boolean = open.also { if (it) stopped = true }
+
+    /** The user waits for the slice from now on, so nothing stops it any more. False when it is being stopped already: it will bring no result. */
+    @Synchronized fun keep(): Boolean {
+        if (open && stopped) return false
+        open = false
+        return true
+    }
+
+    /** It was told to stop, and nobody waits for it. */
+    @get:Synchronized val preempted: Boolean get() = open && stopped
+}
+
+/**
  * Typed Kotlin API over the native engine. The core is not re-entrant, so every call runs on one
  * dedicated thread; only [cancel] may be called concurrently.
  */
@@ -364,38 +389,35 @@ class Engine(private val cacheDir: File) {
      * slice throws [SlicePreempted].
      */
     suspend fun slice(plate: Int, background: Boolean = false, onProgress: (Int, String) -> Unit): SliceResult {
-        if (background) { preempted = false; preemptible = true }
+        if (background) autoSlice.begin()
         try {
             return withContext(thread) {
-                if (background && preempted) throw SlicePreempted()
+                if (background && autoSlice.preempted) throw SlicePreempted()
                 val out = File(cacheDir, "out/plate_${plate + 1}").apply { mkdirs() }
                 val gcode = File(cacheDir, "out/plate_${plate + 1}.gcode")
                 val json = OrcaNative.slice(plate, gcode.path, out.path) { p, t ->
                     // Closes the gap between the check above and the native Print starting (cancel() is a no-op before that).
-                    if (background && preempted && preemptible) OrcaNative.cancel()
+                    if (background && autoSlice.preempted) OrcaNative.cancel()
                     onProgress(p, t)
                 }
-                if (background && preempted && preemptible) throw SlicePreempted()
+                if (background && autoSlice.preempted) throw SlicePreempted()
                 parseSlice(JSONObject(json).throwIfError(), out.path, false)
             }
         } catch (e: OrcaException) {
             // The native "Slicing cancelled" a pre-emption causes.
-            throw if (background && preempted && preemptible) SlicePreempted() else e
+            throw if (background && autoSlice.preempted) SlicePreempted() else e
         } finally {
-            if (background) preemptible = false
+            if (background) autoSlice.end()
         }
     }
 
-    /** The user now waits for the running background slice (tapped Slice): edits no longer cancel it. */
-    fun keepSlice() { preemptible = false }
+    /** The user now waits for the running background slice (tapped Slice): edits no longer cancel it. False when one just did ([BackgroundSlice.keep]). */
+    fun keepSlice(): Boolean = autoSlice.keep()
 
-    @Volatile private var preemptible = false
-    @Volatile private var preempted = false
+    private val autoSlice = BackgroundSlice()
 
     private fun preempt() {
-        if (!preemptible) return
-        preempted = true
-        OrcaNative.cancel()
+        if (autoSlice.preempt()) OrcaNative.cancel()
     }
 
     class SlicePreempted : Exception("Slice pre-empted by an edit")

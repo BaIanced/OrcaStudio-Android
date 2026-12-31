@@ -103,7 +103,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     /** Turns the running background slice into one the user waits for: progress panel, notification, Preview at the end. */
     private fun promote(): Boolean {
-        engine.keepSlice()
+        // An edit or a tap on the plate just before is stopping it: waited for, it would end as "Slicing cancelled".
+        if (!engine.keepSlice()) return false
         // Before the slice counts as waited for: its next progress step would take an older slice's Cancel as its own.
         if (!batch) userCancelled = false
         var promoted = false
