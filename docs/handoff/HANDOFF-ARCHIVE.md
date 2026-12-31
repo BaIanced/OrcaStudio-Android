@@ -5948,8 +5948,14 @@ Report: DUET-REVIEW-23.md (leftovers of 12 and 15; one device step per fix in it
 User decision open (its section 3): another preset with unsaved edits drops them silently (A desktop dialog / B short question, suggested / C line with Undo).
 
 ## Review 16 on the phone, r748 (2026-12-31)
-PASS: 1 (OBJ of one triangle imports, no crash), 2 (two loose cubes painted, split to objects: both keep the paint), 14 (Redo works after a split that changes nothing), 13 (after a resize the tool shows the plain curve to the new top, as the slicer uses), 15 (third painted colour: the tower grows at once). Also 5 (Difference with a mirrored part), 6 (Intersection of nested parts), 7 (split a turned part to parts: nothing moves). 10 (cut on one plate: the copy on the other plate gets its own pieces), 11 (delete a part: the ear stays on its corner), 12 (cut a turned bar: ear on that corner in both halves). 4: a color change to filament 2 at 5 mm stays after reopening the dialog and gives one T1 at z 5, no pause.
+PASS: 1 (OBJ of one triangle imports, no crash), 2 (two loose cubes painted, split to objects: both keep the paint), 14 (Redo works after a split that changes nothing), 13 (after a resize the tool shows the plain curve to the new top, as the slicer uses), 15 (third painted colour: the tower grows at once). Also 5 (Difference with a mirrored part), 6 (Intersection of nested parts), 7 (split a turned part to parts: nothing moves). 10 (cut on one plate: the copy on the other plate gets its own pieces), 11 (delete a part: the ear stays on its corner), 12 (cut a turned bar: ear on that corner in both halves). 4: a color change to filament 2 at 5 mm stays after reopening the dialog and gives one T1 at z 5, no pause. FAIL: 8 (paint on a coded design lost without a question when its size changes); fixed in the commit "paint follows a coded design that changes size", device check with the next build.
 
 ## Duet reviews 29 and 26 taken over (2026-12-31)
 All commits picked without conflicts (11 + 16), all 1599 unit tests pass; undo code (`push_undo`, `take_back`, `trim_undo`) of both read together: a failed write is taken back and the newest undo step always survives trimming. Not on a device yet; steps in section 3 of each file. Left open: DUET-REVIEW-29 section 4, DUET-REVIEW-26 section 5.
 `BambuHostTest.traysFromBeforeAReconnectAreNotCurrent` failed once: the test sent while the link dropped (test race, the app retries at the next poll); fixed in the test.
+
+## Review 29 on the phone, r752 (2026-12-31)
+PASS: 1 (turned and scaled part split to objects: nothing moves), 2 (two parts, one brim ear, smooth blend: the ear stays at its corner).
+
+## Duet review 27, prototypes A to E (2026-12-31)
+Not in the work branch: the user decides which to take (branch `duet/task-27`, DUET-REVIEW-27.md). Taken from it: a filament picked for an object also reaches its parts (checked against GUI_ObjectList.cpp set_extruder_for_items). A CI build of a `duet/*` branch is refused by the release environment: build it as a local debug app (HANDOFF-REFERENCE `stage-from-apk.sh`).
