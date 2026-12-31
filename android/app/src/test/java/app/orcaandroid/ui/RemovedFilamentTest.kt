@@ -57,6 +57,16 @@ class RemovedFilamentTest {
         assertEquals(emptyMap<String, String>(), printEdits(state(mapOf("support_filament" to "3"), preset).withoutFilament(0)))
     }
 
+    /** Kept for three filaments, they would come back for the wrong pairs as soon as a new slot makes it three again. */
+    @Test fun flushingVolumesSetByHandStayWithTheirFilaments() {
+        fun left(volumes: String, slot: Int) = printEdits(state(mapOf("flush_volumes_matrix" to volumes)).withoutFilament(slot))["flush_volumes_matrix"]
+        assertEquals("0,23,32,0", left("0,12,13,21,0,23,31,32,0", 0))
+        assertEquals("0,13,31,0", left("0,12,13,21,0,23,31,32,0", 1))
+        // One block per nozzle.
+        assertEquals("0,12,21,0,0,42,51,0", left("0,12,13,21,0,23,31,32,0,0,42,43,51,0,53,61,62,0", 2))
+        assertEquals(null, left("0,1,2,0", 0))
+    }
+
     @Test fun theOpenSlotStaysOpen() {
         assertEquals(1, state(emptyMap(), active = 2).withoutFilament(0).device.activeFilament)
         assertEquals(1, state(emptyMap(), active = 2).withoutFilament(2).device.activeFilament)
