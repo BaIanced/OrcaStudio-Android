@@ -1839,41 +1839,39 @@ static void place_split_pieces(const ModelObject &from, const ModelObjectPtrs &p
 json OrcaEngine::split(int object, bool to_parts)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    ModelObject &obj = object_at(object);
-    push_undo();
-    if (to_parts) {
-        size_t parts = 0;
-        for (size_t v = 0; v < obj.volumes.size(); ++v)
-            if (obj.volumes[v]->type() == ModelVolumeType::MODEL_PART) {
+    object_at(object);
+    // Whether there is anything to split shows only while splitting: then the scene and Redo are put back.
+    return rollback_on_error([&] {
+        push_undo();
+        ModelObject &obj = object_at(object);
+        if (to_parts) {
+            const size_t before = obj.volumes.size();
+            for (size_t v = 0; v < obj.volumes.size(); ++v) {
+                if (obj.volumes[v]->type() != ModelVolumeType::MODEL_PART)
+                    continue;
                 const Transform3d placed = obj.volumes[v]->get_matrix();
-                const size_t      pieces = obj.volumes[v]->split(1, true);
+                const size_t      end    = v + obj.volumes[v]->split(1, true);
                 // As in place_split_pieces().
-                for (size_t p = v; p < v + pieces; ++p)
-                    obj.volumes[p]->set_offset(placed * Vec3d(obj.volumes[p]->get_offset() - placed.translation()));
-                parts += pieces;
+                for (; v < end; ++v)
+                    obj.volumes[v]->set_offset(placed * Vec3d(obj.volumes[v]->get_offset() - placed.translation()));
+                --v;
             }
-        if (parts <= 1) {
-            m_undo.pop_back();
-            throw std::runtime_error("The object consists of a single part and cannot be split");
-        }
-        obj.invalidate_bounding_box();
-    } else {
-        ModelObjectPtrs new_objects;
-        obj.split(&new_objects, true);
-        if (new_objects.size() <= 1) {
-            // split() added the single copy to the model; drop it again.
+            if (obj.volumes.size() == before)
+                throw std::runtime_error("The object consists of a single part and cannot be split");
+            obj.invalidate_bounding_box();
+        } else {
+            ModelObjectPtrs new_objects;
+            obj.split(&new_objects, true);
+            if (new_objects.size() <= 1)
+                throw std::runtime_error("The object consists of a single part and cannot be split");
+            place_split_pieces(obj, new_objects);
+            split_brim_ears(obj, new_objects);
+            m_model->delete_object(size_t(object));
             for (ModelObject *o : new_objects)
-                m_model->delete_object(o);
-            m_undo.pop_back();
-            throw std::runtime_error("The object consists of a single part and cannot be split");
+                drop_to_bed(*o);
         }
-        place_split_pieces(obj, new_objects);
-        split_brim_ears(obj, new_objects);
-        m_model->delete_object(size_t(object));
-        for (ModelObject *o : new_objects)
-            drop_to_bed(*o);
-    }
-    return commit();
+        return commit();
+    });
 }
 
 // Like ObjectList::merge(true) ("Assemble"): the given instances become the parts of one new object,
