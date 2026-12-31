@@ -343,6 +343,7 @@ object MeshConvert {
                     // Decimal colors run 0..1, whole ones 0..255.
                     fun channel(t: String, x: Double) = (if (t.startsWith("float") || t.startsWith("double")) x * 255 else x).toInt().coerceIn(0, 255)
                     for (p in e.props) {
+                        if (p[1] == "list") { repeat(read(p[2]).toInt()) { read(p[3]) }; continue }
                         val x = read(p[1])
                         when (p.last()) {
                             "x" -> v[i * 3] = x.toFloat(); "y" -> v[i * 3 + 1] = x.toFloat(); "z" -> v[i * 3 + 2] = x.toFloat()
