@@ -500,7 +500,10 @@ private fun AiToolsSection(state: UiState, vm: AppViewModel) {
         TextButton(onClick = {
             val cmd = "claude mcp add --transport http orca http://127.0.0.1:$port/mcp --header \"Authorization: Bearer ${state.chrome.aiToken}\""
             context.getSystemService(android.content.ClipboardManager::class.java)
-                .setPrimaryClip(android.content.ClipData.newPlainText("MCP setup", cmd))
+                .setPrimaryClip(android.content.ClipData.newPlainText("MCP setup", cmd).apply {
+                    // Holds the token: Android's clipboard preview then shows dots.
+                    description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                })
             vm.toast(context.getString(R.string.ai_command_copied))
         }) { Text(stringResource(R.string.ai_copy_command)) }
         TextButton(onClick = vm::newAiToken) { Text(stringResource(R.string.ai_new_token)) }
