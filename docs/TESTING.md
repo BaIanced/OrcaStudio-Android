@@ -30,7 +30,7 @@ The phone or tablet and the printer must be on the same network.
 2. Open the **Device** tab and tap **Set up connection**. If the printer preset already names a host, the app also offers
    that. Allow local network access if Android asks.
 3. Choose the **Printer host**. A search for printers starts by itself when the dialog opens and stops after 20 seconds;
-   **Search** starts it again. Pick the printer from **Printers in the network** or type its address. Add the key or
+   **Search** starts it again. Pick the printer from **Printers on this network** or type its address. Add the key or
    password if the host needs one. Tap **Test**, then **Save**.
 4. Load a small model, slice it, and check the layers in **Preview**.
 5. Tap **Send** (upload without printing). Check that the file is on the printer and that nothing started.
