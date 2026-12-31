@@ -625,6 +625,8 @@
     <string name="send_cancelled">Sending cancelled</string>
     <string name="serial_number">Serial number</string>
     <string name="set_position">Set position</string>
+    <string name="remove_connection">Remove connection?</string>
+    <string name="remove_connection_text">The address and the key or access code of %1$s are deleted from this app.</string>
     <string name="set_up_connection">Set up connection</string>
     <string name="settings">Settings</string>
     <string name="shape_cone">Cone</string>
