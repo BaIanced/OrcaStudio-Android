@@ -3,6 +3,7 @@ package app.orcaandroid.core
 import android.content.Context
 import app.orcaandroid.net.ObnCredentials
 import app.orcaandroid.net.OrcaCloud
+import app.orcaandroid.net.isAccountId
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -129,7 +130,10 @@ object AppBackup {
                     val name = e.name
                     when {
                         e.isDirectory -> Unit
-                        name == ORCA_CLOUD_ENTRY -> session = JSONObject(z.readBytes().decodeToString())
+                        name == ORCA_CLOUD_ENTRY -> session = JSONObject(z.readBytes().decodeToString()).also {
+                            val user = it.optString("user_id")
+                            if (user.isNotEmpty() && !isAccountId(user)) throw IOException("The backup is damaged")
+                        }
                         name == PLUGIN_CONFIG_ENTRY -> unpack(z, pluginConfig)
                         name.startsWith("prefs/") -> name.removePrefix("prefs/").removeSuffix(".json").takeIf { it in PREFS }
                             ?.let { prefs[it] = prefsFromJson(JSONObject(z.readBytes().decodeToString())) }

@@ -58,6 +58,13 @@ class AppBackupRestoreTest {
         assertEquals("old a", a.readText())
     }
 
+    @Test fun anAccountIdThatIsAPathIsRefused() {
+        for (id in listOf("../x", "a/b", "..", ".", "a\\\\b", "x".repeat(65)))
+            assertThrows(id, IOException::class.java) { stage("orca_cloud/session.json" to """{"user_id":"$id"}""") }
+        val id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        assertEquals(id, stage("orca_cloud/session.json" to """{"user_id":"$id"}""").session!!.getString("user_id"))
+    }
+
     @Test fun aFileThatCannotBePlacedBringsTheOldOnesBack() {
         val a = put(File(user, "a.json"), "old a")
         put(File(user, "taken/x.json"), "x")  // a folder where the backup has a file
