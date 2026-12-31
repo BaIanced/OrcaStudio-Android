@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 05:05 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 05:48 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -473,7 +473,7 @@ tokens; no AI references in commits).
   the send bug of review 14 (a send keeps the plate that was tapped), so leave that one out. One commit per fix, tests where it runs
   without Android, and `DUET-REVIEW-22.md` with the device steps.
   0. Update (code): 13 and 8 are taken over too. The redirect cookies of point 3 are fixed by task 8, so leave them out. Take these small
-     ones along: `toPlate` in `McpTools.kt` says it replaces a model that it now keeps (13); a .gltf picked together with its .bin (8).
+     ones along (12 and 15 are taken over as well, their leftovers are TASK 23): `toPlate` in `McpTools.kt` says it replaces a model that it now keeps (13); a .gltf picked together with its .bin (8).
   1. Review 14: edits to later objects while a delete waits hit the neighbour (object ids instead of positions); Redo of a plate
      delete leaves another plate active; "Edit shape" without a change drops every slice.
   2. Review 10: `onSurfaceTextureDestroyed` and the lost camera picture; old trays from `fullStatus()` shown as current; obn.log
@@ -482,4 +482,23 @@ tokens; no AI references in commits).
      sensitive (`MoreScreen.kt`, only that line, TASK 19 owns the file); printer, plugin, sign-in and hidden new-window pages after
      their page process ends; a plugin install after an account switch goes to the first account's folder.
   4. Anything that turns out to be a choice for the user: no code, half a page with the options and your pick.
+- Answer:
+
+### TASK 23: what the reviews 12 and 15 found and left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. After TASK 22, on top of the work branch (12 and 15 are taken over there; all unit tests pass). One commit per
+  fix, tests where it runs without Android, `DUET-REVIEW-23.md` with the device steps. A new test goes inside the test class: one
+  of TASK 10 had landed in the helper object `Rtp` below it, which JUnit refuses (fixed by code).
+  1. 3D view: a scene that is cut or refused for lack of memory is only in the log: show the user a short message (what is missing,
+     what to do), once, not per frame. More than 64 selected copies: only the first 64 are highlighted and follow a drag.
+  2. 3D view, the four you suspected: far plates cut in the orthographic view, G-code line numbers over 16.7 million, a tap while a
+     move is being applied, BedShape hatching with an absurd outline. Prove each with a test or a calculation; fix only what is real.
+  3. Preview: the move slider leaves travel lines and markers whole; clear-filament passes run when no clear filament is used.
+  4. Settings: "nil" filament options shown and typed; the doctor names the slot it talks about; a pinned setting that is typed and
+     followed at once by Slice; unsaved printer edits after Android ended the app in the background.
+  5. Picking another printer, process or filament preset with unsaved edits: no code. Half a page: what desktop Orca does, the options on
+     a phone, your pick.
+  Files of the open tasks 16 to 19 stay with those tasks; if a fix needs one, describe it in the report instead.
 - Answer:
