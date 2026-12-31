@@ -63,7 +63,8 @@ class BambuHostTest {
             // The connection is the same: a change would have come, so the list is right without an answer too.
             assertEquals(listOf("PLA", "PETG"), host.fullStatus()?.trays?.map { it.type })
             printer.drop()
-            waitFor("no new connection") { host.fullStatus() == null }
+            // Until the client has noticed the drop, sending fails (the app asks again at its next poll).
+            waitFor("no new connection") { try { host.fullStatus() == null } catch (e: IOException) { false } }
             assertEquals(2, printer.connects.get())
             answers = true
             assertEquals(2, host.fullStatus()?.trays?.size)
