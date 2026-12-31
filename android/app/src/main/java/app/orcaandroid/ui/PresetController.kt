@@ -155,8 +155,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
             val same = saved.getOrNull(i)?.takeIf { it.preset == f.preset }
             f.copy(source = f.source ?: same?.source, look = f.look ?: same?.look, overrides = Mix.carry(f, same))
         }
-        val fils = withColors((given ?: saved).filter { f -> setup.filaments.any { it.name == f.preset } }
-            .ifEmpty { listOf(FilamentSlot(setup.defaultFilament)) })
+        val fils = withColors((given ?: saved).map { it.availableIn(setup) }.ifEmpty { listOf(FilamentSlot(setup.defaultFilament)) })
         store.update {
             it.copy(device = it.device.copy(printer = name, setup = setup, print = p, filaments = fils, activeFilament = 0, overrides = emptyMap()), slicing = it.slicing.copy(results = emptyMap()))
         }
@@ -574,8 +573,9 @@ class PresetController(private val store: Store, private val device: DeviceContr
                 store.value.device.visiblePrinters.firstOrNull()?.let { selectPrinterNow(it.name) }
             }
             PresetType.PRINT -> store.update { it.copy(device = it.device.copy(setup = setup, print = setup.defaultPrint, overrides = it.device.overrides - type)) }
-            PresetType.FILAMENT -> store.update {
-                it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.withoutPreset(name, setup.defaultFilament)))
+            PresetType.FILAMENT -> {
+                store.update { it.copy(device = it.device.copy(setup = setup, filaments = it.device.filaments.withoutPreset(name, setup.defaultFilament))) }
+                store.value.device.printer?.let { settings.setLastFilaments(it, store.value.device.filaments) }
             }
         }
         refreshPresetValues(listOf(type))
@@ -735,12 +735,16 @@ internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
         setup = setup,
         print = if (printGone) setup.defaultPrint else print,
         overrides = if (printGone) overrides - PresetType.PRINT else overrides,
-        filaments = filaments.map { f ->
-            if (setup.filaments.any { it.name == f.preset }) f
-            else FilamentSlot(setup.defaultFilament, f.color, f.overrides.mixOnly(), f.source)
-        },
+        filaments = filaments.map { it.availableIn(setup) },
     )
 }
+
+/**
+ * The slot, with the default filament if its preset is not among [setup]'s (deleted, or not for this printer). It is never
+ * dropped: objects, painted colours and mixes name slots by their number.
+ */
+internal fun FilamentSlot.availableIn(setup: PrinterSetup): FilamentSlot =
+    if (setup.filaments.any { it.name == preset }) this else FilamentSlot(setup.defaultFilament, color, overrides.mixOnly(), source)
 
 /** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]; a mixed one stays mixed. */
 internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =

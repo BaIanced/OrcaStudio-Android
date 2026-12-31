@@ -25,6 +25,13 @@ class AdoptSetupTest {
         assertEquals(listOf(FilamentSlot("PLA", "#111111", mix), device.filaments[1]), d.filaments)
     }
 
+    @Test fun aSlotWhosePresetIsMissingKeepsItsPlace() {
+        // As saved for the printer before the preset was deleted: the slots after it must not move up.
+        val saved = listOf(FilamentSlot("Gone", "#111111"), FilamentSlot("PETG", "#222222"))
+        val s = setup(listOf("std"), listOf("PLA", "PETG"))
+        assertEquals(listOf(FilamentSlot("PLA", "#111111"), saved[1]), saved.map { it.availableIn(s) })
+    }
+
     @Test fun presetsThatAreStillThereKeepTheirEdits() {
         val s = setup(listOf("std", "mine"), listOf("PLA", "PETG", "My PLA"))
         assertEquals(device.copy(setup = s), device.withSetup(s))
