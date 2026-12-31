@@ -5786,3 +5786,8 @@ Done items and known limits moved out of the backlog, unchanged.
 - Push / pull outline, arrow and base dot in white on a dark edge: clear on an orange model (37897c56). PASS.
 - Code design preview pane (MeshPreviewView, 298023cd): two fingers + a third that lifts first. Without movement the view stays identical; with a
   150 x 80 px pan the model follows by about that much, no jump. PASS. That closes both open lines (blitz 3/4 H2, blitz 17/18 MeshPreviewView).
+
+## 2026-12-30 D8: closing the shape builder during a slow render (r737, phone hidden display)
+- Move + Done at once on a 380k-triangle design: the last edit is on the plate (pieces are cached, so a move needs no render). PASS.
+- Render process held (SIGSTOP `:scad`), new shape, Done: "Placing your last change..." with Cancel; released: dialog and builder close, shape on the plate. PASS.
+- Same, Cancel: builder closes, plate keeps the last finished build, held process is gone; the design opened again renders in a new process. PASS.
