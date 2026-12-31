@@ -576,7 +576,8 @@ class ShapeController(private val store: Store, private val scad: ScadController
             // Named by content: a file is never overwritten under a design (or a cached piece / triangle list) that uses it,
             // and the same model imported again shares it.
             val hash = java.security.MessageDigest.getInstance("SHA-1").digest(src.readBytes()).joinToString("") { "%02x".format(it) }.take(16)
-            val dst = File(dir, src.nameWithoutExtension + "-" + hash + (if (src.extension.isEmpty()) "" else "." + src.extension))
+            // OpenSCAD's import() goes by the extension, which a file from another app may lack.
+            val dst = File(dir, src.nameWithoutExtension + "-" + hash + "." + (src.extension.takeIf { it.equals("stl", ignoreCase = true) } ?: "stl"))
             val fresh = !dst.isFile
             if (fresh) src.copyTo(dst, overwrite = true)
             src.delete()
