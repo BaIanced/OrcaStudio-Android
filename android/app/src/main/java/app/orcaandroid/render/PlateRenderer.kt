@@ -1135,7 +1135,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         if (data.data.limit() <= UPLOAD_STEP) {
             glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, data.data.position(0), GL_STATIC_DRAW)
         } else {
-            glBufferData(GL_ARRAY_BUFFER, data.data.limit() * 4, null, GL_STATIC_DRAW)
+            if (!allocate(data.data.limit() * 4)) {
+                android.util.Log.w("OrcaRender", "not shown: no graphics memory for ${data.data.limit() * 4L} bytes")
+                return 0
+            }
             fillBuffer(data.data)
             android.util.Log.i("OrcaRender", "uploaded: buffer $vbo, ${data.data.limit() * 4L} bytes")
         }
@@ -1176,6 +1179,17 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glBufferSubData(GL_ARRAY_BUFFER, offset, bytes, copy.position(0))
     }
 
+    /** Storage of [bytes] for the bound buffer; false when the graphics memory is too small: the buffer is then empty and stays usable. */
+    private fun allocate(bytes: Int): Boolean {
+        // Older errors out of the queue, so the check below only sees this allocation (bounded: a lost context may keep reporting).
+        for (i in 0 until 8) if (glGetError() == GL_NO_ERROR) break
+        glBufferData(GL_ARRAY_BUFFER, bytes, null, GL_STATIC_DRAW)
+        if (glGetError() != GL_OUT_OF_MEMORY) return true
+        // Frees the storage and keeps the name: the buffers are made once per surface and the next upload goes into them.
+        glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
+        return false
+    }
+
     /**
      * The toolpaths of [data] as [PackedExtrusions] between two far-away dummy records, so the toolpath shader can read each
      * segment's neighbours (previous / next record) from the same buffer to mitre the joints.
@@ -1185,13 +1199,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         val start = android.os.SystemClock.elapsedRealtime()
         val record = PackedExtrusions.BYTES
         val bytes = data.count * record
-        // Older errors out of the queue, so the check below only sees this allocation (bounded: a lost context may keep reporting).
-        for (i in 0 until 8) if (glGetError() == GL_NO_ERROR) break
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        glBufferData(GL_ARRAY_BUFFER, bytes + 2 * record, null, GL_STATIC_DRAW)
-        if (glGetError() == GL_OUT_OF_MEMORY) {
-            // Frees the storage and keeps the name: extrVbo is made once per surface and the next preview uploads into it.
-            glBufferData(GL_ARRAY_BUFFER, 0, null, GL_STATIC_DRAW)
+        if (!allocate(bytes + 2 * record)) {
             android.util.Log.w("OrcaRender", "toolpaths not shown: no graphics memory for ${data.count} segments ($bytes bytes)")
             return 0
         }
