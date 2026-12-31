@@ -400,6 +400,7 @@ class Engine(private val cacheDir: File) {
             printOverrides = p.optJSONObject("print_overrides").strings(),
             filamentOverrides = p.getJSONArray("filament_overrides").map { (it as JSONObject).strings() },
             filamentColors = p.getJSONArray("filament_colors").map { it as String },
+            flush = p.optJSONObject("flush").strings(),
         )
     }
     suspend fun exportStl(path: String, plate: Int) { call("exportStl", args("path" to path, "plate" to plate)) }
