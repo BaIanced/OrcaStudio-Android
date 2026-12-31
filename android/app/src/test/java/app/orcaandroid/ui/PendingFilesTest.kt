@@ -54,4 +54,14 @@ class PendingFilesTest {
         after.save(next)
         assertTrue("in the session" in OpenedShares().apply { restore(next) })
     }
+
+    /** Only content: addresses are let in; one with a line break came back as two, the second of any kind. */
+    @Test
+    fun anAddressWithALineBreakStaysOneAddress() = runBlocking {
+        val files = PendingFiles("a")
+        val uri = "content://x/1\nfile:///data/private"
+        files.track(PendingFiles.Batch(listOf(uri))) {
+            assertEquals(listOf(listOf(uri)), PendingFiles("b").lost("a", files.save()).map { it.uris })
+        }
+    }
 }
