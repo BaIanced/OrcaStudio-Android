@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -44,6 +45,7 @@ import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.prepare.SwitchRow
+import app.orcaandroid.ui.theme.TouchTarget
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -212,7 +214,7 @@ private fun MoveControls(status: PrinterStatus, serial: String, send: (PrinterCo
 /** "215° / 220°" (current / target); a tap opens the target-temperature dialog. */
 @Composable
 private fun TempTile(label: String, current: Float?, target: Float?, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clickable(onClick = onClick)) {
+    Column(modifier.heightIn(min = TouchTarget.MIN).clickable(onClick = onClick)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text((current?.let { "%.0f°".format(Locale.ROOT, it) } ?: "—") +
             (target?.takeIf { it > 0f }?.let { " / %.0f°".format(Locale.ROOT, it) } ?: ""),

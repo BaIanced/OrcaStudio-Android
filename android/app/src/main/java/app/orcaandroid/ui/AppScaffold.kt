@@ -117,6 +117,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
+import app.orcaandroid.ui.components.CollapsibleTitle
 import app.orcaandroid.ui.components.Viewport
 import app.orcaandroid.ui.components.verticalFocusScroll
 import app.orcaandroid.ui.device.DeviceScreen
@@ -739,8 +740,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
                     state.chrome.errorHint?.let { Text(it) }
                     state.chrome.errorDetails?.let { details ->
                         var open by remember(details) { mutableStateOf(false) }
-                        Text(stringResource(R.string.error_details) + if (open) " ▴" else " ▾", style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { open = !open })
+                        CollapsibleTitle(stringResource(R.string.error_details), open, { open = !open })
                         if (open) Text(details, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     }
                 }

@@ -387,10 +387,10 @@ private fun ColorEditor(key: String, color: Color, custom: Boolean, onChange: (C
             { s = it; onChange(hsv(), false) }, { onChange(hsv(), true) })
         GradientSlider(stringResource(R.string.design_brightness), v, Brush.horizontalGradient(listOf(Color.Black, hsv(vv = 1f))),
             { v = it; onChange(hsv(), false) }, { onChange(hsv(), true) })
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             SWATCHES.forEach { c ->
-                Box(Modifier.size(28.dp).clip(CircleShape).background(c).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    .clickable { onChange(c, true) })
+                Box(Modifier.size(TouchTarget.MIN).clip(CircleShape).clickable { onChange(c, true) }.padding(10.dp)
+                    .background(c, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
             }
         }
     }

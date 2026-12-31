@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.ui.theme.TouchTarget
 import java.util.Locale
 
 /** Filament names end in "Flow Rate & Vol Calibrated"-style tags; the picker shows them as a small second line. */
@@ -192,7 +193,8 @@ private fun SectionHeader(
     onToggle: () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().clickable(enabled = collapsible, onClick = onToggle).padding(top = 12.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().then(if (collapsible) Modifier.heightIn(min = TouchTarget.MIN) else Modifier)
+            .clickable(enabled = collapsible, onClick = onToggle).padding(top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (collapsible)
@@ -334,7 +336,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun CollapsibleTitle(text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, summary: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onToggle).padding(top = 8.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(onClick = onToggle).padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
