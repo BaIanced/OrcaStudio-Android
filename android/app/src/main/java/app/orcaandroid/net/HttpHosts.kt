@@ -737,7 +737,9 @@ internal class DuetHost(
     private val base = c.baseUrl()
 
     private fun connect() {
-        val r = http.getJson("$base/rr_connect?password=${Http.enc(c.apiKey)}&time=${System.currentTimeMillis() / 1000}")
+        // A Duet without a clock sets its own from this, only in this form (HttpResponder.cpp).
+        val time = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.ROOT))
+        val r = http.getJson("$base/rr_connect?password=${Http.enc(c.apiKey)}&time=$time")
         if (r.optInt("err", 0) != 0) throw IOException("Duet refused the connection (password?)")
     }
 
