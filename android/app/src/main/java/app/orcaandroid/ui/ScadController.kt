@@ -1012,7 +1012,7 @@ class ScadController(private val store: Store) {
     /**
      * Adds the mesh to the plate tagged with its [design], or replaces the mesh of the object named
      * [replace] if it is still there (keeping its settings, modifiers, copies and painting); returns
-     * the object's name. A shape design's painting may not fit the code's mesh: that asks first ([PaintAskException]).
+     * the object's name. Painting that finds no place on the new mesh asks first ([PaintAskException]).
      */
     private suspend fun place(stl: File, replace: String?, design: ScadDesign): String {
         val oldIndex = placed(replace)
@@ -1024,9 +1024,9 @@ class ScadController(private val store: Store) {
             s = if (ScadDesign.of(old)?.pieces == true) {
                 engine.setVolumesPainted(oldIndex, listOf(VolumeSpec(VolumeType.PART, IDENTITY, stl = stl.path)) + otherVolumes(old.volumes), paintMayGo == replace)
                     ?: throw PaintAskException()
-                paintMayGo = null
                 engine.setObjectModule(oldIndex, design.encode())
-            } else engine.replaceMesh(oldIndex, stl.path, design.encode())
+            } else engine.replaceMesh(oldIndex, stl.path, design.encode(), paintMayGo == replace) ?: throw PaintAskException()
+            paintMayGo = null
             index = oldIndex
         } else {
             s = engine.loadModels(listOf(stl.path), append = true, plate = store.value.workspace.activePlate)

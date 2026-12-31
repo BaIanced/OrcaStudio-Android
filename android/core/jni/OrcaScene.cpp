@@ -9,6 +9,7 @@
 #include "FindAgain.hpp"
 #include "OrcaEngine.hpp"
 #include "FilamentSlots.hpp"
+#include "PaintFollow.hpp"
 #include "Thumbnails.hpp"
 
 #include <algorithm>
@@ -2366,59 +2367,6 @@ json OrcaEngine::repair(int object)
     return out;
 }
 
-// Like Plater::priv::replace_volume_with_stl with "keep_painting" on.
-json OrcaEngine::replace_mesh(int object, const std::string &path, const std::string &module)
-{
-    std::lock_guard<std::mutex> lock(m_mutex);
-    ModelObject &obj = object_at(object);
-    const auto old_it = std::find_if(obj.volumes.begin(), obj.volumes.end(), [](const ModelVolume *v) { return v->is_model_part(); });
-    if (old_it == obj.volumes.end())
-        throw std::runtime_error("The object has no part to replace");
-
-    Model loaded = read_model_file(path, nullptr, nullptr, true);
-    if (loaded.objects.size() != 1 || loaded.objects.front()->volumes.size() != 1)
-        throw std::runtime_error("Unable to replace with more than one volume");
-    loaded.objects.front()->center_around_origin();
-
-    push_undo();
-    const size_t old_idx = size_t(old_it - obj.volumes.begin());
-    ModelVolume *old_volume = obj.volumes[old_idx];
-    const bool sinking = obj.min_z() < SINKING_Z_THRESHOLD;
-    ModelVolume *new_volume = obj.add_volume(*loaded.objects.front()->volumes.front());
-    new_volume->set_new_unique_id();
-    new_volume->name = old_volume->name;
-    new_volume->config.apply(old_volume->config);
-    new_volume->set_type(old_volume->type());
-    new_volume->set_material_id(old_volume->material_id());
-    new_volume->set_transformation(old_volume->get_transformation());
-    // Both meshes are centred: how far the new one's middle lies from the old one's, in the file's coordinates.
-    const Vec3d moved = new_volume->source.mesh_offset - old_volume->source.mesh_offset;
-    new_volume->translate(new_volume->get_transformation().get_matrix_no_offset() * moved);
-    if (auto saved = old_volume->save_painting()) {
-        // restore_painting() adds the init shift to the new mesh. Without [moved] the painting slid by it on a design that grew.
-        saved->mesh.transform(Geometry::translation_transform(new_volume->mesh().get_init_shift() - moved));
-        new_volume->restore_painting(saved);
-    }
-    std::swap(obj.volumes[old_idx], obj.volumes.back());
-    delete_volume_keep_ears(obj, obj.volumes.size() - 1);
-    if (!module.empty())
-        obj.module_name = module;
-    obj.invalidate_bounding_box();
-    if (!sinking)
-        drop_to_bed(obj);
-    return commit();
-}
-
-// A row-major 4x4 matrix.
-static Transform3d matrix_of(const std::array<double, 16> &values)
-{
-    Transform3d m = Transform3d::Identity();
-    for (int r = 0; r < 4; ++r)
-        for (int c = 0; c < 4; ++c)
-            m(r, c) = values[size_t(r * 4 + c)];
-    return m;
-}
-
 // Painted area of a part in mm2 with [frame] applied: supports, seams, colours, fuzzy skin.
 static std::array<double, 4> painted_area(const ModelVolume &vol, const Transform3d &frame)
 {
@@ -2439,6 +2387,122 @@ static std::array<double, 4> painted_area(const ModelVolume &vol, const Transfor
         }
     }
     return area;
+}
+
+// [saved] where it covers the most of [target] ([saved] is in the coordinates of [target]'s mesh plus its init shift): as it
+// is, or gone along with the sides of a mesh that grew or shrank. [target]'s own painting is only used to try.
+// [lost]: some of it finds no surface anywhere.
+static TriangleSelector::SavedPainting painting_followed(const TriangleSelector::SavedPainting &saved, ModelVolume &target, bool &lost)
+{
+    auto box_of = [](const BoundingBoxf3 &b, const Vec3d &shift) {
+        const Vec3d lo = b.min + shift, hi = b.max + shift;
+        return paintfollow::Box{{lo.x(), lo.y(), lo.z()}, {hi.x(), hi.y(), hi.z()}};
+    };
+    const paintfollow::Box from = box_of(saved.mesh.bounding_box(), Vec3d::Zero());
+    const paintfollow::Box to   = box_of(target.mesh().bounding_box(), target.mesh().get_init_shift());
+    std::vector<indexed_triangle_set> tries;
+    for (const unsigned axes : paintfollow::axes_to_try(from, to)) {
+        indexed_triangle_set &its = tries.emplace_back(saved.mesh.its);
+        paintfollow::move_sides(its.vertices, from, to, axes);
+    }
+    if (tries.size() > 1) { // as a whole with its upper corner: a plate and what stands on it both go up
+        const Vec3f by(float(to.max[0] - from.max[0]), float(to.max[1] - from.max[1]), float(to.max[2] - from.max[2]));
+        indexed_triangle_set &its = tries.emplace_back(saved.mesh.its);
+        for (stl_vertex &v : its.vertices)
+            v += by;
+    }
+    TriangleSelector::SavedPainting best = saved;
+    double                          most = -1.;
+    lost = true;
+    for (indexed_triangle_set &its : tries) {
+        TriangleSelector::SavedPainting moved = saved;
+        moved.mesh = TriangleMesh(std::move(its));
+        Model        model;
+        ModelVolume *source = model.add_object()->add_volume(TriangleMesh(moved.mesh), ModelVolumeType::MODEL_PART, false);
+        source->supported_facets.set_data(TriangleSelector::TriangleSplittingData(moved.supported));
+        source->seam_facets.set_data(TriangleSelector::TriangleSplittingData(moved.seam));
+        source->mmu_segmentation_facets.set_data(TriangleSelector::TriangleSplittingData(moved.mmu));
+        source->fuzzy_skin_facets.set_data(TriangleSelector::TriangleSplittingData(moved.fuzzy));
+        target.restore_painting(moved);
+        const auto was = painted_area(*source, Transform3d::Identity()), now = painted_area(target, Transform3d::Identity());
+        double     kept = 0., sum = 0.;
+        bool       all  = true;
+        for (size_t k = 0; k < was.size(); ++k) {
+            kept += std::min(now[k], was[k]);
+            sum += was[k];
+            all = all && now[k] >= 0.99 * was[k];
+        }
+        if (const double part = sum > 0. ? kept / sum : 0.; part > most || all) {
+            most = part;
+            best = std::move(moved);
+        }
+        if (all) {
+            lost = false;
+            break;
+        }
+    }
+    return best;
+}
+
+// Like Plater::priv::replace_volume_with_stl with "keep_painting" on.
+json OrcaEngine::replace_mesh(int object, const std::string &path, const std::string &module, const std::string &paint)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    ModelObject &obj = object_at(object);
+    const auto old_it = std::find_if(obj.volumes.begin(), obj.volumes.end(), [](const ModelVolume *v) { return v->is_model_part(); });
+    if (old_it == obj.volumes.end())
+        throw std::runtime_error("The object has no part to replace");
+
+    Model loaded = read_model_file(path, nullptr, nullptr, true);
+    if (loaded.objects.size() != 1 || loaded.objects.front()->volumes.size() != 1)
+        throw std::runtime_error("Unable to replace with more than one volume");
+    loaded.objects.front()->center_around_origin();
+    ModelVolume &source = *loaded.objects.front()->volumes.front();
+    // Both meshes are centred: how far the new one's middle lies from the old one's, in the file's coordinates.
+    const Vec3d moved = source.source.mesh_offset - (*old_it)->source.mesh_offset;
+    auto        saved = (*old_it)->save_painting();
+    if (saved) {
+        // restore_painting() adds the init shift to the new mesh. Without [moved] the painting slid by it on a design that grew.
+        saved->mesh.transform(Geometry::translation_transform(source.mesh().get_init_shift() - moved));
+        bool lost = false;
+        saved = painting_followed(*saved, source, lost);
+        source.reset_extra_facets();
+        if (lost && paint == "ask")
+            return {{"paint_lost", true}};
+    }
+
+    push_undo();
+    const size_t old_idx = size_t(old_it - obj.volumes.begin());
+    ModelVolume *old_volume = obj.volumes[old_idx];
+    const bool sinking = obj.min_z() < SINKING_Z_THRESHOLD;
+    ModelVolume *new_volume = obj.add_volume(source);
+    new_volume->set_new_unique_id();
+    new_volume->name = old_volume->name;
+    new_volume->config.apply(old_volume->config);
+    new_volume->set_type(old_volume->type());
+    new_volume->set_material_id(old_volume->material_id());
+    new_volume->set_transformation(old_volume->get_transformation());
+    new_volume->translate(new_volume->get_transformation().get_matrix_no_offset() * moved);
+    if (saved)
+        new_volume->restore_painting(saved);
+    std::swap(obj.volumes[old_idx], obj.volumes.back());
+    delete_volume_keep_ears(obj, obj.volumes.size() - 1);
+    if (!module.empty())
+        obj.module_name = module;
+    obj.invalidate_bounding_box();
+    if (!sinking)
+        drop_to_bed(obj);
+    return commit();
+}
+
+// A row-major 4x4 matrix.
+static Transform3d matrix_of(const std::array<double, 16> &values)
+{
+    Transform3d m = Transform3d::Identity();
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            m(r, c) = values[size_t(r * 4 + c)];
+    return m;
 }
 
 // The painting of [obj]'s parts on [mesh] (in the object's coordinates), as an object of its own; null when nothing is painted.

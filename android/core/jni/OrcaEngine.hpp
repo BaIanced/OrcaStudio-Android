@@ -180,8 +180,9 @@ public:
     // Carves a closed cavity `wall` mm inside each model part of the copy (SLA hollowing, OpenVDB offset).
     json hollow_object(int object, int instance, double wall);
     // Replaces the object's first model part with the single mesh in `path` (desktop "Replace with
-    // STL"): settings, modifiers and instances stay, painting is remapped. Sets `module` when not empty.
-    json replace_mesh(int object, const std::string &path, const std::string &module);
+    // STL"): settings, modifiers and instances stay. Sets `module` when not empty. Painting goes along with a side that
+    // moved; `paint` "ask": when some of it finds no surface, nothing changes and the answer is {"paint_lost": true}.
+    json replace_mesh(int object, const std::string &path, const std::string &module, const std::string &paint = std::string());
     // Sets ModelObject::module_name, which the 3MF keeps per object (the OpenSCAD design of an
     // object, see ScadController.kt). No undo step unless `undo` (the focus room's freeze clears it as a step).
     json set_object_module(int object, const std::string &module, bool undo = false);

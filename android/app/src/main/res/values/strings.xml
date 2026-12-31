@@ -1044,7 +1044,7 @@
     <string name="scad_auto_render">Live preview</string>
     <string name="scad_reset_all">Reset all</string>
     <string name="scad_paint_lost">Some painting does not fit the new shape</string>
-    <string name="scad_paint_lost_desc">The code makes one mesh that replaces the painted shapes. Painting stays where the surface is the same; the rest would be lost. Undo brings it back.</string>
+    <string name="scad_paint_lost_desc">The code changes a surface that is painted. Painting stays where the surface is the same; the rest would be lost. Undo brings it back.</string>
     <string name="scad_placed">Placed on the plate</string>
     <string name="scad_preview">Preview</string>
     <string name="scad_preview_refresh">Update preview (F5)</string>

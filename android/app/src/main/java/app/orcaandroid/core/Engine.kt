@@ -246,8 +246,10 @@ class Engine(private val cacheDir: File) {
     /** Read-only mesh report of one copy; see [MeshReport.text]. Faces whose wall is thinner than [thickness] mm are counted. */
     suspend fun checkMesh(obj: Int, instance: Int = 0, thickness: Float = 0.4f): JSONObject =
         call("checkMesh", args("object" to obj, "instance" to instance, "thickness" to thickness))
-    suspend fun replaceMesh(obj: Int, path: String, module: String = "") =
-        parseScene(call("replaceMesh", args("object" to obj, "path" to path, "module" to module)))
+    /** The object's mesh from [path], its painting on it. Null, and nothing changed, when some painting finds no surface there, unless [paintMayGo]. */
+    suspend fun replaceMesh(obj: Int, path: String, module: String, paintMayGo: Boolean): Scene? =
+        call("replaceMesh", args("object" to obj, "path" to path, "module" to module, "paint" to if (paintMayGo) "move" else "ask"))
+            .let { if (it.optBoolean("paint_lost")) null else parseScene(it) }
     /** Sets the object's design tag; [undo] makes it an undo step of its own (the focus room's freeze). */
     suspend fun setObjectModule(obj: Int, module: String, undo: Boolean = false) =
         parseScene(call("setObjectModule", args("object" to obj, "module" to module, "undo" to undo)))
