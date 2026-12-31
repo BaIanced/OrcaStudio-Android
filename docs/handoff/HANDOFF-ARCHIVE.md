@@ -5916,3 +5916,13 @@ Report: DUET-REVIEW-21.md. Diff read by code; nothing run on a device. Pages in 
 ## Device checks on r745/r746, phone (2026-12-31, code)
 - Review 16 step 3 PASS (r745): a mirrored object scaled to 120 % stays mirrored in the saved project.
 - Review 16 step 9 PASS (r746): four big objects, plate 2 = Engineering Plate, arrange all plates: plate 2 keeps its type, the new plates get the printer's default.
+
+## Device checks on r746/r747, phone (2026-12-31, code)
+- Review 24 PASS (r746): panel grips (tablet side grip not tested); nozzle 400 shows "Too high: it will be set to 350 °C"; dialog borders and grey text in the dark warm theme; Connection Remove → Cancel; bed grid in light mode; German at interface 120 % and text 130 % (system 200 % not tested) for the edge menus, Edit model, object details, Prepare panel, More list, Print doctor.
+- Found there and fixed: tab names cut, More summary without an ellipsis, "Customizer" broken inside the word (a17e6a70); removing the slicer credentials had no question (c247c116). Push/pull card shows one line at half height: Duet TASK 31.
+- Review 24 guide PASS end to end (r747): Standard → Show all tools → bracket → Edit shape → 3.4 → Done → Slice. Found and fixed (309ddc4c, not seen on a device yet): with the edge menu on there is no "More" button the text named; the Diameter field was below the fold.
+- Review 21 section 4 PASS (r747, test fields put into a web page, nothing uploaded): 1 pictures only, 2 Back, 3 two files, 4 Home with the picker open, 5 app killed behind the picker, 10 no showOpenFilePicker. Not tested: 6 dark/light switch, 7 TV without a picker, 8 TalkBack, 9 printer page.
+
+## Duet review 28 taken over (2026-12-31)
+Report: DUET-REVIEW-28.md (second look at reviews 8 to 20). Diff read by code; nothing run on a device. Signed Bambu print that started before a late cancel is shown as a print; four filaments on one nozzle flush the volumes for their colours (were 280 each: changes prints); removing a filament slot keeps flushing volumes set by hand with their filaments.
+Open notes (its section 5): Auto-calculate stays as an edit after a colour change; filament change at a height on a one-colour object: tower_box() does not count those filaments, H2D/X2D always refuse; desktopFixes come back as edits after a restart; replaceFolder killed between two renames loses the vendor's profiles.
