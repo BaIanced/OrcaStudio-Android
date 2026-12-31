@@ -400,6 +400,19 @@ class HttpHostsTest {
         over.countDown()
     }
 
+    /** The last byte is out, but the cancel still closes the connection before the answer: with a start the print may run. */
+    @Test
+    fun aCancelInTheLastMomentIsNoFailure() {
+        val big = File.createTempFile("orca", ".gcode").apply { deleteOnExit(); writeBytes(ByteArray(256 * 1024)) }
+        val s = server("/" to { ex -> ex.requestBody.readBytes(); Thread.sleep(200); runCatching { ex.reply(201) } })
+        fun error(start: Boolean): Throwable? {
+            val host = prusa(s)
+            return runCatching { host.upload(big, "a.gcode", start) { if (it == 1f) host.cancelUpload() } }.exceptionOrNull()
+        }
+        assertTrue("${error(false)}", error(false) is UploadCancelledException)
+        assertTrue("${error(true)}", error(true) is NotConfirmedException)
+    }
+
     /** The printer has the whole job: its answer counts, not the cancel. */
     @Test
     fun aCancelAfterTheWholeUploadComesTooLate() {
