@@ -292,7 +292,8 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
             .then(if (i in sel) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)) else Modifier)
             .slotSelectGesture(sel.isNotEmpty()) { picked = if (i in sel) sel - i else sel + i },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { colorDialog = true }, modifier = Modifier.size(48.dp)) { ColorDot(slot.color, 22) }
+            val colorName = stringResource(R.string.color) + " ${i + 1}"
+            IconButton(onClick = { colorDialog = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = colorName }) { ColorDot(slot.color, 22) }
             val filaments = setup?.filaments.orEmpty().filter { it.system.not() || it.brandName !in state.device.hiddenFilamentVendors || it.name == slot.preset }
             val items = presetItems(filaments, userGroup, vendorGroup, { it.name }, { it.system }, { it.color }) { listOf(it.brandName, it.type.ifEmpty { "?" }) }
             PickerField("${i + 1}", slot.preset, items,

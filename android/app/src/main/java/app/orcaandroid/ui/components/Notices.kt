@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PriorityHigh
@@ -37,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
 import app.orcaandroid.R
 import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
@@ -122,10 +122,12 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
         return
     }
     val red = MaterialTheme.colorScheme.error
-    Surface(modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp),
+    // A screen reader says a pane's title when it appears or changes.
+    val said = open.joinToString(". ") { it.title }
+    Surface(modifier.semantics { paneTitle = said }.widthIn(max = 520.dp).padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(2.dp, red), shadowElevation = 8.dp) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f, fill = false).heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 260.dp).verticalFocusScroll().padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 open.forEach { n ->
                     Text(n.title, color = red, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)

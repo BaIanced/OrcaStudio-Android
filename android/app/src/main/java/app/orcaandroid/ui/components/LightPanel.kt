@@ -45,7 +45,7 @@ fun LightPanel(azimuth: Float, elevation: Float, onLight: (Float, Float) -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.light_direction), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
                 IconButton(onClick = { onLight(ViewDefaults.LIGHT_AZIMUTH, ViewDefaults.LIGHT_ELEVATION) }) { Icon(Icons.Default.Restore, stringResource(R.string.reset)) }
-                IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.done)) }
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             }
             val dot = MaterialTheme.colorScheme.primary
             Canvas(Modifier.size(140.dp).pointerInput(Unit) {

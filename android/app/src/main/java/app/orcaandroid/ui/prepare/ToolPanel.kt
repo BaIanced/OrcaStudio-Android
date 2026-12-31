@@ -97,6 +97,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -483,7 +486,7 @@ internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Pain
             val on = m == mode
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                 .background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                .clickable { enter(m) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                .selectable(on, role = Role.Tab) { enter(m) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icon, null, Modifier.size(20.dp))
                 Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
             }
@@ -530,7 +533,7 @@ internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Pain
             var menu by remember { mutableStateOf(false) }
             Box {
                 Swatch(tool.state == i + 1 && tool.shape != "pick", "${i + 1}", { vm.scene.setTool(tool.copy(state = i + 1, shape = shape)) },
-                    onLongClick = { menu = true }) { LayerDot(f.color, 28, layer(i)) }
+                    onLongClick = { menu = true }, name = filamentLabel(state, i)) { LayerDot(f.color, 28, layer(i)) }
                 LayerMenu(state, i, menu, percent(i), layer(i), { menu = false }) { j -> turnInto(i, j) }
             }
         }
@@ -587,12 +590,13 @@ internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Pain
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Swatch(selected: Boolean, label: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onLongClick = onLongClick, onClick = onClick).padding(4.dp),
+private fun Swatch(selected: Boolean, label: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, name: String = label, content: @Composable () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onLongClick = onLongClick, onClick = onClick)
+        .semantics { this.selected = selected }.padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(40.dp).then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
             contentAlignment = Alignment.Center) { content() }
-        Text(label, style = MaterialTheme.typography.labelSmall)
+        Text(label, Modifier.semantics { contentDescription = name }, style = MaterialTheme.typography.labelSmall)
     }
 }
 

@@ -231,7 +231,7 @@ fun PlateTabs(state: UiState, vm: AppViewModel, view: PlateView?, modifier: Modi
                     Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(8.dp))
                         .background(if (picked) scheme.primaryContainer else Color.Transparent)
                         .plateClicks(state, vm, view, picks, plate.index) { plateMenu = plate.index }
-                        .semantics(mergeDescendants = true) { contentDescription = name; selected = picked }
+                        .semantics(mergeDescendants = true) { contentDescription = name; selected = if (picks.active) picked else active }
                         .widthIn(min = 40.dp).padding(horizontal = 6.dp).height(44.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,6 +352,7 @@ fun Filmstrip(state: UiState, vm: AppViewModel, view: PlateView?, modifier: Modi
             val active = plate.index == state.workspace.activePlate
             val picked = plate.index in picks.picked
             val shape = RoundedCornerShape(8.dp)
+            val name = stringResource(R.string.plate_n, plate.index + 1)
             Box {
                 Surface(
                     shape = shape,
@@ -359,7 +360,7 @@ fun Filmstrip(state: UiState, vm: AppViewModel, view: PlateView?, modifier: Modi
                     border = BorderStroke(if (active || picked) 2.dp else 1.dp, if (active || picked) scheme.primary else scheme.outlineVariant),
                     modifier = Modifier.size(52.dp, if (active) 52.dp else 44.dp).clip(shape)
                         .plateClicks(state, vm, view, picks, plate.index) { plateMenu = plate.index }
-                        .semantics { selected = picked },
+                        .semantics { contentDescription = name; selected = if (picks.active) picked else active },
                 ) {
                     Box(contentAlignment = Alignment.BottomCenter) {
                         if (picked) Icon(Icons.Default.Check, null, Modifier.align(Alignment.TopEnd).padding(3.dp).size(14.dp), tint = scheme.onPrimaryContainer)
