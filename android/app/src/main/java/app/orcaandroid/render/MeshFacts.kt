@@ -9,6 +9,8 @@ internal class MeshFacts(
     val footprint: FloatArray?,
     /** Bounds (x0, y0, z0, x1, y1, z1) of the parts (type 0, 100+) and prime towers (99) per selection id. */
     val copies: Map<Int, FloatArray>,
+    /** Something in it is drawn by the translucent pass (MESH_FS uPass 1): modifiers, blockers and enforcers, prime towers. */
+    val translucent: Boolean,
 ) {
     companion object {
         /** Vertices per copy out of the mapped file. */
@@ -24,6 +26,7 @@ internal class MeshFacts(
             var id = Float.NaN
             var type = Float.NaN
             var box: FloatArray? = null
+            var translucent = false
             var left = mesh.count
             while (left > 0) {
                 val n = minOf(left, BATCH)
@@ -37,6 +40,7 @@ internal class MeshFacts(
                     if (v[o + 6] != id || v[o + 7] != type) {
                         id = v[o + 6]; type = v[o + 7]
                         val t = Math.round(type)
+                        if (t in 1..4 || t == 98 || t == 99) translucent = true
                         box = if (t != 0 && t != 99 && t < 100) null else copies.getOrPut(Math.round(id)) {
                             floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
                         }
@@ -51,7 +55,7 @@ internal class MeshFacts(
                 }
                 left -= n
             }
-            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies)
+            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies, translucent)
         }
     }
 }

@@ -308,6 +308,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var viewH = 1
     /** x0, y0, x1, y1 of the scene mesh (null = empty) and a counter of its uploads, for the shadow. */
     private var meshBounds: FloatArray? = null
+    /** The translucent pass finds something in the scene mesh; without, it would run over every triangle to draw none. */
+    private var meshTranslucent = false
     private var meshVersion = 0
     private var previewVersion = 0
 
@@ -887,7 +889,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
                 glDisable(GL_CULL_FACE)
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             }
-            if (models) gpuTimer.section("translucent") { drawMesh(meshVbo, meshCount, pass = 1) }
+            if (models && meshTranslucent) gpuTimer.section("translucent") { drawMesh(meshVbo, meshCount, pass = 1) }
             if (models && buildSolo && buildOthers == 0) drawMesh(meshVbo, meshCount, pass = 9)
             drawMesh(ghostVbo, ghostCount, pass = 1)
             glDepthMask(true)
@@ -924,6 +926,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val facts = MeshFacts.of(it)
             meshBounds = facts.footprint
             copyBounds = facts.copies
+            meshTranslucent = facts.translucent
             meshVersion++
             pendingMesh = null
             engineMesh = pendingEngineMesh
