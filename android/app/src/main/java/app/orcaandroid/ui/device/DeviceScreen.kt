@@ -182,8 +182,9 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     // What the flame and the plate in the line stand for, for a screen reader.
     val nozzle = stringResource(R.string.device_nozzle)
     val bed = stringResource(R.string.device_bed)
+    val reports = connection.type.reportsStatus && !state.device.printerNoStatus
     val line = when {
-        connection.type.canUpload && !connection.type.reportsStatus -> stringResource(R.string.status_not_reported)
+        connection.type.canUpload && !reports -> stringResource(R.string.status_not_reported)
         !connection.type.canUpload -> stringResource(R.string.web_ui_only_short)
         status != null -> listOfNotNull(
             stateLabel(status.state),
@@ -221,7 +222,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
                     Tip(stringResource(R.string.cancel_print)) { IconButton(onClick = { confirmCancel = true }) { Icon(Icons.Default.Cancel, stringResource(R.string.cancel_print)) } }
                     Tip(stringResource(R.string.notify_progress)) { IconButton(onClick = vm.device::monitorPrinter) { Icon(Icons.Default.Notifications, stringResource(R.string.notify_progress)) } }
                 }
-                if (connection.type.reportsStatus)
+                if (reports)
                     Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
                 Tip(stringResource(R.string.connection)) { IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, stringResource(R.string.connection)) } }
             }

@@ -258,12 +258,16 @@ class ElegooHostTest : FakePrinter() {
         assertEquals("true", pieces.single().field("print"))
         assertEquals("k", pieces.single().headers["x-api-key"])
         assertEquals(PrinterStatus.State.PRINTING, h.status()!!.state)
+        assertFalse(h.hasNoStatus)
     }
 
     @Test
     fun aCentauriHasNoStatusAndNoJobButtons() {
         for (url in listOf(http(page), http(cc2Info()))) {
-            assertNull(host(url).status())
+            val h = host(url)
+            assertFalse("not known before the printer was asked", h.hasNoStatus)
+            assertNull(h.status())
+            assertTrue(h.hasNoStatus)
             assertFalse(host(url).control(PrintHost.JobAction.PAUSE))
         }
     }
