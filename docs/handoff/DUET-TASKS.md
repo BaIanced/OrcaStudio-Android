@@ -722,7 +722,7 @@ tokens; no AI references in commits).
 ### TASK 32: what the reviews 22 and 28 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-32.md with the device steps. Start from the work branch with
   duet/task-22 and duet/task-28 in it (merge them if they are not there yet) and say which commits are yours.
   1. Plates have no id in the engine, so an edit that waits behind a delete can go to the wrong plate (review 22, section 4). Same fix
