@@ -107,7 +107,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
     /** Turns the running background slice into one the user waits for: progress panel, notification, Preview at the end. */
     private fun promote(): Boolean {
         // An edit or a tap on the plate just before is stopping it: waited for, it would end as "Slicing cancelled".
-        if (!engine.keepSlice()) return false
+        if (autoStopped || !engine.keepSlice()) return false
         // Before the slice counts as waited for: its next progress step would take an older slice's Cancel as its own.
         if (!batch) userCancelled = false
         var promoted = false
@@ -153,12 +153,13 @@ class SliceController(private val store: Store, private val presets: PresetContr
                 val sliced = store.value.device.sliceSettings()
                 presets.syncSelection()
                 // Cancel tapped while preparing: the native slice clears a cancel from before its start, so it must not start.
-                if (userCancelled && store.value.slicing.isSlicing) return
+                // The same for a background slice that was stopped meanwhile.
+                if (if (store.value.slicing.isSlicing) userCancelled else autoStopped) return
                 // One the user waits for by now (Slice tapped while it was prepared, or a repeated run) no longer gives way to edits.
                 var writing: Job? = null
                 try {
                     result = engine.slice(plate, background && !store.value.slicing.isSlicing) { percent, text ->
-                        if (userCancelled && store.value.slicing.isSlicing) engine.cancel()
+                        if (if (store.value.slicing.isSlicing) userCancelled else autoStopped) engine.cancel()
                         val (p, t) = step(plate, percent, text)
                         // Keeps the flag a promote() may have cleared meanwhile.
                         store.update { s -> s.copy(slicing = s.slicing.copy(slice = SliceStatus.Running(plate, p, t, (s.slicing.slice as? SliceStatus.Running)?.background ?: background))) }
@@ -283,14 +284,20 @@ class SliceController(private val store: Store, private val presets: PresetContr
             // Marked running at once, so a Slice tap from here on finds it; its own job, so a plate switch doesn't throw away
             // a slice that is still valid.
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(key.plate, 0, store.str(R.string.preparing), background = true))) }
+            autoStopped = false
             autoJob = store.scope.launch { runSlice(key.plate, background = true) }
         }
     }
 
     /** Stops a running background slice (setting turned off, another plate sliced). */
     fun stopAutoSlice() {
-        if ((store.value.slicing.slice as? SliceStatus.Running)?.background == true) engine.cancel()
+        if ((store.value.slicing.slice as? SliceStatus.Running)?.background != true) return
+        autoStopped = true
+        engine.cancel()
     }
+
+    /** Set by [stopAutoSlice] until the next background slice starts: a cancel that comes while one prepares (its session save can take seconds) does nothing. */
+    @Volatile private var autoStopped = false
 
     private companion object {
         const val IDLE_MS = 1500L
