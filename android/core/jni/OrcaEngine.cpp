@@ -588,8 +588,35 @@ DynamicPrintConfig OrcaEngine::selection_config()
             throw std::runtime_error("Invalid value for " + key + ": " + ex.what());
         }
     };
-    for (const auto &[key, value] : m_sel_overrides.items())
+    // An edited list still has all of its preset's columns (per nozzle and nozzle type), but full_config() has picked
+    // one per nozzle: pick the same ones, or nozzle 2 prints with nozzle 1's High Flow value.
+    auto pick_columns = [&config](const std::string &key, const std::set<std::string> &keys, const DynamicPrintConfig &preset,
+                                  const char *id_key, const char *variant_key, size_t stride) {
+        ConfigOption *opt           = config.option(key);
+        const auto   *ids           = config.option<ConfigOptionInts>(id_key);
+        const auto   *variants      = config.option<ConfigOptionStrings>(variant_key);
+        const auto   *preset_ids    = preset.option<ConfigOptionInts>(id_key);
+        const auto   *preset_names  = preset.option<ConfigOptionStrings>(variant_key);
+        if (keys.count(key) == 0 || !opt || !opt->is_vector() || !ids || !variants || !preset_ids || !preset_names)
+            return;
+        auto *list = static_cast<ConfigOptionVectorBase *>(opt);
+        if (list->empty() || list->size() != preset_ids->values.size() * stride || ids->values.size() == preset_ids->values.size())
+            return;
+        const std::unique_ptr<ConfigOption> all(list->clone());
+        list->resize(ids->values.size() * stride);
+        for (size_t i = 0; i < ids->values.size(); ++i) {
+            const size_t column = column_of(preset_ids->values, preset_names->values, ids->values[i], i < variants->values.size() ? variants->values[i] : "");
+            for (size_t s = 0; s < stride; ++s)
+                list->set_at(all.get(), i * stride + s, column * stride + s);
+        }
+    };
+    const DynamicPrintConfig &print_preset = m_bundle->prints.get_edited_preset().config, &printer_preset = m_bundle->printers.get_edited_preset().config;
+    for (const auto &[key, value] : m_sel_overrides.items()) {
         set_option(key, value);
+        pick_columns(key, print_options_with_variant, print_preset, "print_extruder_id", "print_extruder_variant", 1);
+        pick_columns(key, printer_options_with_variant_1, printer_preset, "printer_extruder_id", "printer_extruder_variant", 1);
+        pick_columns(key, printer_options_with_variant_2, printer_preset, "printer_extruder_id", "printer_extruder_variant", 2);
+    }
 
     // Per-filament edits and colours go into their slot of the per-filament vector options.
     for (size_t i = 0; i < m_sel_filaments.size(); ++i) {
