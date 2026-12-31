@@ -146,12 +146,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.update { it.copy(device = it.device.continuing(closedWindow)) }
             // A closed window's last save may still run: it ends before the engine gets other presets.
             SessionFiles.lock.withLock { }
+            if (closedWindow != null) runCatching { endClosedWindow() }
             presets.reloadPresets(emptySet())
             runCatching { files.restoreSession() }.onFailure { android.util.Log.w("Orca", "session not restored", it) }
             store.update { it.copy(chrome = it.chrome.copy(phase = Phase.READY)) }
             startPlugins()
             presets.autoCheckProfileUpdates()
         }
+    }
+
+    /**
+     * What the closed window had open lives on in the engine: a focus room (Undo would stop at its floor, and the next visit's Done
+     * would fold or discard every step since) and the builder's object. This window has neither.
+     */
+    private suspend fun endClosedWindow() {
+        store.engine.roomEnd()
+        store.engine.setBuildObject(-1)
     }
 
     /** Starts the Orca plugin runtime when the signed-in Orca Cloud user has plugins installed. */
