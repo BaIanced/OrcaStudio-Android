@@ -117,6 +117,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.components.CollapsibleTitle
@@ -543,7 +544,7 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
                 }) else null
                 val tallest = (total * 0.85f).coerceAtLeast(56.dp)
                 Themed(panelRegion) {
-                    DragHandle(vertical = false, header = header,
+                    DragHandle(vertical = false, header = header, paneMargin = PANEL_MARGIN,
                         onFling = { down -> settle(if (down) 56f else tallest.value, height.value) { PanelSize.height = it } },
                     ) { d -> PanelSize.height = (height - d).value }
                 }
@@ -558,9 +559,10 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
 /**
  * A grip between two panes; dragging it reports the move ([vertical] grip: sideways, else up/down). Let go of a quick
  * flick and [onFling] gets its direction (true = down / right); a slow release stays where the finger left it.
+ * [paneMargin]: what the pane after it keeps free at that edge.
  */
 @Composable
-private fun DragHandle(vertical: Boolean, header: (@Composable () -> Unit)? = null, onFling: ((Boolean) -> Unit)? = null,
+private fun DragHandle(vertical: Boolean, header: (@Composable () -> Unit)? = null, paneMargin: androidx.compose.ui.unit.Dp = 0.dp, onFling: ((Boolean) -> Unit)? = null,
                        onDrag: (androidx.compose.ui.unit.Dp) -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { px -> onDrag(with(density) { px.toDp() }) }
@@ -576,27 +578,45 @@ private fun DragHandle(vertical: Boolean, header: (@Composable () -> Unit)? = nu
         expand { onFling(false); true }
         collapse { onFling(true); true }
     }
-    // Something nested on the grip (the plate switcher): it rides on top of the grip row, which alone drags.
+    // What takes the finger is wider than the strip that shows: it lies over the margins of the panes beside it.
+    val hit = sizes.trackFinger(speed)
+        .draggable(drag, if (vertical) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped)
+    // Something nested on the grip (the plate switcher): it rides on top of the grip row and keeps its own touches.
     if (header != null && !vertical) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-            header()
-            Box(Modifier.height(20.dp).fillMaxWidth().then(sizes).trackFinger(speed).draggable(drag, Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(40.dp, 4.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
+        Box(Modifier.zIndex(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Box(Modifier.matchParentSize().reach(vertical, before = 0.dp, after = paneMargin).then(hit))
+            Column(Modifier.fillMaxWidth()) {
+                header()
+                Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp, 4.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
+                }
             }
         }
         return
     }
     Box(
-        (if (vertical) Modifier.width(16.dp).fillMaxHeight() else Modifier.height(20.dp).fillMaxWidth())
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .then(sizes)
-            .trackFinger(speed)
-            .draggable(drag, if (vertical) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped),
+        (if (vertical) Modifier.zIndex(1f).width(16.dp).fillMaxHeight() else Modifier.zIndex(1f).height(20.dp).fillMaxWidth())
+            .background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = Alignment.Center,
     ) {
+        Box(Modifier.matchParentSize().reach(vertical, VIEW_MARGIN, paneMargin).then(hit))
         Box(Modifier.size(if (vertical) 4.dp else 40.dp, if (vertical) 40.dp else 4.dp)
             .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
     }
+}
+
+/** The margins the 3D view's buttons and the settings panels keep free: a grip takes the finger there too. */
+private val VIEW_MARGIN = 8.dp
+private val PANEL_MARGIN = 12.dp
+
+/** Larger than its place by [before] (left / top) and [after] (right / bottom), without moving anything. */
+private fun Modifier.reach(vertical: Boolean, before: androidx.compose.ui.unit.Dp, after: androidx.compose.ui.unit.Dp) = layout { m, c ->
+    val start = before.roundToPx()
+    val more = start + after.roundToPx()
+    val w = c.maxWidth
+    val h = c.maxHeight
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(if (vertical) w + more else w, if (vertical) h else h + more))
+    layout(w, h) { p.place(if (vertical) -start else 0, if (vertical) 0 else -start) }
 }
 
 /** Release speed (dp/s) from which a grip flick collapses or expands its pane. */
@@ -687,7 +707,8 @@ private fun PanelEdge(tucked: Boolean, onLeft: () -> Boolean, onClick: () -> Uni
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { px -> onDrag(with(density) { px.toDp() }) }
     val label = stringResource(if (tucked) R.string.show_panel else R.string.tuck_panel)
     val speed = remember { FingerSpeed() }
-    Surface(onClick = onClick, tonalElevation = 2.dp, modifier = Modifier.width(if (tucked) 32.dp else 20.dp).fillMaxHeight()
+    // On top of the panel, so that it takes the finger on its margin too: Compose widens a narrow button to 48 dp.
+    Surface(onClick = onClick, tonalElevation = 2.dp, modifier = Modifier.zIndex(1f).width(if (tucked) 32.dp else 20.dp).fillMaxHeight()
         .onKeyEvent { it.isPlainDown(Key.DirectionLeft) && onLeft() }
         .trackFinger(speed)
         .draggable(drag, Orientation.Horizontal, onDragStopped = {
