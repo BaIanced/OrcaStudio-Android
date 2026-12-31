@@ -829,6 +829,9 @@
     <string name="obn_credentials_ok">Slicer credentials: imported</string>
     <string name="obn_credentials_missing">Slicer credentials missing: %1$s</string>
     <string name="obn_import">Import credentials…</string>
+    <string name="obn_remove">Remove credentials</string>
+    <string name="obn_remove_title">Remove credentials?</string>
+    <string name="obn_remove_text">The imported slicer credential files are deleted from this app. To print again without LAN mode, you need to import your own copies again.</string>
     <string name="obn_imported">Imported: %1$s</string>
     <string name="bambu_account_hint">Sign in with your Bambu account to fill in the serial number and access code of your printer.</string>
     <string name="bambu_account_signed_in">Bambu account: %1$s</string>

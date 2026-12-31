@@ -755,9 +755,14 @@ private fun ObnCredentialsSection() {
     )
     // Own rows: side by side in the narrow dialog, "Remove" wrapped letter by letter.
     OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.obn_import)) }
-    if (missing.size < 3) TextButton(onClick = { ObnCredentials.clear(context); missing = ObnCredentials.missing(context); message = null }) {
-        Text(stringResource(R.string.remove))
-    }
+    // The dialog has a second "Remove" (the whole connection), and the files can't be had back from the app: named, and asked first.
+    var confirmRemove by remember { mutableStateOf(false) }
+    if (missing.size < 3) TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.obn_remove)) }
+    if (confirmRemove) ConfirmDialog(stringResource(R.string.obn_remove_title), stringResource(R.string.obn_remove_text), stringResource(R.string.remove), {
+        ObnCredentials.clear(context)
+        missing = ObnCredentials.missing(context)
+        message = null
+    }) { confirmRemove = false }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
