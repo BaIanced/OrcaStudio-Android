@@ -163,4 +163,21 @@ class MeshConvertLargeTest {
         assertEquals("\u6A21".repeat(78) + ".stl", ModelDownloads.safeName("\u6A21".repeat(110) + ".stl"))
         assertEquals("a".repeat(116) + ".stl", ModelDownloads.safeName("a".repeat(200) + ".stl"))
     }
+
+    /** Cut and altered zips: files, or an error the app shows; never anything outside the zip's own folder. */
+    @Test(timeout = 120_000) fun damagedZipsEndCleanly() {
+        val good = zip("good.zip", "part.stl" to "solid ".repeat(40).toByteArray(), "x/part.stl" to ByteArray(300) { it.toByte() }, "notes.txt" to ByteArray(9)).readBytes()
+        val dir = tmp.newFolder("damaged")
+        ReaderFuzz.damage(good, 3000) { what, bytes ->
+            val f = java.io.File(dir, "a.zip").apply { writeBytes(bytes) }
+            ReaderFuzz.guard(what) {
+                try {
+                    for (m in ModelDownloads.modelFiles(f)) assertTrue(what, m.isFile && m.canonicalPath.startsWith(java.io.File(dir, "a_files").canonicalPath + java.io.File.separator))
+                } catch (_: java.io.IOException) {
+                } catch (_: ArchiveTooLargeException) {
+                }
+            }
+            assertEquals(what, emptyList<String>(), dir.list()!!.toList() - listOf("a.zip", "a_files"))
+        }
+    }
 }
