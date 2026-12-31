@@ -149,6 +149,15 @@ class PreviewDataTest {
         assertFalse(PreviewData.leaveForSlice(fullPlate, Long.MAX_VALUE))
     }
 
+    @Test fun `a scene mesh past the mapping limit is cut there instead of throwing`() {
+        // 3 triangles of 96 bytes under a limit of 2.5: whole vertices only. The real limit, 2 GB, ends between two triangles.
+        val file = File.createTempFile("scene", ".bin").apply { deleteOnExit(); writeBytes(ByteArray(3 * 96)) }
+        val data = FloatData.load(file.path, 8, 240L)!!
+        assertEquals(7, data.count)
+        assertEquals(9, FloatData.load(file.path, 8)!!.count)
+        assertEquals(0L, PreviewData.MAX_BYTES / 32 % 3)
+    }
+
     @Test fun `every problem has its own text`() {
         assertEquals(PreviewProblem.entries.size, PreviewProblem.entries.map { it.text }.toSet().size)
     }

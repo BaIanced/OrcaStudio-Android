@@ -22,7 +22,8 @@ class FloatData(val data: FloatBuffer, val stride: Int) {
     val count get() = data.limit() / stride
 
     companion object {
-        fun load(path: String, stride: Int): FloatData? {
+        /** [maxBytes]: a mapping's limit; a longer file (a scene mesh of over 22 million triangles) is cut there, as mapping it whole throws. */
+        fun load(path: String, stride: Int, maxBytes: Long = PreviewData.MAX_BYTES): FloatData? {
             val file = File(path)
             if (!file.exists() || file.length() == 0L) return FloatData(directFloats(0), stride)
             // Memory-mapped, not copied: a big slice's preview runs to hundreds of MB, and a copy in a
@@ -31,7 +32,7 @@ class FloatData(val data: FloatBuffer, val stride: Int) {
             // mapping keeps the previous data instead of seeing a truncated file (SIGBUS).
             return RandomAccessFile(file, "r").use { f ->
                 val record = 4L * stride
-                val bytes = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length() / record * record).order(ByteOrder.LITTLE_ENDIAN)
+                val bytes = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, minOf(f.length(), maxBytes) / record * record).order(ByteOrder.LITTLE_ENDIAN)
                 FloatData(bytes.asFloatBuffer(), stride)
             }
         }
