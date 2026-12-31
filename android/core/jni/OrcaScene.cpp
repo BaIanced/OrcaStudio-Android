@@ -1056,6 +1056,10 @@ json OrcaEngine::scene_json()
 
 json OrcaEngine::commit()
 {
+    // Painted modifiers (of desktop projects) lie on their part and share its mesh. The desktop brings them in line before each
+    // slice and save (Plater.cpp:12240, :22033); here after each edit, as they are drawn too.
+    for (ModelObject *obj : m_model->objects)
+        obj->sync_painted_modifiers();
     m_aabb.clear();
     m_neighbors.clear();
     write_mesh();
@@ -2236,7 +2240,8 @@ json OrcaEngine::set_volumes(int object, const std::vector<VolumeSpec> &specs, b
         const ModelVolumeType vtype = volume_type_from_code(s->type);
         ModelVolume *vol;
         if (s->keep >= 0) {
-            vol = obj.add_volume(*obj.volumes[s->keep], vtype);
+            // A type the app has no code of its own for (painted and seam modifiers count as modifiers) stays what it is.
+            vol = obj.add_volume(*obj.volumes[s->keep], volume_type_code(obj.volumes[s->keep]->type()) == s->type ? ModelVolumeType::INVALID : vtype);
         } else if (auto it = shared.find(s->stl); it != shared.end()) {
             vol = obj.add_volume_with_shared_mesh(*it->second, vtype);
             // It comes without convex hull (null, get_convex_hull() would crash): as the 3MF loader does (bbs_3mf.cpp:5240).
