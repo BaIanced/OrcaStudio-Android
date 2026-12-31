@@ -5819,3 +5819,10 @@ Done items and known limits moved out of the backlog, unchanged.
 - Test a Cancel with a big file (phone-r5/big.py, 31 MB): a 1.8 MB file is already in the socket buffers, so it arrives whole (by design).
 - Not run on the device: the empty Preview after a closed and reopened window (unit test ReopenedWindowTest.kt only).
 - Seen: the Plate 2 chip in Preview leaves the camera (user, 2026-10-15) and the orange plate outline on plate 1.
+
+## 2026-12-31 Sends and bed view on r741 (Claude, phone hidden display, fake OctoPrint, 31 MB G-code)
+- DUET-REVIEW-5 no. 11, Save G-code during a send: PASS. Saved at 14 of 31 MB; the saved file and the file the printer received have the slice's md5.
+- DUET-REVIEW-5 no. 12, a slice of plate 2 ends while plate 1 is sending: PASS. Progress and Cancel stay, Print and Send are grey and send nothing when tapped; one upload, whole, same md5.
+- DUET-REVIEW-7 no. 2, printer changed while the Device tab is open (256 -> 180, 180 -> 350 x 320 and back to 180): PASS, the whole bed is in view in Prepare. The Device tab has no printer picker with one connection, so the switch went through MCP `preset_select`.
+- Seen: the send progress runs ahead of what the printer has received (75 % at 5.7 of 31 MB), probably socket buffers; not verified.
+- No new crash lines; phone data restored.
