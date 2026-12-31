@@ -267,6 +267,22 @@ class BambuHostTest {
         }
     }
 
+    /** A printer that is off or takes no TLS: a switch to another one closes the host, which ends the connect of up to 15 s. */
+    @Test
+    fun aCloseEndsAConnectOnItsWay() {
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { silent ->
+            val host = BambuHost(PrinterConnection(HostType.BAMBU, "127.0.0.1", "x", serial = "TEST"), silent.localPort)
+            val error = java.util.concurrent.CompletableFuture<Throwable?>()
+            kotlin.concurrent.thread(isDaemon = true) { error.complete(runCatching { host.status() }.exceptionOrNull()) }
+            silent.accept().use {
+                Thread.sleep(200)
+                assertFalse(error.isDone)
+                host.close()
+                assertTrue(error.get(2, java.util.concurrent.TimeUnit.SECONDS) is IOException)
+            }
+        }
+    }
+
     @Test
     fun aSilentConnectionCountsAsDropped() {
         FakeBambuPrinter().use { printer ->

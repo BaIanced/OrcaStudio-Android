@@ -227,7 +227,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             true
         }
         if (refresh) {
-            report.await(4_000, ::drain) { report.fullCount > before }
+            report.await(4_000, ::drain) { closed || report.fullCount > before }
             synchronized(Session) { if (Session.epoch == epoch) Session.synced = true }
         }
         drain()
