@@ -97,6 +97,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -1136,7 +1137,8 @@ private fun ScrollCue(scroll: androidx.compose.foundation.ScrollState, up: Boole
             onClick = { scope.launch { scroll.animateScrollBy(if (up) -scroll.viewportSize * 0.8f else scroll.viewportSize * 0.8f) } },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = LocalOverlayAlpha.current),
-            modifier = Modifier.size(width = 28.dp, height = 18.dp),
+            // No D-pad stop: focus in the column scrolls it, and from outside it only got in the way of the tools.
+            modifier = Modifier.focusProperties { canFocus = false }.size(width = 28.dp, height = 18.dp),
         ) {
             Icon(if (up) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 stringResource(if (up) R.string.scroll_up else R.string.scroll_down), Modifier.padding(1.dp))
