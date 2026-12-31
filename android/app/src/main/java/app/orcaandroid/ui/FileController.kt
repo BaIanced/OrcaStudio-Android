@@ -45,8 +45,18 @@ private const val NEXT_SLICE_MS = 3000L
  * [plate] has no slice result, but one is on its way or starts by itself. Not before the app is ready: a save dialog that
  * outlived the app does not say which plate it was for.
  */
-internal fun UiState.awaitsSlice(plate: Int): Boolean = chrome.phase == Phase.READY && slicing.external == null &&
+internal fun UiState.awaitsSlice(plate: Int): Boolean = plate != OPENED_GCODE && chrome.phase == Phase.READY && slicing.external == null &&
     slicing.results[plate] == null && (slicing.autoSlice || slicing.slice != SliceStatus.Idle)
+
+/** In place of a plate number: the opened G-code file. */
+internal const val OPENED_GCODE = -1
+
+/** The plate whose G-code the Preview shows, or [OPENED_GCODE]. */
+internal val SliceState.shownPlate: Int get() = if (external != null) OPENED_GCODE else previewPlate
+
+/** This state showing the G-code that [plate] ([shownPlate] of an earlier state) stands for, whatever the Preview shows by now. */
+internal fun UiState.showing(plate: Int): UiState =
+    copy(slicing = if (plate == OPENED_GCODE) slicing.copy(results = emptyMap()) else slicing.copy(previewPlate = plate, external = null))
 
 /** A session restore has started in this process (by any view model): a later pick in Setup must not run another. */
 @Volatile private var restoreRan = false
@@ -621,6 +631,9 @@ class FileController(
         store.toast(store.str(R.string.saved))
     }
 
+    /** The [SliceState.shownPlate] now: what a save started now is of. */
+    val shownPlate: Int get() = store.value.slicing.shownPlate
+
     /** File name for the G-code of [plate]: project or first object name, with the plate if there are several. */
     fun gcodeFileName(plate: Int = store.value.slicing.previewPlate): String {
         val s = store.value
@@ -628,7 +641,8 @@ class FileController(
         return if (s.workspace.scene.plates.size > 1) "${base}_plate${plate + 1}.gcode" else "$base.gcode"
     }
 
-    fun saveGcode(target: Uri) = saveSlice { s ->
+    /** [plate]: the [shownPlate] when the file dialog was opened, which its suggested name stands for. */
+    fun saveGcode(target: Uri, plate: Int) = saveSlice(plate) { s ->
         saveInto(store.app.contentResolver, target) {
             val file = writeGcode("File", gcodeFileName(s.slicing.previewPlate), s) ?: return@saveSlice store.toast(store.str(R.string.not_saved))
             val saved = try { copyTo(file, target) } finally { exports.delete(file) }
@@ -638,12 +652,11 @@ class FileController(
     }
 
     /**
-     * Runs [save] with the state to save from. The plate can be sliced again behind the system's file dialog: that slice is
-     * waited for, as some phones (ColorOS) keep the dialog's empty file even when it is deleted. The result can also be gone
+     * Runs [save] with the state to save [plate] from. The plate can be sliced again behind the system's file dialog: that slice
+     * is waited for, as some phones (ColorOS) keep the dialog's empty file even when it is deleted. The result can also be gone
      * for good (the app was closed behind the dialog).
      */
-    private fun saveSlice(save: suspend (UiState) -> Unit) = store.launch {
-        val plate = store.value.slicing.previewPlate
+    private fun saveSlice(plate: Int, save: suspend (UiState) -> Unit) = store.launch {
         // Not under the "Saving" dialog: no background slice starts while one is up.
         if (store.value.awaitsSlice(plate)) store.toast(store.str(R.string.save_after_slice))
         while (store.value.awaitsSlice(plate)) {
@@ -651,8 +664,8 @@ class FileController(
             withTimeoutOrNull(NEXT_SLICE_MS) { store.state.first { !it.awaitsSlice(plate) || it.slicing.slice != SliceStatus.Idle } } ?: break
             store.state.first { !it.awaitsSlice(plate) || it.slicing.slice == SliceStatus.Idle }
         }
-        // Another plate may be shown by now.
-        val s = store.value.let { it.copy(slicing = it.slicing.copy(previewPlate = plate)) }
+        // Another plate may be shown by now: Slice all shows each one it finishes, also behind the dialog.
+        val s = store.value.showing(plate)
         store.launch(store.str(R.string.saving)) { save(s) }
     }
 
@@ -699,7 +712,7 @@ class FileController(
     private fun toastSaved() = store.toast((listOf(store.str(R.string.saved)) + pluginMessages).joinToString("\n"))
 
     /** Saves the preview plate as a sliced-plate archive (.gcode.3mf, as Bambu printers and the desktop use). */
-    fun saveGcode3mf(target: Uri) = saveSlice { s ->
+    fun saveGcode3mf(target: Uri, plate: Int) = saveSlice(plate) { s ->
         saveInto(store.app.contentResolver, target) {
             val archive = exportGcode3mf(s = s) ?: return@saveSlice store.toast(store.str(R.string.not_saved))
             val saved = try { copyTo(archive, target) } finally { exports.delete(archive) }

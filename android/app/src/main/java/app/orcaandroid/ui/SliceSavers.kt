@@ -2,6 +2,9 @@ package app.orcaandroid.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Opens the system's file dialog for the shown slice result, with a suggested file name. */
@@ -16,7 +19,11 @@ val LocalSliceSavers = staticCompositionLocalOf<SliceSavers> { error("SliceSaver
  */
 @Composable
 internal fun rememberSliceSavers(files: FileController): SliceSavers {
-    val gcode = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(files::saveGcode) }
-    val archive = rememberLauncherForActivityResult(CreateNamedDocument()) { it?.let(files::saveGcode3mf) }
-    return androidx.compose.runtime.remember(gcode, archive) { SliceSavers(gcode::launch, archive::launch) }
+    // What the dialog was opened for. Saved like the dialog's answer, which can come to a new process.
+    val plate = rememberSaveable { mutableIntStateOf(0) }
+    val gcode = rememberLauncherForActivityResult(CreateNamedDocument()) { uri -> uri?.let { files.saveGcode(it, plate.intValue) } }
+    val archive = rememberLauncherForActivityResult(CreateNamedDocument()) { uri -> uri?.let { files.saveGcode3mf(it, plate.intValue) } }
+    return remember(gcode, archive) {
+        SliceSavers({ plate.intValue = files.shownPlate; gcode.launch(it) }, { plate.intValue = files.shownPlate; archive.launch(it) })
+    }
 }
