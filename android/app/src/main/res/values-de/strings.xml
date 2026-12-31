@@ -381,6 +381,7 @@
     <string name="y_axis">Y-Achse</string>
     <string name="web_ui_error">%s kann nicht geladen werden</string>
     <string name="retry">Erneut versuchen</string>
+    <string name="web_page_ended">Diese Seite wurde beendet: Sie ist abgestürzt, oder Android brauchte ihren Speicher.</string>
     <string name="local_network_hint">Die App darf nicht ins lokale Netzwerk. Erlaube „Geräte in der Nähe / lokales Netzwerk“ für OrcaStudio-Android in den Android-App-Einstellungen.</string>
     <string name="color_change_needs_filament">Für einen Farbwechsel ein zweites Filament hinzufügen: Der Wechsel schaltet auf dieses Filament um und führt den Filamentwechsel-G-Code des Druckers aus.</string>
     <string name="damping">Dämpfung</string>

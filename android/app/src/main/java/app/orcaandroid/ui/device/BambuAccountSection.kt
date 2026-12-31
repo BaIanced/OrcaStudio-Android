@@ -162,6 +162,7 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
     var channel by remember { mutableStateOf<PageChannel?>(null) }
     var done by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
+    val end = remember { app.orcaandroid.ui.components.PageEnd() }
     val loopback = remember { arrayOfNulls<BambuLoopback>(1) }
     // The page's links that ask for a new window go to the browser, web addresses only.
     val newWindows = remember { NewWindowLinks { url -> webUri(url)?.let { openInBrowser(context, it.toString()) } } }
@@ -217,7 +218,7 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
                     TextButton(onClick = { close(null) }) { Text(stringResource(R.string.cancel)) }
                 }
                 hint?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall) }
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f)) { app.orcaandroid.ui.components.PageOrRetry(end) {
                     val dark = app.orcaandroid.ui.components.appIsDark()
                     AndroidView(
                         factory = { ctx ->
@@ -244,6 +245,13 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
                                         super.onPageFinished(view, url)
                                         pages.loaded(url)
                                     }
+                                }.apply {
+                                    onGone = {
+                                        pages.close()
+                                        channel = null
+                                        web = null
+                                        end.ended(it)
+                                    }
                                 }
                                 settings.setSupportMultipleWindows(true)
                                 webChromeClient = newWindows
@@ -253,7 +261,7 @@ private fun BambuLoginDialog(onClose: (error: String?) -> Unit, onLogin: (login:
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                }
+                } }
             }
         }
     }

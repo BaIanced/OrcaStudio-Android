@@ -31,6 +31,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.orcaandroid.R
 import app.orcaandroid.plugins.Plugins
+import app.orcaandroid.ui.components.PageEnd
+import app.orcaandroid.ui.components.PageOrRetry
 import app.orcaandroid.ui.components.appIsDark
 import app.orcaandroid.ui.components.themedWebView
 import kotlinx.coroutines.CoroutineStart
@@ -72,6 +74,7 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
         onDispose { Plugins.closePage(pluginKey, capability) }
     }
 
+    val end = remember { PageEnd() }
     // One per dialog: an iframe never learns it.
     val key = remember { java.util.UUID.randomUUID().toString() }
     val channel = remember {
@@ -105,7 +108,7 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
                     when {
                         error != null -> Text("✗ $error", Modifier.padding(16.dp))
                         page == null -> CircularProgressIndicator()
-                        else -> {
+                        else -> PageOrRetry(end) {
                             val dark = appIsDark()
                             AndroidView(
                                 factory = { ctx ->
@@ -116,6 +119,8 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
                                         settings.javaScriptEnabled = true
                                         settings.domStorageEnabled = true
                                         channel.onLoaded = { loaded = it }
+                                        // The plugin's messages wait for the next page.
+                                        channel.onGone = { loaded = null; end.ended(it) }
                                         webViewClient = channel
                                         // Like the desktop's SetPage content: an opaque origin, links load in place.
                                         loadDataWithBaseURL(null, pluginDocument(withBridge(page), pluginScript(key, PAGE_WX_JS)), "text/html", "utf-8", null)
