@@ -5880,3 +5880,10 @@ Not fixed, 19: SwitchRow 32 dp (PreparePanel.kt); guide has no button to show al
 
 ## Duet task 20 taken over (2026-12-31)
 Report: DUET-REVIEW-20.md (test gaps): 49 new unit tests and `mesh_deform_test.cpp`, no app code changed, no device steps. Added by code: `mesh_deform` in the CI loop, `core/jni` as an input of the unit tests. When the backup format changes, `BackupFileTest.DECEMBER_2026` stays and a second file is added. Open findings are Duet TASK 25: slot removal renumbering, `history.json` written in place, German licence text, logic that is still untested.
+
+## 2026-12-31 r744 on the phone and SHIELD; Duet reviews 17 and 18 taken over
+- Phone, hidden display, r744, passed: the app survives the end of its web page process and the Models tab comes back; MakerWorld card and Back;
+  MakerLab 3MF export opens (failed on r741); "Download this file?" answered after more than 75 s still brings the file. MakerLab STL not run.
+- Review 17 (native engine, projects, mesh editing). Worst: **every filament after the first was printed with the first one's nozzle temperature,
+  pressure advance, retraction and flush values, on every printer, in every build up to r744** (`filament_self_index` had one entry). Report: DUET-REVIEW-17.md.
+- Review 18 (design, Prepare and Preview): 11 fixes, five ideas A-E for the user. Report: DUET-REVIEW-18.md.
