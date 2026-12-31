@@ -260,7 +260,11 @@ json dispatch(OrcaEngine &engine, const std::string &method, const json &args)
         if (ms >= 20)
             BOOST_LOG_TRIVIAL(warning) << "sculpt: " << method << " waited " << ms << " ms for the flush";
     }
-    return it->second(engine, args);
+    if (!args.contains("ids"))
+        return it->second(engine, args);
+    json found = args;
+    engine.find_again(found);
+    return it->second(engine, found);
 }
 
 } // namespace orca

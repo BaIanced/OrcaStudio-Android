@@ -121,6 +121,9 @@ public:
     //                 "instances": [{ "plate", "offset", "rotation" (deg), "scale", "mirror", "size", "min" }] }] }
 
     json scene();
+
+    // Brings the object, copy and part numbers of a call that names them by id too up to date (FindAgain.hpp).
+    void find_again(json &args);
     // The scene again if the selected settings changed a prime tower since the mesh was written, else {}.
     json refresh_towers();
 

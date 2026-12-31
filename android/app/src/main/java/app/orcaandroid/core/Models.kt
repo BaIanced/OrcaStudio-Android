@@ -191,6 +191,9 @@ data class SceneObject(
     val module: String = "",
 )
 
+/** The engine's ids of an object, its copies and its parts, in their order: an edit made meanwhile shifts the numbers, never these. */
+data class ObjectIds(val obj: Long, val copies: List<Long>, val parts: List<Long>)
+
 data class Scene(
     val meshFile: String = "",
     val meshVersion: Int = -1,
@@ -213,6 +216,8 @@ data class Scene(
      * a scene does not show (meshes, paint, layer heights, brim ears).
      */
     val samePlates: Set<Int>? = null,
+    /** Per object of [objects]; beside them, so that two scenes can be compared by what they show. */
+    val ids: List<ObjectIds> = emptyList(),
 ) {
     val isEmpty get() = objects.isEmpty()
     fun objectsOn(plate: Int) = objects.filter { o -> o.instances.any { it.plate == plate } }

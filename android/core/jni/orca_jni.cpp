@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "EngineCalls.hpp"
+#include "FindAgain.hpp"
 #include "OrcaEngine.hpp"
 
 using orca::json;
@@ -44,6 +45,8 @@ template<class Fn> jstring guarded(JNIEnv *env, Fn &&fn)
 {
     try {
         return to_jstring(env, fn());
+    } catch (const orca::findagain::Gone &ex) {
+        return to_jstring(env, json{{"error", ex.what()}, {"gone", true}});
     } catch (const std::exception &ex) {
         return to_jstring(env, json{{"error", ex.what()}});
     } catch (...) {
