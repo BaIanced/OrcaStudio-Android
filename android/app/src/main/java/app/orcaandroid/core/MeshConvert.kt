@@ -334,8 +334,8 @@ object MeshConvert {
         val elems = mutableListOf<Elem>()
         for (h in header) when (h[0]) { "element" -> elems += Elem(h[1], h[2].toInt()); "property" -> elems.last().props += h }
         val ascii = format == "ascii"
-        require(ascii || format == "binary_little_endian") { "PLY format" }
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).also { it.position(body) }
+        require(ascii || format == "binary_little_endian" || format == "binary_big_endian") { "PLY format" }
+        val buf = ByteBuffer.wrap(bytes).order(if (format == "binary_big_endian") ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN).also { it.position(body) }
         var wp = body // ASCII body: tokens are read in place instead of splitting the whole text into strings
         fun word(): String {
             while (wp < bytes.size && isSpace(bytes[wp])) wp++
