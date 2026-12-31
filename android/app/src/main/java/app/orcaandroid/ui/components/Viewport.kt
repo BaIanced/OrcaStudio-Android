@@ -340,6 +340,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
                             commitBuild(v) { vm.shapes.moveOnPlate(dx, dy) }
                             return
                         }
+                        // Back where it was (or along a locked axis): no undo step, and Redo stays.
+                        if (dx == 0f && dy == 0f) { v.onGl { dragOffset = floatArrayOf(0f, 0f, 0f) }; return }
                         val gen = holdPreview(v, BUILD_RENDER_WAIT)
                         // After the engine's move the mesh is due at once: a short timer covers one that never comes.
                         vm.scene.moveSelected(dx, dy)?.invokeOnCompletion { v.post { livePreview.expire(v, gen, 500) } }
