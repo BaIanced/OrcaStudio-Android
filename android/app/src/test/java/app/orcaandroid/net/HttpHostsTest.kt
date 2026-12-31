@@ -426,6 +426,25 @@ class HttpHostsTest {
         assertEquals(listOf("filename=dir/x.gcode"), started)
     }
 
+    /** The printer got the whole file with the order to print it, and the connection broke before its answer. */
+    @Test
+    fun aLostAnswerToAPrintIsNotAFailedOne() {
+        val got = mutableListOf<String>()
+        fun lost(ex: HttpExchange) { ex.requestBody.readBytes(); got += ex.requestURI.path }
+        for ((type, path) in listOf(HostType.MOONRAKER to "/server/files/upload", HostType.OCTOPRINT to "/api/files/local", HostType.PRUSALINK to "/api/v1/files", HostType.REPETIER to "/printer/")) {
+            val s = server(
+                "/server/info" to { ex -> ex.reply(200, """{"result":{}}""") },
+                "/printer/list" to { ex -> ex.reply(200, """{"data":[{"slug":"a"}]}""") },
+                path to ::lost,
+            )
+            fun error(start: Boolean) = runCatching { PrintHost.create(PrinterConnection(type, url(s))).upload(tempGcode(), "a.gcode", start) {} }.exceptionOrNull()
+            assertTrue("$type ${error(true)}", error(true) is NotConfirmedException)
+            // Only a file: sending it again does no harm.
+            assertTrue("$type ${error(false)}", error(false) is IOException && error(false) !is NotConfirmedException)
+        }
+        assertTrue("$got", got.size >= 8)
+    }
+
     /** A router or another server at the address, which answers any request with its page and HTTP 200. */
     @Test
     fun aWebPageDoesNotTakeAnUpload() {
