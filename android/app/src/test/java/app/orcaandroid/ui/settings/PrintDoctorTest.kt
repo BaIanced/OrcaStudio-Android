@@ -53,4 +53,13 @@ class PrintDoctorTest {
         DOCTOR_SYMPTOMS.forEach { assert(it.fixes.isNotEmpty() || it.slider != null) }
         assertEquals(DOCTOR_SYMPTOMS.size, DOCTOR_SYMPTOMS.map { it.id }.toSet().size)
     }
+
+    @Test fun retractionGoesToTheFilamentThatHasItsOwn() {
+        val fix = DoctorFix(PresetType.PRINTER, "retraction_length", DoctorOp.Add(0.4f, 0f, 3f))
+        assertEquals(DoctorFix(PresetType.FILAMENT, "filament_retraction_length", fix.op), fix.onFilament { "0.8" })
+        assertEquals(fix, fix.onFilament { "nil,nil" })
+        assertEquals(fix, fix.onFilament { null })
+        val speed = DoctorFix(PresetType.PRINT, "travel_speed", fix.op)
+        assertEquals(speed, speed.onFilament { "1" })
+    }
 }
