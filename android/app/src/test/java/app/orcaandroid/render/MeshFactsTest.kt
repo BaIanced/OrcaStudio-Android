@@ -38,8 +38,16 @@ class MeshFactsTest {
         assertArrayEquals(all, facts.footprint, 0f)
     }
 
+    @Test fun translucentPassOnlyForWhatItDraws() {
+        // The types uPass 1 of MESH_FS keeps: not a part (0, 100+), and under 5 or 98 / 99.
+        fun of(vararg types: Int) = MeshFacts.of(mesh(types.flatMap { t -> List(3) { vertex(1f, 2f, 3f, 0, t) } })).translucent
+        assertEquals(false, of(0, 100, 131))
+        for (t in listOf(1, 2, 3, 4, 98, 99)) assertEquals("type $t", true, of(100, t, 100))
+    }
+
     @Test fun emptyMesh() {
         val facts = MeshFacts.of(mesh(emptyList()))
+        assertEquals(false, facts.translucent)
         assertNull(facts.footprint)
         assertEquals(0, facts.copies.size)
     }
