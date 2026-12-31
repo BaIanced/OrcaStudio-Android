@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Everything up to r739 passed on the phone / SHIELD, and a real print from the phone passed (archive 2026-12-31). SHIELD has r739, the phone r738; data restored. Not on a device yet: 6a47db80 (TV keyboard; in CI run 52926084340), b7fe5299 (speed note), send progress in an empty Preview (backlog).
+- Everything up to r739 passed on the phone / SHIELD, and a real print from the phone passed (archive 2026-12-31). SHIELD has r739, the phone r738; data restored. Not on a device yet: 6a47db80 (TV keyboard; all three in CI run 52926565838, b81335a8), b7fe5299 (speed note), send progress in an empty Preview (backlog).
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
