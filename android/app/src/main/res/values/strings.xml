@@ -762,6 +762,8 @@
     <string name="send_anyway">Send anyway</string>
     <string name="device_status">Printer status</string>
     <string name="status_unknown">Waiting for status…</string>
+    <string name="status_not_reported">No live status from this printer type</string>
+    <string name="status_not_reported_text">This printer type tells the app nothing about a running print. Send prints from Preview, and pause or stop them at the printer.</string>
     <string name="status_failed">No status: %1$s</string>
     <string name="web_ui_only_short">Web UI only – choose the printer type in the connection settings for status and printing</string>
     <string name="connection_cannot_upload">“%1$s” cannot receive prints – change the connection</string>
@@ -916,6 +918,7 @@
     <string name="backup_passphrase_lost">The backup was not saved: the app was closed while the file picker was open. Start the backup again.</string>
     <string name="passphrase">Passphrase</string>
     <string name="passphrase_repeat">Repeat passphrase</string>
+    <string name="passphrase_mismatch">Not the same as above yet</string>
     <string name="passphrase_min">At least %1$d characters</string>
     <string name="tab_models">Models</string>
     <string name="forward">Forward</string>
@@ -1593,6 +1596,7 @@
     <string name="update_install">Install</string>
     <string name="update_allow_installs">Allow installs</string>
     <string name="update_installing">Installing...</string>
+    <string name="update_check_failed">Could not check for updates. Check the internet connection and try again. (%1$s)</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_no_checksum">Release r%1$d has no SHA-256 checksum for its APK (SHA256SUMS.txt), so it can\'t be verified and was not installed. A later release is offered as usual.</string>
     <string name="update_dismiss">Skip</string>
