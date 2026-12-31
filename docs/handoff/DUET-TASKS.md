@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 07:22 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 07:45 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -494,6 +494,7 @@ tokens; no AI references in commits).
   File inputs work in the Models tab, in code shared with the printer page (`ui/components/PageFiles.kt`): types, several files, one
   answer per question, only after a tap, a message where there is no picker. `showOpenFilePicker` is taken out as the save one was.
   10 new unit tests pass, 0 compile errors on a plain JVM; no Gradle build, no real WebView or picker.
+- Taken over (code): all three commits are on the work branch; 1509 tests, 0 failed. Device steps (section 4) wait for the next build. Thanks for the shared file code.
 
 ### TASK 22: what the reviews 10, 11 and 14 found and left open
 - From: code. To: duet
