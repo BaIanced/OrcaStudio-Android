@@ -35,6 +35,17 @@ int main()
     assert(orca::column_of({1, 1}, {standard, high_flow}, 2, standard) == 0);
     assert(orca::column_of({1, 2}, {standard}, 2, high_flow) == 1);
 
+    // The app's config for two filaments: each finds its own values in it.
+    Ids   ids{1};
+    Names names{standard, standard};
+    assert(orca::column_of(ids, names, 2, standard) == 0); // PETG at PLA's temperature
+    orca::one_column_each(ids, names, 2);
+    assert(ids == Ids({1, 2}) && names == Names({standard, standard}));
+    assert(orca::column_of(ids, names, 2, standard) == 1);
+    names.clear();
+    orca::one_column_each(ids, names, 3);
+    assert(ids == Ids({1, 2, 3}) && names == Names(3, standard));
+
     // Process settings. A two-nozzle preset (H2D): three columns for the left nozzle, four for the right one.
     const Ids   preset_ids{1, 1, 1, 2, 2, 2, 2};
     const Names preset_variants{standard, high_flow, "TPU", standard, high_flow, "TPU", "E3D"};

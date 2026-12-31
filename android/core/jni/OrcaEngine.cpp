@@ -38,6 +38,7 @@
 #include "AndroidPluginRuntime.hpp"
 #include "FlushVolumes.hpp"
 #include "Preview.hpp"
+#include "ProjectColumns.hpp"
 #include "SliceInfo.hpp"
 #include "Thumbnails.hpp"
 
@@ -617,6 +618,10 @@ DynamicPrintConfig OrcaEngine::selection_config()
             vec->set_at(tmp.option(key), i, 0);
         }
     }
+    // The slicer looks a filament's values up by this list, on every printer: with one entry each filament printed with
+    // the first one's temperature, pressure advance and retraction.
+    one_column_each(config.option<ConfigOptionInts>("filament_self_index", true)->values,
+                    config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values, m_sel_filaments.size());
     if (auto *matrix = config.option<ConfigOptionFloats>("flush_volumes_matrix")) {
         const auto *nozzles   = config.option<ConfigOptionFloats>("nozzle_diameter");
         const auto  heads     = nozzles ? std::max<size_t>(1, nozzles->values.size()) : 1;
