@@ -6015,5 +6015,13 @@ Scripts `phone-r5/sh33.py`, `sh331.py` (the latter enables a second printer in t
 
 ## Task 34.4 on the second phone (2026-12-31)
 - Found: the number fields of the Prepare panel (`NumberField`, Widgets.kt) never told `OpenField` that they are open; f3504919 only covered the settings page. Slice all with a layer height still being typed looked at the old results (or sliced plate 1 with the old value) and the value came 60 ms later. Now every NumberField registers. PASS after the fix: 8 sliced plates, type 0.25, keyboard open, Slice all: all eight sliced with 0.25. The main button after typing gives the new layers too.
-- Still open of 34.4: the risky temperature question, a background slice running meanwhile (needs a slow plate), the hole between two selected shapes, unticking an override while typing.
+- Still open of 34.4: the risky temperature question, a background slice running meanwhile (needs a slow plate), the hole between two selected shapes. Override: typed a value, unticked with the keyboard open: PASS, it stays unticked.
 - Scripts: `orca-android-tools/all344.sh OLD NEW WAIT`, `type.sh`, `trace344.sh`.
+- Found there and fixed: the preview's "Colour changes" row put its label one letter per line at large text (`LabeledValue`: now the value wraps).
+- `orca-vd.sh stop` + `start` begins a new recording (pictures take a second again) and a new display number: 4 now; the helper scripts take it from `VD`.
+
+## Tasks 33.2 and 33.3 on the second phone (2026-12-31)
+Commands reach the `.proto` copy through `orca-android-tools/opmcp.py` (`from opmcp import *; mcp(tool, args)`); checks `op332.py`, `op333.py`, `op333b.py`, `op333c.py`.
+- 33.2 PASS: design with shapes on filaments 1-4 in the editor, builder closed, slot 2 removed: 1,1,2,3; project Undo: 1,2,3,4; Redo and Undo again the same. Not checked: after an app restart.
+- 33.3 PASS: builder open, slot 2 removed: all shapes follow; the builder's Undo and Redo go through every step with the right numbers, also over an edit made after the removal; project Undo right after the removal brings slots and all numbers back, and the builder's steps then have the original numbers. (Each builder step is a project step too, so a removal further back needs that many project Undos.)
+- Open of 33.5 and 34.4: edits during a slice that takes long enough (use `huge.3mf`), the risky temperature question, the hole between two selected shapes.

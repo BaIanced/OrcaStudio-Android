@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: open device checks (33.2, 33.3, the rest of 33.5 and of 34.4: they need taps, so the second phone's `.proto` copy, else keys) -> OPUS (low)
+Next step: 33.5 and 34.4 with a slow slice (`huge.3mf` in the second phone's `.proto` copy, `opmcp.py`), then the r752 steps of reviews 29, 26, 25, 23 -> OPUS (low)
