@@ -383,4 +383,14 @@ class ColladaReaderTest {
         val (fan, _) = ColladaReader.read(dae(doc(scene = instance, geoms = square("<trifans count=\"1\">$input<p>0 1 3 2</p></trifans>"))))
         assertVerts(floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 10f, 10f, 0f, 0f, 0f, 0f, 10f, 10f, 0f, 0f, 10f, 0f), fan)
     }
+
+    @Test fun onlyTheSceneTheFileNamesIsRead() {
+        val text = doc(scene = instance)
+            .replace("<library_visual_scenes>", """<library_visual_scenes><visual_scene id="other"><node><translate>100 0 0</translate><instance_geometry url="#geom"/></node></visual_scene>""")
+        val named = text.replace("</COLLADA>", """<scene><instance_visual_scene url="#scene"/></scene></COLLADA>""")
+        assertVerts(triVertsMm, ColladaReader.read(dae(named)).first)
+        // Nothing named, or a name the file does not have: all of them, as before.
+        assertEquals(2, ColladaReader.read(dae(text)).second.size)
+        assertEquals(2, ColladaReader.read(dae(named.replace("url=\"#scene\"", "url=\"#gone\""))).second.size)
+    }
 }

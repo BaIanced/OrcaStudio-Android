@@ -523,7 +523,10 @@ object ColladaReader {
             collect(sceneLib)
             // SketchUp puts its components here and only instances them in the scene.
             root.children("library_nodes").forEach { collect(it) }
-            for (scene in sceneLib.children("visual_scene")) {
+            // A file may hold more scenes than the one it shows.
+            val shown = root.child("scene")?.child("instance_visual_scene")?.let { refId(it.getAttribute("url")) }
+            val scenes = sceneLib.children("visual_scene")
+            for (scene in scenes.filter { it.idAttr() == shown }.ifEmpty { scenes }) {
                 for (node in scene.children("node")) {
                     walkNode(node, identity(), nodesById, 0)
                 }
