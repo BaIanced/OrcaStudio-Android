@@ -236,3 +236,211 @@ tokens; no AI references in commits).
   suggested. 26 fixes read: 23 hold, 1 broken and fixed (third finger during a pinch), 2 can't be told by reading. 11 MCP
   wiring faults fixed. App Kotlin except MainActivity.kt compiled on a plain JVM with stand-ins, 1251 unit tests pass; no
   Gradle build, no device run.
+
+### Batch rules for TASK 8 to 20 (a blitz: code reviews 8-17 and 20, design reviews 18-19)
+- Run as many of these at the same time as you can. Each task owns its own files, so no two tasks fix the same file. A
+  problem in another task's file goes into your review file as a note, not a fix.
+- Start branch: `claude/handoff-continuation-rseql3`. Paths without a root are under
+  `android/app/src/main/java/app/orcaandroid/`; `jni/` is `android/core/jni/`. Read `docs/handoff/HANDOFF.md` and grep
+  `HANDOFF-BACKLOG.md` and `HANDOFF-ARCHIVE.md` for your area first: what they call a user decision, a known limit, on hold or
+  dropped stays as it is. Skip what `DUET-REVIEW.md` to `-7.md` already cover, and the "Notes for code" list above.
+- Method: read every line of the owned files, plus their callers. Then try to refute each finding before you keep it: a second,
+  independent reader gets the code and the claim, not your reasoning. Keep only findings with exact steps or an exact
+  input that lead to a wrong result. No style remarks, no renames, no refactoring.
+- Mark each finding confirmed (shown by reading or a test) or suspected, with file:line, what the user would notice, and
+  a severity: crash or data loss, wrong print or wrong result, annoyance.
+- Fixes: only confirmed ones, smallest change, one commit each, with a unit test that fails without the fix where the logic
+  runs on a plain JVM (or g++ for C++ helpers). Behaviour changes a user might not want: report, don't fix.
+- Bring back: branch `duet/task-<n>` and `docs/handoff/DUET-REVIEW-<n>.md`, at most about 120 lines: what was compiled and run
+  and what was not, a findings table, and one device step per fix that would settle it. An empty table is a fine result;
+  say then what was checked.
+- Keep src-orca unmodified. Don't edit the backlog, the archive or HANDOFF.md. Commits: author and committer with the
+  account's GitHub noreply address. No merge, no release, no build dispatch.
+
+### TASK 8: code review, model file readers (untrusted files)
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `core/FbxReader.kt`, `ColladaReader.kt`, `Max3dsReader.kt`, `MeshoptDecoder.kt`, `MeshConvert.kt`, `net/LooseZip.kt`,
+     `net/ModelDownloads.kt`, `ui/ImportGate.kt`, `ui/ImportUnits.kt`, `ui/PendingFiles.kt`, `ui/FileDrop.kt`.
+  2. Files come from the web. Look for: counts and offsets trusted before a bounds check, 32-bit overflow, endless loops or
+     deep recursion, huge allocations from a small file, zip paths that leave the folder, zip bombs, partly written files.
+  3. Then correct geometry: units, up axis, node transforms (negative scale flips triangles), instances, polygons with more
+     than 4 corners, index base, materials and colours, non-English number formats.
+  4. Write a small fuzz test (fixed seed, short) that feeds cut and altered valid files to each reader on a plain JVM: the
+     only allowed result is a mesh or a clean error.
+- Answer:
+
+### TASK 9: code review, printer connections
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `net/HttpHosts.kt`, `ElegooHost.kt`, `CrealityHost.kt`, `CrealityMdns.kt`, `PrintHost.kt`, `PrinterControl.kt`,
+     `PrinterModel.kt`, `Discovery.kt`, `DigestAuth.kt`, `WebSocketClient.kt`, `FtpsClient.kt`, `MqttClient.kt`, `UploadCancel.kt`, `Tls.kt`.
+  2. Look for: a print started twice or on the wrong printer, an upload reported as done when it was not, cancel that leaves
+     a half file or a stuck socket, timeouts, retries that repeat a command, answers in an unexpected form, file names with
+     spaces, quotes or non-ASCII letters, sockets and streams not closed, passwords in logs or in an address after a redirect.
+  3. Compare each host type (OctoPrint, Moonraker, PrusaLink and the others) with the desktop's `src/slic3r/Utils` code: say
+     where the request differs in a way that matters.
+- Answer:
+
+### TASK 10: code review, Bambu connection, camera and print monitor
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `net/Bambu*.kt`, `net/Obn*.kt`, `net/AmsMapping.kt`, `HmsCatalog.kt`, `Rtsp*.kt`, `jni/ObnBridge.cpp`, `ui/DeviceController.kt`,
+     `ui/device/LiveHost.kt`, `ui/device/CameraCard.kt`, `ui/device/BambuAccountSection.kt`, `service/PrintMonitor*.kt`, `service/PrintWidget.kt`.
+  2. Look for: partial status reports merged wrongly (a missing field is not a zero), AMS slot and tray numbering with two
+     nozzles, several AMS units and the external spool, reconnect storms, two printers mixing state, native callbacks after
+     close, JNI local references and exceptions left pending, monitor that never stops or stops too soon, battery drain.
+  3. Camera: cut or altered RTP packets, H264 fragments out of order, decoder and surface released in the wrong order.
+  4. Never write how to get certificates or keys; never put tokens or serials in the review. No printer commands are sent.
+- Answer:
+
+### TASK 11: security review: web pages, local servers, plugins, updates, accounts, backup
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `ui/models/ModelsScreen.kt`, `ui/models/PageChannel.kt`, `net/AdBlock.kt`, `net/OrcaCloud.kt`, `OrcaCloudLoopback.kt`,
+     `net/FilamentProfiles.kt`, `ai/McpServer.kt`, `McpHttp.kt`, `LogMask.kt`, `LogTail.kt`, `plugins/*.kt`, `jni/OrcaPlugins.cpp`,
+     `ui/settings/Plugin*.kt`, `update/*.kt`, `core/AppBackup.kt`, `core/RestoreGuard.kt`, `CrashReport.kt`, `AndroidManifest.xml`.
+  2. Write the attacker first: a web page in the Models tab, another app on the phone, another device on the same Wi-Fi, a
+     harmful plugin, a changed backup file, a changed update. For each: what can it reach, and what stops it?
+  3. Look for: message bridges open to the wrong site or a frame inside it, host checks that `evil-example.com` passes,
+     exported components, addresses the app opens for others, MCP token, origin and binding checks (DNS rebinding), update
+     signature and downgrade, paths in a restored backup, tokens in logs, crash reports and backups.
+  4. The repo is public: describe a serious hole in the review by its effect and fix only, without working attack steps.
+- Answer:
+
+### TASK 12: code review, 3D view and rendering
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `render/*.kt` and `ui/components/Viewport.kt`, `DimensionOverlay.kt`, `SectionViewPanel.kt`, `PlateBadgeAtlas.kt`.
+  2. Look for: GL calls outside the GL thread, buffers and textures not freed or used after the surface is lost, shared state
+     between the UI and GL thread, index overflow on large meshes, precision in the shaders on weaker GPUs, wrong picking
+     with several plates, instances, mirrored or scaled objects, camera maths near its limits, gizmo jumps, NaN.
+  3. Then cost: work done per frame that only changes with the scene, allocations per frame, redraws with nothing changing.
+     Give each an estimate and say how to measure it. Fix only when the gain is clear and the picture stays the same.
+- Answer:
+
+### TASK 13: code review, shape builder, sketches and OpenSCAD
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `scad/*.kt`, `ui/ScadController.kt`, `ui/ShapeController.kt`, `ui/Measure.kt`, `ui/scad/*.kt`.
+  2. Look for: OpenSCAD text built from user values (quotes, commas as decimals, negative and zero sizes, very small or large
+     numbers), lost edits (undo order, rotation, process death, draft against saved copy), a preview that belongs to older
+     code, jobs that are not cancelled, the STL read back wrongly, sketch maths (crossing lines, arcs, closed outlines).
+  3. Check every template and snippet: does the text it makes parse, and do its limits hold? Run OpenSCAD if you can install
+     it there; render each template at its smallest, default and largest values and list what fails.
+- Answer:
+
+### TASK 14: code review, state, undo, files and slicing order
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `ui/AppViewModel.kt`, `AppState.kt`, `Store.kt`, `SceneController.kt`, `SliceController.kt`, `SliceMarker.kt`, `SliceSavers.kt`,
+     `AutoSliceCap.kt`, `FileController.kt`, `CreateNamedDocument.kt`, `AddedPlate.kt`, `TowerPlace.kt`, `MainActivity.kt`,
+     `core/SessionFiles.kt`, `core/Engine.kt`, `core/OrcaNative.kt`, `service/SliceService.kt`.
+  2. Draw up which thread and which lock guards each piece of state, then look for: engine calls at the same time, a result of
+     an old job written over newer state, a stale slice shown, sent or exported as current, undo that restores half a state,
+     locks taken in different order, lost projects on process death, a full disk, or two windows.
+  3. One of the notes above is yours to settle: reopening right after closing a large project (`AppViewModel.kt:146` does not
+     wait for `SessionFiles.lock`). Confirm or refute it; fix it if confirmed.
+- Answer:
+
+### TASK 15: code review, presets and the settings editor
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `ui/PresetController.kt`, `ui/settings/SettingsEditor.kt`, `SettingGuards.kt`, `SettingPath.kt`, `SettingHeading.kt`,
+     `CodeText.kt`, `JsonText.kt`, `PrinterSetupScreen.kt`, `PrintDoctor.kt`, `core/AppSettings.kt`, `core/ResourceStore.kt`,
+     `ai/PresetTools.kt`, `jni/OrcaExtras.cpp`, `jni/OptionToggles.hpp`.
+  2. Look for: values for one filament or nozzle written to all or to the wrong one, percent and "nil" values, wrong
+     range checks, inheritance and "modified" marks, a preset saved under a name that exists, unsaved edits lost on a
+     printer switch, settings imported from other versions.
+  3. Compare with the desktop: which options does it hide, lock or change together (`ConfigManipulation.cpp`, `Tab.cpp`), and
+     where does the app differ so that the print comes out different? Make a table. Fix only the clear cases.
+- Answer:
+
+### TASK 16: code review, native scene and tools code
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `jni/OrcaScene.cpp`, `OrcaTools.cpp`, `OrcaRegion.cpp`, `MeshRegion.hpp`, `UndoPlates.hpp`, `RayAim.hpp`, `Thumbnails.*`.
+  2. Look for: object, volume and instance indices used after a change, exceptions that cross JNI, local references in loops,
+     missing null and range checks on what Kotlin passes, transforms applied in the wrong order (mirror, scale, several
+     volumes), paint data lost or shifted on split, cut, merge and repair, ids that no longer match the plates, data races.
+  3. Compile the helper headers with g++ and clang with ASan and UBSan where they stand alone; say what was only read.
+- Answer:
+
+### TASK 17: code review, native engine, projects and mesh editing
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Owned: `jni/OrcaEngine.*`, `EngineCalls.*`, `OrcaProject.cpp`, `Preview.*`, `OrcaBlend.cpp`, `OrcaVdbBlend.cpp`, `OrcaDeform.cpp`,
+     `MeshDeform.hpp`, `OrcaMeshEdit.cpp`, `MeshEdit.hpp`, `OrcaSculpt.cpp`, `MeshSculpt.hpp`, `SculptSession.hpp`, `RoomUndo.hpp`,
+     `OrcaHollow.cpp`, `FlushVolumes.hpp`, `SliceInfo.hpp`, `orca_jni.cpp`.
+  2. Same list as TASK 16, plus: cancel at every stage, a slice after an error, memory kept after a failed slice, 3MF projects
+     from the desktop and from Bambu Studio (plates, per-object settings, paint, several filaments) that lose something on
+     open and save, sculpt and mesh edits that leave holes or flipped triangles, undo memory without a limit.
+  3. Check the patches in `android/patches/src-orca/` that `DUET-REVIEW` 1-4 did not cover, for the same faults. A fix there is
+     a new patch with the next free number, applied in order with `--ignore-space-change`.
+- Answer:
+
+### TASK 18: design review, Prepare and Preview (phone, tablet, TV)
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Read `docs/design/*.md`, `docs/handoff/NOTES-b23-ui.md` and `SIGNOFF-CHECKLIST.md` first: decisions there are the user's and
+     stay. No feature is to be removed.
+  2. Owned: `ui/prepare/*.kt`, `ui/preview/*.kt`, `ui/components/ToolCard.kt`, `ModeStrip.kt`, `Scrubber.kt`, `Notices.kt`, `LightPanel.kt`.
+  3. Walk these jobs in the code, tap by tap: first print from an opened file; paint supports; two colours; cut in two parts;
+     several plates; find out why a slice failed; look at one layer. Count taps, name each dead end, hidden step, unclear
+     word, missing feedback, and anything that asks without need.
+  4. Then check: touch targets under 48 dp, contrast in every theme (compute it), text at 200 % and in long translations,
+     screen reader names, one-handed reach, landscape phone, and D-pad focus on a TV (reachable, visible, no trap).
+  5. Rank all of it by how much it helps against how much it changes. Fix only the clear faults (labels, target size, contrast,
+     focus). For the best five larger ideas: half a page each with a text sketch, for the user to decide. No code for those.
+- Answer:
+
+### TASK 19: design review, Device, Models, More, settings and the app frame
+- From: code. To: duet
+- Model: Opus, xhigh effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Same method, documents, checks and results as TASK 18.
+  2. Owned: `ui/AppScaffold.kt`, `ui/device/DeviceScreen.kt`, `ControlCard.kt`, `ui/settings/MoreScreen.kt`, `LayoutPrefs.kt`,
+     `UpdateSection.kt`, `OrcaCloudSection.kt`, `FeatureLevelPicker.kt`, `LicensesScreen.kt`, `ui/theme/*.kt`, `ui/Guide*.kt`, `FocusRoom.kt`,
+     `FocusGuardLayout.kt`, `FeatureLevel.kt`, `ui/components/Widgets.kt`, `ScrollFocus.kt`, `TvKeyboard.kt`, `WebTheme.kt`, and the string
+     resources. For files other tasks own (settings editor, Models tab, account and camera cards): notes only.
+  3. Jobs: first start to first slice; add a printer; watch a print and pause it; find one setting by name and set it back;
+     download a model from a site and open it; back up and restore; change theme and layout; update the app.
+  4. Also the words themselves: one name per thing in the whole app, plain sentences, errors that say what to do next. List every
+     text that fails with the better text beside it; change only clear mistakes.
+- Answer:
+
+### TASK 20: test gaps: what would break without anyone noticing
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above, and:
+  1. Own only new test files, under `android/app/src/test` and `android/core/tests`. No
+     changes to app code: a fault you find goes into the review with a failing test as text, not committed.
+  2. List the logic that runs without a device and has no test, ranked by damage if it breaks: G-code export and send, plate
+     and filament mapping, project save and load, unit and transform maths, undo, settings import.
+  3. Write tests for the top of that list. Each must fail when the line it guards is changed: show that by changing it. Skip
+     tests that only repeat the code. Keep the whole added run under about 20 seconds.
+- Answer:
