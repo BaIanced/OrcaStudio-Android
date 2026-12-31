@@ -501,4 +501,10 @@ class FbxReaderTest {
             defaults = mapOf("Material" to p70("DiffuseColor" to listOf(pD(0.8), pD(0.8), pD(0.8))))))
         assertEquals(listOf(0xCCCCCC, 0xFF0000), colours.toList())
     }
+
+    @Test fun propertiesOfTheRarerTypesAreReadPast() {
+        val (objects, conns) = tri()
+        val extra = N("Extra", listOf(byteArrayOf('B'.code.toByte(), 1), byteArrayOf('Z'.code.toByte(), 5), arrayProp('c', 3, ByteArray(3), false)), emptyList())
+        assertEquals(1, read(scene(7400, objects + extra, conns)).second.size)
+    }
 }
