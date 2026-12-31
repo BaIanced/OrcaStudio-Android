@@ -184,16 +184,8 @@ void match_filament_indices(DynamicPrintConfig &config)
     const auto *colours = config.option<ConfigOptionStrings>("filament_colour");
     if (colours == nullptr || colours->values.empty())
         return;
-    const size_t n = colours->values.size();
-    std::vector<int> &self_index = config.option<ConfigOptionInts>("filament_self_index", true)->values;
-    if (self_index.size() != n) {
-        self_index.resize(n);
-        for (size_t i = 0; i < n; ++i)
-            self_index[i] = int(i) + 1;
-    }
-    std::vector<std::string> &variants = config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values;
-    if (variants.size() != n)
-        variants.resize(n, variants.empty() ? std::string("Direct Drive Standard") : variants.front());
+    one_column_each(config.option<ConfigOptionInts>("filament_self_index", true)->values,
+                    config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values, colours->values.size());
 }
 
 // The prime tower's place on [plate] in a config with one value per plate (or one for all, like the presets).

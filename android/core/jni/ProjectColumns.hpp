@@ -32,6 +32,19 @@ inline std::size_t slot_entry(const std::vector<int> &ids, const std::vector<std
     return size == ids.size() ? column_of(ids, variants, int(slot) + 1, variant) : slot;
 }
 
+// One column for each of [filaments]: PresetBundle::full_config() picks each filament's values, but leaves its
+// filament_self_index with one entry for any number of filaments.
+inline void one_column_each(std::vector<int> &ids, std::vector<std::string> &variants, std::size_t filaments)
+{
+    if (ids.size() != filaments) {
+        ids.resize(filaments);
+        for (std::size_t i = 0; i < filaments; ++i)
+            ids[i] = int(i) + 1;
+    }
+    if (variants.size() != filaments)
+        variants.resize(filaments, variants.empty() ? std::string("Direct Drive Standard") : variants.front());
+}
+
 // A process setting with one column per nozzle type in a project ([ids], [variants], [values] as text) against its
 // preset's: empty when no nozzle prints with another value, else the project's value, one per nozzle when they differ.
 // The app prints with the first nozzle type the preset lists for a nozzle.
