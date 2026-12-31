@@ -829,4 +829,6 @@
     <string name="guide_help_title">Hilfe</string>
     <string name="guide_help_row">Geführtes erstes Teil: einen Winkel in 3 Schritten reparieren</string>
     <string name="add_short">Neu</string>
+    <string name="control_temp_max">Bis zu %1$d °C</string>
+    <string name="control_temp_over">Zu hoch: Es werden %1$d °C eingestellt</string>
 </resources>
