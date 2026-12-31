@@ -700,7 +700,13 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
     }
     // A tap on another filament slot, a tab or Back takes the field away without a focus event: hand on what was typed for this one.
     val last by rememberUpdatedState(commit)
-    DisposableEffect(Unit) { onDispose { if (focused && text != handed) last() } }
+    val field = remember { Any() }
+    DisposableEffect(Unit) {
+        onDispose {
+            OpenField.closed(field)
+            if (focused && text != handed) last()
+        }
+    }
     KeyboardOnOk { tv, done ->
         OutlinedTextField(
             value = text,
@@ -714,7 +720,11 @@ private fun TextEditor(def: OptionDef, value: String, enabled: Boolean, tr: Tran
                 imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(onDone = { commit(); done() }),
-            modifier = Modifier.fillMaxWidth().then(tv).rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
+            modifier = Modifier.fillMaxWidth().then(tv).rowKeys().onFocusChanged {
+                if (focused && !it.isFocused) { OpenField.closed(field); commit() }
+                if (!focused && it.isFocused) OpenField.opened(field) { if (text != handed) last() }
+                focused = it.isFocused
+            },
         )
     }
 }
