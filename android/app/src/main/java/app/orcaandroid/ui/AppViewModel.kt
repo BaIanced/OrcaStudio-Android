@@ -471,7 +471,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setUndoLimit(limit: Int) {
         store.settings.undoLimit = limit
         store.update { it.copy(chrome = it.chrome.copy(undoLimit = limit)) }
-        store.sceneOp { store.engine.setUndoLimit(limit) }
+        // Fewer steps to go back, nothing else: the slices and the project's saved mark stay.
+        store.launch {
+            val scene = store.engine.setUndoLimit(limit)
+            store.update { it.copy(workspace = it.workspace.copy(scene = it.workspace.scene.copy(canUndo = scene.canUndo, canRedo = scene.canRedo))) }
+        }
     }
 
     fun setInterfaceSize(size: Float) {
