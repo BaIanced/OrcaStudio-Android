@@ -5750,3 +5750,11 @@ Done items and known limits moved out of the backlog, unchanged.
 - Not reachable with a real plugin: a non-JSON message (2ef3a113), unit tests only.
 - FOUND: a new plugin's settings started as `{}`, not its get_default_config(): AndroidPluginManager.cpp load_plugin_impl lacked upstream's step that stores the defaults on load. Fixed (stores only when nothing is stored yet); needs a build and a check.
 - Test files: ~/orca-android-tools/plugintest/zz_devicecheck2.py, phone-r5/plug.py (install + start), end.py (restore; delete cache/devcheck.log first).
+
+## 2026-12-30 Touch checks for the blitz 17 render fixes (r730, phone hidden display)
+- Three-to-two finger pan on the plate, prime tower dragged out and back (no undo step), shape builder three-finger pan and pinch (selection kept): PASS.
+- Lift dot and height handle: a tap with 1-3 px jitter changes nothing; a drag lifts 1 -> 14 and 14 -> 0 (sits on the floor). PASS.
+- Shadows on a 9-plate project: plate 9 and plate 5 have the same shadow (36364 / 36438 px). PASS.
+- Preview, settled still picture: "Realistic plates" switched on in More, back to Preview: new plate look, toolpaths intact. PASS. Bed texture present after slicing; a texture arriving late under toolpaths was not forced.
+- Changed: double tap on the lift dot in the plate editor's shape builder drops the shape to the floor, as the preview pane does (it re-framed the view before). Needs a build and a touch check.
+- Not run: MeshPreviewView's own fixes (298023cd, ee64a93a, a85234bc); that pane was not reached on the phone.
