@@ -157,7 +157,8 @@ object CrashReport {
     private val MAC = Regex("""(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b""")
     private val LOCAL_HOST = Regex("""(?i)\b[\w-]+(\.[\w-]+)*\.(local|lan|home|internal|fritz\.box)\b""")
     private val RESOLVE = Regex("""(resolve host |UnknownHostException: )("[^"]*"|\S+)""")
-    private val LABELLED = Regex("""(?i)\b(access[ _-]?code|password|passwd|token|api[ _-]?key|authorization|bearer|serial|user(name)?|account|secret|cookie)\b(["']?\s*[:=]\s*|\s+is\s+|\s+(?=\S*\d))("[^"]*"|(Bearer |Basic )?[^\s,;"']+)""")
+    // The label may be the end of a longer name (dev_access_code, printhost_password) and stand in JSON inside a string (\").
+    private val LABELLED = Regex("""(?i)(?<![a-z0-9])(access[ _-]?code|password|passwd|token|ticket|api[ _-]?key|authorization|bearer|serial|user(name)?|account|secret|cookie)\b(\\?["']?\s*[:=]\s*|\s+is\s+|\s+(?=\S*\d))(\\?"[^"]*"|'[^']*'|(Bearer |Basic )?[^\s,;"']+)""")
     private val SERIAL = Regex("""\b0[0-9A-Z]{14}\b""")
     private val CODE = Regex("""(?<![\w.+-])\d{8}(?![\w.])""")
     private val LONG_TOKEN = Regex("""\b(?=[A-Za-z0-9_+=-]*\d)(?=[A-Za-z0-9_+=-]*[A-Za-z])[A-Za-z0-9_+=-]{24,}""")

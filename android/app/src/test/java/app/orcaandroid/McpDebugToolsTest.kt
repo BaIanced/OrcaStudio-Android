@@ -27,6 +27,7 @@ class McpDebugToolsTest {
         assertEquals("{\"token\": \"***\", \"user\": \"x\"}", LogMask.mask("{\"token\": \"abc.def\", \"user\": \"x\"}"))
         assertEquals("Authorization: Bearer ***", LogMask.mask("Authorization: Bearer xyz.1"))
         assertEquals("cookie=***; path=/", LogMask.mask("cookie=a1b2; path=/"))
+        assertEquals("source: https://example.com/sign-in?ticket=***&to=x (1)", LogMask.mask("source: https://example.com/sign-in?ticket=abc-1&to=x (1)"))
     }
 
     @Test fun masksOtherSchemesEscapedJsonAndSpaces() {
