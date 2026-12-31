@@ -33,7 +33,9 @@ object ColladaReader {
 
     private class Prim(val indices: IntArray, val symbol: String?)
 
-    private class Geometry(val positions: FloatArray, val prims: List<Prim>)
+    private class Geometry(val positions: FloatArray, val prims: List<Prim>) {
+        val triangles = prims.sumOf { it.indices.size / 3L }
+    }
 
     /** Row-major 4x4, column-vector convention: p' = M * p. */
     private fun identity(): FloatArray =
@@ -169,7 +171,7 @@ object ColladaReader {
                 } else if (positionSourceId != srcId) {
                     fail("geometry with multiple position sources is unsupported")
                 }
-                prims.add(parsed)
+                if (parsed.indices.isNotEmpty()) prims.add(parsed)
             }
         }
         // No faces: SketchUp keeps edges in geometries of their own (lines), which are left out.
@@ -537,7 +539,7 @@ object ColladaReader {
             for (geom in geometries.values) instances.add(Instance(geom, identity(), emptyMap()))
         }
         var count = 0L
-        for (inst in instances) for (prim in inst.geom.prims) count += prim.indices.size / 3
+        for (inst in instances) count += inst.geom.triangles
         if (count == 0L) fail("no mesh geometry in scene")
         if (count > limit) throw MeshConvert.TooManyTrianglesException(count)
 
