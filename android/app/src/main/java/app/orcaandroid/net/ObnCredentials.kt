@@ -174,6 +174,7 @@ object ObnCredentials {
         writeDefaultConf(context)
         prepareTls(context)
         installPrinterCa(context)
+        synchronized(this) { runCatching { trimLog(File(dir(context), "obn.log")) } }
         return ObnNative.init(dir(context).path).ifEmpty { throw IOException("open-bamboo-networking failed to start") }
     }
 
@@ -209,4 +210,20 @@ object ObnCredentials {
         }
         return String(tail, Charsets.UTF_8).lineSequence().lastOrNull { line -> markers.any { line.contains(it) } }?.trim()
     }
+}
+
+/**
+ * Cuts [log] to its last lines ([keep] bytes at most) once it is over [max] bytes; obn itself only ever adds to it.
+ * In place, for obn keeps the file open and writes at its end, wherever that is.
+ */
+internal fun trimLog(log: File, max: Long = 4L shl 20, keep: Int = 1 shl 20) {
+    if (log.length() <= max) return
+    val tail = ByteArray(keep)
+    java.io.RandomAccessFile(log, "rw").use { f ->
+        f.seek(f.length() - keep)
+        f.readFully(tail)
+        f.setLength(0)
+    }
+    val line = tail.indexOf('\n'.code.toByte()) + 1
+    java.io.FileOutputStream(log, true).use { it.write(tail, line, tail.size - line) }
 }
