@@ -256,6 +256,7 @@ private fun PresetsTab(state: UiState, vm: AppViewModel) {
 }
 
 /** The filament slots with their pickers, colours and the flushing / sync / prime tower controls. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, vendorGroup: String) {
     val setup = state.device.setup
@@ -337,7 +338,7 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
     }
     var flushDialog by remember { mutableStateOf(false) }
     var newMix by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick = vm.presets::addFilament) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.add_filament)) }
         if (state.shows(Feature.FILAMENT_MIX) && state.device.filaments.count { !Mix.isMixed(it) } >= 2) OutlinedButton(onClick = { newMix = true }) { Icon(Icons.Default.Add, null); Text(stringResource(R.string.add_mix)) }
         if (state.shows(Feature.MULTI_FILAMENT) && state.device.filaments.size > 1) TextButton(onClick = { flushDialog = true }) { Text(stringResource(R.string.flushing_volumes)) }
