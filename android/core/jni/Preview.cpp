@@ -97,6 +97,10 @@ float count_bits(uint32_t n)
 }
 
 constexpr int DEPTH_LABELS = 5;
+// What labelling one layer may take: over 20 times what a dense layer on a large bed does. A G-code file can state any bead
+// width and any place, and a bead a kilometre wide would cover more cells than there is memory for.
+constexpr size_t   MAX_CELLS = 8000000;
+constexpr uint32_t MAX_PAIRS = 400000000;
 
 struct Segment
 {
@@ -145,6 +149,11 @@ void label_layer(const Segment *segs, size_t count, uint8_t *labels, const std::
         if (interrupt && interrupt->load(std::memory_order_relaxed))
             throw std::runtime_error("Slicing cancelled");
     };
+    // Beyond the limits the beads take turns, touching or not.
+    auto give_up = [&]() {
+        for (size_t j = 0; j < count; ++j)
+            labels[j] = uint8_t(j % DEPTH_LABELS);
+    };
     constexpr float CELL = 2.f, STEP = 1.f;
     std::fill(labels, labels + count, uint8_t(0));
     for (uint32_t i = 0; i < count; ++i) {
@@ -158,8 +167,12 @@ void label_layer(const Segment *segs, size_t count, uint8_t *labels, const std::
         const size_t   first = cells.size();
         for (int k = 0; k <= n; ++k) {
             const float t = float(k) / float(n), x = s.a.x() + t * (s.b.x() - s.a.x()), y = s.a.y() + t * (s.b.y() - s.a.y());
-            for (int cx = int(std::floor((x - r) / CELL)); cx <= int(std::floor((x + r) / CELL)); ++cx)
-                for (int cy = int(std::floor((y - r) / CELL)); cy <= int(std::floor((y + r) / CELL)); ++cy)
+            const float x0 = std::floor((x - r) / CELL), x1 = std::floor((x + r) / CELL), y0 = std::floor((y - r) / CELL), y1 = std::floor((y + r) / CELL);
+            // Also for a place that is no number, or past what the cell numbers hold.
+            if (!((x1 - x0 + 1.f) * (y1 - y0 + 1.f) <= float(MAX_CELLS - cells.size())) || !(std::max(std::abs(x), std::abs(y)) < 1e9f))
+                return give_up();
+            for (int cx = int(x0); cx <= int(x1); ++cx)
+                for (int cy = int(y0); cy <= int(y1); ++cy)
                     cells.emplace_back((uint64_t(uint32_t(cx)) << 32) | uint32_t(cy), i);
         }
         // Neighbouring samples repeat most cells: dropped here, they stay out of the big sort below.
@@ -179,8 +192,11 @@ void label_layer(const Segment *segs, size_t count, uint8_t *labels, const std::
             const Segment &s = segs[cells[p].second];
             const int      cls = depth_class(s.role);
             for (size_t q = p + 1; q < e; ++q) {
-                if ((++pairs & 0xFFF) == 0)
+                if ((++pairs & 0xFFF) == 0) {
                     check();
+                    if (pairs > MAX_PAIRS || edges.size() > 2 * MAX_CELLS)
+                        return give_up();
+                }
                 const Segment &t = segs[cells[q].second];
                 if (cls != depth_class(t.role) || std::abs(s.b.z() - t.b.z()) > 1e-3f)
                     continue;
