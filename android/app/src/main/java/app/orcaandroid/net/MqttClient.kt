@@ -125,8 +125,15 @@ internal class MqttClient(
             if (digit and 0x80 == 0) break
             multiplier *= 128
         }
+        // Out of memory would end the app, not only this connection.
+        if (length !in 0..MAX_PACKET) throw IOException("The MQTT packet is too large")
         val body = ByteArray(length)
         input.readFully(body)
         return header to body
+    }
+
+    private companion object {
+        /** Far above a full report (some 100 KB). */
+        const val MAX_PACKET = 16 * 1024 * 1024
     }
 }
