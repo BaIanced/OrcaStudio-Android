@@ -62,6 +62,12 @@ fun DoctorFix.onPlate(bedType: String?): DoctorFix =
 
 /** What a fix would do to the current value: null when there is nothing to change (value already there, or a number could not be read). */
 fun DoctorFix.newValue(current: String?): String? {
+    // One value per nozzle variant ("220,220"): each gets the fix, one that can't be read ("nil") stays.
+    if (current != null && ',' in current) {
+        val entries = current.split(',').map { it.trim() }
+        val changed = entries.map { newValue(it) ?: it }
+        return changed.joinToString(",").takeIf { changed != entries }
+    }
     // A plate temperature of 0 means the filament does not go on that plate: nothing to nudge.
     if (key.endsWith("_plate_temp_initial_layer") && current?.trim()?.toFloatOrNull() == 0f) return null
     val new = when (val o = op) {
