@@ -155,5 +155,8 @@ class PreviewData(val extrusions: FloatData, val travels: FloatData, val markers
     }
 
     /** G-code line of extrusion [index] (for the G-code text view). */
-    fun gcodeLine(index: Int): Int = if (index in 0 until extrusions.count) extrusions.data.get(index * EXTRUSION_STRIDE + 14).toInt() else -1
+    fun gcodeLine(index: Int): Int = if (index in 0 until extrusions.count) countIn(extrusions.data.get(index * EXTRUSION_STRIDE + 14)) else -1
 }
+
+/** A count the engine stored as a float's bits (Preview.cpp count_bits), or as a number, as files of older versions have it (1 and up there). */
+internal fun countIn(f: Float): Int = f.toRawBits().let { if (it >= 1f.toRawBits()) f.toInt() else it }
