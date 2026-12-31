@@ -5936,4 +5936,9 @@ Open (its section 4): plate numbers have the same fault as fix 1 (plates have no
 
 ## r748 on the phone, German, interface 1.2, text 1.3 (2026-12-31)
 PASS (hidden display): the five bottom tab names are whole; long summaries in the More list end in "..." without pushing the title; Connection > "Zugangsdaten entfernen" asks first, Abbrechen keeps the files (still "importiert"); the five Edit shape tabs are on screen. No crash of the app.
-Not checked: Flushing volumes help text at this size.
+Flushing volumes: the help text wraps in two lines, only the table scrolls sideways.
+
+## Duet review 25 taken over (2026-12-31)
+Report: DUET-REVIEW-25.md (leftovers of review 20; device steps in its section 4). Diff read by code; nothing run on a device. Removing a filament slot moves the numbers of objects, parts, height ranges, paint and builder shapes, as one undo step with the slots; print history written atomically; "Keep mine" keeps all of the user's slots; "Use both" moves the parts of a mix; an opened project says which slots are mixes; AmsSync.kt, OpenProject.kt, PrintSteps.kt are functions with tests; core tests for sculpt brushes and region edits.
+Merged with review 28 by code: flushing volumes set by hand follow the removal and come back with an undo (new test in SlotRemovalTest).
+Open (its section 5): gradient mixes open flat; a closed builder draft on no object keeps old numbers; an AMS sync or printer with fewer slots leaves numbers past the end (desktop sets 1); ScadEditor undo starts over after a removal.
