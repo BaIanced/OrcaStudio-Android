@@ -18,7 +18,7 @@ import java.nio.channels.FileChannel
  * Float data prepared off the GL thread and uploaded by [PlateRenderer]: the scene/paint meshes
  * (8 floats per vertex) and the preview buffers written by the native core.
  */
-class FloatData(val data: FloatBuffer, val stride: Int) {
+class FloatData(val data: FloatBuffer, val stride: Int, /** The file has more records than were read. */ val cut: Boolean = false) {
     val count get() = data.limit() / stride
 
     companion object {
@@ -33,11 +33,29 @@ class FloatData(val data: FloatBuffer, val stride: Int) {
             return RandomAccessFile(file, "r").use { f ->
                 val record = 4L * stride
                 val bytes = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, minOf(f.length(), maxBytes) / record * record).order(ByteOrder.LITTLE_ENDIAN)
-                FloatData(bytes.asFloatBuffer(), stride)
+                FloatData(bytes.asFloatBuffer(), stride, cut = f.length() / record * record > bytes.limit())
             }
         }
 
         fun directFloats(n: Int): FloatBuffer = ByteBuffer.allocateDirect(maxOf(n, 1) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { it.limit(n) }
+    }
+}
+
+/** Why the 3D view shows not all objects of the plate; [text] is what the user reads (ui/components/Notices.kt). The slice has them all. */
+enum class SceneProblem(@StringRes val text: Int) {
+    CUT(R.string.scene_cut),
+    NO_MEMORY(R.string.scene_no_memory);
+
+    companion object {
+        /** What became of the last scene mesh; the renderer sets it once per upload. */
+        val shown = MutableStateFlow<SceneProblem?>(null)
+
+        /** For the scene mesh [mesh] of which [uploaded] vertices are in the graphics memory. */
+        fun of(mesh: FloatData, uploaded: Int): SceneProblem? = when {
+            uploaded == 0 && mesh.count > 0 -> NO_MEMORY
+            mesh.cut -> CUT
+            else -> null
+        }
     }
 }
 

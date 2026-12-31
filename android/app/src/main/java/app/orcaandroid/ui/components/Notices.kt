@@ -63,6 +63,7 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val result = state.slicing.shownResult
     val previewProblems by PreviewData.problems.collectAsState()
+    val sceneProblem by app.orcaandroid.render.SceneProblem.shown.collectAsState()
     // No result: a new slice runs (it writes the same files) or the plate has none. The viewport loads the next one again.
     LaunchedEffect(result == null) { if (result == null) PreviewData.clearProblems() }
     val notices = buildList {
@@ -96,6 +97,10 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
             add(Notice("warn:${state.slicing.previewPlate}:${result.gcodeFile}:${result.warnings.hashCode()}", stringResource(R.string.notice_slicer_warnings),
                 // Mixed temperatures the user has allowed are only a heads-up (as in the preview panel).
                 result.warnings.map { Line(vm.translator.tr(it), !(state.device.allowMixedTemps && it.startsWith("Selected nozzle temperatures are incompatible")), noticeFix(it)) }))
+        }
+        // One key for as long as it lasts: closed, it stays closed through the next edits.
+        if (state.chrome.screen == Screen.PREPARE) sceneProblem?.let {
+            add(Notice("scene:$it", stringResource(R.string.scene_not_shown), listOf(Line(stringResource(it.text), true))))
         }
         // The empty view explains itself for as long as it is empty.
         if (state.chrome.screen == Screen.PREVIEW && result != null) previewProblems[result.previewDir]?.let {

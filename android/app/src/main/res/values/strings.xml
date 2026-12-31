@@ -1642,6 +1642,9 @@
     <string name="preview_not_shown">Preview not shown</string>
     <string name="preview_too_large">This plate has too many moves for the 3D preview (over 2 GB of toolpaths). The G-code is complete: you can save and print it. For a preview, use a larger layer height or less infill, or split the objects over more plates.</string>
     <string name="preview_missing">The preview files are gone, for example because Android cleared the app cache. Slice the plate again.</string>
+    <string name="scene_not_shown">Not everything is shown</string>
+    <string name="scene_cut">This plate has more triangles than the 3D view can show: the last copies are missing in the picture. They are still on the plate and are sliced and printed. To see everything, use Simplify mesh or put fewer copies on the plate.</string>
+    <string name="scene_no_memory">There is not enough free graphics memory for the objects: the plate looks empty. Nothing is lost, and slicing still works. Close other apps, use Simplify mesh or put fewer copies on the plate.</string>
     <string name="preview_no_memory">There is not enough free memory for the preview. Close other apps and slice the plate again.</string>
     <string name="preview_device_memory">This plate has too many moves for the 3D preview on this device: the toolpaths need more memory than it can spare. The G-code is complete: you can save and print it. For a preview, use a larger layer height or less infill, or split the objects over more plates.</string>
     <string name="preview_unreadable">The preview files could not be read. Slice the plate again.</string>

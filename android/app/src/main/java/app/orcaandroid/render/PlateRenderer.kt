@@ -924,6 +924,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private fun upload() {
         pendingMesh?.let {
             meshCount = uploadFloats(meshVbo, it)
+            SceneProblem.shown.value = SceneProblem.of(it, meshCount)
             val facts = MeshFacts.of(it)
             meshBounds = facts.footprint
             copyBounds = facts.copies

@@ -161,4 +161,15 @@ class PreviewDataTest {
     @Test fun `every problem has its own text`() {
         assertEquals(PreviewProblem.entries.size, PreviewProblem.entries.map { it.text }.toSet().size)
     }
+
+    @Test fun aSceneThatIsNotShownWholeHasAReason() {
+        val f = File.createTempFile("scene", ".bin").apply { deleteOnExit(); writeBytes(ByteArray(32 * 9 + 5)) }
+        val whole = FloatData.load(f.path, 8)!!
+        assertEquals(null, SceneProblem.of(whole, whole.count))
+        assertEquals(SceneProblem.NO_MEMORY, SceneProblem.of(whole, 0))
+        val cut = FloatData.load(f.path, 8, maxBytes = 200)!!
+        assertEquals(6, cut.count)
+        assertEquals(SceneProblem.CUT, SceneProblem.of(cut, cut.count))
+        assertEquals(null, SceneProblem.of(FloatData(FloatData.directFloats(0), 8), 0))
+    }
 }
