@@ -272,6 +272,8 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     var outlinePx = 6f
     /** Bounds (x0, y0, z0, x1, y1, z1) of each selection id's parts in the scene mesh, for the bounding box. */
     @Volatile private var copyBounds: Map<Int, FloatArray> = emptyMap()
+    /** The selection ids in the scene mesh ([MeshFacts.ids]; GL thread). */
+    private var meshIds: Set<Int> = emptySet()
 
     /** Preview supersampling ([Supersample]). */
     var supersample = Supersample.STILL
@@ -935,6 +937,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             val facts = MeshFacts.of(it)
             meshBounds = facts.footprint
             copyBounds = facts.copies
+            meshIds = facts.ids
             meshTranslucent = facts.translucent
             meshFilaments = facts.filaments
             meshVersion++
@@ -1575,9 +1578,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             if (b != null) glUniform4f(loc(meshProgram, "uCutBand"), b[0], b[1], b[2], b[3])
         }
         selScratch.fill(0f)
-        if (rangesOf !== copyBounds || !ids.contentEquals(rangesFor)) {
-            rangesOf = copyBounds; rangesFor = ids
-            ranges = selectedRanges(ids, copyBounds.keys)
+        if (rangesOf !== meshIds || !ids.contentEquals(rangesFor)) {
+            rangesOf = meshIds; rangesFor = ids
+            ranges = selectedRanges(ids, meshIds)
         }
         ranges.copyInto(selScratch, endIndex = minOf(ranges.size, selScratch.size))
         glUniform2fv(loc(meshProgram, "uSelected"), Shaders.MAX_SELECTED, selScratch, 0)
@@ -2338,10 +2341,10 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var scratch: java.nio.FloatBuffer? = null
     /** drawMesh per-pass uniform arrays (GL thread only; glUniform* copies them). */
     private val selScratch = FloatArray(Shaders.MAX_SELECTED * 2)
-    /** The shader's ranges for the selection [rangesFor] among the copies [rangesOf]. */
+    /** The shader's ranges for the selection [rangesFor] among the ids [rangesOf]. */
     private var ranges = FloatArray(0)
     private var rangesFor = FloatArray(0)
-    private var rangesOf: Map<Int, FloatArray>? = null
+    private var rangesOf: Set<Int>? = null
     private val m3Scratch = FloatArray(9)
     private val ONE3 = floatArrayOf(1f, 1f, 1f)
 

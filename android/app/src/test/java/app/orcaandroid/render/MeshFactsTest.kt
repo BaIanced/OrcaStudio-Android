@@ -38,6 +38,13 @@ class MeshFactsTest {
         assertArrayEquals(all, facts.footprint, 0f)
     }
 
+    /** Build workspace, a hole between two selected shapes: it has an id of its own and must not count as selected with them. */
+    @Test fun aHoleBetweenTwoSelectedShapesIsNotSelected() {
+        val facts = MeshFacts.of(mesh(listOf(-1000 to 100, -1001 to 1, -1002 to 101).flatMap { (id, type) -> List(3) { vertex(1f, 2f, 3f, id, type) } }))
+        assertEquals(setOf(-1000, -1002), facts.copies.keys)
+        assertArrayEquals(floatArrayOf(-1002f, -1002f, -1000f, -1000f), selectedRanges(floatArrayOf(-1000f, -1002f), facts.ids), 0f)
+    }
+
     @Test fun translucentPassOnlyForWhatItDraws() {
         // The types uPass 1 of MESH_FS keeps: not a part (0, 100+), and under 5 or 98 / 99.
         fun of(vararg types: Int) = MeshFacts.of(mesh(types.flatMap { t -> List(3) { vertex(1f, 2f, 3f, 0, t) } })).translucent

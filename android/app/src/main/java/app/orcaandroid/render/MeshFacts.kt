@@ -13,6 +13,8 @@ internal class MeshFacts(
     val translucent: Boolean,
     /** The filaments of its parts (type 100+), a bit each as the shader counts them (the last one also for those beyond it). */
     val filaments: Int = 0,
+    /** Every selection id in it, also those of modifiers and holes only (the Build workspace gives each volume its own). */
+    val ids: Set<Int> = copies.keys,
 ) {
     companion object {
         /** The filaments a paint mesh colours (types 10+), as [filaments]. A triangle has one type: its first corner is read. */
@@ -35,6 +37,7 @@ internal class MeshFacts(
             src.position(0)
             val foot = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
             val copies = HashMap<Int, FloatArray>()
+            val ids = HashSet<Int>()
             val v = FloatArray(BATCH * 8)
             // Neighbouring vertices nearly always share id and type: only a change is looked up.
             var id = Float.NaN
@@ -54,6 +57,7 @@ internal class MeshFacts(
                     if (y > foot[3]) foot[3] = y
                     if (v[o + 6] != id || v[o + 7] != type) {
                         id = v[o + 6]; type = v[o + 7]
+                        ids += Math.round(id)
                         val t = Math.round(type)
                         if (t in 1..4 || t == 98 || t == 99) translucent = true
                         if (t >= 100) filaments = filaments or bit(t - 100)
@@ -71,7 +75,7 @@ internal class MeshFacts(
                 }
                 left -= n
             }
-            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies, translucent, filaments)
+            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies, translucent, filaments, ids)
         }
     }
 }
