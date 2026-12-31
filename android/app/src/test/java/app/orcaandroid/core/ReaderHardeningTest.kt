@@ -380,4 +380,12 @@ class ReaderHardeningTest {
         body.put(3).putInt(0).putInt(1).putInt(2)
         ReaderFuzz.check(tmp.newFolder(), "b.ply", ("ply\nformat binary_little_endian 1.0\n$header").toByteArray() + body.array())
     }
+
+    /** Polygons of one corner (loose points) pack to nothing; each one became two lists. */
+    @Test fun fbxLoosePointsCostNothing() {
+        val n = 3_000_000
+        val pvi = array('i', n + 3, true, zipped { o -> o.write(le(0, 1, -3)); o.write(ByteArray(n * 4) { -1 }) })
+        val f = file("a.fbx", scene(listOf(N("Vertices", listOf(triVerts)), N("PolygonVertexIndex", listOf(pvi)))))
+        ReaderFuzz.guard("loose points") { assertEquals(1, FbxReader.read(f).second.size) }
+    }
 }
