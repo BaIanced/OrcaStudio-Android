@@ -454,10 +454,17 @@ class PresetController(private val store: Store, private val device: DeviceContr
         }
     }
 
-    /** Sets an option; setting it back to the preset's value drops the edit. */
-    fun setOption(type: PresetType, key: String, value: String) = editOverrides(type) { current ->
-        val isDefault = store.value.device.presetValues[type]?.get(key) == value
-        withParallelHeadsArea(type, key, if (isDefault) current - key else current + (key to value))
+    /**
+     * Sets an option; setting it back to the preset's value drops the edit. [slot]: the filament slot it is for, the one in
+     * the settings editor unless given (a value typed there may arrive when another one was picked).
+     */
+    fun setOption(type: PresetType, key: String, value: String, slot: Int = store.value.device.activeFilament) = store.launch {
+        val d = store.value.device
+        val preset = if (type != PresetType.FILAMENT || slot == d.activeFilament) d.presetValues[type]
+            else d.filaments.getOrNull(slot)?.let { engine.presetValues(type, it.preset) }
+        editOverridesNow(type, slot) { current ->
+            withParallelHeadsArea(type, key, if (preset?.get(key) == value) current - key else current + (key to value))
+        }
     }
 
     fun resetOption(type: PresetType, key: String) = editOverrides(type) { withParallelHeadsArea(type, key, it - key) }
