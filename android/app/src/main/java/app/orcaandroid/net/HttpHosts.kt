@@ -743,6 +743,9 @@ internal class DuetHost(
 
     private fun gcode(code: String) = http.get("$base/rr_gcode?gcode=${Http.enc(code)}")
 
+    /** The state as its rr_status letter. */
+    private fun letter() = http.getJson("$base/rr_status?type=1").optString("status")
+
     override fun test(): String {
         connect()
         return "RepRapFirmware ${http.getJson("$base/rr_status?type=2").optString("firmwareVersion")}"
@@ -754,6 +757,8 @@ internal class DuetHost(
         val r = JSONObject(http.raw("$base/rr_upload?name=${Http.enc(path)}", "POST", file, "application/octet-stream", onProgress = onProgress))
         if (r.optInt("err", 0) != 0) throw IOException("Upload rejected by the printer")
         http.cancel.check()
+        // M32 is refused then (GCodes2.cpp, case 32), and the answer to rr_gcode does not say so.
+        if (startPrint && letter() in NO_START) throw IOException("Uploaded, but the print did not start (the printer is busy or halted)")
         // In a quoted name RepRapFirmware reads 'x as a lower-case x and '' as one quote (StringParser.cpp, InternalGetQuotedString).
         if (startPrint) gcode("M32 \"${path.replace("'", "''")}\"")
     }
@@ -789,8 +794,7 @@ internal class DuetHost(
 
     /** RepRapFirmware refuses M0 while it prints ("Pause the print before attempting to cancel it"), so this pauses first. M25 is lost while a resume still runs. */
     private fun cancel() {
-        fun state() = http.getJson("$base/rr_status?type=1").optString("status")
-        var s = state()
+        var s = letter()
         var asked = false
         val start = System.nanoTime()
         var printing = start
@@ -806,7 +810,7 @@ internal class DuetHost(
                 asked = true
             }
             Thread.sleep(500)
-            s = state()
+            s = letter()
         }
         gcode("M0")
     }
@@ -814,6 +818,9 @@ internal class DuetHost(
     private companion object {
         /** rr_status letters of a running job: printing, resuming, simulating. */
         val PRINTING = setOf("P", "R", "M")
+
+        /** With a job (also pausing, paused or being cancelled) or halted. */
+        val NO_START = PRINTING + setOf("D", "S", "A", "H")
     }
 }
 
