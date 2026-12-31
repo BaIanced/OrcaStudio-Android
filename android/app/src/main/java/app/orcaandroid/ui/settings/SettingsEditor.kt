@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -104,11 +105,11 @@ import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.ConfirmDialog
 import app.orcaandroid.ui.components.PickerDialog
 import app.orcaandroid.ui.components.PickerItem
-import app.orcaandroid.ui.components.TextInputDialog
 import app.orcaandroid.ui.components.inactiveTabLine
 import app.orcaandroid.ui.prepare.ColorDot
 import app.orcaandroid.ui.prepare.presetItems
 import app.orcaandroid.ui.prepare.Tip
+import kotlinx.coroutines.launch
 
 /** Where the edited values come from and go to: a preset, an object/part, or a height range. */
 private class EditSource(
@@ -167,6 +168,7 @@ private val TYPE_TITLES = mapOf(PresetType.PRINT to R.string.process, PresetType
 @Composable
 private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pickCompare: Boolean = false, focus: String? = null, pinMode: Boolean = false) {
     var saveDialog by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var comparePick by remember { mutableStateOf(pickCompare) }
     var menu by remember { mutableStateOf(false) }
@@ -214,8 +216,12 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
             }
         })
 
-    if (saveDialog) TextInputDialog(stringResource(R.string.save_preset_title), suggestUserName(name), stringResource(R.string.name),
-        { vm.presets.savePresetAs(type, it) }) { saveDialog = false }
+    val scope = rememberCoroutineScope()
+    if (saveDialog) PresetNameDialog(suggestUserName(name), { scope.launch { if (vm.presets.replacesPreset(type, it)) replacing = it else vm.presets.savePresetAs(type, it) } }) { saveDialog = false }
+    replacing?.let { n ->
+        ConfirmDialog(stringResource(R.string.save_preset_title), stringResource(R.string.ai_confirm_overwrites, n), stringResource(R.string.save),
+            { vm.presets.savePresetAs(type, n) }) { replacing = null }
+    }
     if (confirmDelete) ConfirmDialog(stringResource(R.string.delete_preset), stringResource(R.string.delete_preset_text, name), stringResource(R.string.delete),
         { vm.presets.deleteSelectedPreset(type) }) { confirmDelete = false }
     if (comparePick) {
@@ -487,7 +493,26 @@ internal fun withRow(row: String?, own: String, key: String, tr: (String) -> Str
     return if (shared == own) own.ifEmpty { key } else listOf(shared, own).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
-private fun suggestUserName(base: String): String = base.substringBefore(" @").trim().ifEmpty { base } + " - Custom"
+/** Asks for the name to save a preset under; a name that can't be a file's shows the refused characters. [onConfirm] gets it trimmed. */
+@Composable
+private fun PresetNameDialog(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val refused = text.isNotBlank() && !isPresetName(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.save_preset_title)) },
+        text = {
+            KeyboardOnOk { tv, _ ->
+                OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, isError = refused,
+                    supportingText = if (refused) { { Text("✗ " + PRESET_NAME_REFUSED.toList().joinToString(" ")) } } else null, modifier = tv.rowKeys())
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text.trim()) }, enabled = isPresetName(text)) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun suggestUserName(base: String): String =base.substringBefore(" @").trim().ifEmpty { base } + " - Custom"
 
 @Composable
 private fun OptionRow(
