@@ -1134,6 +1134,7 @@
     <string name="region_smooth">Glätten</string>
     <string name="region_modifier">Modifier</string>
     <string name="region_working">Bereich wird bearbeitet…</string>
+    <string name="hint_whole">Ganzer Hinweis</string>
     <string name="cut_hint">Ziehe die rote Scheibe auf oder ab, um die Höhe zu setzen; ziehe einen Ring, um sie zu neigen (rastet alle 5° ein, nahe der Mitte alle 45°). Tippe auf das Objekt, um dort zu schneiden (ein Loch: seine Mitte); halte eine Fläche gedrückt, um parallel dazu zu schneiden. Die rote Linie auf dem Objekt zeigt den Schnitt.</string>
     <string name="cut_level">Waagerecht</string>
     <string name="slice_large_model">Großes Modell: zum Starten auf Slicen tippen</string>

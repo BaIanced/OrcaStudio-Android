@@ -138,6 +138,11 @@ import app.orcaandroid.ui.measureLock
 import app.orcaandroid.ui.measureLockColor
 import app.orcaandroid.ui.measureResult
 import app.orcaandroid.ui.components.hexToRgb
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.runtime.MutableFloatState
 import java.util.Locale
 
 /** The 3D view's bounds in the window (set by the workspace): floating cards are dragged within it. */
@@ -155,6 +160,15 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
     // painting (user 2026-10-19, like the Design window). Kept on screen while dragging.
     var drag by remember { mutableStateOf(Offset.Zero) }
     var folded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // What the options and the button in the footer share.
+    val cut = remember(tool is Tool.Cut) { CutChoice() }
+    val quality = remember { mutableFloatStateOf(0.5f) }
+    // The hint is one line until "?" opens it, for the tools whose hint is long.
+    var hint by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val main = mainButton(state, vm, tool, cut, quality.floatValue)
+    val footer = main != null && ToolCardDefaults.footerFits(maxHeight,
+        // The graph is what one works on there.
+        if (tool == Tool.LayerHeight) 120.dp else 72.dp, androidx.compose.ui.platform.LocalDensity.current.fontScale)
     // Undragged left and bottom edge in the window (the card sits at the bottom of its column), last laid out size, last placement.
     val anchor = remember { FloatArray(2) { Float.NaN } }
     val laidOut = remember { IntArray(2) }
@@ -195,7 +209,9 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
                 }
             }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.DragIndicator, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(toolTitle(tool), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall)
+                Text(toolTitle(tool), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (!folded && (tool is Tool.Cut || tool == Tool.LayerHeight || tool is Tool.BrimEars))
+                    Tip(stringResource(R.string.hint_whole)) { IconToggleButton(hint, { hint = it }, Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.hint_whole)) } }
                 Tip(stringResource(if (folded) R.string.design_unfold else R.string.design_minimize)) { IconButton(onClick = { folded = !folded }, modifier = Modifier.size(48.dp)) {
                     Icon(if (folded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, stringResource(if (folded) R.string.design_unfold else R.string.design_minimize))
                 } }
@@ -209,17 +225,52 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
                     is Tool.Paint -> PaintOptions(state, vm, tool)
                     is Tool.Sculpt -> SculptOptions(vm, tool)
                     is Tool.MeshEdit -> {}
-                    is Tool.Cut -> CutOptions(state, vm, tool)
+                    is Tool.Cut -> CutOptions(state, vm, tool, cut, hint)
                     Tool.Measure -> MeasureOptions(state, vm)
                     Tool.LayOnFace -> Text(stringResource(R.string.lay_on_face_hint), style = MaterialTheme.typography.bodySmall)
-                    Tool.LayerHeight -> LayerHeightOptions(state, vm)
-                    is Tool.BrimEars -> BrimEarOptions(state, vm, tool)
+                    Tool.LayerHeight -> LayerHeightOptions(state, vm, quality, hint)
+                    is Tool.BrimEars -> BrimEarOptions(state, vm, tool, hint)
                     Tool.None -> {}
                 }
+                // Too low a view for a footer: the button scrolls with the rest.
+                if (main != null && !footer) MainButton(main, Modifier.fillMaxWidth())
+            }
+            if (!folded && footer) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                MainButton(main!!, Modifier.align(Alignment.End))
             }
         }
     }
 }
+
+/** What the Cut card has chosen; the Cut button in the footer reads it. */
+@androidx.compose.runtime.Stable
+private class CutChoice {
+    var upper by mutableStateOf(true)
+    var lower by mutableStateOf(true)
+    var flip by mutableStateOf(false)
+    var onCut by mutableStateOf(false)
+}
+
+private class MainAction(val label: Int, val enabled: Boolean, val run: () -> Unit)
+
+/** The one button a floating tool card is for, null for tools without one and while its data loads. */
+private fun mainButton(state: UiState, vm: AppViewModel, tool: Tool, cut: CutChoice, quality: Float): MainAction? = when {
+    tool is Tool.Cut && state.workspace.selectedObject != null ->
+        MainAction(R.string.perform_cut, cut.upper || cut.lower) { vm.scene.cut(tool, cut.upper, cut.lower, cut.flip, cut.onCut) }
+    tool == Tool.LayerHeight && state.workspace.layerProfile != null -> MainAction(R.string.adaptive, true) { vm.scene.layerAdaptive(quality) }
+    tool is Tool.BrimEars && state.workspace.selection != null && state.workspace.brimEars != null -> MainAction(R.string.brim_ears_auto, true) { vm.scene.brimEarsAuto() }
+    else -> null
+}
+
+@Composable
+private fun MainButton(main: MainAction, modifier: Modifier) =
+    Button(onClick = main.run, modifier.heightIn(min = 40.dp), enabled = main.enabled) { Text(stringResource(main.label), maxLines = 1) }
+
+/** A tool's hint: its first line, or all of it once "?" is on. */
+@Composable
+private fun ToolHint(text: String, whole: Boolean) =
+    Text(text, style = MaterialTheme.typography.bodySmall, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 
 @Composable
 private fun toolTitle(tool: Tool) = stringResource(
@@ -860,16 +911,12 @@ fun ColorDot(hex: String?, size: Int = 14) {
 }
 
 @Composable
-private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut) {
+private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut, cut: CutChoice, hint: Boolean) {
     val inst = state.workspace.selectedObject?.instances?.getOrNull(state.workspace.selection?.instance ?: 0) ?: return
-    var keepUpper by remember { mutableStateOf(true) }
-    var keepLower by remember { mutableStateOf(true) }
-    var flip by remember { mutableStateOf(false) }
-    var onCut by remember { mutableStateOf(false) }
     val lo = inst.min.z
     val hi = inst.min.z + inst.size.z
     val tilt = CutPlane.tilt(tool.rot)
-    Text(stringResource(R.string.cut_hint), style = MaterialTheme.typography.bodySmall)
+    ToolHint(stringResource(R.string.cut_hint), hint)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Z = %.2f mm,  %.1f°".format(Locale.ROOT, tool.z, tilt), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         if (tilt > 0.05f) TextButton(onClick = { vm.scene.setTool(Tool.Cut(tool.z)) }) { Text(stringResource(R.string.cut_level)) }
@@ -877,21 +924,18 @@ private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut) {
     Slider(tool.z.coerceIn(lo, hi), { vm.scene.setTool(tool.copy(z = it, placing = true)) }, Modifier.sliderNamed("Z = %.2f mm".format(Locale.ROOT, tool.z)), valueRange = lo..hi,
         onValueChangeFinished = { (vm.state.value.workspace.tool as? Tool.Cut)?.let { vm.scene.setTool(it.copy(placing = false)) } })
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.toggleRow(keepUpper, Role.Checkbox) { keepUpper = it }, verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(keepUpper, null); Text(stringResource(R.string.keep_upper), Modifier.padding(end = 12.dp))
+        Row(Modifier.toggleRow(cut.upper, Role.Checkbox) { cut.upper = it }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(cut.upper, null); Text(stringResource(R.string.keep_upper), Modifier.padding(end = 12.dp))
         }
-        Row(Modifier.toggleRow(keepLower, Role.Checkbox) { keepLower = it }, verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(keepLower, null); Text(stringResource(R.string.keep_lower), Modifier.padding(end = 12.dp))
+        Row(Modifier.toggleRow(cut.lower, Role.Checkbox) { cut.lower = it }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(cut.lower, null); Text(stringResource(R.string.keep_lower), Modifier.padding(end = 12.dp))
         }
     }
-    Row(Modifier.toggleRow(onCut, Role.Checkbox, keepUpper) { onCut = it }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(onCut, null, enabled = keepUpper); Text(stringResource(R.string.flip_upper))
+    Row(Modifier.toggleRow(cut.onCut, Role.Checkbox, cut.upper) { cut.onCut = it }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(cut.onCut, null, enabled = cut.upper); Text(stringResource(R.string.flip_upper))
     }
-    Row(Modifier.toggleRow(flip, Role.Checkbox, keepUpper) { flip = it }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(flip, null, enabled = keepUpper); Text(stringResource(R.string.flip_upper_down))
-    }
-    FilledTonalButton(onClick = { vm.scene.cut(tool, keepUpper, keepLower, flip, onCut) }, enabled = keepUpper || keepLower, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.perform_cut))
+    Row(Modifier.toggleRow(cut.flip, Role.Checkbox, cut.upper) { cut.flip = it }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(cut.flip, null, enabled = cut.upper); Text(stringResource(R.string.flip_upper_down))
     }
 }
 
@@ -969,9 +1013,9 @@ private fun measureKindLabel(m: MeasurePoint) = when (m.kind) {
  * the graph raises (right half) or lowers (left half) the layer height around that height.
  */
 @Composable
-private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
+private fun LayerHeightOptions(state: UiState, vm: AppViewModel, share: MutableFloatState, hint: Boolean) {
     val profile = state.workspace.layerProfile
-    var quality by remember { mutableFloatStateOf(0.5f) }
+    var quality by share
     if (profile == null) {
         Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
         return
@@ -979,7 +1023,7 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
     val primary = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outline
     val maxH = profile.max.coerceAtLeast(0.05f)
-    Text(stringResource(R.string.layer_height_hint), style = MaterialTheme.typography.bodySmall)
+    ToolHint(stringResource(R.string.layer_height_hint), hint)
     Canvas(
         Modifier.fillMaxWidth().height(180.dp)
             .border(1.dp, outline, RoundedCornerShape(4.dp))
@@ -1021,7 +1065,6 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
         Slider(quality, { quality = it }, Modifier.weight(1f).padding(horizontal = 8.dp).sliderNamed(stringResource(R.string.quality)))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalButton(onClick = { vm.scene.layerAdaptive(quality) }) { Text(stringResource(R.string.adaptive)) }
         OutlinedButton(onClick = { vm.scene.layerSmooth(5, true) }) { Text(stringResource(R.string.smooth)) }
         TextButton(onClick = vm.scene::layerReset) { Text(stringResource(R.string.reset)) }
     }
@@ -1029,29 +1072,26 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
 
 /** Hand-placed brim ears: the size of the next ear, automatic placement on the corners, and what keeps placed ears from printing. */
 @Composable
-private fun BrimEarOptions(state: UiState, vm: AppViewModel, tool: Tool.BrimEars) {
+private fun BrimEarOptions(state: UiState, vm: AppViewModel, tool: Tool.BrimEars, hint: Boolean) {
     val small = MaterialTheme.typography.bodySmall
     val ears = state.workspace.brimEars
     if (state.workspace.selection == null || ears == null) {
         Text(stringResource(if (state.workspace.selection == null) R.string.brim_ears_pick else R.string.loading), style = small)
         return
     }
-    Text(stringResource(R.string.brim_ears_hint), style = small)
+    ToolHint(stringResource(R.string.brim_ears_hint), hint)
     val radius = if (tool.radius > 0f) tool.radius else ears.radius
     val radiusText = stringResource(R.string.brim_ears_radius, "%.1f".format(Locale.ROOT, radius))
     Text(radiusText, style = small)
     Slider(radius.coerceIn(BRIM_EAR_RADIUS), { vm.scene.setTool(tool.copy(radius = it)) }, Modifier.sliderNamed(radiusText), valueRange = BRIM_EAR_RADIUS)
-    Text(stringResource(R.string.brim_ears_auto_hint), style = small)
+    ToolHint(stringResource(R.string.brim_ears_auto_hint), hint)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         NumberField(tool.angle, { vm.scene.setTool(tool.copy(angle = it.coerceIn(0f, 180f))) }, Modifier.weight(1f),
             stringResource(R.string.brim_ears_angle), "°", 0)
         NumberField(tool.detection, { vm.scene.setTool(tool.copy(detection = it.coerceIn(0f, 100f))) }, Modifier.weight(1f),
             stringResource(R.string.brim_ears_detection), "mm", 1)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalButton(onClick = { vm.scene.brimEarsAuto() }) { Text(stringResource(R.string.brim_ears_auto)) }
-        TextButton(onClick = { vm.scene.brimEarsClear() }, enabled = ears.ears.isNotEmpty()) { Text(stringResource(R.string.brim_ears_clear)) }
-    }
+    TextButton(onClick = { vm.scene.brimEarsClear() }, enabled = ears.ears.isNotEmpty()) { Text(stringResource(R.string.brim_ears_clear)) }
     val loose = ears.ears.count { !it.valid }
     if (loose > 0) Text(pluralStringResource(R.plurals.brim_ears_loose, loose, loose), style = small, color = MaterialTheme.colorScheme.error)
     if (ears.ears.isNotEmpty() && !ears.painted) {

@@ -54,6 +54,10 @@ object ToolCardDefaults {
      */
     fun floatingMaxHeight(w: Dp, h: Dp): Dp =
         (if (w >= 600.dp && w > h) h - 72.dp else h * MAX_HEIGHT_FRACTION).coerceAtLeast(96.dp)
+
+    /** Whether a floating card up to [max] high has room for a fixed footer with [body] of its options still in sight, at the system's [fontScale]. */
+    fun footerFits(max: Dp, body: Dp = ROW * 1.5f, fontScale: Float = 1f): Boolean =
+        max == Dp.Unspecified || max >= HEADER + FOOTER + PAD * 2 + body * fontScale.coerceAtLeast(1f)
 }
 
 /**
