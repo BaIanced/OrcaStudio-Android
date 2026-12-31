@@ -61,6 +61,16 @@ class OpenProjectTest {
         assertEquals(listOf(red, green, blue), chosenSlots("both", listOf(green.copy(color = "#00ff00", overrides = mapOf("x" to "1")), blue), listOf(red, green)))
     }
 
+    /** A mix names its parts by slot number, and behind the project's slots those are others. */
+    @Test fun aMixOfMineKeepsItsPartsBehindTheProjects() {
+        fun mix(components: String, ratios: String = "0.250,0.750") = FilamentSlot("PLA", "#884400", mapOf(Mix.IS_MIXED to "1", Mix.COMPONENTS to components, Mix.RATIOS to ratios))
+        val white = FilamentSlot("TPU", "#FFFFFF")
+        assertEquals(listOf(white, red, green, mix("2,3")), chosenSlots("both", listOf(red, green, mix("1,2")), listOf(white)))
+        assertEquals("a part the project has too", listOf(white, green, red, mix("3,2")), chosenSlots("both", listOf(red, green, mix("1,2")), listOf(white, green)))
+        assertEquals("two parts of one filament: no mix", mix("1,2").copy(overrides = emptyMap()), chosenSlots("both", listOf(red, red, mix("1,2")), listOf(red)).last())
+        assertEquals("mine alone: as they were", mix("1,2"), chosenSlots("mine", listOf(red, green, mix("1,2")), listOf(white)).last())
+    }
+
     @Test fun theSlotsAndEditsInTheApp() {
         val setup = PrinterSetup(emptyList(), listOf("PLA", "PETG").map { PresetRef(it, "V", true) }, FloatArray(0), 0f, "", "PLA", emptyList(), "")
         val tray = TraySource("s/0/1", "GFG00 #00FF00", "PETG")
