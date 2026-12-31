@@ -74,7 +74,9 @@ import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.showPlate
 import app.orcaandroid.ui.shows
+import app.orcaandroid.ui.theme.TouchTarget
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -141,10 +143,10 @@ internal fun Modifier.focusRing(color: Color = MaterialTheme.colorScheme.onSurfa
 
 /**
  * A whole row that toggles: one touch target and one accessibility node, named by the row's text (the Switch or Checkbox inside
- * passes a null onChange, so it neither takes the tap nor shows up as a separate unnamed node).
+ * passes a null onChange, so it neither takes the tap nor shows up as a separate unnamed node). At least [TouchTarget.FLOOR] high.
  */
 fun Modifier.toggleRow(checked: Boolean, role: Role, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier =
-    toggleable(value = checked, enabled = enabled, role = role, onValueChange = onChange)
+    heightIn(min = TouchTarget.FLOOR).toggleable(value = checked, enabled = enabled, role = role, onValueChange = onChange)
 
 /** Auto-orient: a turning arrow around a tilted square (instead of Material's "3D" rotation icon). */
 val AutoOrientIcon: ImageVector by lazy {

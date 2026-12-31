@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +82,7 @@ import app.orcaandroid.ui.components.SectionTitle
 import app.orcaandroid.ui.components.formatDuration
 import app.orcaandroid.ui.components.previewRange
 import app.orcaandroid.ui.components.schemeKey
+import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.prepare.ColorDot
 import app.orcaandroid.ui.prepare.LayerGcodeDialog
 import java.io.File
@@ -284,9 +286,9 @@ private fun Legend(state: UiState, vm: AppViewModel, r: SliceResult) {
     when (p.scheme) {
         0 -> {
             val total = r.roles.sumOf { it.time.toDouble() }.coerceAtLeast(1.0)
-            r.roles.sortedBy { it.role }.forEach { role ->
+            Column { r.roles.sortedBy { it.role }.forEach { role ->
                 val hidden = p.hiddenRoles and (1 shl role.role) != 0
-                Row(Modifier.fillMaxWidth().toggleable(!hidden, role = Role.Switch) { vm.slicing.updatePreview { it.copy(hiddenRoles = it.hiddenRoles xor (1 shl role.role)) } }.padding(vertical = 2.dp),
+                Row(Modifier.fillMaxWidth().toggleable(!hidden, role = Role.Switch) { vm.slicing.updatePreview { it.copy(hiddenRoles = it.hiddenRoles xor (1 shl role.role)) } }.heightIn(min = TouchTarget.FLOOR),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(14.dp).background(roleColor(role.role), RoundedCornerShape(3.dp)))
                     Text(vm.translator.tr(ROLE_NAMES.getOrElse(role.role) { "?" }), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -294,7 +296,7 @@ private fun Legend(state: UiState, vm: AppViewModel, r: SliceResult) {
                     Text("${formatDuration(role.time.toDouble())} · ${(role.time / total * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
                     Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, Modifier.size(16.dp))
                 }
-            }
+            } }
         }
         7 -> state.device.filaments.forEachIndexed { i, f ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
