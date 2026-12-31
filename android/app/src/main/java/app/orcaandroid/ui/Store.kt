@@ -25,6 +25,19 @@ internal fun Selection.within(scene: Scene): Selection? {
     return copy(instance = instance.coerceIn(0, (o.instances.size - 1).coerceAtLeast(0)), volume = if (o.volumes.any { it.index == volume }) volume else -1)
 }
 
+/**
+ * The number in [now] of object [index] of [before]: a delete, an undo or a redo shifts the numbers. Null when the object is gone or
+ * can't be told from another.
+ */
+internal fun objectNow(index: Int, before: Scene, now: Scene): Int? {
+    if (now.objects.size == before.objects.size) return index.takeIf { it in now.objects.indices }
+    val was = before.objects.getOrNull(index) ?: return null
+    now.objects.firstOrNull { it.copy(index = was.index) == was }?.let { return it.index }
+    // Edited or moved in the same step, for example by a new plate grid.
+    val alike = now.objects.filter { it.name == was.name && it.triangles == was.triangles }
+    return (alike.singleOrNull() ?: alike.firstOrNull { it.index == index })?.index
+}
+
 /** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
 private fun Vec3.flat() = copy(z = (z * 1e4f).roundToInt() / 1e4f)
 
@@ -353,10 +366,12 @@ class Store(val app: Application, val scope: CoroutineScope) {
     fun dropResults() = update { if (it.slicing.results.isEmpty()) it else it.copy(slicing = it.slicing.copy(results = emptyMap())) }
 
     private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { s ->
-        val multi = s.workspace.multiSelection.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
+        // The focus room keeps its own object and closes when that one is gone.
+        fun Selection.now() = if (s.workspace.focus != null) this else objectNow(obj, s.workspace.scene, scene)?.let { copy(obj = it) }
+        val multi = s.workspace.multiSelection.mapNotNull { it.now() }.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
             // samePlates is about this step alone.
-            workspace = s.workspace.copy(scene = if (scene.samePlates == null) scene else scene.copy(samePlates = null), activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
+            workspace = s.workspace.copy(scene = if (scene.samePlates == null) scene else scene.copy(samePlates = null), activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.now()?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
             // With these tools open the engine may hold mesh changes it has not committed: the edit's commit would take them along.
             slicing = (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit).let { mesh ->
                 s.slicing.forScene(s.workspace.scene, scene, if (mesh) 0 else commits, shaping = mesh || s.workspace.tool is Tool.Paint)
