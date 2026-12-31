@@ -839,7 +839,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         hi = hi.coerceIn(lo, last)
         val layerChanged = args.has("layer_from") || args.has("layer_to")
         slicing.updatePreview {
-            it.copy(layerLow = lo, layerHigh = hi, scheme = scheme ?: it.scheme,
+            it.copy(layerLow = lo, layerHigh = hi, onlyLayer = it.onlyLayer && lo == hi, scheme = scheme ?: it.scheme,
                 moveEnd = if (args.has("moves")) args.optInt("moves").takeIf { m -> m > 0 } else if (layerChanged) null else it.moveEnd)
         }
         store.update { it.copy(chrome = it.chrome.copy(screen = Screen.PREVIEW)) }

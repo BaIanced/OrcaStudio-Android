@@ -3,6 +3,7 @@ package app.orcaandroid.ui.preview
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,8 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -24,22 +23,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
 import app.orcaandroid.render.PlateView
@@ -47,10 +41,8 @@ import app.orcaandroid.render.PreviewData
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.CutoutRow
-import app.orcaandroid.ui.components.sliderNamed
 import app.orcaandroid.ui.components.showPlate
 import java.io.File
-import java.util.Locale
 import app.orcaandroid.ui.prepare.Tip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.AssistChipDefaults
@@ -62,13 +54,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import app.orcaandroid.ui.prepare.FocusWay
-import app.orcaandroid.ui.prepare.focusRing
 
 /** Colour schemes of the preview, in PreviewStyle.scheme order. */
 internal val SCHEMES = listOf(
     R.string.scheme_type, R.string.scheme_speed, R.string.scheme_height, R.string.scheme_width,
     R.string.scheme_fan, R.string.scheme_temperature, R.string.scheme_volumetric, R.string.scheme_filament,
 )
+
+/** Under this height of the 3D view the layer card is one row. */
+private val LOW_VIEW = 340.dp
 
 /** Plate / scheme selection on top, layer and move sliders at the bottom of the preview. */
 @Composable
@@ -84,7 +78,9 @@ fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 focusManager.moveFocus(FocusDirection.Left) && (view?.hasFocus() != true || focusManager.moveFocus(FocusDirection.Left))
         }
     }
-    Box(Modifier.fillMaxSize().padding(8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
+        // A phone in landscape: the layer card's three rows would take half of the view.
+        val low = maxHeight < LOW_VIEW
         // In fullscreen portrait the bar can sit beside the camera hole (CutoutRow).
         CutoutRow(Modifier.align(Alignment.TopStart), minStart = 96.dp, start = {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -121,7 +117,7 @@ fun PreviewOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 }
             }
             if (result != null && result.layers.isNotEmpty()) {
-                LayerSliders(state, vm, if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth(), layerFocus)
+                LayerSliders(state, vm, if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth(), layerFocus, low)
             }
         }
     }
@@ -140,52 +136,6 @@ private fun SchemeButton(state: UiState, vm: AppViewModel) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SCHEMES.forEachIndexed { i, label ->
                 DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; vm.slicing.updatePreview { it.copy(scheme = i) } })
-            }
-        }
-    }
-}
-
-@Composable
-private fun LayerSliders(state: UiState, vm: AppViewModel, modifier: Modifier, focus: FocusRequester) {
-    val result = state.slicing.shownResult ?: return
-    val layers = result.layers
-    val p = state.slicing.preview
-    val last = layers.lastIndex
-    val lo = p.layerLow.coerceIn(0, last)
-    val hi = p.layerHigh.coerceIn(lo, last)
-    // Segments in the top shown layer, for the moves slider.
-    val movesInLayer = (layers.getOrNull(hi + 1)?.extrusion ?: result.extrusionCount) - layers[hi].extrusion
-    Surface(modifier, shape = RoundedCornerShape(16.dp), tonalElevation = 4.dp) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.layer_of, hi + 1, layers.size) + "  ·  %.2f mm".format(Locale.ROOT, layers[hi].z),
-                    Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                )
-                Tip(stringResource(R.string.layer_down)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi - 1).coerceAtLeast(lo), moveEnd = null) } }, Modifier.focusRing().size(48.dp)) {
-                    Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.layer_down))
-                } }
-                Tip(stringResource(R.string.layer_up)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(layerHigh = (hi + 1).coerceAtMost(last), moveEnd = null) } }, Modifier.focusRequester(focus).focusRing().size(48.dp)) {
-                    Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.layer_up))
-                } }
-            }
-            if (last > 0) {
-                val rangeLabel = stringResource(R.string.layer_range_slider)
-                RangeSlider(
-                    modifier = Modifier.semantics { contentDescription = rangeLabel },
-                    value = lo.toFloat()..hi.toFloat(),
-                    onValueChange = { r -> vm.slicing.updatePreview { it.copy(layerLow = r.start.roundToInt(), layerHigh = r.endInclusive.roundToInt(), moveEnd = null) } },
-                    valueRange = 0f..last.toFloat(),
-                )
-            }
-            if (movesInLayer > 1) {
-                val movesLabel = stringResource(R.string.layer_moves_slider)
-                Slider(
-                    modifier = Modifier.sliderNamed(movesLabel),
-                    value = (p.moveEnd ?: movesInLayer).toFloat(),
-                    onValueChange = { v -> vm.slicing.updatePreview { it.copy(moveEnd = v.roundToInt().takeIf { m -> m < movesInLayer }) } },
-                    valueRange = 1f..movesInLayer.toFloat(),
-                )
             }
         }
     }

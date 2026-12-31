@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import app.orcaandroid.ui.preview.stepLayer
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -423,8 +424,8 @@ class MainActivity : ComponentActivity() {
         val moves = (layers.getOrNull(hi + 1)?.extrusion ?: s.slicing.shownResult!!.extrusionCount) - layers[hi].extrusion
         val move = p.moveEnd ?: moves
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> vm.slicing.updatePreview { it.copy(layerHigh = (hi + 1).coerceAtMost(last), moveEnd = null) }
-            KeyEvent.KEYCODE_DPAD_DOWN -> vm.slicing.updatePreview { it.copy(layerHigh = (hi - 1).coerceAtLeast(p.layerLow.coerceIn(0, last)), moveEnd = null) }
+            KeyEvent.KEYCODE_DPAD_UP -> vm.slicing.updatePreview { it.stepLayer(1, last) }
+            KeyEvent.KEYCODE_DPAD_DOWN -> vm.slicing.updatePreview { it.stepLayer(-1, last) }
             KeyEvent.KEYCODE_DPAD_LEFT -> vm.slicing.updatePreview { it.copy(moveEnd = (move - 1).coerceAtLeast(1)) }
             KeyEvent.KEYCODE_DPAD_RIGHT -> vm.slicing.updatePreview { it.copy(moveEnd = (move + 1).takeIf { m -> m < moves }) }
             KeyEvent.KEYCODE_MOVE_HOME -> vm.slicing.updatePreview { it.copy(moveEnd = 1) }

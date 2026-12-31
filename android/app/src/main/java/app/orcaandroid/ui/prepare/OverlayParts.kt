@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.prepare
 
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,12 +134,12 @@ class FocusWay {
  * Slice button's (the accent is under 3:1 on some light themes); not for the focus a mouse click leaves behind.
  */
 @Composable
-internal fun Modifier.focusRing(color: Color = MaterialTheme.colorScheme.onSurface): Modifier {
+internal fun Modifier.focusRing(color: Color = MaterialTheme.colorScheme.onSurface, shape: Shape = CircleShape): Modifier {
     var focused by remember { mutableStateOf(false) }
     val pressed = remember { booleanArrayOf(false) }
     return onFocusChanged { focused = it.isFocused && (focused || !pressed[0]) }
         .pointerInput(Unit) { awaitPointerEventScope { while (true) pressed[0] = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } } }
-        .then(if (focused) Modifier.border(3.dp, color, CircleShape) else Modifier)
+        .then(if (focused) Modifier.border(3.dp, color, shape) else Modifier)
 }
 
 /**

@@ -417,6 +417,9 @@
     <string name="layer_gcodes">Pauses &amp; color changes</string>
     <string name="layer_height_hint">Tap the right half of the graph to raise, the left half to lower the layer height at that height.</string>
     <string name="layer_of">Layer %1$d / %2$d</string>
+    <string name="only_this_layer">Only this layer</string>
+    <string name="go_to_layer">Go to layer</string>
+    <string name="go_to_layer_hint">1 to %1$d, or a height like 3.2 mm</string>
     <string name="layer_up">Layer up</string>
     <string name="layers">Layers</string>
     <string name="loading">Loading…</string>

@@ -313,7 +313,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
 }
 
 @Composable
-fun TextInputDialog(title: String, initial: String, label: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+fun TextInputDialog(title: String, initial: String, label: String, onConfirm: (String) -> Unit, valid: (String) -> Boolean = { it.isNotBlank() }, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -324,7 +324,7 @@ fun TextInputDialog(title: String, initial: String, label: String, onConfirm: (S
                     modifier = tv.rowKeys())
             }
         },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text) }, enabled = valid(text)) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

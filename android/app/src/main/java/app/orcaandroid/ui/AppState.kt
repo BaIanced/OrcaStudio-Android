@@ -154,6 +154,8 @@ data class MismatchPrompt(val sliced: String, val connected: String, val startPr
 data class PreviewUi(
     val layerLow: Int = 0,
     val layerHigh: Int = 0,
+    /** One layer at a time: [layerLow] goes with [layerHigh]. Not kept for the next preview, which shows the whole print first. */
+    val onlyLayer: Boolean = false,
     /** Number of segments drawn in the top layer (moves slider); null = all. */
     val moveEnd: Int? = null,
     val scheme: Int = 0,

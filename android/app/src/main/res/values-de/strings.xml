@@ -166,6 +166,9 @@
     <string name="layer_down">Schicht runter</string>
     <string name="layer_gcodes">Pausen &amp; Farbwechsel</string>
     <string name="layer_height_hint">Rechts in die Kurve tippen erhöht, links verringert die Schichthöhe auf dieser Höhe.</string>
+    <string name="only_this_layer">Nur diese Schicht</string>
+    <string name="go_to_layer">Zur Schicht</string>
+    <string name="go_to_layer_hint">1 bis %1$d oder eine Höhe wie 3.2 mm</string>
     <string name="layer_of">Schicht %1$d / %2$d</string>
     <string name="layer_up">Schicht hoch</string>
     <string name="layers">Schichten</string>

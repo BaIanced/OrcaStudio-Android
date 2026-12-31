@@ -424,5 +424,5 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     fun updatePreview(transform: (PreviewUi) -> PreviewUi) = store.update { it.copy(slicing = it.slicing.copy(preview = transform(it.slicing.preview))) }
 
-    private fun PreviewUi.showingAll(lastLayer: Int) = copy(layerLow = 0, layerHigh = lastLayer, moveEnd = null)
+    private fun PreviewUi.showingAll(lastLayer: Int) = copy(layerLow = 0, layerHigh = lastLayer, onlyLayer = false, moveEnd = null)
 }
