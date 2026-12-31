@@ -164,7 +164,7 @@
     <string name="depth">Depth</string>
     <string name="discard">Discard</string>
     <string name="discard_changes">Discard unsaved changes of the current project?</string>
-    <string name="discovered_printers">Printers in the network</string>
+    <string name="discovered_printers">Printers on this network</string>
     <string name="done">Done</string>
     <string name="mode_editing">Editing: %1$s</string>
     <string name="live_label_free">Distance moved</string>
@@ -297,14 +297,14 @@
     <string name="guide_pick">2 of 3. Tap the round wall inside the hole.</string>
     <string name="guide_pick_for_me">Pick it for me</string>
     <string name="guide_wrong_pick">That\'s a flat face. Tap the round wall inside the hole.</string>
-    <string name="guide_type">2 of 3. Type 3.4 in Diameter, then press Enter.</string>
+    <string name="guide_type">2 of 3. Type 3.4 in Diameter, then press Done or Enter.</string>
     <string name="guide_off_size">The hole is %1$s mm now. Type 3.4 in Diameter, or tap Undo.</string>
     <string name="guide_leave_room">3 of 3. The hole is 3.4 mm. Tap Done.</string>
     <string name="guide_slice">3 of 3. Tap Slice.</string>
     <string name="guide_slicing_auto">3 of 3. It slices by itself. One moment.</string>
     <string name="guide_slice_failed">Slicing failed. Read the notice, then tap Slice again.</string>
-    <string name="guide_finish">Done: the hole is 3.4 mm and the bracket is ready to print.</string>
-    <string name="guide_open_device">Send to printer</string>
+    <string name="guide_finish">Done: the hole is 3.4 mm. Print the bracket from the Preview tab.</string>
+    <string name="guide_open_device">Open Device</string>
     <string name="guide_gone">The bracket is gone.</string>
     <string name="guide_put_back">Put it back</string>
     <string name="guide_help_title">Help</string>
@@ -490,7 +490,7 @@
         <item quantity="other">%d objects ▾</item>
     </plurals>
     <string name="details">Details…</string>
-    <string name="more_tools_hint">More tools: More &gt; Tools to show</string>
+    <string name="more_tools_hint">Missing a tool? See Tools to show at the top of this page.</string>
     <string name="ok">OK</string>
     <string name="setting_key_fmt">Setting: %1$s</string>
     <string name="only_changed">Changed only</string>
@@ -501,7 +501,7 @@
     <string name="open_project">Open…</string>
     <string name="opening_project">Opening project…</string>
     <string name="project_opened">Opened %1$s</string>
-    <string name="project_printer_kept">This project is for %1$s. Kept your printer %2$s; switch it in Device if intended.</string>
+    <string name="project_printer_kept">This project is for %1$s. Your printer %2$s was kept; change it under Printer in Prepare.</string>
     <string name="orienting">Orienting…</string>
     <string name="paint">Paint</string>
     <string name="paint_color">Color painting</string>
@@ -765,7 +765,7 @@
     <string name="status_not_reported">No live status from this printer type</string>
     <string name="status_not_reported_text">This printer type tells the app nothing about a running print. Send prints from Preview, and pause or stop them at the printer.</string>
     <string name="status_failed">No status: %1$s</string>
-    <string name="web_ui_only_short">Web UI only – choose the printer type in the connection settings for status and printing</string>
+    <string name="web_ui_only_short">Web UI only – choose the printer host under Connection for status and printing</string>
     <string name="connection_cannot_upload">“%1$s” cannot receive prints – change the connection</string>
     <string name="step">Step</string>
     <string name="tab_device">Device</string>
@@ -817,7 +817,7 @@
     <string name="y_axis">Y axis</string>
     <string name="web_ui_error">Cannot load %s</string>
     <string name="retry">Retry</string>
-    <string name="local_network_hint">The app may not access the local network. Allow \"Nearby devices / local network\" for Orca-Android in the Android app settings.</string>
+    <string name="local_network_hint">The app may not access the local network. Allow \"Nearby devices / local network\" for OrcaStudio-Android in the Android app settings.</string>
     <string name="color_change_needs_filament">Add a second filament for colour changes: the change switches to that filament and runs the printer\'s filament change G-code.</string>
     <string name="damping">Damping</string>
     <string name="frequency_x">Frequency X</string>
@@ -961,7 +961,7 @@
     <string name="models_site_address">Web address (https://…)</string>
     <string name="models_site_address_bad">Enter an http or https web address.</string>
     <string name="models_remove_site_title">Remove %1$s?</string>
-    <string name="models_sign_in_hint">Sign in to your Bambu account under Device to use MakerWorld signed in.</string>
+    <string name="models_sign_in_hint">Sign in to your Bambu account in Device &gt; Connection to use MakerWorld signed in.</string>
     <string name="orca_cloud">Orca Cloud</string>
     <string name="orca_cloud_hint">Sign in with your Orca Cloud account (needed for Orca plugins and profile sync).</string>
     <string name="orca_cloud_signed_in">Orca Cloud: %1$s</string>
@@ -976,7 +976,7 @@
     <string name="plugin_settings">%1$s settings</string>
     <string name="orca_cloud_plugin_installed">Installed (%1$s)</string>
     <string name="orca_cloud_browser_hint">Finish signing in in the browser, then come back to this app.</string>
-    <string name="orca_cloud_no_loopback">The browser sign-in needs a free local port (41172-41174).</string>
+    <string name="orca_cloud_no_loopback">The browser sign-in could not start: another app uses its local ports (41172-41174). Close other slicers and try again, or sign in with your e-mail.</string>
     <string name="sync_orca_cloud_presets">Sync presets from Orca Cloud</string>
     <string name="sync_orca_cloud_presets_text">Your presets synced to Orca Cloud by OrcaSlicer on the desktop</string>
     <string name="syncing_orca_cloud_presets">Loading presets from Orca Cloud…</string>
@@ -1239,7 +1239,7 @@
     <string name="shape_solid">Solid</string>
     <string name="shape_hole">Hole</string>
     <string name="shape_render_failed">The last render of this shape failed</string>
-    <string name="shape_fit_title">Hole for...</string>
+    <string name="shape_fit_title">Hole for…</string>
     <string name="shape_fit_through">Through</string>
     <string name="shape_fit_tapping">Tapping</string>
     <string name="shape_fit_nut">Nut pocket</string>
@@ -1352,7 +1352,7 @@
     <string name="lab_plate_hd_under">Detailed plate opacity from below: %d %%</string>
     <string name="lab_scale_hint">Sizes apply when you let go of the slider.</string>
     <string name="lab_show_plates">Show the plate switcher over the 3D view</string>
-    <string name="lab_plate_hd">Detailed plates: dark plate with the bed-type lettering as upstream (see-through from below)</string>
+    <string name="lab_plate_hd">Detailed plates: dark plate with the bed-type lettering, as in desktop OrcaSlicer (see-through from below)</string>
     <string name="lab_plate_realistic">Realistic plates: each bed type in its real colour and texture (needs detailed plates)</string>
     <string name="scad_draft_preview">Draft while dragging</string>
     <string name="scad_on_plate">Show the design on the plate</string>
@@ -1543,7 +1543,7 @@
     <string name="fl_measure">measure</string>
     <string name="fl_paint_color">paint colours</string>
     <string name="fl_paint_support">paint supports</string>
-    <string name="fl_shape_builder">shape builder</string>
+    <string name="fl_shape_builder">make a part</string>
     <string name="fl_add_svg">SVG import</string>
     <string name="fl_object_settings">object settings</string>
     <string name="fl_plates">extra plates</string>
@@ -1562,11 +1562,11 @@
     <string name="fl_sculpt">reshape</string>
     <string name="fl_mesh_edit">mesh edit</string>
     <string name="fl_push_pull">push / pull</string>
-    <string name="fl_mesh_tools">mesh tools</string>
+    <string name="fl_mesh_tools">more shape tools</string>
     <string name="fl_volumes">modifiers and blockers</string>
     <string name="fl_paint_finish">seam and fuzzy skin painting</string>
     <string name="fl_scad_code">OpenSCAD code</string>
-    <string name="fl_builder_import_stl">STL import in the builder</string>
+    <string name="fl_builder_import_stl">STL import in Make</string>
     <string name="fl_filament_mix">filament mixes</string>
     <string name="fl_layer_gcodes">pause or color change at a layer</string>
     <string name="fl_python_plugins">plugins</string>
@@ -1587,7 +1587,7 @@
     <string name="update_check_now">Check now</string>
     <string name="update_auto_check">Check for updates on launch</string>
     <string name="update_prereleases">Include prereleases</string>
-    <string name="update_checking">Checking...</string>
+    <string name="update_checking">Checking…</string>
     <string name="update_up_to_date">You are up to date</string>
     <string name="update_available">Update r%1$d available</string>
     <string name="update_download">Download</string>
@@ -1595,7 +1595,7 @@
     <string name="update_ready">Ready to install r%1$d</string>
     <string name="update_install">Install</string>
     <string name="update_allow_installs">Allow installs</string>
-    <string name="update_installing">Installing...</string>
+    <string name="update_installing">Installing…</string>
     <string name="update_check_failed">Could not check for updates. Check the internet connection and try again. (%1$s)</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_no_checksum">Release r%1$d has no SHA-256 checksum for its APK (SHA256SUMS.txt), so it can\'t be verified and was not installed. A later release is offered as usual.</string>
