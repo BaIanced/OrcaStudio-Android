@@ -1933,10 +1933,11 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
 
     const ModelVolume *src_vol = obj.volumes[src];
     const ModelVolume *tool_vol = obj.volumes[tool];
+    // A mirrored part keeps its faces outward (true): with an inside-out tool, a difference left only what it should cut away.
     TriangleMesh src_mesh = src_vol->mesh();
-    src_mesh.transform(src_vol->get_matrix());
+    src_mesh.transform(src_vol->get_matrix(), true);
     TriangleMesh tool_mesh = tool_vol->mesh();
-    tool_mesh.transform(tool_vol->get_matrix());
+    tool_mesh.transform(tool_vol->get_matrix(), true);
     std::vector<TriangleMesh> results;
     MeshBoolean::mcut::make_boolean(src_mesh, tool_mesh, results, mcut_op->second);
     if (results.empty() || results.front().empty())
@@ -1946,7 +1947,7 @@ json OrcaEngine::mesh_boolean(int object, int src, int tool, const std::string &
     auto painting = [](const ModelVolume *v) {
         auto saved = v->save_painting();
         if (saved)
-            saved->mesh.transform(v->get_matrix());
+            saved->transform(v->get_matrix());
         return saved;
     };
     std::vector<std::optional<TriangleSelector::SavedPainting>> paintings{painting(src_vol)};
