@@ -481,4 +481,12 @@ class FbxReaderTest {
         assertVerts(floatArrayOf(0f, 0f, -10f, 0f, 0f, -20f, 10f, 0f, -10f), turned("PostRotation" to quarterTurn))
         assertVerts(unturned, turned("PreRotation" to quarterTurn, "PostRotation" to quarterTurn))
     }
+
+    @Test fun preAndPostRotationCountOnlyWhileRotationIsActive() {
+        assertVerts(unturned, turned("RotationActive" to listOf(pI(0)), "PreRotation" to quarterTurn))
+        val off = mapOf("Model" to p70("RotationActive" to listOf(pI(0))))
+        assertVerts(unturned, turned("PreRotation" to quarterTurn, defaults = off))
+        assertVerts(floatArrayOf(0f, 0f, 10f, 0f, 0f, 20f, -10f, 0f, 10f),
+            turned("RotationActive" to listOf(pI(1)), "PreRotation" to quarterTurn, defaults = off))
+    }
 }

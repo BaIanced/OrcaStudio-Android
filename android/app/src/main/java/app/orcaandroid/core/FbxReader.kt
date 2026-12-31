@@ -374,17 +374,18 @@ object FbxReader {
     /**
      * FBX local matrix per the Assimp chain:
      * T x Roff x Rpiv x PreR x R x PostR^-1 x RpivInv x Soff x Spiv x S x SpivInv.
+     * RotationOrder, PreR and PostR count only while the model's RotationActive is set (FbxNode::SetRotationActive).
      */
-    private fun localMatrix(props: Map<String, List<Any>>): DoubleArray {
+    private fun localMatrix(props: Map<String, List<Any>>, rotationActive: Boolean): DoubleArray {
         val zero = doubleArrayOf(0.0, 0.0, 0.0)
         val ones = doubleArrayOf(1.0, 1.0, 1.0)
-        val order = propInt(props, "RotationOrder", 0)
+        val order = if (rotationActive) propInt(props, "RotationOrder", 0) else 0
         val t = translation(propVec3(props, "Lcl Translation", zero))
         val rOff = translation(propVec3(props, "RotationOffset", zero))
         val rPiv = propVec3(props, "RotationPivot", zero)
-        val preR = euler(0, propVec3(props, "PreRotation", zero))
+        val preR = if (rotationActive) euler(0, propVec3(props, "PreRotation", zero)) else identity()
         val r = euler(order, propVec3(props, "Lcl Rotation", zero))
-        val postR = transposed(euler(0, propVec3(props, "PostRotation", zero))) // a rotation's inverse
+        val postR = if (rotationActive) transposed(euler(0, propVec3(props, "PostRotation", zero))) else identity() // a rotation's inverse
         val sOff = translation(propVec3(props, "ScalingOffset", zero))
         val sPiv = propVec3(props, "ScalingPivot", zero)
         val s = scaling(propVec3(props, "Lcl Scaling", ones))
@@ -573,6 +574,12 @@ object FbxReader {
         )
         if (by.all { it == 0.0 }) fail("degenerate axis settings")
 
+        // An object leaves out what equals the default its type has here.
+        val defaults = HashMap<String, Map<String, List<Any>>>()
+        roots.firstOrNull { it.name == "Definitions" }?.childNodes("ObjectType")?.forEach { type ->
+            (type.props.firstOrNull() as? String)?.let { defaults[it] = properties70(type.child("PropertyTemplate")) }
+        }
+
         // Objects
         val objectsNode = roots.firstOrNull { it.name == "Objects" } ?: fail("no Objects node")
         val geometries = HashMap<Long, MeshData>()
@@ -620,12 +627,14 @@ object FbxReader {
         }
 
         // World matrices, parents first.
+        val rotationActive = propInt(defaults["Model"].orEmpty(), "RotationActive", 1)
         val worldCache = HashMap<Long, DoubleArray>()
         fun worldOf(modelId: Long, seen: MutableSet<Long>): DoubleArray {
             worldCache[modelId]?.let { return it }
             if (!seen.add(modelId)) fail("model hierarchy cycle")
             if (seen.size > MAX_MODEL_DEPTH) fail("model hierarchy too deep")
-            val local = localMatrix(modelProps[modelId] ?: emptyMap())
+            val props = modelProps[modelId] ?: emptyMap()
+            val local = localMatrix(props, propInt(props, "RotationActive", rotationActive) != 0)
             val parent = modelParent[modelId]
             val world = if (parent == null || parent == 0L) local else mul(worldOf(parent, seen), local)
             worldCache[modelId] = world
