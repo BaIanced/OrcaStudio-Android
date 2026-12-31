@@ -16,8 +16,8 @@ import kotlin.math.sin
  * Binary FBX only: the "Kaydara FBX Binary" header is checked and ASCII
  * files throw IllegalArgumentException("ascii fbx"). Both node-record
  * layouts are read (32-bit offsets for version < 7500, 64-bit for >= 7500).
- * Node properties cover the scalar types (C Y I L F D), strings/raw (S R)
- * and the typed arrays (f d l i b, raw or zlib-compressed).
+ * Node properties cover the scalar types (C B Z Y I L F D), strings/raw (S R)
+ * and the typed arrays (f d l i b c, raw or zlib-compressed).
  *
  * Modelled on Assimp's FBX importer (FBXParser / FBXDocument /
  * FBXConverter, master, read 2026-11-09): object nodes carry
@@ -159,7 +159,8 @@ object FbxReader {
                 val b = ByteBuffer.wrap(cur.take(2, "int16 property")).order(ByteOrder.LITTLE_ENDIAN)
                 b.short.toInt()
             }
-            'C' -> cur.u8("bool property") != 0
+            'C', 'B' -> cur.u8("bool property") != 0
+            'Z' -> cur.u8("int8 property").toByte().toInt()
             'I' -> {
                 val b = ByteBuffer.wrap(cur.take(4, "int32 property")).order(ByteOrder.LITTLE_ENDIAN)
                 b.int
@@ -183,7 +184,7 @@ object FbxReader {
                 if (len > cur.remaining()) fail("raw property overruns file")
                 cur.take(len.toInt(), "raw property")
             }
-            'f', 'd', 'i', 'l', 'b' -> parseArray(cur, type)
+            'f', 'd', 'i', 'l', 'b', 'c' -> parseArray(cur, type)
             else -> fail("unknown property type '$type'")
         }
     }
@@ -195,7 +196,7 @@ object FbxReader {
         val elemSize = when (type) {
             'f', 'i' -> 4
             'd', 'l' -> 8
-            else -> 1 // 'b'
+            else -> 1 // 'b', 'c'
         }
         if (length > MAX_ARRAY_ELEMENTS) fail("array length $length too large")
         val rawLen = length * elemSize
