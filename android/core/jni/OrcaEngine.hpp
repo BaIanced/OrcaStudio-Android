@@ -420,6 +420,7 @@ public:
     //                   fan, temperature, volumetric rate, filament, G-code line
     //   travels.bin     6 floats per travel: x0,y0,z0,x1,y1,z1
     //   markers.bin     4 floats per marker: x,y,z, kind (0 retract, 1 unretract, 2 seam, 3 wipe)
+    //   travels_at.bin, markers_at.bin  per record of the two above, how many extrusions come before it (uint32)
     // all in plate coordinates and G-code order. Returns
     // { "gcode", "print_time_s", "filament_mm", "filament_g", "cost", "warnings", "blockers", "origin",
     //   "layers": [{ "z", "extrusion", "travel", "marker", "time" }],

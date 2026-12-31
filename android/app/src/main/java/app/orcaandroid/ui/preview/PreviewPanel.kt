@@ -354,7 +354,7 @@ private fun GcodeView(state: UiState, r: SliceResult) {
     LaunchedEffect(index, data, p.layerLow, p.layerHigh, p.moveEnd) {
         val idx = index ?: return@LaunchedEffect
         val d = data ?: return@LaunchedEffect
-        val range = previewRange(r, p.layerLow, p.layerHigh, p.moveEnd, Triple(d.extrusions.count, d.travels.count, d.markers.count))
+        val range = previewRange(r, p.layerLow, p.layerHigh, p.moveEnd, d)
         val move = (range.extrusions.last).coerceAtLeast(0)
         // The engine counts lines from 1, the index here from 0.
         val line = (d.gcodeLine(move) - 1).coerceAtLeast(0)
