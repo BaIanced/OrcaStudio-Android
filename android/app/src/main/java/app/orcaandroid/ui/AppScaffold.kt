@@ -856,14 +856,16 @@ fun Busy(message: String) {
 private fun QuitDialog(onQuit: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.width(320.dp)) {
-            Column(Modifier.verticalFocusScroll().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.quit_title), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    stringResource(R.string.quit_text), Modifier.padding(top = 8.dp, bottom = 24.dp),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(24.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalFocusScroll().fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.quit_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        stringResource(R.string.quit_text), Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+                Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.compose.material3.OutlinedButton(onClick = onDismiss, Modifier.weight(1f)) { Text(stringResource(R.string.no)) }
                     androidx.compose.material3.Button(onClick = onQuit, Modifier.weight(1f)) { Text(stringResource(R.string.yes)) }
                 }
@@ -878,25 +880,27 @@ private fun FilamentChoiceDialog(choice: FilamentChoice, onAnswer: (mode: String
     var remember by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = { onAnswer("mine", false) }) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.width(340.dp)) {
-            // Scrolls: a landscape phone or large text has no room for all of it, and the buttons come last.
-            Column(Modifier.verticalFocusScroll().padding(24.dp)) {
-                Text(stringResource(R.string.filament_choice_title), style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(R.string.filament_choice_text), Modifier.padding(top = 8.dp, bottom = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                @Composable fun row(label: Int, slots: List<app.orcaandroid.core.FilamentSlot>) {
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        slots.take(8).forEach { app.orcaandroid.ui.prepare.ColorDot(it.color, 26) }
+            Column(Modifier.padding(24.dp)) {
+                // Scrolls above the buttons: a landscape phone or large text has no room for all of it.
+                Column(Modifier.weight(1f, fill = false).verticalFocusScroll()) {
+                    Text(stringResource(R.string.filament_choice_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.filament_choice_text), Modifier.padding(top = 8.dp, bottom = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    @Composable fun row(label: Int, slots: List<app.orcaandroid.core.FilamentSlot>) {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            slots.take(8).forEach { app.orcaandroid.ui.prepare.ColorDot(it.color, 26) }
+                        }
+                    }
+                    row(R.string.filament_current, choice.current)
+                    row(R.string.filament_project, choice.project)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).toggleRow(remember, Role.Checkbox) { remember = it }, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(remember, null, Modifier.size(TouchTarget.MIN))
+                        Text(stringResource(R.string.filament_remember), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                row(R.string.filament_current, choice.current)
-                row(R.string.filament_project, choice.project)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp).toggleRow(remember, Role.Checkbox) { remember = it }, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Checkbox(remember, null, Modifier.size(TouchTarget.MIN))
-                    Text(stringResource(R.string.filament_remember), style = MaterialTheme.typography.bodyMedium)
-                }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val tight = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                    val tight = androidx.compose.foundation.layout.PaddingValues(8.dp)
                     androidx.compose.material3.OutlinedButton(onClick = { onAnswer("project", remember) }, Modifier.weight(1f), contentPadding = tight) { Text(stringResource(R.string.filament_use_project)) }
                     androidx.compose.material3.Button(onClick = { onAnswer("mine", remember) }, Modifier.weight(1f), contentPadding = tight) { Text(stringResource(R.string.filament_keep_mine)) }
                 }
