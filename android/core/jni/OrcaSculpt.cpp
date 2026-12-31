@@ -492,6 +492,19 @@ void OrcaEngine::sculpt_hulls_locked(bool wait)
     }
 }
 
+json OrcaEngine::commit_stroke()
+{
+    json scene;
+    try {
+        scene = commit();
+    } catch (...) {
+        take_back_stroke();
+        throw;
+    }
+    m_stroke = {};
+    return scene;
+}
+
 json OrcaEngine::sculpt_end()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -500,7 +513,7 @@ json OrcaEngine::sculpt_end()
     if (!sculpt_finish_locked())
         return scene_json();
     drop_to_bed(*m_model->objects[m_sculpt->object]);
-    return commit();
+    return commit_stroke();
 }
 
 json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std::array<double, 6>> &rays, const std::string &brush,
@@ -522,6 +535,11 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
         throw std::runtime_error("Only model parts can be sculpted");
 
     bool committed = false;
+    // The patches index the mesh file's triangles.
+    if (m_mesh_behind && !probe) {
+        write_files(true, true);
+        committed = true;
+    }
     // A probe on another part (hover) keeps that part's sculpt too.
     if (probe && m_sculpt && (m_sculpt->object != oi || m_sculpt->volume != vi))
         sculpt_flush_locked();
@@ -530,6 +548,8 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
         if (m_sculpt && (m_sculpt->object != oi || m_sculpt->volume != vi))
             sculpt_flush_locked();
         push_undo();
+        m_stroke = std::move(m_step);
+        m_step   = {};
     }
     // A session that no longer matches this part's mesh (undo, another edit, a first stroke) is rebuilt. A session whose
     // tree has gone stale under many moved faces is rebuilt at a stroke's start.
@@ -583,7 +603,8 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
             // Edge midpoints only: the convex hull stays the same (qhull on the refined mesh took hundreds of ms).
             obj.invalidate_bounding_box();
             const auto t_hull = std::chrono::steady_clock::now();
-            commit();
+            Step step = m_stroke; // a copy: the stroke goes on
+            commit(step);
             committed = true;
             fresh = false;
             auto ms = [](auto a, auto b) { return std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count(); };
@@ -600,7 +621,8 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
         m_sculpt->mirror_center = center;
         // The scene shows this part cut by a negative volume: redraw it whole, the patches index its own triangles.
         if (m_cut_previews.count(obj.volumes[vi])) {
-            write_mesh();
+            Step step = new_stroke ? m_stroke : Step{};
+            show_edit(true, step);
             committed = true;
         }
     }
@@ -777,13 +799,13 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
     if (!moved.empty())
         ss.dirty = true;
 
-    const std::string patch = end ? std::string() : sculpt_patch(faces);
+    const std::string patch = end ? std::string() : stroke_patch(faces);
 
     if (end) {
         ss.grabbing = false;
         sculpt_finish_locked();
         drop_to_bed(obj);
-        return commit();
+        return commit_stroke();
     }
     json out = committed ? scene_json() : json::object();
     out["patch"] = patch;
@@ -805,6 +827,16 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
         out["normal"] = {wn.x(), wn.y(), wn.z()};
     }
     return out;
+}
+
+std::string OrcaEngine::stroke_patch(const std::vector<int> &faces)
+{
+    try {
+        return sculpt_patch(faces);
+    } catch (...) {
+        take_back_stroke();
+        throw;
+    }
 }
 
 // The session's [faces] (sorted) in every copy of its part, written as a patch file for the app's GL buffer; "" for none.

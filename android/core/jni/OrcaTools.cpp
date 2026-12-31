@@ -932,8 +932,7 @@ json OrcaEngine::paint_by_part(int object)
     }
     for (auto &[vol, sel] : selectors)
         vol->mmu_segmentation_facets.set(*sel);
-    write_mesh();
-    write_paint_mesh();
+    show_edit(true, m_step);
     return scene_json();
 }
 
@@ -972,6 +971,12 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
     const auto t0 = std::chrono::steady_clock::now();
     int loads = 0;
     drop_stale_fill_preview();
+    // For a call that can't be shown: a stroke's first one goes with its undo step, a later one with what it changed.
+    const auto preview_before = m_fill_preview;
+    const auto band_before    = m_band;
+    const auto prev_before    = m_paint_prev;
+    std::vector<std::pair<FacetsAnnotation *, TriangleSelector::TriangleSplittingData>> facets_before;
+    m_step = {};
     if (new_stroke && !hits.empty())
         push_undo();
     if (new_stroke) {
@@ -1017,6 +1022,8 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         LivePaint &live = m_live_paint;
         live.previous = facets.timestamp();
         live.state = int(new_state);
+        if (!m_step.model)
+            facets_before.emplace_back(&facets, facets.get_data());
         facets.set(*live.selector);
         live.timestamp = facets.timestamp();
         if (kind == "color" && before != painted_states(facets))
@@ -1052,6 +1059,8 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
             FacetsAnnotation &old = facets_of(*m_fill_preview->volume, m_fill_preview->kind);
             if (old.get_data() != m_fill_preview->before) {
                 const std::vector<bool> before = painted_states(old);
+                if (!m_step.model)
+                    facets_before.emplace_back(&old, old.get_data());
                 old.set_data(TriangleSelector::TriangleSplittingData(m_fill_preview->before));
                 tower_changed |= m_fill_preview->kind == "color" && before != painted_states(old);
                 fill_changed = true;
@@ -1138,6 +1147,8 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         TriangleSelector::TriangleSplittingData data = selector.serialize();
         if (data != facets.get_data()) {
             const std::vector<bool> before = painted_states(facets);
+            if (!m_step.model)
+                facets_before.emplace_back(&facets, facets.get_data());
             facets.set_data(std::move(data));
             tower_changed |= kind == "color" && before != painted_states(facets);
             fill_changed = true;
@@ -1310,11 +1321,20 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         }
         save_live(facets, before);
     }
-    if (tower_changed)
-        write_mesh();
     const auto t1 = std::chrono::steady_clock::now();
-    if (shape != "fill" || fill_changed)
-        write_paint_mesh();
+    try {
+        write_files(tower_changed, shape != "fill" || fill_changed);
+    } catch (...) {
+        if (!take_back(m_step)) {
+            for (auto it = facets_before.rbegin(); it != facets_before.rend(); ++it)
+                it->first->set_data(std::move(it->second));
+            m_fill_preview = preview_before;
+        }
+        m_band       = band_before;
+        m_paint_prev = prev_before;
+        throw;
+    }
+    m_step = {};
     const auto t2 = std::chrono::steady_clock::now();
     json out = scene_json();
     const auto t3 = std::chrono::steady_clock::now();
@@ -1334,15 +1354,19 @@ json OrcaEngine::paint_fill_cancel()
     if (m_fill_preview) {
         FacetsAnnotation &facets = facets_of(*m_fill_preview->volume, m_fill_preview->kind);
         const std::vector<bool> before = painted_states(facets);
-        facets.set_data(std::move(m_fill_preview->before));
+        const TriangleSelector::TriangleSplittingData filled = facets.get_data();
+        facets.set_data(TriangleSelector::TriangleSplittingData(m_fill_preview->before));
+        try {
+            write_files(m_fill_preview->kind == "color" && before != painted_states(facets), true);
+        } catch (...) {
+            facets.set_data(TriangleSelector::TriangleSplittingData(filled)); // the app still shows it
+            throw;
+        }
         // The stroke's undo step would undo nothing now. The top is still that step (drop_stale_fill_preview).
         if (m_fill_preview->own_step)
             m_undo.pop_back();
-        if (m_fill_preview->kind == "color" && before != painted_states(facets))
-            write_mesh();
         m_fill_preview.reset();
         m_paint_prev.reset();
-        write_paint_mesh();
     }
     return scene_json();
 }
@@ -1382,9 +1406,7 @@ json OrcaEngine::paint_clear(int object, const std::string &kind)
             facets_of(*vol, kind).reset();
         }
     }
-    if (tower_changed)
-        write_mesh();
-    write_paint_mesh();
+    show_edit(tower_changed, m_step);
     return scene_json();
 }
 
@@ -1410,9 +1432,7 @@ json OrcaEngine::paint_gap_fill(int object, const std::string &kind, double area
         if (kind == "color" && before != painted_states(facets))
             tower_changed = true;
     }
-    if (tower_changed)
-        write_mesh();
-    write_paint_mesh();
+    show_edit(tower_changed, m_step);
     return scene_json();
 }
 
@@ -1452,10 +1472,8 @@ json OrcaEngine::paint_remap(int object, const std::vector<int> &dest, bool base
         if (move_base)
             vol->config.set_key_value("extruder", new ConfigOptionInt(dest[own] + 1));
     }
-    if (pushed) {
-        write_mesh();
-        write_paint_mesh();
-    }
+    if (pushed)
+        show_edit(true, m_step);
     return scene_json();
 }
 

@@ -404,6 +404,14 @@ class Store(val app: Application, val scope: CoroutineScope) {
     var slotsJob: Job? = null
         private set
 
+    /**
+     * After a failed edit of several engine calls (a sculpt stroke, a mesh edit drag): the engine took back what it could not
+     * write, and the 3D view may show triangles of it. Reads the engine's scene, unless it is the one shown.
+     */
+    suspend fun sceneAgain() {
+        runCatching { engine.sceneState() }.getOrNull()?.takeIf { it.meshVersion != value.workspace.scene.meshVersion }?.let { applyScene(it) }
+    }
+
     /** For a change of the model that no scene tells of (yet): a sculpt or mesh edit step under way. */
     fun dropResults() = update { if (it.slicing.results.isEmpty()) it else it.copy(slicing = it.slicing.copy(results = emptyMap())) }
 
