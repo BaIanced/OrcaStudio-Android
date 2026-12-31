@@ -73,6 +73,7 @@
     <string name="paint_mode_object">Object</string>
     <string name="paint_mode_brush_desc">Brush: drag over the model to paint. Two fingers, or a drag that starts off the model, move the view.</string>
     <string name="paint_mode_fill_desc">Fill: tap a surface; the color spreads until it meets an edge sharper than the angle below. Hold and slide to preview.</string>
+    <string name="paint_mode_fill_all_desc">Fill: tap a surface; the color spreads over everything connected to it. Turn on “Stop at edges” to fill only one side. Hold and slide to preview.</string>
     <string name="paint_mode_regions_desc">Regions: the model is split at its creases (outlined); tap one to fill it, over any color.</string>
     <string name="paint_mode_bands_desc">Bands: tap the model to paint a band all the way round, from that point up by the height below; drag to paint a taller band.</string>
     <string name="paint_mode_object_desc">Object: tap a part to give the whole part this color, or use the actions below on the whole object.</string>

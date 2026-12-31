@@ -397,8 +397,7 @@ internal fun PaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         shapes.forEach { s ->
-            FilterChip(tool.shape == s, { vm.scene.setTool(tool.copy(shape = s, back = if (s == "pick") tool.shape.takeIf { it != "pick" } ?: tool.back else tool.back,
-                edgeAngle = if (s == "regions" && tool.edgeAngle <= 0f) 30f else tool.edgeAngle)) },
+            FilterChip(tool.shape == s, { vm.scene.setTool(PaintMode.withShape(tool, s)) },
                 label = { Text(stringResource(paintShapeLabel(s))) })
         }
     }
@@ -516,6 +515,7 @@ internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Pain
         tool.shape == "pick" -> R.string.paint_pick_hint
         mode == "brush" -> R.string.paint_mode_brush_desc
         mode == "fill" && shape == "regions" -> R.string.paint_mode_regions_desc
+        mode == "fill" && tool.edgeAngle <= 0f -> R.string.paint_mode_fill_all_desc
         mode == "fill" -> R.string.paint_mode_fill_desc
         mode == "bands" -> R.string.paint_mode_bands_desc
         else -> R.string.paint_mode_object_desc

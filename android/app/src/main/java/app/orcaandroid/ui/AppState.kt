@@ -60,8 +60,10 @@ sealed interface Tool {
                      val brushShape: String = "sphere", val fillShape: String = "fill",
                      /** The fill settings Object mode overrides, saved on entering it and restored on leaving
                       *  (was a plain `remember` snapshot in ColorPaintOptions, lost the same way). */
-                     val fillKeepEdgeAngle: Float = 0f, val fillKeepOverColours: Boolean = false,
-                     val fillKeepGuardOn: Boolean = false) : Tool
+                     val fillKeepOverColours: Boolean = false, val fillKeepGuardOn: Boolean = false,
+                     /** [edgeAngle] of the mode that isn't active: a brush paints over edges, a fill stops at 30 degrees until told
+                      *  otherwise, as on the desktop (its smart fill always has an angle). */
+                     val brushEdgeAngle: Float = 0f, val fillEdgeAngle: Float = 30f) : Tool
     /**
      * Sculpt mode: a drag on the selected object dabs [brush] (draw, inflate, smooth, flatten, pinch, crease, grab) of [radius] mm.
      * [mirror] bits 1/2/4 repeat every dab across the part's X/Y/Z middle plane.

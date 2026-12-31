@@ -313,7 +313,8 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 content(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
-                if (!shop) NavigationBar(containerColor = navBar) {
+                // The keyboard already takes half of the screen: the tabs give their room to the field being typed in.
+                if (!shop && !app.orcaandroid.ui.components.keyboardOpen()) NavigationBar(containerColor = navBar) {
                     DESTINATIONS.forEach { d ->
                         NavigationBarItem(
                             selected = state.chrome.screen == d.screen,
@@ -517,11 +518,15 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
             ScadReopenButton({ vm.setScadHidden(false) }, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 76.dp))
         } else BoxWithConstraints(Modifier.fillMaxSize()) {
             val total = maxHeight
-            val height = (if (ScadEditorSize.height > 0f) ScadEditorSize.height.dp else total * 0.55f).coerceIn(200.dp, (total - 120.dp).coerceAtLeast(200.dp))
+            // Typing code (the keyboard is open): the editor gets all the room. The view stays, one dp high, so it isn't made anew.
+            // A shape design keeps its view: its numbers are typed while looking at the shape.
+            val typing = scad.shapes == null && app.orcaandroid.ui.components.keyboardOpen()
+            val height = if (typing) (total - 1.dp).coerceAtLeast(0.dp)
+                else (if (ScadEditorSize.height > 0f) ScadEditorSize.height.dp else total * 0.55f).coerceIn(200.dp, (total - 120.dp).coerceAtLeast(200.dp))
             Column(Modifier.fillMaxSize()) {
-                scadView(Modifier.weight(1f).fillMaxWidth())
+                scadView(Modifier.weight(1f).fillMaxWidth().clipToBounds())
                 val tallest = (total - 120.dp).coerceAtLeast(200.dp)
-                Themed(Region.OPENSCAD) {
+                if (!typing) Themed(Region.OPENSCAD) {
                     DragHandle(vertical = false, onFling = { down -> settle(if (down) 200f else tallest.value, height.value) { ScadEditorSize.height = it } }) { d ->
                         ScadEditorSize.height = (height - d).value
                     }

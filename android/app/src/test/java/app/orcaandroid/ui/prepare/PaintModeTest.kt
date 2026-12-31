@@ -136,6 +136,30 @@ class PaintModeTest {
         assertSame(paint, PaintMode.entered(paint, PaintMode.FILL, PaintMode.FILL))
     }
 
+    /** The first fill stops at edges (the desktop's 30 degrees), a brush doesn't; each keeps what it was set to. */
+    @Test fun fillAndBrushKeepTheirOwnEdgeAngle() {
+        val brush = PaintMode.reopened(null, "color", 1)
+        assertEquals(0f, brush.edgeAngle)
+        val fill = PaintMode.entered(brush, PaintMode.BRUSH, PaintMode.FILL)
+        assertEquals(30f, fill.edgeAngle)
+        val off = PaintMode.entered(PaintMode.entered(fill.copy(edgeAngle = 0f), PaintMode.FILL, PaintMode.BRUSH), PaintMode.BRUSH, PaintMode.FILL)
+        assertEquals("turned off stays off", 0f, off.edgeAngle)
+        // Through Object and back to the brush: neither angle leaks.
+        val obj = PaintMode.entered(fill, PaintMode.FILL, PaintMode.OBJECT)
+        assertEquals(0f, PaintMode.entered(obj, PaintMode.OBJECT, PaintMode.BRUSH).edgeAngle)
+        assertEquals(30f, PaintMode.entered(obj, PaintMode.OBJECT, PaintMode.FILL).edgeAngle)
+    }
+
+    @Test fun plainShapeListKeepsTheSameAngles() {
+        val fill = PaintMode.withShape(Tool.Paint("support", 1, 3f), "fill")
+        assertEquals(30f, fill.edgeAngle)
+        val pick = PaintMode.withShape(fill.copy(edgeAngle = 45f), "pick")
+        assertEquals("fill", pick.back)
+        assertEquals(45f, PaintMode.withShape(pick, "regions").edgeAngle)
+        assertEquals(0f, PaintMode.withShape(pick, "sphere").edgeAngle)
+        assertEquals(30f, PaintMode.withShape(fill.copy(edgeAngle = 0f), "regions").edgeAngle)
+    }
+
     /** With one filament a colour stroke would print as if it weren't there; the other kinds don't need one. */
     @Test fun colourNeedsASecondFilament() {
         assertTrue(PaintMode.needsFilament("color", 1))

@@ -891,6 +891,7 @@
     <string name="paint_mode_object">Objekt</string>
     <string name="paint_mode_brush_desc">Pinsel: Über das Modell ziehen zum Malen. Zwei Finger oder ein Ziehen, das neben dem Modell beginnt, bewegen die Ansicht.</string>
     <string name="paint_mode_fill_desc">Füllen: Tippe auf eine Fläche; die Farbe breitet sich aus, bis eine Kante schärfer ist als der Winkel unten. Halten und schieben zeigt eine Vorschau.</string>
+    <string name="paint_mode_fill_all_desc">Füllen: Tippe auf eine Fläche; die Farbe breitet sich über alles aus, was damit verbunden ist. Mit „An Kanten anhalten“ wird nur eine Seite gefüllt. Halten und schieben zeigt eine Vorschau.</string>
     <string name="paint_mode_regions_desc">Bereiche: Das Modell wird an seinen Knicken geteilt (umrandet); tippe auf einen Bereich, um ihn zu füllen, über jede Farbe.</string>
     <string name="paint_mode_bands_desc">Bänder: Tippe auf das Modell, um rundherum ein Band zu malen, von diesem Punkt aufwärts um die Höhe unten; ziehen malt ein höheres Band.</string>
     <string name="paint_mode_object_desc">Objekt: Tippe auf ein Teil, um ihm ganz diese Farbe zu geben, oder nutze die Aktionen unten für das ganze Objekt.</string>

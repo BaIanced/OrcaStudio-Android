@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -115,9 +116,11 @@ import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.appIsDark
+import app.orcaandroid.ui.components.keyboardOpen
 import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.verticalFocusScroll
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -162,6 +165,10 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // The preview gets a share of the panel, so the code / Customizer keep most of a short one.
     val previewHeight = minOf(maxWidth * 0.62f, maxHeight * 0.3f).coerceIn(110.dp, 300.dp)
+    // While the keyboard is open the code keeps the room: only the tabs, Insert and the status line stay, and in a very
+    // low panel (a phone held sideways) only Insert. Closing the keyboard brings the rest back.
+    val typing = current == "code" && !builder && keyboardOpen()
+    val low = typing && maxHeight < 300.dp
     Column(
         Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -173,17 +180,20 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
             }
         },
     ) {
-        if (codeTools) Header(s, onHide, onOpen = { open.launch(arrayOf("*/*")) }, onSave = { save.launch(saveName) }, onNew = { templates = true })
+        // The buttons are measured first: a notice or a long log takes the code's room, not theirs.
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+        if (typing) Unit
+        else if (codeTools) Header(s, onHide, onOpen = { open.launch(arrayOf("*/*")) }, onSave = { save.launch(saveName) }, onNew = { templates = true })
         else Header(s, onHide)
-        s.previous?.let { PreviousNotice(it, onRestore = vm.scad::restorePrevious, onDiscard = vm.scad::discardPrevious) }
+        if (!typing) s.previous?.let { PreviousNotice(it, onRestore = vm.scad::restorePrevious, onDiscard = vm.scad::discardPrevious) }
         // Without the embedded preview (the design is on the main canvas or the plate) only the auto-render switch stays.
         // Shape designs on the plate have no preview: every edit goes to the object (Build workspace).
-        if (embeddedPreview || s.shapes == null) PreviewBar(s, vm, previewOpen, toggle = embeddedPreview) { previewOpen = !previewOpen }
-        if (embeddedPreview && previewOpen) ScadPreviewPane(s, vm, Modifier.fillMaxWidth().height(previewHeight))
+        if (!typing && (embeddedPreview || s.shapes == null)) PreviewBar(s, vm, previewOpen, toggle = embeddedPreview) { previewOpen = !previewOpen }
+        if (!typing && embeddedPreview && previewOpen) ScadPreviewPane(s, vm, Modifier.fillMaxWidth().height(previewHeight))
         // A single tab (a shape design below Everything) needs no tab row.
         // A new design can move the selection (a restored code design opens on Code): the row is built afresh then, as its
         // indicator was left under the old tab.
-        if (tabs.size > 1) key(s.loadId) { PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
+        if (tabs.size > 1 && !low) key(s.loadId) { PrimaryTabRow(selectedTabIndex = tabs.indexOf(current)) {
             tabs.forEachIndexed { i, t ->
                 Tab(current == t, { tab = i }, text = {
                     app.orcaandroid.ui.TabLabel(when (t) {
@@ -220,9 +230,10 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
         HorizontalDivider()
         // A shape design's log is a failed piece's own code: its line numbers don't point into the code shown.
         val toLine: ((Int) -> Unit)? = if (s.shapes != null) null else { line -> tab = codeTab; jump = line }
-        HintCards(remember(s.log) { ScadHints.explain(s.log) }, onLine = toLine)
-        Console(s, onLine = toLine)
-        Actions(s, vm)
+        if (!typing) HintCards(remember(s.log) { ScadHints.explain(s.log) }, onLine = toLine)
+        if (!low) Console(s, onLine = toLine, lineOnly = typing)
+        }
+        if (!typing) Actions(s, vm)
     }
     }
     if (templates && codeTools) TemplateGallery(onDismiss = { templates = false }, onPick = { templates = false; vm.scad.loadExample(it) },
@@ -335,12 +346,23 @@ private fun CodeEditor(
     val colors = scadColors()
     val highlight = remember(colors) { ScadHighlight(colors) }
     val vScroll = rememberScrollState()
+    var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     // Scrolls to a line: not in the effects below, which end as soon as their request is reported as handled.
     val scope = rememberCoroutineScope()
     val lineHeight = with(LocalDensity.current) { CODE_STYLE.lineHeight.toPx() }
     val lines = remember(value.text) { value.text.count { it == '\n' } + 1 }
     val textColor = MaterialTheme.colorScheme.onSurface
+
+    // The keyboard opening or closing changes the panel's height: keep the cursor's line in it.
+    LaunchedEffect(s.loadId) {
+        androidx.compose.runtime.snapshotFlow { vScroll.viewportSize }.collectLatest { room ->
+            if (readOnly || !focused || room <= 0) return@collectLatest
+            val top = value.text.take(value.selection.end).count { it == '\n' } * lineHeight
+            if (top < vScroll.value || top + 3 * lineHeight > vScroll.value + room)
+                vScroll.scrollTo((top - room / 2).roundToInt().coerceAtLeast(0))
+        }
+    }
 
     LaunchedEffect(jump) {
         val line = jump ?: return@LaunchedEffect
@@ -394,7 +416,7 @@ private fun CodeEditor(
                         visualTransformation = highlight,
                         modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 8.dp, bottom = 48.dp).heightIn(min = 200.dp)
                             .widthIn(min = (room - 34.dp).coerceAtLeast(0.dp))
-                            .focusRequester(focus).then(tv)
+                            .focusRequester(focus).onFocusChanged { focused = it.isFocused }.then(tv)
                             .onPreviewKeyEvent { e ->
                                 // Tab indents (4 spaces) instead of moving the focus; Shift+Tab is left alone.
                                 if (e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed) {
@@ -661,13 +683,13 @@ private fun ModifiedDot() {
 // --- Console and actions ---------------------------------------------------------------------------
 
 @Composable
-private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?) {
+private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?, lineOnly: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(false) }
     val hasLog = s.log.isNotBlank()
     val errorLog = s.log.lineSequence().any { it.startsWith("ERROR") }
     LaunchedEffect(s.log) { if (errorLog) open = true }
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = hasLog) { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(enabled = hasLog && !lineOnly) { open = !open }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
@@ -682,10 +704,10 @@ private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?) {
             maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = if (s.rendering || s.previewing || s.status != null) 10.dp else 0.dp),
         )
-        if (hasLog) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, stringResource(R.string.scad_console),
+        if (hasLog && !lineOnly) Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, stringResource(R.string.scad_console),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (open && hasLog) {
+    if (open && hasLog && !lineOnly) {
         val error = MaterialTheme.colorScheme.error
         val warning = MaterialTheme.colorScheme.tertiary
         Column(

@@ -47,24 +47,48 @@ object PaintMode {
     fun entered(tool: Tool.Paint, from: String, to: String): Tool.Paint {
         if (to == from) return tool
         val base = if (from == OBJECT) tool.copy(
-            edgeAngle = tool.fillKeepEdgeAngle, overColours = tool.fillKeepOverColours, guardOn = tool.fillKeepGuardOn,
+            overColours = tool.fillKeepOverColours, guardOn = tool.fillKeepGuardOn,
         ) else tool
         val saved = if (to == OBJECT) base.copy(
-            fillKeepEdgeAngle = tool.edgeAngle, fillKeepOverColours = tool.overColours, fillKeepGuardOn = tool.guardOn,
+            fillKeepOverColours = tool.overColours, fillKeepGuardOn = tool.guardOn,
         ) else base
+        val angle = edgeAngles(saved, from, to)
         val next = when (to) {
-            BRUSH -> saved.copy(shape = saved.brushShape)
-            FILL -> saved.copy(
+            BRUSH -> angle.copy(shape = saved.brushShape)
+            FILL -> angle.copy(
                 shape = saved.fillShape,
-                edgeAngle = if (saved.fillShape == "regions" && saved.edgeAngle <= 0f) 30f else saved.edgeAngle,
+                edgeAngle = if (saved.fillShape == "regions" && angle.edgeAngle <= 0f) 30f else angle.edgeAngle,
             )
-            BANDS -> saved.copy(shape = "height")
-            else -> saved.copy(shape = "fill", edgeAngle = 0f, overColours = true, guardOn = false)
+            BANDS -> angle.copy(shape = "height")
+            else -> angle.copy(shape = "fill", edgeAngle = 0f, overColours = true, guardOn = false)
         }
         return next.copy(
             back = next.shape, objectMode = to == OBJECT,
             state = if (to == OBJECT && next.state == 0) 1 else next.state,
         )
+    }
+
+    /** [tool] with the edge angle of mode [to]: Brush and Fill each keep their own, the other modes have none. */
+    private fun edgeAngles(tool: Tool.Paint, from: String, to: String): Tool.Paint {
+        val kept = when (from) {
+            BRUSH -> tool.copy(brushEdgeAngle = tool.edgeAngle)
+            FILL -> tool.copy(fillEdgeAngle = tool.edgeAngle)
+            else -> tool
+        }
+        return when (to) {
+            BRUSH -> kept.copy(edgeAngle = kept.brushEdgeAngle)
+            FILL -> kept.copy(edgeAngle = kept.fillEdgeAngle)
+            else -> kept
+        }
+    }
+
+    /** The tool with [shape] chosen from the plain list of shapes (supports, seam, fuzzy skin: no modes there). */
+    fun withShape(tool: Tool.Paint, shape: String): Tool.Paint {
+        val now = if (tool.shape == "pick") tool.back else tool.shape
+        // The eyedropper is only a detour: the settings stay those of the shape it goes back to.
+        if (shape == "pick") return tool.copy(shape = shape, back = now)
+        val next = edgeAngles(tool, ofShape(now), ofShape(shape)).copy(shape = shape)
+        return if (shape == "regions" && next.edgeAngle <= 0f) next.copy(edgeAngle = 30f) else next
     }
 
     /**
