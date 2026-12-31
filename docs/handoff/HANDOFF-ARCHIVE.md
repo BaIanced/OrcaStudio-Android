@@ -5722,3 +5722,7 @@ Done items and known limits moved out of the backlog, unchanged.
 - Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: works on r727 (Claude, 2026-12-30).
 - Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User, 2026-12-30: "block print on slice warnings". Built (Print and Send off, collisions included; the desktop only warns on collisions); phone check open.
 - Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made (not on ColorOS Downloads: archive "Build 726 on the phone"). (`preset_save` during its confirm: PASS r718.)
+
+## 2026-12-30 Merge PR #117 and disk cleanup
+- User: "yes merge also clean up any temp files we don't need to free up storage, keep working temp files though". PR #117 merged (1414c55f): print block, app-wide sends, plain connection-error text. The connection text is unit-tested only.
+- Deleted 61 GB of old CI downloads (symbols, mapping, APKs) and gradle test outputs; C: 63 -> 78 GB free, D: 248 -> 296 GB. Kept: APKs r719/r728/r730, measuring files, backups, roadmap, worktrees, engine headers, `c-drive-moved` G-code.
