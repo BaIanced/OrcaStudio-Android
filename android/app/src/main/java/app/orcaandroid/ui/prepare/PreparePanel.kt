@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import app.orcaandroid.ui.components.hexToRgb
+import app.orcaandroid.ui.components.sliderNamed
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -516,13 +517,14 @@ private fun QuickSettings(state: UiState, vm: AppViewModel) {
             FilterChip(state.workspace.overhangView, { vm.scene.setOverhangView(!state.workspace.overhangView) }, label = { Text(stringResource(R.string.show_overhangs)) })
             if (state.workspace.overhangView) {
                 val angle = state.workspace.overhangDrag ?: saved
-                Text(if (angle.roundToInt() == 0) stringResource(R.string.overhang_angle_auto) else stringResource(R.string.overhang_angle, angle.roundToInt()),
+                val angleText = if (angle.roundToInt() == 0) stringResource(R.string.overhang_angle_auto) else stringResource(R.string.overhang_angle, angle.roundToInt())
+                Text(angleText,
                     Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
                 Slider(angle, { vm.scene.setOverhangView(true, it.roundToInt().toFloat()) }, valueRange = 0f..90f,
                     onValueChangeFinished = {
                         vm.state.value.workspace.overhangDrag?.let { vm.presets.setOption(t, "support_threshold_angle", it.roundToInt().toString()) }
                         vm.scene.setOverhangView(true)
-                    }, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    }, modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(angleText))
             }
         }
     }

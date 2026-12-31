@@ -188,6 +188,12 @@ fun ScrubLabel(key: String, text: @Composable (Float) -> String, value: Float, r
     }
 }
 
+/**
+ * For a slider: its name for a screen reader, and up / down go on to the next row. Material's slider takes all four arrow
+ * keys itself (up and down change the value too), so a D-pad could not leave it.
+ */
+internal fun Modifier.sliderNamed(name: String): Modifier = rowKeys().semantics { contentDescription = name }
+
 /** Label + slider, the usual setting row. */
 @Composable
 fun ScrubSlider(key: String, text: @Composable (Float) -> String, value: Float, range: ClosedFloatingPointRange<Float>,
@@ -196,7 +202,7 @@ fun ScrubSlider(key: String, text: @Composable (Float) -> String, value: Float, 
         ScrubLabel(key, text, value, range, step, commit = commit, set = set)
         val label = text(value)
         Slider(value, set, valueRange = range, onValueChangeFinished = commit,
-            modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { contentDescription = label })
+            modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(label))
     }
 
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.scrubGesture(key: String, tick: () -> Unit) =

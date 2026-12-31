@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.ui.components.sliderNamed
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import java.util.Locale
@@ -55,5 +56,6 @@ private fun DepthRow(state: UiState, vm: AppViewModel, label: Int, key: String, 
         })
         if (!sides) FilterChip(stored < 0f, { set(-1f) }, label = { Text(stringResource(R.string.paint_depth_through)) })
     }
-    if (stored > 0f) Slider(drag, { drag = it }, valueRange = if (sides) 0.4f..10f else 1f..40f, onValueChangeFinished = { set(drag) })
+    if (stored > 0f) Slider(drag, { drag = it }, Modifier.sliderNamed(stringResource(label) + " " +
+        if (sides) stringResource(R.string.paint_depth_width, drag) else stringResource(R.string.paint_depth_layers_n, drag.roundToInt())), valueRange = if (sides) 0.4f..10f else 1f..40f, onValueChangeFinished = { set(drag) })
 }

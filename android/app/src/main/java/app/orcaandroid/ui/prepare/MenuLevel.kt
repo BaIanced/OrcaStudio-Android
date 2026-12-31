@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import app.orcaandroid.ui.components.verticalFocusScroll
+import app.orcaandroid.ui.components.sliderNamed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -260,8 +261,9 @@ internal fun MenuLevel(state: UiState, view: PlateView?, nav: MenuNav, path: Lis
             val slider = node.slider
             if (slider != null) {
                 MenuRowFrame(nav, levelKey, node.id, false, enabled, onClick = null) {
-                    Text(node.text ?: stringResource(node.label), Modifier.width(80.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    Slider(slider.value(state), { onSlider(node, it) }, Modifier.weight(1f).padding(end = 8.dp), enabled = enabled,
+                    val name = node.text ?: stringResource(node.label)
+                    Text(name, Modifier.width(80.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Slider(slider.value(state), { onSlider(node, it) }, Modifier.weight(1f).padding(end = 8.dp).sliderNamed(name), enabled = enabled,
                         valueRange = slider.range)
                 }
                 return@forEachIndexed

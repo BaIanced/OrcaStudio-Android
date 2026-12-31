@@ -68,6 +68,7 @@ import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.sliderNamed
 import app.orcaandroid.ui.components.NumberField
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
@@ -301,8 +302,9 @@ private fun SimplifyDialog(state: UiState, vm: AppViewModel, onDismiss: () -> Un
     var ratio by remember { mutableFloatStateOf(0.5f) }
     val tris = state.workspace.selectedObject?.triangles ?: 0
     DialogFrame(stringResource(R.string.simplify), stringResource(R.string.apply), onConfirm = { vm.scene.simplify(ratio) }, onDismiss = onDismiss) {
-        Text(stringResource(R.string.simplify_result, tris, (tris * ratio).toInt()))
-        Slider(ratio, { ratio = it }, valueRange = 0.05f..0.95f)
+        val result = stringResource(R.string.simplify_result, tris, (tris * ratio).toInt())
+        Text(result)
+        Slider(ratio, { ratio = it }, Modifier.sliderNamed(result), valueRange = 0.05f..0.95f)
     }
 }
 
@@ -324,8 +326,9 @@ private fun DeformDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             Text(stringResource(R.string.deform_axis))
             axes.forEachIndexed { i, a -> FilterChip(selected = axis == i, onClick = { axis = i }, label = { Text(a) }) }
         }
-        Text(if (kind == "taper") stringResource(R.string.deform_taper_value, amount) else stringResource(R.string.deform_degrees, amount.roundToInt()))
-        Slider(amount, { amount = if (kind == "taper") (it * 20).roundToInt() / 20f else it.roundToInt().toFloat() }, valueRange = range)
+        val amountText = if (kind == "taper") stringResource(R.string.deform_taper_value, amount) else stringResource(R.string.deform_degrees, amount.roundToInt())
+        Text(amountText)
+        Slider(amount, { amount = if (kind == "taper") (it * 20).roundToInt() / 20f else it.roundToInt().toFloat() }, Modifier.sliderNamed(amountText), valueRange = range)
         Text(stringResource(when (kind) {
             // The bend side follows the native table: along X or Y it bends up (+Z), along Z toward +X.
             "bend" -> if (axis == 2) R.string.deform_bend_hint_x else R.string.deform_bend_hint_z
@@ -519,8 +522,9 @@ private fun CheckMeshDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.check_mesh)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.check_mesh_thin, "%.2f".format(thickness)))
-                Slider(thickness, { thickness = Math.round(it * 20f) / 20f }, valueRange = 0.1f..2f)
+                val thin = stringResource(R.string.check_mesh_thin, "%.2f".format(thickness))
+                Text(thin)
+                Slider(thickness, { thickness = Math.round(it * 20f) / 20f }, Modifier.sliderNamed(thin), valueRange = 0.1f..2f)
                 Text(report ?: stringResource(R.string.checking))
             }
         },
@@ -537,8 +541,9 @@ private fun CheckMeshDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 private fun HollowDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var wall by remember { mutableFloatStateOf(2f) }
     DialogFrame(stringResource(R.string.hollow), stringResource(R.string.apply), onConfirm = { vm.scene.hollow(wall) }, onDismiss = onDismiss) {
-        Text(stringResource(R.string.hollow_wall, "%.1f".format(wall)))
-        Slider(wall, { wall = Math.round(it * 10f) / 10f }, valueRange = 0.8f..10f)
+        val wallText = stringResource(R.string.hollow_wall, "%.1f".format(wall))
+        Text(wallText)
+        Slider(wall, { wall = Math.round(it * 10f) / 10f }, Modifier.sliderNamed(wallText), valueRange = 0.8f..10f)
         Text(stringResource(R.string.hollow_hint), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.hollow_note), style = MaterialTheme.typography.bodySmall)
     }
@@ -549,8 +554,9 @@ private fun HollowDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 private fun BlendDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var radius by remember { mutableFloatStateOf(3f) }
     DialogFrame(stringResource(R.string.blend), stringResource(R.string.apply), onConfirm = { vm.scene.smoothBlend(radius) }, onDismiss = onDismiss) {
-        Text(stringResource(R.string.blend_radius, radius.roundToInt()))
-        Slider(radius, { radius = it.roundToInt().toFloat() }, valueRange = 1f..20f)
+        val radiusText = stringResource(R.string.blend_radius, radius.roundToInt())
+        Text(radiusText)
+        Slider(radius, { radius = it.roundToInt().toFloat() }, Modifier.sliderNamed(radiusText), valueRange = 1f..20f)
         Text(stringResource(R.string.blend_hint), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.blend_note), style = MaterialTheme.typography.bodySmall)
     }
