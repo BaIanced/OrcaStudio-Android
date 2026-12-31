@@ -5803,3 +5803,12 @@ Done items and known limits moved out of the backlog, unchanged.
 
 ## 2026-12-31 Decision: collisions block Print
 - User: "keep print blocked on collisions". No change needed; unlike the desktop, which only warns.
+
+## 2026-12-31 First real print from the phone (r738, 20 mm cube, PLA Basic, SuperTack plate; user near the printer, OK given)
+- PASS: tray match in the Print dialog, upload, start (signed), live status line, camera, light, pause / resume, speed Silent and Standard
+  (shown within 6 s), print history, notification with progress and "Print finished", app window closed and reopened during the print
+  (same process, live state). The cube finished cleanly.
+- A speed tapped during the printer's start sequence took effect only after it. "0 min left" shows for the first seconds.
+- Filament sync: 4 slots with the right colours. Trays with a saved pick keep the picked preset (Matte trays stayed PLA Basic): as designed.
+- Mistake: started without asking which plate was on the printer. Ask before slicing.
+- SHIELD r739: the Done key of the number keyboard keeps the value, closes the keyboard, the field keeps focus. PASS.
