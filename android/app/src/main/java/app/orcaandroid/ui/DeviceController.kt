@@ -128,24 +128,32 @@ class DeviceController(private val store: Store) {
      * with an AMS first asks which tray each used filament prints from ([UiState.amsPrompt]), as the
      * desktop's print dialog does; [confirmPrint] then starts it.
      */
-    fun upload(startPrint: Boolean, confirmed: Boolean = false): Job = store.launch {
+    fun upload(startPrint: Boolean): Job {
+        // The state of the tap for the whole send: another plate may be shown before the file is made.
         val s = store.value
+        val slicedAt = s.slicing.shownResult?.let { File(it.gcodeFile).lastModified() } ?: 0
+        return upload(s, slicedAt, startPrint, confirmed = false)
+    }
+
+    private fun upload(s: UiState, slicedAt: Long, startPrint: Boolean, confirmed: Boolean): Job = store.launch {
         val result = s.slicing.shownResult ?: return@launch
         val target = target() ?: return@launch
         val connection = target.connection
         if (container.upload.value is UploadState.Running) return@launch
         if (result.blockers.isNotEmpty()) return@launch store.showError(ErrorText(store.str(R.string.print_blocked), details = result.blockers.joinToString("\n")))
         if (!confirmed && !result.external &&
-            asksForModel(s.device.printer, connection, startPrint) { upload(startPrint, confirmed = true) }) return@launch
+            asksForModel(s.device.printer, connection, startPrint) { upload(s, slicedAt, startPrint, confirmed = true) }) return@launch
         inApp(target, startPrint) {
             val bambu = connection.type.isBambu && !result.external
             // Bambu printers print .gcode.3mf archives.
-            val gcodeName = files.gcodeFileName()
+            val gcodeName = files.gcodeFileName(s.slicing.previewPlate)
             val name = if (bambu) gcodeName.removeSuffix(".gcode") + ".gcode.3mf" else gcodeName
             val log = if (result.external) null else historyEntry(s.device, result, gcodeName.removeSuffix(".gcode"), name, startPrint)
             // Under the lock a window opened meanwhile waits for, before it gives the engine other presets.
             val file = SessionFiles.lock.withLock {
-                if (bambu) files.exportGcode3mf(connection.type.name)!! else files.exportedGcode(connection.type.name)!!
+                // Slicing the plate again since the tap replaced the file that was checked and shown.
+                check(withContext(Dispatchers.IO) { File(result.gcodeFile).lastModified() } == slicedAt) { store.str(R.string.gcode_3mf_resliced) }
+                if (bambu) files.exportGcode3mf(connection.type.name, s)!! else files.exportedGcode(connection.type.name, gcodeName, s)!!
             }
             dispatch(Outgoing(target, file, name, log, s.device.filaments.size), startPrint, bambu)
         }

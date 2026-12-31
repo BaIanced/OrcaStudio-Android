@@ -674,9 +674,9 @@ class FileController(
      * slicing-pipeline plugins applied, as the desktop's PostProcessor does on each export and
      * upload. [host] is "File" for files, else the printer type. Null without a result.
      */
-    suspend fun exportedGcode(host: String, outputName: String = gcodeFileName()): File? =
+    suspend fun exportedGcode(host: String, outputName: String = gcodeFileName(), s: UiState = store.value): File? =
         // Share copies the file once more and does not say when it is done.
-        writeGcode(host, outputName)?.also(exports::handOut)
+        writeGcode(host, outputName, s)?.also(exports::handOut)
 
     /** [exportedGcode]; for "File" the caller ends its use of the file with [ExportFiles.delete]. */
     private suspend fun writeGcode(host: String, outputName: String, s: UiState = store.value): File? {
