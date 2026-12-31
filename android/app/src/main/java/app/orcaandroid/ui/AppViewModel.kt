@@ -271,7 +271,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A visit that only wrapped a mesh (still a plain wrap) leaves nothing: the mesh as at entry, no plate step.
         val focus = state.value.workspace.focus
         val plain = ScadDesign.of(state.value.workspace.scene.objects.getOrNull(focus?.obj ?: -1))?.shapes?.isPlainWrap() == true
-        val discard = focus?.leavesNothing(plain) == true
+        // Other work since the wrap (files shared to the app, a paste, an AI tool) is part of the same visit: a discard would take it along.
+        val discard = focus?.leavesNothing(plain) == true && roomWrapped?.let { store.value.workspace.scene.onlyWrapped(it, focus.obj) } != false
         try {
             store.applyScene(store.engine.roomEnd(discard), dirty = false)
         } finally {
@@ -285,6 +286,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The running tool switch ([roomRouting]); [closeRoom] waits for it. */
     private var roomRoute: Job? = null
+
+    /** The scene right after the visit's last wrap. */
+    private var roomWrapped: app.orcaandroid.core.Scene? = null
 
     /**
      * Section 5's routing table: the toolbar's tap on [tool]. A tool of the other family converts the object first.
@@ -320,6 +324,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         scad.editMesh(f.obj).join()
                         if (roomKind(store.value.workspace.scene.objects.getOrNull(f.obj)) != RoomKind.DESIGN) return
                         store.applyScene(store.engine.roomFloor(), dirty = false)
+                        roomWrapped = store.value.workspace.scene
                         wrapped = true
                     } else if (state.value.design.scad == null && f.obj >= 0) scad.editObject(f.obj).join()
                     shapes.setPushPull(tool == RoomTool.PUSH_PULL)
@@ -921,3 +926,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 /** [AppViewModel.watchRoom]: the room's object is gone. */
 private const val ROOM_GONE = -2
+
+/**
+ * Whether nothing but its shapes happened to the plate since [wrapped], the scene right after the focus room made object [obj] a design:
+ * no step was made, or the steps left the rest as it was. The builder may have rendered the object again (a shape added and taken
+ * back), which can move it by a rounding residue.
+ */
+internal fun app.orcaandroid.core.Scene.onlyWrapped(wrapped: app.orcaandroid.core.Scene, obj: Int): Boolean {
+    if (!canUndo) return true
+    if (objects.size != wrapped.objects.size || paintVersion != wrapped.paintVersion) return false
+    fun plateWork(s: app.orcaandroid.core.Scene) = s.plates.map { Triple(it.bedType, it.layerGcodes, it.wipeTowerSet) }
+    if (plateWork(this) != plateWork(wrapped)) return false
+    return objects.zip(wrapped.objects).all { (now, was) ->
+        if (now.index != obj) now == was
+        else now.settings == was.settings && now.layerRanges == was.layerRanges && now.hasLayerProfile == was.hasLayerProfile &&
+            now.instances.size == was.instances.size && now.instances.zip(was.instances).all { (a, b) ->
+                a.plate == b.plate && a.rotation == b.rotation && a.scale == b.scale && a.mirror == b.mirror &&
+                    kotlin.math.hypot(a.offset.x - b.offset.x, a.offset.y - b.offset.y) < 0.01f
+            }
+    }
+}
