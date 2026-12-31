@@ -421,8 +421,15 @@ bool OrcaEngine::sculpt_finish_locked()
             const size_t before = s.mesh.faces.size();
             // New midpoints (past the mask) lie on split edges, so they count as sculpted.
             auto in = [&near](int v) { return size_t(v) >= near.size() || near[size_t(v)]; };
-            meshdeform::detail::refine_with_predicate(s.mesh, std::max<size_t>(600000, before),
-                                                      [&](int a, int b) { return in(a) && in(b) && len2(a, b) > limit2; });
+            try {
+                meshdeform::detail::refine_with_predicate(s.mesh, std::max<size_t>(600000, before),
+                                                          [&](int a, int b) { return in(a) && in(b) && len2(a, b) > limit2; });
+            } catch (...) {
+                // Out of memory after a first pass: the topology is still that of the old triangles.
+                if (s.mesh.faces.size() != before)
+                    drop_stroke();
+                throw;
+            }
             split = s.mesh.faces.size() != before;
             BOOST_LOG_TRIVIAL(warning) << "sculpt: stroke end split " << before << " -> " << s.mesh.faces.size() << " faces in "
                                        << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() << " ms";
@@ -431,9 +438,11 @@ bool OrcaEngine::sculpt_finish_locked()
     const int oi = s.object, ii = s.instance, vi = s.volume;
     const double refined = s.refined_to;
     const auto center = s.mirror_center;
-    if (!sculpt_flush_locked())
-        return false;
-    if (split) {
+    try {
+        if (!sculpt_flush_locked())
+            return false;
+        if (!split)
+            return true;
         ModelVolume *vol = m_model->objects[oi]->volumes[vi];
         const auto t0 = std::chrono::steady_clock::now();
         sculpt_restore_paint(*vol, saved);
@@ -443,8 +452,26 @@ bool OrcaEngine::sculpt_finish_locked()
         sculpt_build(oi, ii, vi);
         m_sculpt->refined_to = refined;
         m_sculpt->mirror_center = center;
+    } catch (...) {
+        // Out of memory after the split: the part's paint, or the session's topology, is still that of the old triangles.
+        if (split)
+            drop_stroke();
+        throw;
     }
     return true;
+}
+
+// Back to the scene from before the stroke, whose undo step is the top one. The session goes.
+void OrcaEngine::drop_stroke()
+{
+    m_sculpt.reset();
+    m_aabb.clear();
+    m_neighbors.clear();
+    m_fill_preview.reset();
+    if (m_undo.empty())
+        return;
+    restore_snapshot(m_undo.back());
+    m_undo.pop_back();
 }
 
 bool OrcaEngine::sculpt_flush()
@@ -544,9 +571,8 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
     if (probe && m_sculpt && (m_sculpt->object != oi || m_sculpt->volume != vi))
         sculpt_flush_locked();
     if (new_stroke) {
-        // Another part's unfinished stroke goes into its mesh first.
-        if (m_sculpt && (m_sculpt->object != oi || m_sculpt->volume != vi))
-            sculpt_flush_locked();
+        // An unfinished stroke goes into its mesh first, so the undo step has it.
+        sculpt_flush_locked();
         push_undo();
         m_stroke = std::move(m_step);
         m_step   = {};
@@ -575,11 +601,10 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
     // parts). The refined mesh goes into the part and the scene at once. Checked before the session is (re)built, so a
     // part's first stroke builds it once, on the refined mesh.
     const double edge = local_radius / 5.;
-    if (new_stroke && edge < refined * 0.9) {
+    if (new_stroke && edge < refined * 0.9) try {
         refined = edge;
         if (fresh)
             m_sculpt->refined_to = edge;
-        // An unflushed session's mesh is newer than the part's.
         meshdeform::Mesh m = fresh ? std::move(m_sculpt->mesh) : sculpt_to_mesh(vol->mesh().its);
         const size_t budget = std::max<size_t>(400000, m.faces.size());
         double longest = 0.;
@@ -614,6 +639,10 @@ json OrcaEngine::sculpt(const std::array<int, 3> &target, const std::vector<std:
                                        << ms(t_hull, std::chrono::steady_clock::now()) << " ms";
         } else if (fresh)
             m_sculpt->mesh = std::move(m);
+    } catch (...) {
+        // Out of memory or storage: the session has given its mesh away, and the next stroke would index an empty one.
+        drop_stroke();
+        throw;
     }
     if (!fresh) {
         sculpt_build(oi, ii, vi);
