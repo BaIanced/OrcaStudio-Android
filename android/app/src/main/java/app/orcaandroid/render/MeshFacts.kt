@@ -11,8 +11,22 @@ internal class MeshFacts(
     val copies: Map<Int, FloatArray>,
     /** Something in it is drawn by the translucent pass (MESH_FS uPass 1): modifiers, blockers and enforcers, prime towers. */
     val translucent: Boolean,
+    /** The filaments of its parts (type 100+), a bit each as the shader counts them (the last one also for those beyond it). */
+    val filaments: Int = 0,
 ) {
     companion object {
+        /** The filaments a paint mesh colours (types 10+), as [filaments]. A triangle has one type: its first corner is read. */
+        fun paintedFilaments(paint: FloatData): Int {
+            var bits = 0
+            for (at in 7 until paint.data.limit() step 24) {
+                val t = Math.round(paint.data.get(at))
+                if (t in 10 until 98) bits = bits or bit(t - 10)
+            }
+            return bits
+        }
+
+        private fun bit(filament: Int) = 1 shl minOf(filament, Shaders.MAX_FILAMENTS - 1)
+
         /** Vertices per copy out of the mapped file. */
         private const val BATCH = 4096
 
@@ -27,6 +41,7 @@ internal class MeshFacts(
             var type = Float.NaN
             var box: FloatArray? = null
             var translucent = false
+            var filaments = 0
             var left = mesh.count
             while (left > 0) {
                 val n = minOf(left, BATCH)
@@ -41,6 +56,7 @@ internal class MeshFacts(
                         id = v[o + 6]; type = v[o + 7]
                         val t = Math.round(type)
                         if (t in 1..4 || t == 98 || t == 99) translucent = true
+                        if (t >= 100) filaments = filaments or bit(t - 100)
                         box = if (t != 0 && t != 99 && t < 100) null else copies.getOrPut(Math.round(id)) {
                             floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
                         }
@@ -55,7 +71,7 @@ internal class MeshFacts(
                 }
                 left -= n
             }
-            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies, translucent)
+            return MeshFacts(foot.takeIf { mesh.count > 0 }, copies, translucent, filaments)
         }
     }
 }

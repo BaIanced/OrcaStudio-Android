@@ -38,3 +38,10 @@ enum class FilamentMaterial(val a: FloatArray, val b: FloatArray, val p: FloatAr
         }
     }
 }
+
+/** The see-through ones of [materials], a bit each (at most the shader's [Shaders.MAX_FILAMENTS]). */
+internal fun clearFilaments(materials: List<FilamentMaterial>): Int {
+    var bits = 0
+    for (i in 0 until minOf(materials.size, Shaders.MAX_FILAMENTS)) if (materials[i].b[3] > 0f) bits = bits or (1 shl i)
+    return bits
+}
