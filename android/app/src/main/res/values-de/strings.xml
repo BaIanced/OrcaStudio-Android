@@ -1631,6 +1631,9 @@
     <string name="preview_not_shown">Vorschau nicht gezeigt</string>
     <string name="preview_too_large">Diese Platte hat zu viele Bewegungen für die 3D-Vorschau (über 2 GB Werkzeugwege). Der G-Code ist vollständig: Du kannst ihn speichern und drucken. Für eine Vorschau eine größere Schichthöhe oder weniger Füllung verwenden oder die Objekte auf mehr Platten verteilen.</string>
     <string name="preview_missing">Die Vorschaudateien gibt es nicht mehr, zum Beispiel weil Android den App-Cache geleert hat. Slice die Platte noch einmal.</string>
+    <string name="scene_not_shown">Nicht alles wird angezeigt</string>
+    <string name="scene_cut">Diese Platte hat mehr Dreiecke, als die 3D-Ansicht zeigen kann: Im Bild fehlen die letzten Kopien. Sie liegen weiter auf der Platte und werden mit geslict und gedruckt. Um alles zu sehen, Netz vereinfachen verwenden oder weniger Kopien auflegen.</string>
+    <string name="scene_no_memory">Für die Objekte ist nicht genug Grafikspeicher frei: Die Platte sieht leer aus. Nichts ist verloren, und das Slicen geht weiter. Schließe andere Apps, verwende Netz vereinfachen oder lege weniger Kopien auf.</string>
     <string name="preview_no_memory">Für die Vorschau ist nicht genug Arbeitsspeicher frei. Schließe andere Apps und slice die Platte noch einmal.</string>
     <string name="preview_device_memory">Diese Platte hat zu viele Bewegungen für die 3D-Vorschau auf diesem Gerät: Die Werkzeugwege brauchen mehr Arbeitsspeicher, als es übrig hat. Der G-Code ist vollständig: Du kannst ihn speichern und drucken. Für eine Vorschau eine größere Schichthöhe oder weniger Füllung verwenden oder die Objekte auf mehr Platten verteilen.</string>
     <string name="preview_unreadable">Die Vorschaudateien konnten nicht gelesen werden. Slice die Platte noch einmal.</string>
