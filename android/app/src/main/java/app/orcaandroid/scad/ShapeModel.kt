@@ -521,7 +521,7 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             else if (k == 1.0) group(this, s.children, "", s.x(Shape.HULL, 0.0) != 0.0)
             else {
                 // The group's scale goes in the code, not the matrix: the Build gizmos take piece matrices as rigid.
-                appendLine("scale(${n(k)}) {")
+                appendLine("scale(${factor(k)}) {")
                 group(this, s.children, "    ", s.x(Shape.HULL, 0.0) != 0.0)
                 appendLine("}")
             }
@@ -895,7 +895,7 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         // A group's scale: a factor, or "<slider> / 100" when bound (its height then follows the slider in the code too).
         val k = if (!s.isGroup) null else f(s, Shape.SCALE, s.x(Shape.SCALE, 100.0)).let { v ->
             val num = v.toDoubleOrNull()
-            if (num == null) "$v / 100" else if (num == 100.0) null else n(max(0.01, num / 100))
+            if (num == null) "$v / 100" else if (num == 100.0) null else factor(max(0.01, num / 100))
         }
         val h = if (!s.isGroup) f(s, "size.z", s.size.z)
             else if (k != null && k.toDoubleOrNull() == null) "${n(height(s) / scaleOf(s))} * $k" else n(height(s))
@@ -979,6 +979,9 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
         return "difference() { ${solid(w, d, h, null, e)} translate([0, 0, $t]) ${solid(cw, cd, ih, null, ie)} }"
     }
 
+    /** A group's scale factor in code: [n]'s 0.001 is 4 % off at 1.25 %. */
+    private fun factor(k: Double) = if (k < 1) FaceOps.fine(k) else n(k)
+
     /** [a] x [k]: a number when [a] is one, else an expression. */
     private fun times(a: String, k: Double): String = a.toDoubleOrNull()?.let { n(it * k) } ?: if (k == 1.0) a else "$a * ${n(k)}"
 
@@ -1050,9 +1053,14 @@ data class ShapeDesign(val shapes: List<Shape> = emptyList(), val dims: List<Dim
             Shape.Kind.MESH -> {
                 val b = Shape.MESH_BOUNDS.map { s.x(it, 0.0) }
                 if (s.file.isBlank()) "; // (no model file)"
-                else "scale([$w / ${n(max(0.01, b[3] - b[0]))}, $d / ${n(max(0.01, b[4] - b[1]))}, $h / ${n(max(0.01, b[5] - b[2]))}]) " +
-                    "translate([${n(-(b[0] + b[3]) / 2)}, ${n(-(b[1] + b[4]) / 2)}, ${n(-b[2])}]) " +
-                    FaceOps.scad("import(${quote(s.file)}, convexity = 10);", s.faces)
+                else {
+                    val e = D3(max(0.01, b[3] - b[0]), max(0.01, b[4] - b[1]), max(0.01, b[5] - b[2]))
+                    // A model in metres or inches is a few hundredths across: 0.0254 written as 0.025 made it 1.6 % too big.
+                    fun c(i: Int, v: Double) = if (e[i] < 1) FaceOps.fine(v) else n(v)
+                    "scale([$w / ${c(0, e.x)}, $d / ${c(1, e.y)}, $h / ${c(2, e.z)}]) " +
+                        "translate([${c(0, -(b[0] + b[3]) / 2)}, ${c(1, -(b[1] + b[4]) / 2)}, ${c(2, -b[2])}]) " +
+                        FaceOps.scad("import(${quote(s.file)}, convexity = 10);", s.faces)
+                }
             }
             Shape.Kind.GROUP -> ""
         }
