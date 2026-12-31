@@ -33,6 +33,25 @@ class AppBackupRestoreTest {
 
     private fun put(f: File, text: String) = f.apply { parentFile!!.mkdirs(); writeText(text) }
 
+    @Test fun onlyTheUnchangedFileWithItsPassphraseOpens() {
+        val file = ByteArrayOutputStream().also { AppBackup.encrypt("zip".toByteArray(), it, "passphrase".toCharArray()) }.toByteArray()
+        fun open(bytes: ByteArray, passphrase: String = "passphrase") = AppBackup.decrypt(bytes.inputStream(), passphrase.toCharArray())
+        assertEquals("zip", open(file).decodeToString())
+        assertThrows(IOException::class.java) { open(file, "passphrasf") }
+        for (at in listOf(0, 5, 21, 33, file.size - 1))
+            assertThrows("byte $at", IOException::class.java) { open(file.copyOf().also { it[at] = (it[at] + 1).toByte() }) }
+        for (size in listOf(0, 4, 32, 33, file.size - 1)) assertThrows("size $size", IOException::class.java) { open(file.copyOf(size)) }
+    }
+
+    @Test fun aLargeFileOfAnotherKindIsNotReadIntoMemory() {
+        var read = 0L
+        val video = object : java.io.InputStream() {
+            override fun read(): Int = 0.also { if (++read > 1 shl 20) throw AssertionError("read on") }
+        }
+        val e = assertThrows(IOException::class.java) { AppBackup.decrypt(video, "passphrase".toCharArray()) }
+        assertEquals("Not an OrcaStudio backup", e.message)
+    }
+
     @Test fun aGoodBackupReplacesAndKeepsOtherFiles() {
         val a = put(File(user, "p/a.json"), "old a")
         val mine = put(File(user, "p/mine.json"), "mine")
