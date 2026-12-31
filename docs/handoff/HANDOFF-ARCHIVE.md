@@ -5722,3 +5722,52 @@ Done items and known limits moved out of the backlog, unchanged.
 - Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: works on r727 (Claude, 2026-12-30).
 - Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User, 2026-12-30: "block print on slice warnings". Built (Print and Send off, collisions included; the desktop only warns on collisions); phone check open.
 - Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made (not on ColorOS Downloads: archive "Build 726 on the phone"). (`preset_save` during its confirm: PASS r718.)
+
+## 2026-12-30 Merge PR #117 and disk cleanup
+- User: "yes merge also clean up any temp files we don't need to free up storage, keep working temp files though". PR #117 merged (1414c55f): print block, app-wide sends, plain connection-error text. The connection text is unit-tested only.
+- Deleted 61 GB of old CI downloads (symbols, mapping, APKs) and gradle test outputs; C: 63 -> 78 GB free, D: 248 -> 296 GB. Kept: APKs r719/r728/r730, measuring files, backups, roadmap, worktrees, engine headers, `c-drive-moved` G-code.
+
+## 2026-12-30 Several files dropped at once (r730, phone hidden display)
+- Three STL files dragged from the Files app onto the plate: highlight and "Drop files to open them" shown, all three imported, one new plate each (known import rule). Two files dropped over the Models page: app switches to Prepare, both imported. PASS.
+- Recipe: `am start --display N --windowingMode 6`, then `am task resize <task> l t r b` for each app (mode 5 is ignored on the phone); drag with `input touchscreen -d N motionevent DOWN / MOVE / UP`, 1.2 s hold after DOWN.
+
+## 2026-12-30 Relaunch from Recents and crash record filter (r730, phone hidden display)
+- Recents: a shared STL opened with VIEW imports (1 -> 2 objects). Process killed, task reopened: still 2. The same VIEW intent with the from-Recents flag (0x00100000) in a new process: still 2; without the flag: 3. PASS.
+- Crash records: crash of the `:scad` helper only -> no dialog. Crash of the app, then of the helper -> the dialog shows the app's crash. The dialog returns on each start until Close is pressed (saved report, intended). PASS.
+- Recipe: `am start -f` replaces all flags, so `--grant-read-uri-permission` before it is lost; put the grant bit in the number (0x10000001). Without it: "That file could not be opened".
+- Main build for PR #117 succeeded, prerelease android-v0.2.0-r732 published.
+
+## 2026-12-30 Leaving the app during the update install prompt (r730 -> r732, phone hidden display)
+- Prompt open, Settings opened over it, back to the app: "Ready to install r732" with Install. Install again: prompt; Cancel: ready again. PASS.
+- App left right after Install, before the prompt: the prompt still appears, over Settings; back in the app: ready. PASS.
+- Each new try abandons the earlier install session (one 103 MB copy left at most). Update never confirmed; phone stays on r730. Leaving was done by starting Settings, not with the Home key.
+- Recipe: the UI dump gives 0,0 bounds for rows low on the hidden display; take tap positions from a screenshot. Afterwards: `pm install-abandon <id>` and delete `cache/updates`.
+
+## 2026-12-30 Plugin page and plugin settings (r730, phone hidden display, test plugin)
+- Page: messages posted from get_ui() before the page loaded arrive in order (85f38089), quotes / U+2028 intact, NaN arrives as null, button -> reply, an embedded frame sees no wx / orcaHost / orca. PASS.
+- Close and reopen (22ea32ed): messages sent while closed are dropped, the plugin's thread goes on, no crash; the reopened page works. A worker still running from the first opening reaches the reopened page (same capability object). PASS.
+- Settings: custom page save / save / restore / save and config.json right; JSON editor: `{...}x` turns red with Save off (43123f6c), valid JSON is saved, Restore defaults gives the plugin's defaults. PASS.
+- Not reachable with a real plugin: a non-JSON message (2ef3a113), unit tests only.
+- FOUND: a new plugin's settings started as `{}`, not its get_default_config(): AndroidPluginManager.cpp load_plugin_impl lacked upstream's step that stores the defaults on load. Fixed (stores only when nothing is stored yet); needs a build and a check.
+- Test files: ~/orca-android-tools/plugintest/zz_devicecheck2.py, phone-r5/plug.py (install + start), end.py (restore; delete cache/devcheck.log first).
+
+## 2026-12-30 Touch checks for the blitz 17 render fixes (r730, phone hidden display)
+- Three-to-two finger pan on the plate, prime tower dragged out and back (no undo step), shape builder three-finger pan and pinch (selection kept): PASS.
+- Lift dot and height handle: a tap with 1-3 px jitter changes nothing; a drag lifts 1 -> 14 and 14 -> 0 (sits on the floor). PASS.
+- Shadows on a 9-plate project: plate 9 and plate 5 have the same shadow (36364 / 36438 px). PASS.
+- Preview, settled still picture: "Realistic plates" switched on in More, back to Preview: new plate look, toolpaths intact. PASS. Bed texture present after slicing; a texture arriving late under toolpaths was not forced.
+- Changed: double tap on the lift dot in the plate editor's shape builder drops the shape to the floor, as the preview pane does (it re-framed the view before). Needs a build and a touch check.
+- Not run: MeshPreviewView's own fixes (298023cd, ee64a93a, a85234bc); that pane was not reached on the phone.
+
+## 2026-12-30 Plugin default settings (r733, phone hidden display)
+- A plugin put in the plugins folder: at the first load config.json holds its defaults (`{a:1, b:"x"}`, `{n:0}`), Plain settings shows them without Restore, the entry of the other plugin is kept. PASS (1a6ea40c).
+
+## 2026-12-30 Realistic plates on a real GPU (r733, phone hidden display)
+- 9 plates with six bed types (phone-r5/beds.py): the switch in More applies at once in Prepare, each plate gets its own colour and lettering, cubes and badges stay readable, the selection outline shows, the view from below is see-through with grid as with dark plates. PASS.
+- Noted: with "Control background opacity" at 20 %, the numbers of the inactive plates in the plate switcher are faint over a light plate.
+
+## 2026-12-30 Lift dot double tap, plugin settings keyboard (r735, phone hidden display)
+- Lift dot, box + cylinder: drag lifts the cylinder to z 20; one tap changes nothing; a double tap puts z at 0, camera unchanged, one undo gives z 20 back. Double tap on empty space still re-frames. PASS (a9a3ad0d).
+- A lone lifted shape: the plate shows it on the bed whatever its z, so a double tap leaves the design's z (20) as it is. Same placed result; left as is.
+- Plugin settings, JSON editor with the keyboard open: Save and Restore defaults sit above the keyboard, title and Close stay visible; the custom web page still fills the screen. PASS (d4153d36). The hidden display has no status bar, so the space under a real one was not seen.
+- Test helpers: phone-r5/dot.py (double tap, find the lift dot), uit.py (list the texts on screen).
