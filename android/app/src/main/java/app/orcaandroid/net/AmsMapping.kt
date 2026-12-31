@@ -62,8 +62,13 @@ data class AmsMapping(val filamentCount: Int, val trays: Map<Int, PrinterTray>) 
          * closest colour pair (CIE76) of the remaining filaments and trays is taken, so each tray
          * serves one filament unless a later filament has exactly its colour. A filament no tray of
          * its type is left for the user to pick (absent from the result).
+         *
+         * Beside an AMS the external spool is only the user's own choice, as in SelectMachineDialog::do_ams_mapping: the printer
+         * reports its last filament also when no spool is there. With a second one (id 254) each nozzle has its own feed, and both stay.
          */
-        fun auto(used: List<UsedFilament>, trays: List<PrinterTray>): Map<Int, PrinterTray> {
+        fun auto(used: List<UsedFilament>, loaded: List<PrinterTray>): Map<Int, PrinterTray> {
+            val ams = loaded.filterNot(::isExternal)
+            val trays = if (ams.isEmpty() || loaded.any { it.amsId == VIRTUAL_TRAY_DEPUTY_ID.toString() }) loaded else ams
             val result = mutableMapOf<Int, PrinterTray>()
             val pickedTrays = mutableSetOf<Int>()
             val remaining = used.toMutableList()
