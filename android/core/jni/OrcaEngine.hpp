@@ -200,7 +200,9 @@ public:
     // they were, or, when some specs name an `anchor` (the old volume the same unchanged piece was), so
     // the anchors stay where they were. Empty meshes are skipped; at least one part must remain. A spec's
     // `extruder` sets the volume's filament (1-based; 0 = the object's; -1 = copied as before).
-    json set_volumes(int object, const std::vector<VolumeSpec> &specs, bool keep_center);
+    // The old parts' painting goes onto the new meshes with `paint`: "ask" changes nothing and answers { "paint_lost": true }
+    // when some of it has no surface there any more, "move" takes along what fits. Without it, new meshes come unpainted.
+    json set_volumes(int object, const std::vector<VolumeSpec> &specs, bool keep_center, const std::string &paint = {});
     // The object the Build workspace edits, or -1: write_mesh gives its volumes the selection id
     // -1000 - volume (instead of object * stride + instance), so the renderer can drag one shape.
     // Its copies are drawn and picked in the design pose: the volumes in the object frame (the copy's
