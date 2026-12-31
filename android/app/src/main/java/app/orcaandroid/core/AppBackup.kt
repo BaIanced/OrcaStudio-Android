@@ -48,6 +48,11 @@ object AppBackup {
     /** Capability settings of all plugins (PluginConfig's global layer), under filesDir. */
     private const val PLUGIN_CONFIG = "data/orca_plugins/config.json"
     private const val PLUGIN_CONFIG_ENTRY = "plugins/config.json"
+    /**
+     * The AI tools' token in backups from before it moved to the secure settings. It is not taken over: whoever made the
+     * file would know the token of this device. The app makes a new one.
+     */
+    private const val OLD_AI_TOKEN = "ai_token"
 
     fun export(context: Context, out: OutputStream, passphrase: CharArray) {
         val zip = ByteArrayOutputStream()
@@ -136,7 +141,7 @@ object AppBackup {
                         }
                         name == PLUGIN_CONFIG_ENTRY -> unpack(z, pluginConfig)
                         name.startsWith("prefs/") -> name.removePrefix("prefs/").removeSuffix(".json").takeIf { it in PREFS }
-                            ?.let { prefs[it] = prefsFromJson(JSONObject(z.readBytes().decodeToString())) }
+                            ?.let { prefs[it] = prefsFromJson(JSONObject(z.readBytes().decodeToString())) - OLD_AI_TOKEN }
                         else -> {
                             val root = roots[name.substringBefore('/')] ?: continue
                             val target = File(root, name.substringAfter('/'))
