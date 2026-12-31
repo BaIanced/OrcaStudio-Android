@@ -448,6 +448,17 @@ FacetsAnnotation &facets_of(ModelVolume &vol, const std::string &kind)
     throw std::runtime_error("Unknown paint kind: " + kind);
 }
 
+// The filaments an annotation paints with (bit = state). The plate's prime tower depends on them: whether there is one, its size
+// and with that its place.
+std::vector<bool> painted_states(const FacetsAnnotation &facets)
+{
+    if (facets.empty())
+        return {};
+    std::vector<bool> states = facets.get_data().used_states;
+    states[size_t(EnforcerBlockerType::NONE)] = false;
+    return states;
+}
+
 } // namespace
 
 void OrcaEngine::write_paint_mesh()
@@ -987,8 +998,8 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
     const bool locking = kind == "color" && locked != 0;
     FilamentLocks locks{};
     auto locks_of = [&](const ModelVolume &vol) -> const FilamentLocks & { return locks = filament_locks(locked, vol); };
-    // Colour painting that starts or ends a volume's painting changes whether its plate gets a prime tower,
-    // which is part of the scene mesh (write_mesh): the tower showed only after the next move (WSA r324).
+    // Colour painting that brings in or drops a filament changes its plate's prime tower, which is part of the scene mesh
+    // (write_mesh): the tower showed only after the next move (WSA r324).
     bool tower_changed = false;
     // The live selector of a volume's annotation, loaded again when the annotation changed elsewhere.
     auto live_selector = [&](ModelVolume &vol, FacetsAnnotation &facets) -> PaintSelector & {
@@ -1002,13 +1013,13 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         return static_cast<PaintSelector &>(*live.selector);
     };
     // Saves the live selector into its annotation.
-    auto save_live = [&](FacetsAnnotation &facets, bool was_empty) {
+    auto save_live = [&](FacetsAnnotation &facets, const std::vector<bool> &before) {
         LivePaint &live = m_live_paint;
         live.previous = facets.timestamp();
         live.state = int(new_state);
         facets.set(*live.selector);
         live.timestamp = facets.timestamp();
-        if (kind == "color" && was_empty != facets.empty())
+        if (kind == "color" && before != painted_states(facets))
             tower_changed = true;
     };
     // The section plane in volume coordinates, as the desktop's get_clipping_plane_in_volume_coordinates:
@@ -1040,9 +1051,9 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
             // Another part: it goes back to how it was, the fill moves here.
             FacetsAnnotation &old = facets_of(*m_fill_preview->volume, m_fill_preview->kind);
             if (old.get_data() != m_fill_preview->before) {
-                const bool was_empty = old.empty();
+                const std::vector<bool> before = painted_states(old);
                 old.set_data(TriangleSelector::TriangleSplittingData(m_fill_preview->before));
-                tower_changed |= m_fill_preview->kind == "color" && was_empty != old.empty();
+                tower_changed |= m_fill_preview->kind == "color" && before != painted_states(old);
                 fill_changed = true;
             }
             m_fill_preview.reset();
@@ -1126,9 +1137,9 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         }
         TriangleSelector::TriangleSplittingData data = selector.serialize();
         if (data != facets.get_data()) {
-            const bool was_empty = facets.empty();
+            const std::vector<bool> before = painted_states(facets);
             facets.set_data(std::move(data));
-            tower_changed |= kind == "color" && was_empty != facets.empty();
+            tower_changed |= kind == "color" && before != painted_states(facets);
             fill_changed = true;
         }
         m_paint_prev = h;
@@ -1161,7 +1172,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
                 if (!reaches)
                     continue;
                 FacetsAnnotation &facets = facets_of(*vol, kind);
-                const bool was_empty = facets.empty();
+                const std::vector<bool> before = painted_states(facets);
                 Transform3d trafo_no_translate = trafo;
                 trafo_no_translate.translation() = Vec3d::Zero();
                 const Vec3f camera_local = (trafo.inverse() * to_vec(camera)).cast<float>();
@@ -1171,7 +1182,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
                                                        selector, nullptr, &locks_of(*vol), lo, camera_local, h, trafo, clip_of(trafo)))
                                                  : TriangleSelector::SinglePointCursor::cursor_factory(lo, camera_local, h, trafo, clip_of(trafo)),
                                       new_state, trafo_no_translate, true);
-                save_live(facets, was_empty);
+                save_live(facets, before);
             }
         };
         // Snap the band to the object's layer boundaries (outward): an edge between layers slices to a clean line, one inside
@@ -1228,7 +1239,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
         ModelObject &obj = object_at(first.object);
         ModelVolume *vol = obj.volumes[first.volume];
         FacetsAnnotation &facets = facets_of(*vol, kind);
-        const bool was_empty = facets.empty();
+        const std::vector<bool> before = painted_states(facets);
 
         const Transform3d trafo = obj.instances[first.instance]->get_matrix() * vol->get_matrix();
         Transform3d trafo_no_translate = trafo;
@@ -1297,7 +1308,7 @@ json OrcaEngine::paint(const std::vector<PaintHit> &hits, const std::array<doubl
             selector.select_patch(prev ? prev->facet : h.facet, std::move(cursor), new_state, trafo_no_translate, true, float(overhang));
             m_paint_prev = h;
         }
-        save_live(facets, was_empty);
+        save_live(facets, before);
     }
     if (tower_changed)
         write_mesh();
@@ -1322,12 +1333,12 @@ json OrcaEngine::paint_fill_cancel()
     drop_stale_fill_preview();
     if (m_fill_preview) {
         FacetsAnnotation &facets = facets_of(*m_fill_preview->volume, m_fill_preview->kind);
-        const bool was_empty = facets.empty();
+        const std::vector<bool> before = painted_states(facets);
         facets.set_data(std::move(m_fill_preview->before));
         // The stroke's undo step would undo nothing now. The top is still that step (drop_stale_fill_preview).
         if (m_fill_preview->own_step)
             m_undo.pop_back();
-        if (m_fill_preview->kind == "color" && was_empty != facets.empty())
+        if (m_fill_preview->kind == "color" && before != painted_states(facets))
             write_mesh();
         m_fill_preview.reset();
         m_paint_prev.reset();
@@ -1394,8 +1405,9 @@ json OrcaEngine::paint_gap_fill(int object, const std::string &kind, double area
         if (!pushed)
             push_undo();
         pushed = true;
+        const std::vector<bool> before = painted_states(facets);
         facets.set(filler);
-        if (kind == "color" && facets.empty())
+        if (kind == "color" && before != painted_states(facets))
             tower_changed = true;
     }
     if (tower_changed)
