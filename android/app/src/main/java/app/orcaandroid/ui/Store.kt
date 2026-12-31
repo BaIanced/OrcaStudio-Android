@@ -230,7 +230,22 @@ class Store(val app: Application, val scope: CoroutineScope) {
      * behind the slice, which took minutes on a dense mesh. Returns false (and says so) when the engine is still busy after
      * [STOP_WAIT_MS]; the caller then does not enter. A background auto-slice is stopped silently.
      */
-    suspend fun stopSliceForEdit(): Boolean {
+    suspend fun stopSliceForEdit(): Boolean = holdAutoSlice { stopRunningSlice() }
+
+    /** How many wait for the running slice to end. Meanwhile no background slice starts in its place ([SliceController.autoSlice]). */
+    val autoSliceHolds = MutableStateFlow(0)
+
+    /** Runs [block] with no new background slice starting. On the Preview screen the next one follows at once, so a wait for the end of one would never see it. */
+    suspend fun <T> holdAutoSlice(block: suspend () -> T): T {
+        autoSliceHolds.update { it + 1 }
+        try {
+            return block()
+        } finally {
+            autoSliceHolds.update { it - 1 }
+        }
+    }
+
+    private suspend fun stopRunningSlice(): Boolean {
         val running = value.slicing.slice as? SliceStatus.Running ?: return true
         val deadline = android.os.SystemClock.elapsedRealtime() + STOP_WAIT_MS
         while (value.slicing.slice != SliceStatus.Idle) {
