@@ -770,7 +770,7 @@ class ShapeController(private val store: Store, private val scad: ScadController
     }
 
     /** True when the "Hole for..." chips can add a countersink cone to [s] (it must stand upright, not repeated). */
-    fun canCountersink(s: Shape) = s.rot == D3() && s.repeat == null && s.mirror == D3()
+    fun canCountersink(s: Shape) = design?.let { upright(it, s) } == true
 
     /**
      * "Hole for...": sets the Hole cylinder [id] to the diameter (and depth) of [size] of [kind] with [fit], as one undo step.
@@ -1113,6 +1113,9 @@ class ShapeController(private val store: Store, private val scad: ScadController
             }
             return s.copy(pos = pos, rot = rot, bind = bind)
         }
+
+        /** Hole [s] stands upright (also when a slider turns it: its own turn is out of date then), once, not mirrored. */
+        internal fun upright(d: ShapeDesign, s: Shape) = d.rot(s) == D3() && s.repeat == null && s.mirror == D3()
 
         /** Top-level [s] as a child of a new group at [origin]: it stays where it was, a circle of copies too. */
         internal fun inGroup(d: ShapeDesign, s: Shape, origin: D3): Shape =

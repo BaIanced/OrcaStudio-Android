@@ -49,6 +49,15 @@ class ShapeControllerTest {
         assertEquals(0.0, ShapeController.extraDefault(cone, Shape.PITCH), 0.0)
     }
 
+    @Test fun aHoleTurnedByASliderIsNotUpright() {
+        val s = Shape(1, Shape.Kind.CYLINDER, "C", D3(4.0, 4.0, 10.0), hole = true, bind = mapOf("rot.x" to "tilt"))
+        fun d(tilt: Double) = ShapeDesign(listOf(s), listOf(Dim("tilt", tilt, 0.0, 360.0)), nextId = 2)
+        assertTrue(ShapeController.upright(d(0.0), s))
+        assertFalse(ShapeController.upright(d(90.0), s))
+        // Drawn lying, turned upright by its slider since.
+        assertTrue(ShapeController.upright(d(0.0), s.copy(rot = D3(90.0, 0.0, 0.0))))
+    }
+
     @Test fun movingABoundAxisLeavesItsSlider() {
         val s = Shape(1, Shape.Kind.BOX, "B", D3(10.0, 10.0, 10.0), D3(0.0, 4.0, 0.0), bind = mapOf("pos.x" to "w", "pos.y" to "w"))
         val d = ShapeDesign(listOf(s), listOf(Dim("w", 30.0, 0.0, 100.0)), nextId = 2)
