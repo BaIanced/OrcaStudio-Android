@@ -289,6 +289,12 @@ json OrcaEngine::save_project(const std::string &path)
 json OrcaEngine::load_project(const std::string &path, bool restore)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    // A project that can't be shown (its scene file doesn't fit the storage) must not take the open one's place.
+    return rollback_on_error([&] { return load_project_locked(path, restore); });
+}
+
+json OrcaEngine::load_project_locked(const std::string &path, bool restore)
+{
     require_printer();
 
     DynamicPrintConfig        config;
