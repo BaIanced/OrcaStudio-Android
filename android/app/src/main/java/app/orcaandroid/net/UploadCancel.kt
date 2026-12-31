@@ -23,9 +23,10 @@ internal class UploadCancel {
 
     /**
      * Runs [block]; a [cancel] meanwhile calls [stop] to break off its blocking calls, and ends this with an [UploadCancelledException], also
-     * in the last moment of [block]: what [stop] closed is of no use any more.
+     * in the last moment of [block]: what [stop] closed is of no use any more. With [resultTells], [stop] only asks [block] to end, and a
+     * result it still returns says how far it came (a print that runs already): that result counts.
      */
-    fun <T> run(stop: () -> Unit, block: () -> T): T {
+    fun <T> run(stop: () -> Unit, resultTells: Boolean = false, block: () -> T): T {
         synchronized(this) { check(); this.stop = stop }
         val result = try {
             block()
@@ -35,7 +36,7 @@ internal class UploadCancel {
         } finally {
             synchronized(this) { this.stop = null }
         }
-        if (synchronized(this) { stopped }) throw UploadCancelledException()
+        if (!resultTells && synchronized(this) { stopped }) throw UploadCancelledException()
         return result
     }
 }
