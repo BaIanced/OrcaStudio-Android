@@ -25,6 +25,8 @@ import app.orcaandroid.R
 import app.orcaandroid.render.HoleFinder
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.Feature
+import app.orcaandroid.ui.FeatureLevel
 import app.orcaandroid.ui.GuideStep
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.UiState
@@ -48,19 +50,30 @@ private fun GuideSurface(text: String, buttons: @Composable () -> Unit = {}, onC
     }
 }
 
+/** The guide's next step needs Push / pull, which [level] hides: the bar asks for the level instead of naming a tool that isn't there. */
+internal fun guideNeedsTools(step: GuideStep, level: FeatureLevel): Boolean =
+    level < Feature.PUSH_PULL.level && (step == GuideStep.SELECT || step == GuideStep.OPEN || step == GuideStep.TOOL)
+
 /** The guide while it runs: the line for the step it is on, its button if any, and the x that stops the guide. */
 @Composable
 fun GuideBar(state: UiState, vm: AppViewModel) {
     val hole by vm.guide.measured.collectAsState()
     val sel by vm.scene.meshEditSel.collectAsState()
     val step = guideStep(vm.guide.inputs(state, sel, hole?.diameter))
-    val text = when (step) {
-        GuideStep.ROOM_OFF -> stringResource(guideStepText(step), stringResource(R.string.focus_room_title))
-        GuideStep.OFF_SIZE -> stringResource(guideStepText(step), guideDiameterText(hole?.diameter ?: 0f))
+    val needsTools = guideNeedsTools(step, state.chrome.featureLevel)
+    val text = when {
+        needsTools -> stringResource(R.string.guide_room_off, stringResource(R.string.feature_level_title) + ": " + stringResource(R.string.feature_level_everything))
+        step == GuideStep.ROOM_OFF -> stringResource(guideStepText(step), stringResource(R.string.focus_room_title))
+        step == GuideStep.OFF_SIZE -> stringResource(guideStepText(step), guideDiameterText(hole?.diameter ?: 0f))
         else -> stringResource(guideStepText(step))
     }
     GuideSurface(text, buttons = {
-        when (step) {
+        if (needsTools) TextButton(onClick = {
+            // Below Everything the room turns the mesh into a design, where Push / pull never gets to the guide's Face step: leave it first.
+            if (state.workspace.focus != null) vm.closeRoom()
+            vm.setFeatureLevel(FeatureLevel.EVERYTHING)
+        }) { Text(stringResource(R.string.guide_turn_on)) }
+        else when (step) {
             GuideStep.GONE -> TextButton(onClick = { vm.guide.putBack() }) { Text(stringResource(R.string.guide_put_back)) }
             GuideStep.ROOM_OFF -> TextButton(onClick = { vm.setFocusRoom(true) }) { Text(stringResource(R.string.guide_turn_on)) }
             GuideStep.PICK, GuideStep.WRONG_PICK -> TextButton(onClick = { vm.guide.pickForMe() }) { Text(stringResource(R.string.guide_pick_for_me)) }
