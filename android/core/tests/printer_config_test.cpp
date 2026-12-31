@@ -10,7 +10,7 @@ namespace fs = std::filesystem;
 
 int main()
 {
-    const fs::path dir = fs::temp_directory_path() / "printer_config_test";
+    const fs::path dir = fs::temp_directory_path() / "printer_config_test_files";
     fs::create_directories(dir / "printers");
     auto write = [&](const char *name, const char *text) { std::ofstream(dir / "printers" / name) << text; };
     // The shape of O1D.json (H2D), cut down.
