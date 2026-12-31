@@ -680,7 +680,7 @@ tokens; no AI references in commits).
 ### TASK 30: real temperature limits, and deleting without a question
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, `DUET-REVIEW-30.md` with the device steps.
   1. `PrinterControl.MAX_NOZZLE = 350` and `MAX_BED = 120` apply to every Bambu printer. The desktop has the limits per model in
      `src-orca/resources/printers/<model id>.json`: `nozzle_temp_range`, and `bed_temp_range` or `bed_temperature_limit` (A1 nozzle 300,
