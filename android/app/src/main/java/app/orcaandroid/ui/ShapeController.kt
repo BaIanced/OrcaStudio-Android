@@ -34,6 +34,18 @@ class ShapeController(private val store: Store, private val scad: ScadController
     private val undo = ArrayDeque<Pair<ShapeDesign, List<Int>>>()
     private val redo = ArrayDeque<Pair<ShapeDesign, List<Int>>>()
     private var undoOwner: ShapeDesign? = null
+    // By object: two steps may differ in nothing but a filament that is gone.
+    private val movedSteps = MovedDesigns { java.util.IdentityHashMap() }
+
+    /** Filament slots went or came back, and the open design's numbers with them: the steps' follow, so its undo goes on. */
+    fun slotsMoved(m: SlotsMove) {
+        val owner = undoOwner?.takeIf { it === m.open } ?: return
+        val cur = design ?: return
+        // The scene brought another design than this one with its numbers moved: a fresh history, at the next change.
+        if (!movedSteps.became(owner, cur, m)) return
+        for (steps in listOf(undo, redo)) for (i in steps.indices) steps[i] = steps[i].let { (d, sel) -> movedSteps.move(d, m) to sel }
+        undoOwner = cur
+    }
 
     private val st get() = store.value.design.scad
     private val design get() = st?.shapes

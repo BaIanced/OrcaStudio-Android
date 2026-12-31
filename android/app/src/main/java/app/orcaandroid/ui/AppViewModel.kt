@@ -62,7 +62,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         files.scad = scad
         presets.restoreSession = files::restoreSessionAfterSetup
         presets.beforeSlotsGo = { if (state.value.design.scad != null) scad.awaitIdle() }
-        store.slotsMoved = { store.launch { presets.slotsChanged() } }
+        store.slotsMoved = { move ->
+            shapes.slotsMoved(move)
+            scad.slotsMoved(move)
+            store.launch { presets.slotsChanged() }
+        }
         scene.freezeObject = ::freezeObject
         scene.saveSessionThen = files::saveSessionThen
         slicing.beforeSlice = ::saveSessionIfStale

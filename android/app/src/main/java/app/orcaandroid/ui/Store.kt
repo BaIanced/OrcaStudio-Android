@@ -409,13 +409,13 @@ class Store(val app: Application, val scope: CoroutineScope) {
             return
         }
         if (addedPlate?.lives(scene) == false) addedPlate = null
-        val slots = value.device.removedSlots
+        val slots = value.slotsMove(scene)
         adoptScene(scene, dirty, commits)
-        if (slots != null && slots != scene.removedSlots) slotsJob = slotsMoved?.invoke()
+        if (slots != null) slotsJob = slotsMoved?.invoke(slots)
     }
 
     /** Called after an adopted scene took filament slots along (a removal, its undo or redo), and what the last call started. Set by the view model. */
-    var slotsMoved: (() -> Job)? = null
+    var slotsMoved: ((SlotsMove) -> Job)? = null
     var slotsJob: Job? = null
         private set
 

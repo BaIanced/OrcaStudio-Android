@@ -185,6 +185,10 @@ class ScadController(private val store: Store) {
     private val draftLock = Any()
     private var paramsJob: Job? = null
     private var draftJob: Job? = null
+    /** The last write of the draft files outside the editor's pause ([close], [slotsMoved]): the next one, and [open], wait for it. */
+    @Volatile private var draftWrite: Job? = null
+    private val movedDrafts = MovedDesigns(::HashMap)
+    private val movedPrevious = MovedDesigns(::HashMap)
     private var renderJob: Job? = null
     private var renderAgain = false
     private var previewDelay: Job? = null
@@ -261,6 +265,8 @@ class ScadController(private val store: Store) {
      * than the render delay, e.g. a large mesh being wrapped.
      */
     fun open(newDesign: Boolean = true, draft: Boolean = true) = store.launch {
+        if (st != null) return@launch
+        draftWrite?.join()
         if (st != null) return@launch
         if (!draft) {
             val (auto, previous) = withContext(Dispatchers.IO) {
@@ -831,8 +837,38 @@ class ScadController(private val store: Store) {
                 }.onFailure { android.util.Log.w("Orca", "design draft not saved", it) }
             }
         }
-        if (now) { val s = st; store.container.appScope.launch { write(s) } }
+        if (now) { val s = st; afterDraftWrite { write(s) } }
         else draftJob = store.scope.launch { delay(1500); write(st) }
+    }
+
+    private fun afterDraftWrite(block: suspend () -> Unit) {
+        val last = draftWrite
+        draftWrite = store.container.appScope.launch { last?.join(); block() }
+    }
+
+    /** Filament slots went or came back: the closed draft and the design kept from before it, which no scene has, follow. */
+    fun slotsMoved(m: SlotsMove) {
+        val open = st?.let { it.loadId != 0 || it.source.isNotEmpty() || it.shapes != null } == true
+        if (open && st?.shapes !== m.open) saveDraft()
+        afterDraftWrite {
+            withContext(Dispatchers.IO) {
+                synchronized(draftLock) {
+                    if (!open) moveShapes(draftMeta, movedDrafts, m)
+                    moveShapes(previousFile, movedPrevious, m)
+                }
+            }
+        }
+    }
+
+    /** The shape design in the JSON of [file] with its filament numbers moved. */
+    private fun moveShapes(file: File, moved: MovedDesigns, m: SlotsMove) {
+        if (!file.isFile) return
+        runCatching {
+            val j = JSONObject(file.readText())
+            val shapes = ShapeDesign.of(j.optJSONObject("shapes") ?: return)
+            val next = moved.move(shapes, m)
+            if (next != shapes) writeAtomic(file, j.put("shapes", next.json()).toString())
+        }.onFailure { android.util.Log.w("Orca", "draft's filaments not moved", it) }
     }
 
     /** Writes an edit still waiting in [saveDraft]'s or [keepDrawing]'s delay: the app may be ended while in the background. */

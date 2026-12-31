@@ -31,6 +31,46 @@ internal fun filamentWithout(slots: List<Int>, n: Int): Int = slots.fold(n) { no
 
 private fun ShapeDesign.withFilaments(number: (Int) -> Int): ShapeDesign = mapShapes { s -> number(s.filament).let { if (it == s.filament) s else s.copy(filament = it) } }
 
+/** The filament slots changed with a scene: the removals it is without, [was] and [now], and what a filament [number] of before is now. [open]: the builder's design of before. */
+class SlotsMove(val was: List<Int>, val now: List<Int>, val open: ShapeDesign?, val number: (Int) -> Int)
+
+/** What [withRemovedSlots] of [scene] does to the numbers; null if no slot goes or comes. */
+internal fun UiState.slotsMove(scene: Scene): SlotsMove? {
+    val was = device.removedSlots ?: return null
+    val now = scene.removedSlots
+    if (was == now) return null
+    val same = was.zip(now).takeWhile { (a, b) -> a == b }.size
+    val back = was.drop(same).asReversed().mapNotNull { device.slotRemovals[it] }
+    val gone = now.drop(same).mapNotNull { device.slotRemovals[it]?.slot }
+    return SlotsMove(was, now, design.scad?.shapes) { n -> filamentWithout(gone, back.fold(n, ::filamentBack)) }
+}
+
+/**
+ * Designs no scene has (the builder's undo steps, a closed draft), as the slots go and come. A removal makes the removed slot's
+ * shapes the first filament's, which its undo could not tell from the others: what a design was is kept here, in [store].
+ */
+internal class MovedDesigns(private val store: () -> MutableMap<ShapeDesign, ShapeDesign>) {
+    private val before = HashMap<List<Int>, MutableMap<ShapeDesign, ShapeDesign>>()
+
+    /** [d] with its numbers moved; the same object if none does. */
+    fun move(d: ShapeDesign, m: SlotsMove): ShapeDesign {
+        before[m.now]?.get(d)?.let { return it }
+        val next = d.withFilaments(m.number)
+        if (next == d) return d
+        note(d, next, m)
+        return next
+    }
+
+    /** True if [now] is [d] with its numbers moved (or as it was before they were), whichever object it is; kept for the way back. */
+    fun became(d: ShapeDesign, now: ShapeDesign, m: SlotsMove): Boolean {
+        if (now != move(d, m) && now != d.withFilaments(m.number)) return false
+        if (now !== d) note(d, now, m)
+        return true
+    }
+
+    private fun note(d: ShapeDesign, next: ShapeDesign, m: SlotsMove) { before.getOrPut(m.was, store)[next] = d }
+}
+
 /** Object -> its design with the filament numbers after [slots] went, for the designs that name one that moves. */
 internal fun Scene.designsWithout(slots: List<Int>): Map<Int, String> = objects.mapNotNull { o ->
     val design = ScadDesign.of(o) ?: return@mapNotNull null
@@ -65,7 +105,7 @@ internal fun UiState.withRemovedSlots(scene: Scene): UiState {
     val back = was.drop(same).asReversed().mapNotNull { device.slotRemovals[it] }
     val gone = now.drop(same).mapNotNull { device.slotRemovals[it] }
     val slots = gone.fold(back.fold(this) { s, r -> s.withFilamentBack(r) }) { s, r -> s.withoutFilament(r.slot).let { it.copy(workspace = it.workspace.withPaintWithout(r.slot)) } }
-    return slots.copy(device = slots.device.copy(removedSlots = now), design = design.withSlotsOf(workspace.scene, scene) { n -> filamentWithout(gone.map { it.slot }, back.fold(n, ::filamentBack)) })
+    return slots.copy(device = slots.device.copy(removedSlots = now), design = slotsMove(scene)?.let { design.withSlotsOf(workspace.scene, scene, it.number) } ?: design)
 }
 
 /** Filament number [n] once the slot [removal] took is back in its place. */
@@ -129,6 +169,6 @@ private fun DesignState.withSlotsOf(before: Scene, now: Scene, number: (Int) -> 
     val placed = ScadDesign.of(before.objects.getOrNull(i))?.shapes
     val moved = if (placed == shapes) ScadDesign.of(now.objects.getOrNull(i))?.shapes else null
     val next = moved ?: shapes.withFilaments(number)
-    // The same design object as long as nothing moved: the builder's own undo goes by it.
+    // The same design object as long as nothing moved: the builder's own undo goes by it ([ShapeController.slotsMoved]).
     return if (next == shapes) this else copy(scad = open.copy(shapes = next))
 }

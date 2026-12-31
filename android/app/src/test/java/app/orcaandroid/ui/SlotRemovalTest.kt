@@ -183,4 +183,47 @@ class SlotRemovalTest {
         assertSame(plain.design, plain.removing(listOf(2)).first.withRemovedSlots(scene(design(1, 3, 2), 1)).design)
         assertNull(state().remove(0).design.scad)
     }
+
+    /** Designs no scene has: a removal and its undo give them back as they were, the removed filament's shapes too. */
+    @Test fun designsOfNoSceneFollow() {
+        fun d(vararg f: Int) = design(*f).shapes!!
+        fun ShapeDesign.numbers() = shapes.map { it.filament }
+        val (noted, ids) = state().removing(listOf(1))
+        val gone = noted.slotsMove(Scene(removedSlots = ids))!!
+        val back = noted.withRemovedSlots(Scene(removedSlots = ids)).slotsMove(Scene())!!
+        assertNull(noted.slotsMove(Scene()))
+        // Builder steps, by object: two that differ in the removed filament only are the same after it.
+        val steps = MovedDesigns { java.util.IdentityHashMap() }
+        val was = listOf(d(1, 2, 3), d(1, 1, 3), d(1, 0))
+        val now = was.map { steps.move(it, gone) }
+        assertEquals(listOf(listOf(1, 1, 2), listOf(1, 1, 2), listOf(1, 0)), now.map { it.numbers() })
+        assertSame(was[2], now[2])
+        assertEquals(was, now.map { steps.move(it, back) })
+        // A step made since has no other one to go back to.
+        assertEquals(listOf(3, 1), steps.move(d(2, 1), back).numbers())
+        // And the redo of the removal.
+        assertEquals(now, was.map { steps.move(it, gone) })
+        // A closed draft is read from its file again each time.
+        val drafts = MovedDesigns(::HashMap)
+        drafts.move(d(1, 2, 3), gone)
+        assertEquals(d(1, 2, 3), drafts.move(d(1, 1, 2), back))
+    }
+
+    @Test fun theBuildersUndoGoesOnWithTheSameDesign() {
+        fun d(vararg f: Int) = design(*f).shapes!!
+        val (noted, ids) = state().removing(listOf(1))
+        val gone = noted.slotsMove(Scene(removedSlots = ids))!!
+        val back = noted.withRemovedSlots(Scene(removedSlots = ids)).slotsMove(Scene())!!
+        val steps = MovedDesigns { java.util.IdentityHashMap() }
+        val open = d(1, 2, 3)
+        // The store's own object for it, and the way back from that one.
+        val shown = d(1, 1, 2)
+        assertTrue(steps.became(open, shown, gone))
+        assertSame(open, steps.move(shown, back))
+        assertTrue(steps.became(shown, d(1, 2, 3), back))
+        // By its numbers alone, when the object on the plate has it no longer.
+        assertTrue(steps.became(shown, d(1, 1, 3), back))
+        // Another design: its history starts anew.
+        assertFalse(steps.became(open, d(1, 2, 2), gone))
+    }
 }
