@@ -28,11 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
 import app.orcaandroid.ui.components.verticalFocusScroll
+import app.orcaandroid.ui.components.verticalTextScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Notifications
@@ -303,7 +302,7 @@ private fun AlertPrompt(alert: PrinterAlert, vm: AppViewModel, onClose: () -> Un
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.printer_message)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalTextScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(alertText(alert))
                 Text("[${alert.display}]", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (alert.buttons.any { it !in BambuReport.SUPPORTED_BUTTONS })

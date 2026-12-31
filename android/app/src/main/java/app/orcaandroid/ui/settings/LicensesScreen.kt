@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.orcaandroid.R
+import app.orcaandroid.ui.components.verticalTextScroll
 
 /** Full-screen, scrollable text of THIRD_PARTY_NOTICES.md (copied into the assets at build time). */
 @Composable
@@ -40,7 +39,7 @@ fun LicensesScreen(onClose: () -> Unit) {
                     Text(stringResource(R.string.licenses), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).verticalTextScroll()) {
                     Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 }
             }

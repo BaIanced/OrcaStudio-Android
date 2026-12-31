@@ -44,8 +44,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.outlined.Layers
@@ -124,6 +122,7 @@ import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.components.CollapsibleTitle
 import app.orcaandroid.ui.components.Viewport
 import app.orcaandroid.ui.components.verticalFocusScroll
+import app.orcaandroid.ui.components.verticalTextScroll
 import app.orcaandroid.ui.device.DeviceScreen
 import app.orcaandroid.ui.prepare.PlateSwitcherBar
 import app.orcaandroid.ui.prepare.PrepareOverlay
@@ -757,7 +756,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
             title = { Text(stringResource(R.string.error)) },
             // Engine errors are OrcaSlicer's (translatable) messages; show them in the app's language.
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(engineErrorText(message, vm.translator))
                     state.chrome.errorHint?.let { Text(it) }
                     state.chrome.errorDetails?.let { details ->
@@ -785,7 +784,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
             onDismissRequest = vm::dismissCrashReport,
             title = { Text(stringResource(R.string.crash_title)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalTextScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.crash_text))
                     Text(report, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
