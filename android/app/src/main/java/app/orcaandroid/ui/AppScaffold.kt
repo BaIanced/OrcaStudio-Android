@@ -298,7 +298,7 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
                                 selected = state.chrome.screen == d.screen,
                                 onClick = { vm.setScreen(d.screen) },
                                 icon = { Icon(d.icon, null) },
-                                label = { Text(stringResource(d.label)) },
+                                label = { TabLabel(d.label) },
                                 colors = androidx.compose.material3.NavigationRailItemDefaults.colors(selectedIconColor = navSelected,
                                     selectedTextColor = navLabel, indicatorColor = navPill, unselectedIconColor = navIcons, unselectedTextColor = navIcons),
                             )
@@ -317,7 +317,7 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
                             selected = state.chrome.screen == d.screen,
                             onClick = { vm.setScreen(d.screen) },
                             icon = { Icon(d.icon, null) },
-                            label = { Text(stringResource(d.label)) },
+                            label = { TabLabel(d.label) },
                             colors = androidx.compose.material3.NavigationBarItemDefaults.colors(selectedIconColor = navSelected,
                                 selectedTextColor = navLabel, indicatorColor = navPill, unselectedIconColor = navIcons, unselectedTextColor = navIcons),
                         )
@@ -326,6 +326,14 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
             }
         }
     }
+}
+
+/** A tab's name. Five share a phone's width: with the largest system text the names broke in the middle of a word. */
+@Composable
+private fun TabLabel(label: Int) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+        androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.3f))) { Text(stringResource(label), maxLines = 1) }
 }
 
 /**
@@ -889,8 +897,9 @@ private fun FilamentChoiceDialog(choice: FilamentChoice, onAnswer: (mode: String
                     Text(stringResource(R.string.filament_remember), style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.compose.material3.OutlinedButton(onClick = { onAnswer("project", remember) }, Modifier.weight(1f)) { Text(stringResource(R.string.filament_use_project)) }
-                    androidx.compose.material3.Button(onClick = { onAnswer("mine", remember) }, Modifier.weight(1f)) { Text(stringResource(R.string.filament_keep_mine)) }
+                    val tight = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                    androidx.compose.material3.OutlinedButton(onClick = { onAnswer("project", remember) }, Modifier.weight(1f), contentPadding = tight) { Text(stringResource(R.string.filament_use_project)) }
+                    androidx.compose.material3.Button(onClick = { onAnswer("mine", remember) }, Modifier.weight(1f), contentPadding = tight) { Text(stringResource(R.string.filament_keep_mine)) }
                 }
                 // Additive: the project's slots first (its objects use them), then mine that it lacks.
                 androidx.compose.material3.OutlinedButton(onClick = { onAnswer("both", remember) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(stringResource(R.string.filament_use_both)) }

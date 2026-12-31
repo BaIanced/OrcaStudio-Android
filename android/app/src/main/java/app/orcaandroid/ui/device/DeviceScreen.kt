@@ -199,7 +199,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     val lineBelow = status?.isActive == true && LocalConfiguration.current.screenWidthDp < 600
     @Composable
     fun StatusLine(modifier: Modifier = Modifier) =
-        Text(line, modifier.semantics { contentDescription = line.replace("🔥", nozzle).replace("▭", bed) }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(line, modifier.semantics { contentDescription = line.replace("🔥", nozzle).replace("▭", bed) }, style = MaterialTheme.typography.bodyMedium, maxLines = if (lineBelow) 2 else 1, overflow = TextOverflow.Ellipsis,
             color = if (status == null && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     Surface(tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth()) {
