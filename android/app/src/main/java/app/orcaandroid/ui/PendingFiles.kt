@@ -24,13 +24,13 @@ class PendingFiles(val owner: String = UUID.randomUUID().toString()) {
         }
     }
 
-    /** One entry per share: its id, then its files. */
-    fun save(): List<String> = batches.map { (listOf(it.id) + it.uris).joinToString("\n") }
+    /** One entry per share: its id, then its files. As JSON: an address from another app can hold any character. */
+    fun save(): List<String> = batches.map { JSONArray(listOf(it.id) + it.uris).toString() }
 
     /** The shares in [saved] by [savedOwner] that nobody opens any more. */
     fun lost(savedOwner: String?, saved: List<String>?): List<Batch> =
         if (savedOwner == null || savedOwner == owner) emptyList()
-        else saved.orEmpty().map { it.split("\n") }.map { Batch(it.drop(1), it.first()) }
+        else saved.orEmpty().map { s -> JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.map { Batch(it.drop(1), it.first()) }
 }
 
 /**
