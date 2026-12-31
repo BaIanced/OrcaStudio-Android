@@ -583,6 +583,7 @@ private:
     bool                                  sculpting(size_t object, size_t volume) const; // a live session sculpts this part
     bool                                  sculpt_flush_locked();
     bool                                  sculpt_finish_locked();
+    void                                  drop_stroke();
     // Convex hulls of flushed sculpt meshes, computed off the lock (qhull took ~0.7 s at 135k faces); installed when ready,
     // and before any non-sculpt call (sculpt_flush()).
     struct HullJob;
