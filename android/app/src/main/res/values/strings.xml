@@ -54,11 +54,11 @@
     <string name="paint_remap_reset">Reset</string>
     <string name="paint_overhangs_only">On overhangs only</string>
     <string name="paint_highlight_overhangs">Highlight overhangs</string>
-    <string name="paint_shape_pick">Pick colour</string>
-    <string name="paint_pick_hint">Tap the model: its colour there becomes the brush colour.</string>
+    <string name="paint_shape_pick">Pick color</string>
+    <string name="paint_pick_hint">Tap the model: its color there becomes the brush color.</string>
     <string name="paint_clean_specks">Clean specks</string>
-    <string name="paint_by_part">Colour each part</string>
-    <string name="paint_over_colours">Fill over colours</string>
+    <string name="paint_by_part">Color each part</string>
+    <string name="paint_over_colours">Fill over colors</string>
     <string name="paint_shape_regions">Regions</string>
     <string name="paint_crease_angle">Crease %d°</string>
     <string name="paint_guard">Guard plane</string>
@@ -72,10 +72,10 @@
     <string name="paint_mode_bands">Bands</string>
     <string name="paint_mode_object">Object</string>
     <string name="paint_mode_brush_desc">Brush: drag over the model to paint. Two fingers, or a drag that starts off the model, move the view.</string>
-    <string name="paint_mode_fill_desc">Fill: tap a surface; the colour spreads until it meets an edge sharper than the angle below. Hold and slide to preview.</string>
-    <string name="paint_mode_regions_desc">Regions: the model is split at its creases (outlined); tap one to fill it, over any colour.</string>
+    <string name="paint_mode_fill_desc">Fill: tap a surface; the color spreads until it meets an edge sharper than the angle below. Hold and slide to preview.</string>
+    <string name="paint_mode_regions_desc">Regions: the model is split at its creases (outlined); tap one to fill it, over any color.</string>
     <string name="paint_mode_bands_desc">Bands: tap the model to paint a band all the way round, from that point up by the height below; drag to paint a taller band.</string>
-    <string name="paint_mode_object_desc">Object: tap a part to give the whole part this colour, or use the actions below on the whole object.</string>
+    <string name="paint_mode_object_desc">Object: tap a part to give the whole part this color, or use the actions below on the whole object.</string>
     <string name="paint_depth">Paint depth</string>
     <string name="paint_depth_top">Top</string>
     <string name="paint_depth_bottom">Bottom</string>
@@ -245,7 +245,7 @@
     <string name="open_as_project">Open project</string>
     <string name="import_models_only">Import models</string>
     <string name="filament_choice_title">Filaments in this project</string>
-    <string name="filament_choice_text">The project brings its own filaments. Replacing yours resets your synced AMS colours and filament edits.</string>
+    <string name="filament_choice_text">The project brings its own filaments. Replacing yours resets your synced AMS colors and filament edits.</string>
     <string name="filament_current">Current (yours)</string>
     <string name="filament_project">Project</string>
     <string name="filament_remember">Remember my choice</string>
@@ -353,7 +353,7 @@
     <string name="export_preset">Export preset</string>
     <string name="export_stl">Export plate as STL</string>
     <string name="filament">Filament</string>
-    <string name="colour_changes">Colour changes</string>
+    <string name="colour_changes">Color changes</string>
     <string name="filament_vendors">Filament brands</string>
     <string name="filament_vendors_text">Choose which brands appear in the filament lists</string>
     <string name="plate_types">Plate types</string>
@@ -362,7 +362,7 @@
     <string name="plate_type_for_new">Use %1$s for new plates</string>
     <string name="plate_type_printer_default">The printer\'s default</string>
     <string name="prefer_my_filaments">Keep my filament picks per AMS slot</string>
-    <string name="prefer_my_filaments_text">After a filament sync, a preset you pick for a slot (or save there) stays in that slot on later syncs, until the printer reports another filament or colour in it (a new spool, read by RFID or set on the printer). Slots you never picked get the printer\'s Bambu preset.</string>
+    <string name="prefer_my_filaments_text">After a filament sync, a preset you pick for a slot (or save there) stays in that slot on later syncs, until the printer reports another filament or color in it (a new spool, read by RFID or set on the printer). Slots you never picked get the printer\'s Bambu preset.</string>
     <string name="match_nozzle">Match the installed nozzle</string>
     <string name="match_nozzle_text">A connected Bambu Lab printer reports its nozzle; printer presets for another nozzle size are then hidden and a mismatch is flagged. Switch off to see all of them.</string>
     <string name="nozzle_mismatch">The printer reports a %1$s mm nozzle; this preset is for another size.</string>
@@ -381,7 +381,7 @@
     <string name="flow_linear">Single pass (YOLO)</string>
     <string name="flushing_volumes">Flushing volumes</string>
     <string name="flush_matrix_text">Purge volume in mm³ when changing from the filament of a row to the filament of a column.</string>
-    <string name="auto_calculate">Auto-calculate from colours</string>
+    <string name="auto_calculate">Auto-calculate from colors</string>
     <string name="from">From</string>
     <string name="gcode_color">Color change</string>
     <string name="gcode_custom">Custom G-code</string>
@@ -431,7 +431,7 @@
     <string name="measure_gap">Gap between the parallel faces</string>
     <string name="measure_to_face">Square to the face</string>
     <string name="measure_to_bed">Height above the bed</string>
-    <string name="measure_centres">Centre to centre</string>
+    <string name="measure_centres">Center to center</string>
     <string name="measure_straight">Straight line %1$s mm</string>
     <string name="measure_angle">Angle between the faces %1$s°</string>
     <string name="measure_snap_toggle">Snap to corners and edges</string>
@@ -445,7 +445,7 @@
     <string name="build_printer">Printer volume ghost</string>
     <string name="move_lock">Move along one axis: free, X, Y (keys X / Y / Z while dragging)</string>
     <string name="measure_along_axis">Along %1$s</string>
-    <string name="measure_along_centres">Centre to centre, along %1$s</string>
+    <string name="measure_along_centres">Center to center, along %1$s</string>
     <string name="measure_along_step">Along %1$s° up, %2$s° round from X</string>
     <string name="measure_axes_toggle">Lock to X / Y / Z</string>
     <string name="measure_steer_toggle">Steer camera (hold: frames the snap, fast slide: out)</string>
@@ -506,7 +506,7 @@
     <string name="paint">Paint</string>
     <string name="paint_color">Color painting</string>
     <string name="paint_layers">Filaments</string>
-    <string name="paint_change_estimate">Plate estimate: colour changes %1$d · flush ~%2$.1f g</string>
+    <string name="paint_change_estimate">Plate estimate: color changes %1$d · flush ~%2$.1f g</string>
     <string name="paint_layer_menu">Filament actions</string>
     <string name="paint_layer_hide">Hide</string>
     <string name="paint_layer_show">Show</string>
@@ -529,7 +529,7 @@
     <string name="pass_n">Pass %d</string>
     <string name="pause">Pause</string>
     <string name="perform_cut">Cut</string>
-    <string name="cut_hint">Drag the red disc up or down to set the height; drag a ring to tilt it (snaps every 5°, 45° near the centre). Tap the object to cut there (a hole: its centre); long-press a face to cut parallel to it. The red line on the object is where it cuts.</string>
+    <string name="cut_hint">Drag the red disc up or down to set the height; drag a ring to tilt it (snaps every 5°, 45° near the center). Tap the object to cut there (a hole: its center); long-press a face to cut parallel to it. The red line on the object is where it cuts.</string>
     <string name="cut_level">Level</string>
     <string name="plate_n">Plate %d</string>
     <string name="plate_type">Plate type</string>
@@ -582,7 +582,7 @@
     <string name="reset_all">Reset all changes</string>
     <string name="resize">Resize</string>
     <string name="resize_done">Done resizing</string>
-    <string name="resize_hint">Drag a handle: corners scale evenly, colours stretch one axis</string>
+    <string name="resize_hint">Drag a handle: corners scale evenly, colors stretch one axis</string>
     <string name="rotate">Rotate</string>
     <string name="rotate_done">Done rotating</string>
     <string name="rotate_hint">Drag a ring to turn about its axis</string>
@@ -603,7 +603,7 @@
     <string name="saving_project">Saving project…</string>
     <string name="scale">Scale</string>
     <string name="scale_to_mm">Scale to mm</string>
-    <string name="import_maybe_metres">Very small model. Saved in metres?</string>
+    <string name="import_maybe_metres">Very small model. Saved in meters?</string>
     <string name="import_maybe_inches">Very small model. Saved in inches?</string>
     <string name="scheme_fan">Fan speed</string>
     <string name="scheme_filament">Filament</string>
@@ -714,8 +714,8 @@
     <string name="slicing">Slicing</string>
     <string name="smooth">Smooth</string>
     <string name="source_code">Source code</string>
-    <string name="licenses">Open-source licences</string>
-    <string name="licenses_missing">The licence notes are missing from this build. See THIRD_PARTY_NOTICES.md in the source code.</string>
+    <string name="licenses">Open-source licenses</string>
+    <string name="licenses_missing">The license notes are missing from this build. See THIRD_PARTY_NOTICES.md in the source code.</string>
     <string name="split">Split</string>
     <string name="split_objects">To objects</string>
     <string name="split_parts">To parts</string>
@@ -723,10 +723,10 @@
     <string name="assemble">Assemble</string>
     <string name="center_on_plate">Center on plate</string>
     <string name="align_left">Align left</string>
-    <string name="align_center_x">Align centres left to right</string>
+    <string name="align_center_x">Align centers left to right</string>
     <string name="align_right">Align right</string>
     <string name="align_back">Align to back</string>
-    <string name="align_center_y">Align centres front to back</string>
+    <string name="align_center_y">Align centers front to back</string>
     <string name="align_front">Align to front</string>
     <string name="add_part">Add part</string>
     <string name="mesh_boolean">Mesh boolean</string>
@@ -818,7 +818,7 @@
     <string name="web_ui_error">Cannot load %s</string>
     <string name="retry">Retry</string>
     <string name="local_network_hint">The app may not access the local network. Allow \"Nearby devices / local network\" for OrcaStudio-Android in the Android app settings.</string>
-    <string name="color_change_needs_filament">Add a second filament for colour changes: the change switches to that filament and runs the printer\'s filament change G-code.</string>
+    <string name="color_change_needs_filament">Add a second filament for color changes: the change switches to that filament and runs the printer\'s filament change G-code.</string>
     <string name="damping">Damping</string>
     <string name="frequency_x">Frequency X</string>
     <string name="frequency_y">Frequency Y</string>
@@ -1085,7 +1085,7 @@
     <string name="scad_sn_scale_desc">scale: 2 = twice as big, 0.5 = half</string>
     <string name="scad_sn_mirror">Mirror</string>
     <string name="scad_sn_mirror_desc">Flips what follows to the other side</string>
-    <string name="scad_sn_center">Centred box</string>
+    <string name="scad_sn_center">Centered box</string>
     <string name="scad_sn_center_desc">center = true puts the middle at 0, 0, 0</string>
     <string name="scad_sn_difference">Cut away</string>
     <string name="scad_sn_difference_desc">difference: the first shape minus all the others (holes, slots)</string>
@@ -1192,7 +1192,7 @@
     <string name="sketch_hint_select">Tap an outline · drag corners · drag the square on a side to bend it · drag empty space to pan</string>
     <string name="sketch_hint_lines">Tap corners · tap the first corner (or Close) to finish</string>
     <string name="sketch_hint_rect">Drag from corner to corner</string>
-    <string name="sketch_hint_circle">Drag from the centre outwards</string>
+    <string name="sketch_hint_circle">Drag from the center outwards</string>
     <string name="sketch_close">Close the outline</string>
     <string name="sketch_bend">Bend (1 = half circle)</string>
     <string name="sketch_straight">Straighten</string>
@@ -1232,7 +1232,7 @@
     <string name="shape_mirror_axis">Mirror along %1$s</string>
     <string name="shape_align">Align</string>
     <string name="shape_align_min">low side</string>
-    <string name="shape_align_center">centre</string>
+    <string name="shape_align_center">center</string>
     <string name="shape_align_max">high side</string>
     <string name="shape_drop">Put on the workplane</string>
     <string name="shape_name">Name</string>
@@ -1301,7 +1301,7 @@
     <string name="shape_repeat_circle">Around a circle</string>
     <string name="shape_repeat_count">Copies</string>
     <string name="shape_repeat_angle">Angle (°)</string>
-    <string name="shape_repeat_center">Centre</string>
+    <string name="shape_repeat_center">Center</string>
     <string name="shape_repeat_step">Step</string>
     <string name="shape_slider_menu">Sliders for these fields</string>
     <string name="shape_size_lock">Keep proportions (W, D, H change together)</string>
@@ -1353,7 +1353,7 @@
     <string name="lab_scale_hint">Sizes apply when you let go of the slider.</string>
     <string name="lab_show_plates">Show the plate switcher over the 3D view</string>
     <string name="lab_plate_hd">Detailed plates: dark plate with the bed-type lettering, as in desktop OrcaSlicer (see-through from below)</string>
-    <string name="lab_plate_realistic">Realistic plates: each bed type in its real colour and texture (needs detailed plates)</string>
+    <string name="lab_plate_realistic">Realistic plates: each bed type in its real color and texture (needs detailed plates)</string>
     <string name="scad_draft_preview">Draft while dragging</string>
     <string name="scad_on_plate">Show the design on the plate</string>
     <string name="scad_off_plate">Back to the design view</string>
@@ -1541,7 +1541,7 @@
     <string name="fl_cut">cut</string>
     <string name="fl_lay_on_face">lay on face</string>
     <string name="fl_measure">measure</string>
-    <string name="fl_paint_color">paint colours</string>
+    <string name="fl_paint_color">paint colors</string>
     <string name="fl_paint_support">paint supports</string>
     <string name="fl_shape_builder">make a part</string>
     <string name="fl_add_svg">SVG import</string>
@@ -1551,7 +1551,7 @@
     <string name="fl_align">align</string>
     <string name="fl_view_section">section view</string>
     <string name="fl_view_extras">view extras</string>
-    <string name="fl_multi_filament">multicolour settings</string>
+    <string name="fl_multi_filament">multicolor settings</string>
     <string name="fl_overhang_view">overhang view</string>
     <string name="fl_split">split</string>
     <string name="fl_assemble">assemble</string>
