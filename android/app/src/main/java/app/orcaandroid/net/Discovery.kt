@@ -18,6 +18,9 @@ import kotlin.concurrent.thread
 /** A printer found on the local network. */
 data class DiscoveredPrinter(val name: String, val type: HostType, val address: String, val serial: String = "")
 
+/** The address of a found service as the connection takes it: an IPv6 address needs brackets in front of a port. */
+internal fun hostAndPort(host: String, port: Int) = (if (':' in host) "[$host]" else host) + if (port == 80) "" else ":$port"
+
 /**
  * Finds printers on the LAN: Moonraker, OctoPrint and PrusaLink via mDNS/DNS-SD, Bambu Lab
  * printers via their SSDP announcements (UDP 2021), Creality printers via [CrealityMdns]. Emits each printer once while collected.
@@ -44,8 +47,7 @@ class Discovery(private val context: Context) {
                 override fun onServiceResolved(info: NsdServiceInfo) {
                     @Suppress("DEPRECATION")
                     val host = info.host?.hostAddress ?: return
-                    val port = if (info.port == 80) "" else ":${info.port}"
-                    emit(DiscoveredPrinter(info.serviceName, type, "$host$port"))
+                    emit(DiscoveredPrinter(info.serviceName, type, hostAndPort(host, info.port)))
                 }
             }
             @Suppress("DEPRECATION")
