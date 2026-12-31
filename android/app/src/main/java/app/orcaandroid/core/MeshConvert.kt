@@ -103,7 +103,7 @@ object MeshConvert {
      * callers handle first) and anything that resolves outside the model's parent folder.
      */
     internal fun resolveSibling(model: File, uri: String): File {
-        val decoded = java.net.URLDecoder.decode(uri, "UTF-8")
+        val decoded = java.net.URLDecoder.decode(uri.replace("+", "%2B"), "UTF-8") // made for forms, where + is a space
         require(!decoded.startsWith("/") && !decoded.startsWith("\\") && !Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(decoded)) { "Bad glTF uri" }
         val root = (model.absoluteFile.parentFile ?: error("no parent")).canonicalFile
         val out = File(root, decoded).canonicalFile
