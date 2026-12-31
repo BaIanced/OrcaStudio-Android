@@ -138,6 +138,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -778,8 +779,18 @@ private fun ToolButtons(
     val currentOnDrag by rememberUpdatedState(onAddDrag)
     val currentOnDragEnd by rememberUpdatedState(onAddDragEnd)
 
+    // A finger's or mouse's tap, hold and drag are told apart below; a click without one comes from a key, a D-pad or a screen reader.
+    val pointerDown = remember { booleanArrayOf(false) }
     val addModifier = if (onAddDrag != null) {
         Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    // Lifting ends the press only after the button saw it (its click comes in the Main pass).
+                    if (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) pointerDown[0] = true
+                    else { awaitPointerEvent(PointerEventPass.Final); pointerDown[0] = false }
+                }
+            }
+        }.pointerInput(Unit) {
             detectTapDragOrLongPress(
                 onTap = { currentOnTap() },
                 onLongPress = { currentOnLongPress?.invoke() },
@@ -792,7 +803,7 @@ private fun ToolButtons(
     Box(addModifier) {
         // The plus carries its word (the guide and the empty-plate hint name the button "Add").
         ToolButton(Icons.Default.Add, stringResource(R.string.add), active = false, tip = onAddDrag == null, face = { AddFace() }) {
-            if (onAddDrag == null) addMenu = true
+            if (onAddDrag == null || !pointerDown[0]) addMenu = true
         }
         AddMenu(state, vm, addMenu, onDismiss = { addMenu = false }, onDialog = { dialog = it })
     }
