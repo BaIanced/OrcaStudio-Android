@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.prepare
 
+import app.orcaandroid.ui.FLUSH_KEYS
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -247,7 +248,7 @@ private fun PresetsTab(state: UiState, vm: AppViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PickerField(stringResource(R.string.process), state.device.print,
             presetItems(setup?.prints.orEmpty(), userGroup, vendorGroup, { it.name }, { it.system }) { listOf(it.vendor.ifEmpty { "System" }) },
-            vm.presets::selectPrint, Modifier.weight(1f), modified = state.device.overrides[PresetType.PRINT].orEmpty().isNotEmpty(),
+            vm.presets::selectPrint, Modifier.weight(1f), modified = (state.device.overrides[PresetType.PRINT].orEmpty() - FLUSH_KEYS).isNotEmpty(),
             openGroups = setOf(userGroup))
         Tip(stringResource(R.string.edit)) { IconButton(onClick = { vm.presets.openEditor(EditorTarget.Preset(PresetType.PRINT)) }) { Icon(Icons.Default.Tune, stringResource(R.string.edit)) } }
     }

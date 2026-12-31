@@ -516,8 +516,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         PresetType.PRINT -> edits
     }
 
-    /** Drops the edits of [type]'s preset; a mixed slot stays mixed. */
-    fun resetAll(type: PresetType) = editOverrides(type) { it.mixOnly() }
+    /** Drops the edits of [type]'s preset; a mixed slot stays mixed, and the project keeps its flushing volumes. */
+    fun resetAll(type: PresetType) = editOverrides(type) { edits -> edits.filterKeys { it in Mix.KEYS || it in FLUSH_KEYS } }
 
     /** Applies [edit] to the edits of [type] (filament: of the active slot) and syncs the engine. */
     private fun editOverrides(type: PresetType, edit: (Map<String, String>) -> Map<String, String>) = store.launch {
