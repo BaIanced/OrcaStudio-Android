@@ -588,8 +588,8 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(12.dp))
-                    NumberField(v, { onChange(it.typed().coerceIn(min, max)) }, Modifier.width(96.dp), decimals = p.decimals)
-                } else NumberField(v, { onChange(it.typed()) }, Modifier.fillMaxWidth(), decimals = p.decimals)
+                    NumberField(v, { onChange(it.typed().coerceIn(min, max)) }, Modifier.width(96.dp), decimals = p.decimals(value))
+                } else NumberField(v, { onChange(it.typed()) }, Modifier.fillMaxWidth(), decimals = p.decimals(value))
             }
             ScadParam.Kind.VECTOR -> {
                 @Suppress("UNCHECKED_CAST") val list = value as List<Double>
@@ -598,7 +598,7 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                         NumberField(d.toFloat(), { f ->
                             val x = f.typed().let { x -> p.min?.let { x.coerceAtLeast(it) } ?: x }.let { x -> p.max?.let { x.coerceAtMost(it) } ?: x }
                             onChange(list.toMutableList().also { it[i] = x })
-                        }, Modifier.weight(1f), label = "${i + 1}", decimals = p.decimals)
+                        }, Modifier.weight(1f), label = "${i + 1}", decimals = p.decimals(d))
                     }
                 }
             }
