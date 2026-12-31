@@ -436,7 +436,8 @@ private fun PassphraseDialog(title: String, text: String, confirm: Boolean, onDi
                 }
                 if (confirm) KeyboardOnOk { tv, _ ->
                     OutlinedTextField(again, { again = it }, Modifier.fillMaxWidth().then(tv).rowKeys(), singleLine = true,
-                        label = { Text(stringResource(R.string.passphrase_repeat)) }, visualTransformation = PasswordVisualTransformation(), isError = again.isNotEmpty() && mismatch)
+                        label = { Text(stringResource(R.string.passphrase_repeat)) }, visualTransformation = PasswordVisualTransformation(), isError = again.isNotEmpty() && mismatch,
+                        supportingText = if (again.isNotEmpty() && mismatch) { { Text(stringResource(R.string.passphrase_mismatch)) } } else null)
                 }
             }
         },

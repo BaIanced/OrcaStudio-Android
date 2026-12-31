@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import app.orcaandroid.ui.components.KeyboardOnOk
@@ -182,6 +184,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     val nozzle = stringResource(R.string.device_nozzle)
     val bed = stringResource(R.string.device_bed)
     val line = when {
+        connection.type.canUpload && !connection.type.reportsStatus -> stringResource(R.string.status_not_reported)
         !connection.type.canUpload -> stringResource(R.string.web_ui_only_short)
         status != null -> listOfNotNull(
             stateLabel(status.state),
@@ -386,9 +389,11 @@ private fun PrinterPanel(state: UiState, vm: AppViewModel, modifier: Modifier) {
     if (status == null) {
         val error = state.device.printerStatusError
         if (error == null) {
-            // Hosts without a status (MKS) wait here for good, so the history stays reachable beside the spinner.
             Column(modifier.verticalFocusScroll().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                // Hosts without a status (MKS) have nothing to wait for.
+                if (state.device.connection?.type?.reportsStatus == false) PanelCard(stringResource(R.string.device_status)) {
+                    Text(stringResource(R.string.status_not_reported_text), style = MaterialTheme.typography.bodyMedium)
+                } else Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 PrintHistoryCard(state, vm, canReprint = true)
             }
         } else {
@@ -673,7 +678,12 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                             if (d.serial.isNotEmpty()) serial = d.serial
                         }.padding(vertical = 6.dp))
                 }
-                testResult?.takeIf { it.first == current.copy(webUrl = "") }?.let { (_, text) -> Text(text, style = MaterialTheme.typography.bodySmall) }
+                testResult?.takeIf { it.first == current.copy(webUrl = "") }?.let { (_, text) ->
+                    // It comes below everything else in the dialog: scroll to it, or Test seems to do nothing.
+                    val reveal = remember { BringIntoViewRequester() }
+                    LaunchedEffect(text) { delay(50); reveal.bringIntoView() }
+                    Text(text, Modifier.bringIntoViewRequester(reveal), style = MaterialTheme.typography.bodySmall)
+                }
             }
         },
         confirmButton = {
@@ -690,7 +700,7 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                         testResult = current.copy(webUrl = "") to text
                         testing = false
                     }
-                }, enabled = current.isConfigured && !testing) { Text(stringResource(R.string.test)) }
+                }, enabled = current.isConfigured && !testing) { Text(stringResource(if (testing) R.string.checking else R.string.test)) }
                 TextButton(onClick = { onDismiss(); vm.device.setConnection(current) }, enabled = current.isConfigured) { Text(stringResource(R.string.save)) }
             }
         },

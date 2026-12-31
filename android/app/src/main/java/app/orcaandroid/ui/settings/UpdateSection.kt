@@ -59,6 +59,11 @@ fun UpdateSection() {
                     TextButton(onClick = { mgr.install() }) { Text(stringResource(R.string.update_install)) }
                 else TextButton(onClick = { allowInstalls.launch(mgr.installPermissionIntent()) }) { Text(stringResource(R.string.update_allow_installs)) }
                 is UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> {}
+                // The release is known: download it again without another check.
+                is UpdateState.Failed -> s.info.let { info ->
+                    if (info != null) TextButton(onClick = { mgr.download(info) }) { Text(stringResource(R.string.update_download)) }
+                    else TextButton(onClick = { mgr.check(pre) }) { Text(stringResource(R.string.update_check_now)) }
+                }
                 else -> TextButton(onClick = { mgr.check(pre) }) { Text(stringResource(R.string.update_check_now)) }
             }
         }
@@ -76,7 +81,7 @@ private fun updateStateText(st: UpdateState): String = when (st) {
     is UpdateState.Downloading -> stringResource(R.string.update_downloading, (st.progress.coerceAtLeast(0f) * 100).toInt())
     is UpdateState.ReadyToInstall -> stringResource(R.string.update_ready, st.info.run)
     is UpdateState.Installing -> stringResource(R.string.update_installing)
-    is UpdateState.Failed -> stringResource(R.string.update_failed, st.message)
+    is UpdateState.Failed -> stringResource(if (st.info == null) R.string.update_check_failed else R.string.update_failed, st.message)
 }
 
 /**
