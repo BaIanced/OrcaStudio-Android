@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.settings
 
+import app.orcaandroid.ui.FLUSH_KEYS
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -182,7 +183,7 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
         set = { k, v -> vm.presets.setOption(type, k, v, slot) },
         reset = { k -> vm.presets.resetOption(type, k) },
         // The mix recipe of a mixed slot is no edit of its preset.
-        modifiedCount = (state.device.overridesOf(type) - Mix.KEYS).size,
+        modifiedCount = (state.device.overridesOf(type) - Mix.KEYS - FLUSH_KEYS).size,
         slot = slot,
     )
     val focusManager = LocalFocusManager.current
