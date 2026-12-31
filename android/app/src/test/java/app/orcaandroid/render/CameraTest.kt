@@ -182,6 +182,20 @@ class CameraTest {
         assertEquals(1f to 4400f, c.clip())
     }
 
+    @Test fun viewKeyChangesWithEverythingThatMovesThePicture() {
+        val c = Camera().apply { setViewport(1000, 800) }
+        val changes = listOf<Camera.() -> Unit>(
+            { orbit(1f, 0f) }, { orbit(0f, 1f) }, { zoom(1.1f) }, { pan(3f, 0f) }, { aim(target = Vec3(1f, 2f, 3f)) },
+            { setViewport(1000, 700) }, { perspective = false }, { minScaleHeight = 900 }, { bottomInset = 50 },
+        )
+        for ((i, change) in changes.withIndex()) {
+            val before = c.viewKey()
+            assertEquals(before, c.viewKey())
+            c.change()
+            org.junit.Assert.assertNotEquals("change $i", before, c.viewKey())
+        }
+    }
+
     @Test fun panMovesTargetInViewPlane() {
         // Viewport height 100, distance 400: scale = 2 * 400 * tan(17.5 deg) / 100 = 2.52239 mm per px.
         // At yaw -60 / pitch 40: right = (0.86603, 0.5, 0), up = (-0.32139, 0.55667, 0.76604).

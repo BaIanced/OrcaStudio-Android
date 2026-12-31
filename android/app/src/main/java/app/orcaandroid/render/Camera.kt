@@ -45,6 +45,9 @@ class Camera {
 
     @Synchronized fun viewportSize() = width to height
 
+    /** All that decides where a point shows: as long as it stays equal, so does everything drawn through [project]. */
+    @Synchronized fun viewKey(): List<Any> = state().toList() + listOf(width, height, perspective, minScaleHeight, bottomInset)
+
     /**
      * Pixels at the bottom of the view that a floating card covers: the projection centres the target in the rest, so the
      * model stays visible above the card. Picking and projecting use the same matrix, so they follow. 0 = the whole view.
