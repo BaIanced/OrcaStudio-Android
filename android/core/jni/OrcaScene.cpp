@@ -1364,9 +1364,13 @@ json OrcaEngine::arrange(int plate)
             for (size_t i = 0; i < obj->instances.size(); ++i)
                 all.emplace_back(obj, i);
         const bool one_plate = m_plates.size() == 1;
+        const std::vector<PlateInfo> before = m_plates;
         m_plates.assign(1, {});
         m_layout_rect = bed_rect();
         arrange_plate(0, &all);
+        // Plate n keeps its plate type and tower place, as on the desktop, instead of going back to the default ones.
+        for (size_t p = 0; p < std::min(before.size(), m_plates.size()); ++p)
+            m_plates[p] = before[p];
         // Objects may have changed plates, so the layer pauses / filament changes (by plate index) no
         // longer belong to them. A single plate that stays one keeps its own.
         if (!one_plate || m_plates.size() != 1)
