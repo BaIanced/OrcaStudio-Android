@@ -32,8 +32,8 @@ class PrintWidget : AppWidgetProvider() {
                     putString("state", status.state.name)
                     putFloat("progress", status.progress ?: -1f)
                     putLong("remaining", status.remainingSeconds ?: -1L)
+                    // Nothing that differs on every poll: the file is only written when a value has changed.
                     putString("alert", status.alerts.firstOrNull()?.let { it.text ?: it.display })
-                    putLong("at", System.currentTimeMillis())
                 }
             }.apply()
             val manager = AppWidgetManager.getInstance(context)
