@@ -2,6 +2,7 @@ package app.orcaandroid.ui
 
 import android.content.Intent
 import android.net.Uri
+import app.orcaandroid.ai.McpExport
 import app.orcaandroid.R
 import app.orcaandroid.core.FailureStreak
 import app.orcaandroid.core.FilamentSlot
@@ -638,7 +639,8 @@ class FileController(
     fun gcodeFileName(plate: Int = store.value.slicing.previewPlate): String {
         val s = store.value
         val base = s.workspace.projectName ?: s.workspace.scene.objectsOn(plate).firstOrNull()?.name?.substringBeforeLast('.') ?: "plate"
-        return if (s.workspace.scene.plates.size > 1) "${base}_plate${plate + 1}.gcode" else "$base.gcode"
+        // A name can hold "/", which some printers take for a folder and others refuse.
+        return McpExport.defaultGcodeName(if (s.workspace.scene.plates.size > 1) "${base}_plate${plate + 1}.gcode" else "$base.gcode")
     }
 
     /** [plate]: the [shownPlate] when the file dialog was opened, which its suggested name stands for. */
