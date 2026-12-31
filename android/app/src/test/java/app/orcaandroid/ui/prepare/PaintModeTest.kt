@@ -1,5 +1,7 @@
 package app.orcaandroid.ui.prepare
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.Tool
 import app.orcaandroid.ui.toolAfterScreenChange
@@ -132,5 +134,12 @@ class PaintModeTest {
         assertEquals(1, PaintMode.entered(paint, PaintMode.FILL, PaintMode.OBJECT).state)
         // Same mode is a no-op and returns the tool untouched.
         assertSame(paint, PaintMode.entered(paint, PaintMode.FILL, PaintMode.FILL))
+    }
+
+    /** With one filament a colour stroke would print as if it weren't there; the other kinds don't need one. */
+    @Test fun colourNeedsASecondFilament() {
+        assertTrue(PaintMode.needsFilament("color", 1))
+        assertFalse(PaintMode.needsFilament("color", 2))
+        for (kind in listOf("support", "seam", "fuzzy")) assertFalse(kind, PaintMode.needsFilament(kind, 1))
     }
 }

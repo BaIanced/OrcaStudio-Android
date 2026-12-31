@@ -16,6 +16,12 @@ object PaintMode {
     const val BANDS = "bands"
     const val OBJECT = "object"
 
+    /**
+     * Whether painting [kind] does nothing with [filaments] slots: a colour needs a second one. The desktop doesn't open the tool then
+     * (src-orca src/slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.cpp:84); here it opens, with the way to a second filament in it.
+     */
+    fun needsFilament(kind: String, filaments: Int): Boolean = kind == "color" && filaments < 2
+
     /** The mode a [shape] belongs to on its own: fill-like shapes are Fill, the height band is Bands, every brush shape is Brush. */
     fun ofShape(shape: String): String = when (shape) {
         "fill", "regions" -> FILL
