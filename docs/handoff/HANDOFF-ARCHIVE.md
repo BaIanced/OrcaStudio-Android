@@ -5959,3 +5959,8 @@ PASS: 1 (turned and scaled part split to objects: nothing moves), 2 (two parts, 
 
 ## Duet review 27, prototypes A to E (2026-12-31)
 Not in the work branch: the user decides which to take (branch `duet/task-27`, DUET-REVIEW-27.md). Taken from it: a filament picked for an object also reaches its parts (checked against GUI_ObjectList.cpp set_extruder_for_items). A CI build of a `duet/*` branch is refused by the release environment: build it as a local debug app (HANDOFF-REFERENCE `stage-from-apk.sh`).
+
+## Reviews 25, 26, 28, 29 on the SHIELD, r752 (2026-12-31)
+PASS: 26 steps 6 and 10. Half: 28 step 2 (the header's `flush_volumes_matrix` = session matrix x 0.3, as desktop; dialog and restart half open).
+FAIL, fixed, retest with build 756: 29 step 3 (Apply for pauses and color changes: cast error, ee8b5904, 2b87a8c6, ec02002b); 25 step 1 (every slot removal ended in "key 'ids' not found" since cb95a68f: `addIds` puts its own `ids` into each engine call, so no call may have an argument with that name; 9db46d6d, test noCallHasIdsOfItsOwn).
+Design ideas A to E run on the second phone (local debug app `.proto`), screenshots given to the user. Seen there: the Cut card (E) covers the object being cut on a phone; "Turn it on" (C) reads better as "Turn on supports".
