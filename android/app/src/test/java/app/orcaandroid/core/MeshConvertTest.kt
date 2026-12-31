@@ -147,4 +147,10 @@ class MeshConvertTest {
             ReaderFuzz.guard("m.bin, round $round") { MeshConvert.convert(f, listOf(0xFFFFFF)) }
         }
     }
+
+    @Test fun aPlusInAFileNameIsNotASpace() {
+        val f = fixture()
+        assertEquals("lid+base 2.bin", MeshConvert.resolveSibling(f, "lid+base%202.bin").name)
+        assertEquals("a+b.bin", MeshConvert.resolveSibling(f, "a%2Bb.bin").name)
+    }
 }
