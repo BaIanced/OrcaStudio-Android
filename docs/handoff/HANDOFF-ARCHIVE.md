@@ -5726,3 +5726,7 @@ Done items and known limits moved out of the backlog, unchanged.
 ## 2026-12-30 Merge PR #117 and disk cleanup
 - User: "yes merge also clean up any temp files we don't need to free up storage, keep working temp files though". PR #117 merged (1414c55f): print block, app-wide sends, plain connection-error text. The connection text is unit-tested only.
 - Deleted 61 GB of old CI downloads (symbols, mapping, APKs) and gradle test outputs; C: 63 -> 78 GB free, D: 248 -> 296 GB. Kept: APKs r719/r728/r730, measuring files, backups, roadmap, worktrees, engine headers, `c-drive-moved` G-code.
+
+## 2026-12-30 Several files dropped at once (r730, phone hidden display)
+- Three STL files dragged from the Files app onto the plate: highlight and "Drop files to open them" shown, all three imported, one new plate each (known import rule). Two files dropped over the Models page: app switches to Prepare, both imported. PASS.
+- Recipe: `am start --display N --windowingMode 6`, then `am task resize <task> l t r b` for each app (mode 5 is ignored on the phone); drag with `input touchscreen -d N motionevent DOWN / MOVE / UP`, 1.2 s hold after DOWN.
