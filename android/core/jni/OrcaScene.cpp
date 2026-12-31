@@ -2127,9 +2127,12 @@ json OrcaEngine::replace_mesh(int object, const std::string &path, const std::st
     new_volume->set_type(old_volume->type());
     new_volume->set_material_id(old_volume->material_id());
     new_volume->set_transformation(old_volume->get_transformation());
-    new_volume->translate(new_volume->get_transformation().get_matrix_no_offset() * (new_volume->source.mesh_offset - old_volume->source.mesh_offset));
+    // Both meshes are centred: how far the new one's middle lies from the old one's, in the file's coordinates.
+    const Vec3d moved = new_volume->source.mesh_offset - old_volume->source.mesh_offset;
+    new_volume->translate(new_volume->get_transformation().get_matrix_no_offset() * moved);
     if (auto saved = old_volume->save_painting()) {
-        saved->mesh.transform(Geometry::translation_transform(new_volume->mesh().get_init_shift()));
+        // restore_painting() adds the init shift to the new mesh. Without [moved] the painting slid by it on a design that grew.
+        saved->mesh.transform(Geometry::translation_transform(new_volume->mesh().get_init_shift() - moved));
         new_volume->restore_painting(saved);
     }
     std::swap(obj.volumes[old_idx], obj.volumes.back());
