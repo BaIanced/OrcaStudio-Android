@@ -50,10 +50,12 @@ object ScadExamples {
         /* [Hidden] */
         ${'$'}fn = 48;
 
+        // The radius is at most half the width or depth: a larger one would make the box grow.
         module rounded_box(size, r) {
-            if (r <= 0) cube(size);
-            else hull() for (x = [r, size.x - r], y = [r, size.y - r])
-                translate([x, y, 0]) cylinder(r = r, h = size.z);
+            r2 = min(r, size.x / 2 - 0.01, size.y / 2 - 0.01);
+            if (r2 <= 0) cube(size);
+            else hull() for (x = [r2, size.x - r2], y = [r2, size.y - r2])
+                translate([x, y, 0]) cylinder(r = r2, h = size.z);
         }
 
         difference() {
@@ -128,10 +130,13 @@ object ScadExamples {
         /* [Hidden] */
         ${'$'}fn = 96;
 
+        // The hole leaves a wall of 0.5 mm or more, also in the middle of a flat side.
+        largest = outer * cos(180 / sides) - 1;
+
         difference() {
             cylinder(h = height, d = outer, ${'$'}fn = sides);
             // The hole is a bit taller than the part so it cuts all the way through.
-            translate([0, 0, -1]) cylinder(h = height + 2, d = min(hole, outer - 1));
+            translate([0, 0, -1]) cylinder(h = height + 2, d = min(hole, largest));
         }
     """.trimIndent() + "\n")
 
@@ -234,9 +239,12 @@ object ScadExamples {
         // Bore diameter (mm)
         bore = 5; // [0:0.5:20]
 
+        // The bore leaves about 1 mm under the teeth of a small gear.
+        largest_bore = (teeth - 2.5) * pitch / PI - 2;
+
         gear(number_of_teeth = teeth, circular_pitch = pitch,
              gear_thickness = thickness, rim_thickness = thickness, hub_thickness = thickness,
-             bore_diameter = bore);
+             bore_diameter = min(bore, largest_bore));
     """.trimIndent() + "\n")
 
     val TAG = Example(R.string.scad_tpl_tag, R.string.scad_tpl_tag_desc, "name_tag.scad", """
