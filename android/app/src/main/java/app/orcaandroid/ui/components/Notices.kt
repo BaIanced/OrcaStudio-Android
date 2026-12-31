@@ -132,7 +132,10 @@ fun Notices(state: UiState, vm: AppViewModel, modifier: Modifier = Modifier) {
     Surface(modifier.semantics { paneTitle = said }.widthIn(max = 520.dp).padding(horizontal = 8.dp), shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(2.dp, red), shadowElevation = 8.dp) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f, fill = false).heightIn(max = 260.dp).verticalFocusScroll().padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 260.dp)
+                // With nothing in it to focus, the text itself scrolls with the D-pad.
+                .then(if (open.any { n -> n.fix != null || n.buttons.isNotEmpty() || n.lines.any { it.fix != null } }) Modifier.verticalFocusScroll() else Modifier.verticalTextScroll())
+               .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 open.forEach { n ->
                     Text(n.title, color = red, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)

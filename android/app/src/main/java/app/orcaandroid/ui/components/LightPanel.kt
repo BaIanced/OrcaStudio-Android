@@ -1,6 +1,22 @@
 package app.orcaandroid.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +45,24 @@ import app.orcaandroid.core.ViewDefaults
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * The light after an arrow key on the ball: left / right turn it, up / down raise and lower it. Null where the key does nothing, at the
+ * highest and the lowest light too, so a D-pad goes on from there.
+ */
+internal fun lightStep(key: Key, azimuth: Float, elevation: Float): Pair<Float, Float>? {
+    val range = ViewDefaults.LIGHT_ELEVATIONS
+    fun turned(by: Float) = (azimuth + by).let { if (it > 180f) it - 360f else if (it <= -180f) it + 360f else it }
+    return when (key) {
+        Key.DirectionLeft -> turned(15f) to elevation
+        Key.DirectionRight -> turned(-15f) to elevation
+        Key.DirectionUp -> (elevation + 5f).coerceIn(range).takeIf { it != elevation }?.let { azimuth to it }
+        Key.DirectionDown -> (elevation - 5f).coerceIn(range).takeIf { it != elevation }?.let { azimuth to it }
+        else -> null
+    }
+}
 
 /**
  * Light direction on a lit ball seen from above the bed (right = +X, up = +Y): the dot is where the key light stands,
@@ -48,7 +81,18 @@ fun LightPanel(azimuth: Float, elevation: Float, onLight: (Float, Float) -> Unit
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             }
             val dot = MaterialTheme.colorScheme.primary
-            Canvas(Modifier.size(140.dp).pointerInput(Unit) {
+            val name = stringResource(R.string.light_direction)
+            var focused by remember { mutableStateOf(false) }
+            Canvas(Modifier.size(140.dp).onFocusChanged { focused = it.isFocused }
+                .then(if (focused) Modifier.border(2.dp, dot, CircleShape) else Modifier)
+                .onKeyEvent { e ->
+                    val next = if (e.type == KeyEventType.KeyDown) lightStep(e.key, azimuth, elevation) else null
+                    if (next != null) onLight(next.first, next.second)
+                    next != null
+                }.focusable().semantics {
+                    contentDescription = name
+                    stateDescription = "${azimuth.roundToInt()}°, ${elevation.roundToInt()}°"
+                }.pointerInput(Unit) {
                 // Keyed on Unit: a light change mid-drag must not restart the gesture; the latest callback is read per event.
                 fun set(p: Offset) {
                     val r = size.width / 2f

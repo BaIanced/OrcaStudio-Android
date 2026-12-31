@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.prepare
 
+import androidx.compose.material.icons.filled.SyncProblem
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PriorityHigh
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -379,7 +379,7 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 onClick = { ProblemFocus.show(problems[0].slot) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 72.dp),
                 containerColor = androidx.compose.ui.graphics.Color.Red, contentColor = androidx.compose.ui.graphics.Color.White,
-            ) { Icon(Icons.Default.PriorityHigh, label) }
+            ) { Icon(Icons.Default.SyncProblem, label) } // not the "!" of the messages (Notices.kt)
         }
         ViewContextMenu(state, vm, view)
     }
