@@ -183,7 +183,8 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
         if (list == boxes) return
         val wasEmpty = boxes.isEmpty() && mesh == null
         boxes = list
-        if (handleKind >= 0 && handleBox() == null) handleKind = -1
+        // The dragged handle may be gone too (an undo or a change by MCP meanwhile): a turned shape has no size handles.
+        if (handleKind >= 0 && handleBox()?.let { b -> handles(b).any { it.first == handleKind } } != true) handleKind = -1
         val overlay = overlay()
         queueEvent { renderer.setBoxes(list); renderer.overlay = overlay }
         if ((wasEmpty && list.isNotEmpty()) || outgrown()) reframe() else requestRender()
