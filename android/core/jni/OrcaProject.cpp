@@ -120,8 +120,13 @@ json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &b
         return ids && variants && opt->is_vector() ?
             slot_entry(ids->values, variants->values, static_cast<const ConfigOptionVectorBase *>(opt)->size(), index, variant) : index;
     };
+    const auto *names = project.option<ConfigOptionStrings>("filament_settings_id");
     json out = json::object();
     for (const std::string &key : keys) {
+        // The AMS drying lists have any length per filament, joined in a desktop project: no telling whose entry is whose.
+        if (names && filament_dev_options.count(key) != 0 && project.has(key) &&
+            static_cast<const ConfigOptionVectorBase *>(project.option(key))->size() != names->values.size())
+            continue;
         // "plugins" and "printer_plugins" are derived from the plugin pickers (OrcaEngine::selection_config), never edits.
         if (key == "plugins" || key == "printer_plugins" || !project.has(key) || !base.has(key))
             continue;
