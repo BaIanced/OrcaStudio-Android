@@ -53,6 +53,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
+- Plugin settings, JSON editor: the on-screen keyboard covers Save (hide it first). Fix idea: PluginConfigDialog with decorFitsSystemWindows = false + safeDrawingPadding. Small.
 
 ## Blitz 17/18 (2026-12-23) leftovers
 - Lift dot double tap in the shape builder (PlateView): check by touch in r734 (`inject.sh`, z must go to 0). MeshPreviewView fixes from blitz 17 not run (only in the OpenSCAD preview pane).
