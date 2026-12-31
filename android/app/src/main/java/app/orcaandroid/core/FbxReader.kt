@@ -34,7 +34,7 @@ import kotlin.math.sin
  * Materials: a Geometry's LayerElementMaterial (ByPolygon or AllSame,
  * IndexToDirect) indexes the Materials in the order they are connected to
  * the owning Model; the colour is the material's DiffuseColor property
- * (Diffuse as a fallback). Unit scale is GlobalSettings UnitScaleFactor
+ * (Diffuse as a fallback, then the default in Definitions). Unit scale is GlobalSettings UnitScaleFactor
  * (cm per file unit) x 10 to mm. Axis conversion uses GlobalSettings
  * CoordAxis/Sign as +X and UpAxis/Sign as +Z, with +Y derived as Z x X so
  * the result is always right-handed (see UNVERIFIED notes in the task log).
@@ -502,14 +502,13 @@ object FbxReader {
         return MeshData(positions, polygons, materialForPolygon)
     }
 
-    private fun materialColour(materialNode: Node): Int {
-        val props = properties70(materialNode)
+    private fun materialColour(props: Map<String, List<Any>>): Int? {
         val rgb = if (props.containsKey("DiffuseColor")) {
             propVec3(props, "DiffuseColor", doubleArrayOf(0.0, 0.0, 0.0))
         } else if (props.containsKey("Diffuse")) {
             propVec3(props, "Diffuse", doubleArrayOf(0.0, 0.0, 0.0))
         } else {
-            return -1
+            return null
         }
         fun ch(v: Double) = (v.coerceIn(0.0, 1.0) * 255.0).toInt()
         return (ch(rgb[0]) shl 16) or (ch(rgb[1]) shl 8) or ch(rgb[2])
@@ -586,6 +585,7 @@ object FbxReader {
         val models = HashMap<Long, Node>()
         val modelProps = HashMap<Long, Map<String, List<Any>>>()
         val materialColours = HashMap<Long, Int>()
+        val plainMaterials = HashSet<Long>() // without a colour of their own
         val unpack = Unpacker()
         for (obj in objectsNode.children) {
             if (obj.props.size < 3) continue
@@ -596,7 +596,7 @@ object FbxReader {
                     models[id] = obj
                     modelProps[id] = properties70(obj)
                 }
-                "Material" -> materialColours[id] = materialColour(obj)
+                "Material" -> materialColours[id] = materialColour(properties70(obj)) ?: run { plainMaterials += id; -1 }
             }
         }
         if (geometries.isEmpty()) fail("no mesh geometry")
@@ -612,6 +612,8 @@ object FbxReader {
             for (c in connections.childNodes("C")) {
                 if (c.props.size < 3) continue
                 val type = c.props[0] as? String ?: continue
+                // A texture gives the colour, not the default.
+                if (type == "OP" && c.props.getOrNull(3) == "DiffuseColor") (c.props[2] as? Long)?.let { plainMaterials.remove(it) }
                 if (type != "OO") continue
                 val src = c.props[1] as? Long ?: continue
                 val dst = c.props[2] as? Long ?: continue
@@ -625,6 +627,8 @@ object FbxReader {
                 }
             }
         }
+
+        materialColour(defaults["Material"].orEmpty())?.let { colour -> plainMaterials.forEach { materialColours[it] = colour } }
 
         // World matrices, parents first.
         val rotationActive = propInt(defaults["Model"].orEmpty(), "RotationActive", 1)

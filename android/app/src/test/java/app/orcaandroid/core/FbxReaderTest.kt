@@ -489,4 +489,16 @@ class FbxReaderTest {
         assertVerts(floatArrayOf(0f, 0f, 10f, 0f, 0f, 20f, -10f, 0f, 10f),
             turned("RotationActive" to listOf(pI(1)), "PreRotation" to quarterTurn, defaults = off))
     }
+
+    private val twoTriangles = doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 3.0, 0.0, 0.0, 2.0, 1.0, 0.0)
+
+    /** Blender leaves a colour out of the material when it is the default (its own grey). */
+    @Test fun aMaterialWithoutAColourHasTheDefaultOne() {
+        val g = geom(100, twoTriangles, intArrayOf(0, 1, -3, 3, 4, -6), lem = lem("ByPolygon", intArrayOf(0, 1)))
+        val plain = obj("Material", 300, "Plain", "", listOf(p70()))
+        val (_, colours) = read(scene(7400, listOf(g, model(200), plain, material(301, 1.0, 0.0, 0.0)),
+            listOf(conn(100, 200), conn(200, 0), conn(300, 200), conn(301, 200)),
+            defaults = mapOf("Material" to p70("DiffuseColor" to listOf(pD(0.8), pD(0.8), pD(0.8))))))
+        assertEquals(listOf(0xCCCCCC, 0xFF0000), colours.toList())
+    }
 }
