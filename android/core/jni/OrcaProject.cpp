@@ -480,6 +480,7 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     pd->is_label_object_enabled = info->is_label_object_enabled;
     pd->is_support_used         = info->is_support_used;
     pd->slice_filaments_info    = info->slice_filaments_info;
+    pd->warnings                = info->warnings; // the printer and its app name them (slice_info.config)
     pd->pause_count             = info->pause_count;
     pd->filament_maps            = info->filament_maps;
     pd->nozzle_group_result      = info->nozzle_group_result;
