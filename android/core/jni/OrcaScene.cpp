@@ -2377,7 +2377,89 @@ json OrcaEngine::replace_mesh(int object, const std::string &path, const std::st
     return commit();
 }
 
-json OrcaEngine::set_volumes(int object, const std::vector<VolumeSpec> &specs, bool keep_center)
+// A row-major 4x4 matrix.
+static Transform3d matrix_of(const std::array<double, 16> &values)
+{
+    Transform3d m = Transform3d::Identity();
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            m(r, c) = values[size_t(r * 4 + c)];
+    return m;
+}
+
+// Painted area of a part in mm2 with [frame] applied: supports, seams, colours, fuzzy skin.
+static std::array<double, 4> painted_area(const ModelVolume &vol, const Transform3d &frame)
+{
+    std::array<double, 4> area{};
+    const std::array<const FacetsAnnotation *, 4> kinds{&vol.supported_facets, &vol.seam_facets, &vol.mmu_segmentation_facets, &vol.fuzzy_skin_facets};
+    for (size_t k = 0; k < kinds.size(); ++k) {
+        if (kinds[k]->empty())
+            continue;
+        const std::vector<bool> &states = kinds[k]->get_data().used_states;
+        for (size_t state = 1; state < states.size(); ++state) {
+            if (!states[state])
+                continue;
+            const indexed_triangle_set its = kinds[k]->get_facets(vol, EnforcerBlockerType(state));
+            for (const stl_triangle_vertex_indices &f : its.indices) {
+                const Vec3d a = frame * its.vertices[f[0]].cast<double>();
+                area[k] += 0.5 * (frame * its.vertices[f[1]].cast<double>() - a).cross(frame * its.vertices[f[2]].cast<double>() - a).norm();
+            }
+        }
+    }
+    return area;
+}
+
+// The painting of [obj]'s parts on [mesh] (in the object's coordinates), as an object of its own; null when nothing is painted.
+// [lost]: some of it found no surface there.
+static std::unique_ptr<Model> painting_on(const ModelObject &obj, const TriangleMesh &mesh, bool &lost)
+{
+    std::vector<TriangleSelector::SavedPainting> saved;
+    std::array<double, 4> was{};
+    BoundingBoxf3 box;
+    for (const ModelVolume *vol : obj.volumes) {
+        if (!vol->is_model_part())
+            continue;
+        box.merge(vol->mesh().transformed_bounding_box(vol->get_matrix()));
+        if (auto painting = vol->save_painting()) {
+            const auto area = painted_area(*vol, vol->get_matrix());
+            for (size_t k = 0; k < was.size(); ++k)
+                was[k] += area[k];
+            painting->transform(vol->get_matrix());
+            saved.push_back(std::move(*painting));
+        }
+    }
+    if (saved.empty())
+        return nullptr;
+    // A project's design may lie elsewhere in its object than the code puts it (loading centres the parts): then the middles match.
+    std::vector<Vec3d> shifts{Vec3d::Zero()};
+    if (const Vec3d apart = mesh.bounding_box().center() - box.center(); apart.norm() > 1e-3)
+        shifts.push_back(apart);
+    std::unique_ptr<Model> best;
+    double                 most = -1.;
+    for (const Vec3d &shift : shifts) {
+        auto         model = std::make_unique<Model>();
+        ModelVolume *vol   = model->add_object()->add_volume(TriangleMesh(mesh), ModelVolumeType::MODEL_PART, false);
+        for (TriangleSelector::SavedPainting painting : saved) {
+            painting.transform(Geometry::translation_transform(shift));
+            vol->restore_painting(painting, true);
+        }
+        const auto now = painted_area(*vol, Transform3d::Identity());
+        double     sum = 0.;
+        bool       all = true;
+        for (size_t k = 0; k < now.size(); ++k) {
+            sum += std::min(now[k], was[k]);
+            all = all && now[k] >= 0.99 * was[k];
+        }
+        if (sum > most) {
+            most = sum;
+            best = std::move(model);
+            lost = !all;
+        }
+    }
+    return best;
+}
+
+json OrcaEngine::set_volumes(int object, const std::vector<VolumeSpec> &specs, bool keep_center, const std::string &paint)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     ModelObject &obj = object_at(object);
@@ -2411,6 +2493,18 @@ json OrcaEngine::set_volumes(int object, const std::vector<VolumeSpec> &specs, b
     }
     if (!has_part)
         throw std::runtime_error("The design has no solid shape");
+    std::map<const VolumeSpec *, std::unique_ptr<Model>> paintings;
+    if (!paint.empty())
+        for (const VolumeSpec *s : used) {
+            if (s->keep >= 0 || volume_type_from_code(s->type) != ModelVolumeType::MODEL_PART)
+                continue;
+            TriangleMesh mesh = loaded.at(s->stl);
+            mesh.transform(matrix_of(s->matrix));
+            bool lost = false;
+            paintings[s] = painting_on(obj, mesh, lost);
+            if (lost && paint == "ask")
+                return {{"paint_lost", true}};
+        }
 
     push_undo();
     const bool   sinking    = obj.min_z() < SINKING_Z_THRESHOLD;
@@ -2450,12 +2544,15 @@ json OrcaEngine::set_volumes(int object, const std::vector<VolumeSpec> &specs, b
             shared.emplace(s->stl, vol);
         }
         vol->set_new_unique_id();
-        if (!s->own_matrix) {
-            Transform3d m = Transform3d::Identity();
-            for (int r = 0; r < 4; ++r)
-                for (int c = 0; c < 4; ++c)
-                    m(r, c) = s->matrix[size_t(r * 4 + c)];
-            vol->set_transformation(Geometry::Transformation(m));
+        if (!s->own_matrix)
+            vol->set_transformation(Geometry::Transformation(matrix_of(s->matrix)));
+        if (const auto it = paintings.find(s); it != paintings.end() && it->second) {
+            // The same faces in the same order.
+            const ModelVolume &painted = *it->second->objects.front()->volumes.front();
+            vol->supported_facets.assign(painted.supported_facets);
+            vol->seam_facets.assign(painted.seam_facets);
+            vol->mmu_segmentation_facets.assign(painted.mmu_segmentation_facets);
+            vol->fuzzy_skin_facets.assign(painted.fuzzy_skin_facets);
         }
         if (!s->name.empty())
             vol->name = s->name;

@@ -61,6 +61,8 @@ data class ScadEditorState(
     val status: String? = null,
     val statusError: Boolean = false,
     val rendering: Boolean = false,
+    /** The code's mesh has no place for some of the painting on the object it replaces: nothing was placed yet, the user decides. */
+    val paintAsk: Boolean = false,
     /** Name of the object this editor put on the plate; Render replaces it. */
     val onPlate: String? = null,
     /**
@@ -506,8 +508,9 @@ class ScadController(private val store: Store) {
         loadGen++
         renderAgain = false
         previewAgain = false
+        paintMayGo = null
         set { it.copy(name = name, file = file, source = source, loadId = it.loadId + 1, values = values,
-            params = emptyList(), log = "", status = null, onPlate = onPlate, onPlateAt = onPlateAt, preview = null, shapes = shapes,
+            params = emptyList(), log = "", status = null, paintAsk = false, onPlate = onPlate, onPlateAt = onPlateAt, preview = null, shapes = shapes,
             selected = emptyList(), saved = saved, previous = previous) }
         onDesignOpened()
         refreshParams(0)
@@ -877,7 +880,7 @@ class ScadController(private val store: Store) {
         fun update(transform: (ScadEditorState) -> ScadEditorState) { if (gen == loadGen) set(transform) }
         renderJob = store.scope.launch {
             // The log is replaced only by a fresh render (right before it) or a preview's own; a cached preview keeps its log.
-            set { it.copy(rendering = true, status = store.str(R.string.scad_rendering), statusError = false) }
+            set { it.copy(rendering = true, paintAsk = false, status = store.str(R.string.scad_rendering), statusError = false) }
             try {
                 val shapes = s.shapes
                 if (shapes != null) {
@@ -938,6 +941,8 @@ class ScadController(private val store: Store) {
             } catch (e: CancellationException) {
                 update { it.copy(status = store.str(R.string.scad_stopped), statusError = false) }
                 throw e
+            } catch (e: PaintAskException) {
+                update { it.copy(paintAsk = true, status = store.str(R.string.scad_paint_lost), statusError = true) }
             } catch (e: Exception) {
                 update { it.copy(status = message(e), statusError = true) }
                 if (s.shapes != null) {
@@ -952,6 +957,18 @@ class ScadController(private val store: Store) {
             }
         }
     }
+
+    /** The answer to [ScadEditorState.paintAsk]: the code goes on the plate with the painting that still fits, or not at all. */
+    fun answerPaint(place: Boolean) {
+        set { it.copy(paintAsk = false) }
+        paintMayGo = st?.onPlate.takeIf { place }
+        if (place) render()
+    }
+
+    /** The object whose painting may go where the code's mesh has no place for it ([answerPaint]), for its next update. */
+    private var paintMayGo: String? = null
+
+    private class PaintAskException : Exception()
 
     fun stop() {
         renderAgain = false
@@ -995,7 +1012,7 @@ class ScadController(private val store: Store) {
     /**
      * Adds the mesh to the plate tagged with its [design], or replaces the mesh of the object named
      * [replace] if it is still there (keeping its settings, modifiers, copies and painting); returns
-     * the object's name.
+     * the object's name. A shape design's painting may not fit the code's mesh: that asks first ([PaintAskException]).
      */
     private suspend fun place(stl: File, replace: String?, design: ScadDesign): String {
         val oldIndex = placed(replace)
@@ -1005,7 +1022,9 @@ class ScadController(private val store: Store) {
             val old = store.value.workspace.scene.objects[oldIndex]
             // A shape design built from pieces, now code: its one mesh (in the design's frame) replaces the pieces.
             s = if (ScadDesign.of(old)?.pieces == true) {
-                engine.setVolumes(oldIndex, listOf(VolumeSpec(VolumeType.PART, IDENTITY, stl = stl.path)) + otherVolumes(old.volumes), keepCenter = true)
+                engine.setVolumesPainted(oldIndex, listOf(VolumeSpec(VolumeType.PART, IDENTITY, stl = stl.path)) + otherVolumes(old.volumes), paintMayGo == replace)
+                    ?: throw PaintAskException()
+                paintMayGo = null
                 engine.setObjectModule(oldIndex, design.encode())
             } else engine.replaceMesh(oldIndex, stl.path, design.encode())
             index = oldIndex

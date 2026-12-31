@@ -260,12 +260,19 @@ class Engine(private val cacheDir: File) {
      * `matrix` (row-major 4x4 into the object frame). [keepCenter] shifts the copies so the parts stay centred in place,
      * or, when entries name an `anchor` (the old volume of the same unchanged piece), so the anchors stay in place.
      */
-    suspend fun setVolumes(obj: Int, volumes: List<VolumeSpec>, keepCenter: Boolean = false) =
-        parseScene(call("setVolumes", args("object" to obj, "keepCenter" to keepCenter, "volumes" to volumes.map {
+    suspend fun setVolumes(obj: Int, volumes: List<VolumeSpec>, keepCenter: Boolean = false) = parseScene(replaceVolumes(obj, volumes, keepCenter, ""))
+    /**
+     * [setVolumes] with the old parts' painting put on the new meshes. When some of it has no surface there any more, nothing
+     * changes and the answer is null, unless [paintMayGo].
+     */
+    suspend fun setVolumesPainted(obj: Int, volumes: List<VolumeSpec>, paintMayGo: Boolean): Scene? =
+        replaceVolumes(obj, volumes, true, if (paintMayGo) "move" else "ask").let { if (it.optBoolean("paint_lost")) null else parseScene(it) }
+    private suspend fun replaceVolumes(obj: Int, volumes: List<VolumeSpec>, keepCenter: Boolean, paint: String) =
+        call("setVolumes", args("object" to obj, "keepCenter" to keepCenter, "paint" to paint, "volumes" to volumes.map {
             // No null "stl" / "matrix": the native side reads them as a string / an array.
             mapOf("keep" to it.keep, "type" to it.type.code, "name" to it.name, "anchor" to it.anchor, "extruder" to it.extruder) + (it.stl?.let { s -> mapOf("stl" to s) } ?: emptyMap()) +
                 (it.matrix?.let { m -> mapOf("matrix" to m) } ?: emptyMap())
-        })))
+        }))
     /** The object the Build workspace edits (-1 = none): the scene mesh then gives its volumes selection id -1000 - volume. */
     suspend fun setBuildObject(obj: Int) = parseScene(call("setBuildObject", args("object" to obj)))
     suspend fun setObjectSetting(obj: Int, volume: Int, key: String, value: String?) =

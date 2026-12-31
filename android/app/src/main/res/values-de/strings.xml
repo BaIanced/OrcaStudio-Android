@@ -555,6 +555,8 @@
     <string name="scad_parse_error">Syntaxfehler: Die Parameter stammen von der letzten fehlerfreien Version.</string>
     <string name="scad_auto_render">Live-Vorschau</string>
     <string name="scad_reset_all">Alle zurücksetzen</string>
+    <string name="scad_paint_lost">Ein Teil der Bemalung passt nicht auf die neue Form</string>
+    <string name="scad_paint_lost_desc">Der Code ergibt ein einziges Netz, das die bemalten Formen ersetzt. Die Bemalung bleibt, wo die Oberfläche gleich ist; der Rest ginge verloren. Rückgängig holt ihn zurück.</string>
     <string name="scad_placed">Auf die Platte gelegt</string>
     <string name="scad_preview">Vorschau</string>
     <string name="scad_preview_refresh">Vorschau aktualisieren (F5)</string>

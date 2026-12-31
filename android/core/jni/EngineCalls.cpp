@@ -156,7 +156,7 @@ const std::unordered_map<std::string, Handler> &handlers()
                      throw std::runtime_error("volume needs stl or keep");
                  specs.push_back(std::move(s));
              }
-             return e.set_volumes(a.at("object"), specs, a.value("keepCenter", false));
+             return e.set_volumes(a.at("object"), specs, a.value("keepCenter", false), a.value("paint", std::string()));
          }},
         {"setBuildObject", [](OrcaEngine &e, const json &a) { return e.set_build_object(a.at("object")); }},
         {"setObjectSetting", [](OrcaEngine &e, const json &a) {

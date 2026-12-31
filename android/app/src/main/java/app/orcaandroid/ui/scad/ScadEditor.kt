@@ -225,6 +225,13 @@ fun ScadPanel(s: ScadEditorState, vm: AppViewModel, onHide: (() -> Unit)? = null
     }
     if (templates && codeTools) TemplateGallery(onDismiss = { templates = false }, onPick = { templates = false; vm.scad.loadExample(it) },
         onShapes = { templates = false; vm.scad.newShapes() })
+    if (s.paintAsk) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { vm.scad.answerPaint(false) },
+        title = { Text(stringResource(R.string.scad_paint_lost)) },
+        text = { Text(stringResource(R.string.scad_paint_lost_desc)) },
+        confirmButton = { TextButton(onClick = { vm.scad.answerPaint(true) }) { Text(stringResource(R.string.scad_update)) } },
+        dismissButton = { TextButton(onClick = { vm.scad.answerPaint(false) }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     if (addSetting) AddSettingDialog(onDismiss = { addSetting = false }) { label, mm, value, min, max, step ->
         addSetting = false
         // Shape designs regenerate their code: the slider becomes a dimension of the design.
