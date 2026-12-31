@@ -614,6 +614,16 @@ class MeshPreviewView(context: Context) : GLSurfaceView(context) {
     }
 }
 
+/**
+ * Grid spacing under a model [size] mm across: 10 mm, 50 for big ones, and past 25 m ten times that and so on: a design with a
+ * few zeros too many asked for millions of lines and ran the app out of memory.
+ */
+internal fun gridStep(size: Float): Float {
+    var step = if (size > 400f) 50f else 10f
+    while (size / step > 500f) step *= 10f
+    return step
+}
+
 private class PreviewRenderer(private val camera: Camera) : GLSurfaceView.Renderer {
     @Volatile var background = floatArrayOf(0.12f, 0.13f, 0.15f)
     @Volatile var gridColor = floatArrayOf(0.4f, 0.42f, 0.46f)
@@ -832,19 +842,18 @@ private class PreviewRenderer(private val camera: Camera) : GLSurfaceView.Render
         uploadGrid(m.min, m.max)
     }
 
-    /** 10 mm grid lines (50 mm for big models) at z = 0 under the model, then the two axes. */
+    /** Grid lines ([gridStep]) at z = 0 under the model, then the two axes. */
     private fun uploadGrid(min: Vec3, max: Vec3) {
         val sx = max.x - min.x
         val sy = max.y - min.y
-        val step = if (maxOf(sx, sy) > 400f) 50f else 10f
+        val step = gridStep(maxOf(sx, sy))
         val margin = maxOf(10f, maxOf(sx, sy) * 0.25f)
         val x0 = floor((min.x - margin) / step) * step; val x1 = ceil((max.x + margin) / step) * step
         val y0 = floor((min.y - margin) / step) * step; val y1 = ceil((max.y + margin) / step) * step
         val lines = ArrayList<Float>()
-        var x = x0
-        while (x <= x1 + 0.01f) { if (x != 0f) lines += listOf(x, y0, 0f, x, y1, 0f); x += step }
-        var y = y0
-        while (y <= y1 + 0.01f) { if (y != 0f) lines += listOf(x0, y, 0f, x1, y, 0f); y += step }
+        // Counted, not added up: far from the origin a step gets lost in the rounding, and the sum never arrived.
+        for (i in 0..((x1 - x0) / step + 0.5f).toInt()) { val x = x0 + i * step; if (x != 0f) lines += listOf(x, y0, 0f, x, y1, 0f) }
+        for (i in 0..((y1 - y0) / step + 0.5f).toInt()) { val y = y0 + i * step; if (y != 0f) lines += listOf(x0, y, 0f, x1, y, 0f) }
         axisStart = lines.size / 3
         // Axes from the origin, drawn on top of the grid lines they replace.
         lines += listOf(minOf(0f, x0), 0f, 0f, maxOf(x1, step), 0f, 0f)
