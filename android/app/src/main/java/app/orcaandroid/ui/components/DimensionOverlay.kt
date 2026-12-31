@@ -150,6 +150,8 @@ fun DimensionOverlay(view: PlateView?, copyKey: Any?, thinnest: suspend () -> Pa
         val found = holes.value ?: return@Canvas
         val fs = found.boxHi - found.boxLo
         fun live(p: Vec3): Vec3 {
+            // The Build workspace's box is taken from that mesh, and is only a part of it with several copies or inside a group.
+            if (vw.gizmoOnMesh) return p
             fun m(v: Float, a: Float, s: Float, l: Float, ls: Float) = if (s > 1e-4f) l + (v - a) * (ls / s) else l + (v - a)
             return Vec3(m(p.x, found.boxLo.x, fs.x, lo.x, size.x), m(p.y, found.boxLo.y, fs.y, lo.y, size.y), m(p.z, found.boxLo.z, fs.z, lo.z, size.z))
         }
