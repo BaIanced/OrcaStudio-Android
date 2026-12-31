@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 06:32 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 06:40 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -605,4 +605,25 @@ tokens; no AI references in commits).
   the main thread, state that is now saved but never read back (or the other way round), tests that would pass without their fix. First
   the parts that decide what gets printed: slot numbers, temperatures, flushing, plate choice, what is sent. One commit per fix,
   `DUET-REVIEW-28.md` with file:line for each finding and the ones you checked and found right.
+- Answer:
+
+### TASK 29: what the reviews 9 and 16 found and left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. 9 and 16 are on the work branch when you start (check with `git log`, else wait for the next push). One
+  commit per fix, `DUET-REVIEW-29.md` with the device steps.
+  1. Review 16, section 3: `ModelVolume::center_geometry_after_creation()` as a patch in `android/patches` (never edit `src-orca`). Check
+     every caller; then take the two workarounds in `split()` out again, or the shift is corrected twice. If a caller relies on the old
+     behaviour, leave it and say which.
+  2. `OrcaVdbBlend.cpp:176`: share `delete_volume_keep_ears()` so that brim ears stay in place after a smooth blend.
+  3. A desktop project's template G-code at a height: a fourth type in Kotlin and C++, so that Apply no longer turns it into a pause.
+  4. Painted modifiers after a mesh edit: call `sync_painted_modifiers()` where the desktop does, if the fault is real.
+  5. Storage full in `commit()`: the app must show the scene as it is, or the edit is taken back; no state in between.
+  6. Cancelling a fill preview keeps Redo.
+  7. A shape design with painting that is turned into code: keep the painting where the mesh is the same, else ask before it goes.
+  8. Difference with a tool wholly inside a part: make the cavity, or say why nothing was cut. No silent removal of the tool.
+  9. Review 9: a printer that refuses a file early (storage full, busy): show its reason if it can be read; a test with a local server.
+  10. Review 9: an invalid host name: no password or key in the error text or the log, with a test.
+- Not in this task: Repetier with several printers (the user decides), PrusaLink without PUT.
 - Answer:
