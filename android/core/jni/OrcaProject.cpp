@@ -189,6 +189,13 @@ void match_filament_indices(DynamicPrintConfig &config)
                     config.option<ConfigOptionStrings>("filament_extruder_variant", true)->values, colours->values.size());
 }
 
+// As the desktop's full_config_secure(): a project gets shared, a printer preset's address and logins are not for that.
+void drop_print_host(DynamicPrintConfig &config)
+{
+    for (const char *key : {"print_host", "print_host_webui", "printhost_apikey", "printhost_cafile", "printhost_user", "printhost_password", "printhost_port"})
+        config.erase(key);
+}
+
 // The prime tower's place on [plate] in a config with one value per plate (or one for all, like the presets).
 std::array<double, 2> tower_pos_of(const DynamicPrintConfig &config, size_t plate)
 {
@@ -223,6 +230,7 @@ json OrcaEngine::save_project(const std::string &path)
     require_printer();
     DynamicPrintConfig config = selection_config();
     match_filament_indices(config);
+    drop_print_host(config);
     // The project's own bed type (the printer's plate selector on desktop) is the default; it showed as unknown without one.
     if (const std::string def = default_bed_type(); !def.empty())
         config.set_deserialize_strict("curr_bed_type", def);
@@ -408,6 +416,7 @@ json OrcaEngine::export_gcode_3mf(int plate, const std::string &gcode, const std
     Model             *model  = slice.model.get();
     DynamicPrintConfig config = *slice.config;
     match_filament_indices(config);
+    drop_print_host(config);
 
     PlateDataPtrs plates;
     const OnExit  free_plates{[&plates] { release_PlateData_list(plates); }};
