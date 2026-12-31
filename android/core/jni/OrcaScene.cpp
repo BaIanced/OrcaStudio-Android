@@ -21,6 +21,8 @@
 #include <set>
 #include <stdexcept>
 
+#include <unistd.h>
+
 #include <boost/log/trivial.hpp>
 
 #include "libslic3r/AABBMesh.hpp"
@@ -191,10 +193,37 @@ void OrcaEngine::restore_snapshot(const Snapshot &snapshot)
         relayout(m_plates.size(), m_layout_rect);
 }
 
+// What a scene holds in memory: its meshes, shared by every snapshot that has them, and its paint, copied with each.
+static void count_memory(const Model &model, roomundo::MemoryCount &held)
+{
+    const auto mesh = [&](const std::shared_ptr<const TriangleMesh> &m) {
+        if (m)
+            held.shared(m.get(), m->its.vertices.capacity() * sizeof(m->its.vertices[0]) + m->its.indices.capacity() * sizeof(m->its.indices[0]));
+    };
+    const auto paint = [&](const FacetsAnnotation &f) {
+        const auto &d = f.get_data();
+        held.own(d.triangles_to_split.capacity() * sizeof(d.triangles_to_split[0]) + d.bitstream.capacity() / 8);
+    };
+    for (const ModelObject *o : model.objects)
+        for (const ModelVolume *v : o->volumes) {
+            mesh(v->get_mesh_shared_ptr());
+            mesh(v->get_convex_hull_shared_ptr());
+            for (const FacetsAnnotation *f : {&v->supported_facets, &v->seam_facets, &v->mmu_segmentation_facets, &v->fuzzy_skin_facets,
+                                              &v->painted_modifier_facets})
+                paint(*f);
+            for (size_t i = 0; i < TEXTURE_DISPLACEMENT_MAX_LAYERS; ++i)
+                paint(v->texture_displacement_facet(int(i)));
+            held.own(v->texture_uv.capacity() * sizeof(Vec2f));
+        }
+}
+
 void OrcaEngine::trim_undo()
 {
     // While the focus room is open its entry snapshot stays (RoomUndo.hpp).
     roomundo::trim(m_room, m_undo, m_undo_limit, m_calib_undo_depth);
+    static const size_t memory = roomundo::memory_limit(uint64_t(std::max(0L, sysconf(_SC_PHYS_PAGES))) * uint64_t(std::max(0L, sysconf(_SC_PAGESIZE))));
+    roomundo::trim_memory(m_room, m_undo, memory, m_calib_undo_depth, [this](roomundo::MemoryCount &held) { count_memory(*m_model, held); },
+                          [](const Snapshot &s, roomundo::MemoryCount &held) { count_memory(*s.model, held); });
 }
 
 void OrcaEngine::forget_history(json &scene)
@@ -207,7 +236,9 @@ void OrcaEngine::forget_history(json &scene)
 
 json OrcaEngine::rollback_on_error(const std::function<json()> &edit)
 {
-    const Model *top = m_undo.empty() ? nullptr : m_undo.back().model.get();
+    // Both, not only the top: the edit's snapshot may have pushed the oldest steps out (trim_undo), and the depths kept
+    // below belong to this history. Snapshots are shared, the copy is cheap.
+    auto undo = m_undo;
     auto redo = m_redo;
     auto calib = m_calib;
     auto calib_config = m_calib_config;
@@ -218,12 +249,12 @@ json OrcaEngine::rollback_on_error(const std::function<json()> &edit)
         return edit();
     } catch (...) {
         // The edit's own snapshot is the scene from before it.
-        if (!m_undo.empty() && m_undo.back().model.get() != top) {
+        if (!m_undo.empty() && (undo.empty() || m_undo.back().model != undo.back().model)) {
             restore_snapshot(m_undo.back());
-            m_undo.pop_back();
             // Its volume went with the replaced model, and the undo top it is checked against is the same again.
             m_fill_preview.reset();
         }
+        m_undo             = std::move(undo);
         m_redo             = std::move(redo);
         m_calib            = std::move(calib);
         m_calib_config     = std::move(calib_config);
@@ -291,7 +322,8 @@ json OrcaEngine::stay_on_error(const std::shared_ptr<Model> &now, const std::fun
 json OrcaEngine::set_undo_limit(size_t limit)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    // Snapshots share the meshes (ModelVolume keeps them in a shared_ptr), so a deep history is cheap.
+    // Snapshots share the meshes (ModelVolume keeps them in a shared_ptr), so a deep history is cheap. Sculpting and mesh
+    // edits make a new mesh each: trim_undo() bounds that by the device's memory.
     m_undo_limit = std::max<size_t>(limit, 1);
     trim_undo();
     return scene_json();
