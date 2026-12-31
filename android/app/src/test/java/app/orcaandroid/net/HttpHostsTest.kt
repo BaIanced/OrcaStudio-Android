@@ -5,11 +5,18 @@ import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,9 +28,13 @@ import org.junit.Test
 /** Moonraker, PrusaLink Digest and redirect handling against fake servers on the JDK HttpServer. */
 class HttpHostsTest {
     private val servers = mutableListOf<HttpServer>()
+    private val open = mutableListOf<ServerSocket>()
 
     @After
-    fun stop() = servers.forEach { it.stop(0) }
+    fun stop() {
+        servers.forEach { it.stop(0) }
+        open.forEach { it.close() }
+    }
 
     private fun server(vararg routes: Pair<String, (HttpExchange) -> Unit>): HttpServer {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -399,6 +410,16 @@ class HttpHostsTest {
         )
         host = moonraker(s)
         host.upload(tempGcode(), "a.gcode", true) {}
+    }
+
+    /** A router or another server at the address, which answers any request with its page and HTTP 200. */
+    @Test
+    fun aWebPageDoesNotTakeAnUpload() {
+        for (type in listOf(HostType.MOONRAKER, HostType.OCTOPRINT, HostType.PRUSALINK, HostType.MKS, HostType.ESP3D)) {
+            val s = server("/" to { ex -> ex.requestBody.readBytes(); ex.reply(200, "<!DOCTYPE html><html></html>") })
+            val e = runCatching { PrintHost.create(PrinterConnection(type, url(s))).upload(tempGcode(), "a.gcode", false) {} }.exceptionOrNull()
+            assertTrue("$type $e", e is IOException && e.message!!.contains("did not take the file"))
+        }
     }
 
     // --- OctoPrint --------------------------------------------------------------------------------
