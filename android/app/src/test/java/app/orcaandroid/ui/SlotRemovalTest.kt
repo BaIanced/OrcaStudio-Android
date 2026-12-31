@@ -7,6 +7,7 @@ import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.SceneObject
+import app.orcaandroid.core.TraySource
 import app.orcaandroid.scad.D3
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.scad.Shape
@@ -111,6 +112,24 @@ class SlotRemovalTest {
         val (noted, ids) = gone.at(1).removing(listOf(0))
         assertEquals(listOf(green, blue), noted.at(1, ids.single()).device.filaments)
         assertEquals(listOf(red, green), noted.at(1, ids.single()).at(1, 2).device.filaments)
+    }
+
+    /** The app takes the last slots out first and then sets what the printer has; an undo brings the others back behind these. */
+    @Test fun aSyncWithFewerSlotsIsOneStep() {
+        val synced = FilamentSlot("S", "#123456")
+        val gone = state().remove(2, 1)
+        val now = gone.withFilaments(listOf(synced))
+        assertEquals(listOf(synced, green, blue), now.at().device.filaments)
+        assertEquals(listOf(synced), now.at().withRemovedSlots(Scene(removedSlots = now.device.removedSlots.orEmpty())).device.filaments)
+    }
+
+    @Test fun slotsPastThoseOfAnotherPrinter() {
+        val setup = PrinterSetup(emptyList(), listOf("A", "B").map { PresetRef(it, "", true) }, FloatArray(0), 200f, "", "A", emptyList(), "")
+        val past = listOf(red, green.copy(source = TraySource("S/0/1", "x", "B")), mix, blue).slotsPast(1, setup)
+        assertEquals(listOf("B", "A", "A"), past.map { it.preset })
+        assertEquals(listOf(emptyMap(), mix.overrides, emptyMap()), past.map { it.overrides })
+        assertTrue(past.all { it.source == null })
+        assertEquals(emptyList<FilamentSlot>(), listOf(red).slotsPast(3, setup))
     }
 
     @Test fun oneSlotStays() {

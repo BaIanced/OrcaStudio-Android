@@ -3,6 +3,7 @@ package app.orcaandroid.ui
 import app.orcaandroid.core.FilamentSlot
 import app.orcaandroid.core.Mix
 import app.orcaandroid.core.PresetType
+import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.Scene
 import app.orcaandroid.scad.ScadDesign
 import app.orcaandroid.scad.ShapeDesign
@@ -14,6 +15,10 @@ import app.orcaandroid.scad.ShapeDesign
  * step and lists in each scene which removals it is without ([Scene.removedSlots]); the slots follow that list ([withRemovedSlots]).
  */
 data class SlotRemoval(val slot: Int, val before: List<FilamentSlot>, val edits: Map<String, String>)
+
+/** The slots after the first [count], as they are on the printer of [setup] picked now: it has none for them, so they are about to go. Their edits were for the printer before. */
+internal fun List<FilamentSlot>.slotsPast(count: Int, setup: PrinterSetup): List<FilamentSlot> =
+    drop(count).map { f -> f.copy(overrides = f.overrides.mixOnly(), source = null).availableIn(setup) }
 
 /** What filament number [n] (from 1; 0 = the object's) of a part is once [slots] went one after the other: a removed one becomes the first, as on the desktop. */
 internal fun filamentWithout(slots: List<Int>, n: Int): Int = slots.fold(n) { now, slot ->

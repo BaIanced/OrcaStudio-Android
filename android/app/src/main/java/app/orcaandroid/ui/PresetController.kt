@@ -130,8 +130,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
         store.launch(store.str(R.string.selecting_printer)) { selectPrinterNow(name) }
     }
 
-    /** Activates printer [name] with [print] and [filaments] if given, else the ones last used with it. */
-    suspend fun selectPrinterNow(name: String, print: String? = null, filaments: List<FilamentSlot>? = null) {
+    /**
+     * Activates printer [name] with [print] and [filaments] if given, else the ones last used with it. If these are fewer slots than
+     * now, the extra ones are removed from the scene too ([removeFilamentsNow]), unless [keepNumbers]: the scene is a project's just loaded.
+     */
+    suspend fun selectPrinterNow(name: String, print: String? = null, filaments: List<FilamentSlot>? = null, keepNumbers: Boolean = false) {
         engine.setDefaultBedType(settings.preferredBedType)
         engine.setAllowMixedTemperatures(settings.allowMixedTemps)
         val setup = engine.selectPrinter(name)
@@ -157,12 +160,15 @@ class PresetController(private val store: Store, private val device: DeviceContr
             f.copy(source = f.source ?: same?.source, look = f.look ?: same?.look, overrides = Mix.carry(f, same))
         }
         val fils = withColors((given ?: saved).map { it.availableIn(setup) }.ifEmpty { listOf(FilamentSlot(setup.defaultFilament)) })
+        val extra = if (keepNumbers || store.value.workspace.scene.isEmpty) emptyList() else store.value.device.filaments.slotsPast(fils.size, setup)
         store.update {
-            it.copy(device = it.device.copy(printer = name, setup = setup, print = p, filaments = fils, activeFilament = 0, overrides = emptyMap()), slicing = it.slicing.copy(results = emptyMap()))
+            it.copy(device = it.device.copy(printer = name, setup = setup, print = p, filaments = fils + extra, activeFilament = 0, overrides = emptyMap()), slicing = it.slicing.copy(results = emptyMap()))
         }
         refreshPresetValues(PresetType.entries)
         device.refreshConnection()
         store.applyScene(engine.scene(), dirty = false)
+        // Last, with the new printer's values: an undo brings them back on this printer, and the old one keeps its own list.
+        if (extra.isNotEmpty()) removeFilamentsNow(fils.size + extra.size - 1 downTo fils.size)
     }
 
     /** Reads the option values of the selected presets of [types] and pushes the selection to the engine. */
@@ -377,7 +383,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val synced = syncedSlots(slots, trays, store.value.device.connection?.serial.orEmpty(), settings.trayPicks,
             store.value.device.setup?.filaments.orEmpty().associate { it.name to it.type }, settings.preferMyFilaments)
         settings.trayPicks = synced.picks
-        updateFilaments { withColors(synced.slots) }
+        // Slots the printer has no filament for go from the scene too, as on the desktop (Plater::on_filament_count_change).
+        val size = store.value.device.filaments.size
+        if (synced.slots.size < size) removeFilamentsNow(size - 1 downTo synced.slots.size)
+        updateFilamentsNow { withColors(synced.slots) }
         store.toast(store.plural(R.plurals.sync_filaments_done, slots.size, slots.size) +
             synced.replaced.joinToString("") { "\n" + store.str(R.string.sync_pick_replaced, it) } +
             unknown.joinToString("") { (tray, why) -> "\n$tray: $why" })

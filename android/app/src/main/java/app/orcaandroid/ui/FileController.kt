@@ -372,7 +372,7 @@ class FileController(
             if (mode == "mine") flush = emptyMap()
             filaments = chosenSlots(mode, mine, filaments)
         }
-        if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null })
+        if (printer != null) presets.selectPrinterNow(printer, info.print, filaments.ifEmpty { null }, keepNumbers = true)
         store.update { it.copy(device = it.device.withProject(filaments, info.printOverrides + flush).withPrinterEdits(session)) }
         presets.refreshPresetValues(listOf(PresetType.FILAMENT, PresetType.PRINT))
         store.update {

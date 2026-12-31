@@ -82,6 +82,22 @@ static std::set<int> used(const Object &o, const Config &print = {}, int count =
 }
 static Config config(std::map<std::string, int> values) { return Config{std::move(values)}; }
 
+// The last slots go (a sync or a printer with fewer): what named them or one past them is the first filament's or the object's.
+static void check_fewer()
+{
+    Model m;
+    m.objects.push_back(std::make_shared<Object>());
+    Object &o = *m.objects.back();
+    o.config.set("extruder", 6);
+    o.config.set("support_filament", 6);
+    o.config.set("top_surface_filament_id", 6);
+    o.layer_config_ranges[{1., 2.}] = config({{"extruder", 6}});
+    o.layer_config_ranges[{2., 3.}] = config({{"extruder", 2}});
+    remove(m, {3, 2}, 4);
+    assert(o.config.opt_int("extruder") == 1 && !o.config.has("support_filament") && o.config.opt_int("top_surface_filament_id") == 0);
+    assert((o.layer_config_ranges[{1., 2.}].opt_int("extruder") == 0 && o.layer_config_ranges[{2., 3.}].opt_int("extruder") == 2));
+}
+
 static void check_used()
 {
     using Set = std::set<int>;
@@ -133,6 +149,7 @@ static void check_used()
 int main()
 {
     check_used();
+    check_fewer();
     // One slot, then several, each counted in the list the ones before it left (the last ones go from the end).
     assert(number_after(0, {0}) == 0 && number_after(1, {1}) == 1 && number_after(2, {1}) == 0 && number_after(3, {1}) == 2);
     assert(number_after(4, {3, 2}) == 0 && number_after(3, {3, 2}) == 0 && number_after(2, {3, 2}) == 2);

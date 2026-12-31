@@ -34,15 +34,15 @@ template<class StateMap> StateMap painted_after(const std::vector<int> &slots, i
     return map;
 }
 
-// [key] of [config]: a number of a removed slot becomes [gone], or the setting goes when [gone] is negative.
-template<class Config> void renumber(Config &config, const char *key, const std::vector<int> &slots, int gone)
+// [key] of [config]: a number of a removed slot, or of none of the [count] there were, becomes [gone], or the setting goes when [gone] is negative.
+template<class Config> void renumber(Config &config, const char *key, const std::vector<int> &slots, int count, int gone)
 {
     if (!config.has(key))
         return;
     const int number = config.opt_int(key);
     if (number <= 0)
         return;
-    const int now = number_after(number, slots);
+    const int now = number > count ? 0 : number_after(number, slots);
     if (now == 0 && gone < 0)
         config.erase(key);
     else if (const int next = now == 0 ? gone : now; next != number)
@@ -50,14 +50,14 @@ template<class Config> void renumber(Config &config, const char *key, const std:
 }
 
 // The process settings an object, part or layer range may have of its own.
-template<class Config> void renumber_features(Config &config, const std::vector<int> &slots)
+template<class Config> void renumber_features(Config &config, const std::vector<int> &slots, int count)
 {
     // remap_feature_filaments (FilamentMixer.hpp): a removed one inherits again.
     for (const char *key : {"outer_wall_filament_id", "inner_wall_filament_id", "sparse_infill_filament_id", "internal_solid_filament_id",
                             "top_surface_filament_id", "bottom_surface_filament_id"})
-        renumber(config, key, slots, 0);
+        renumber(config, key, slots, count, 0);
     for (const char *key : {"support_filament", "support_interface_filament", "brim_filament_id"})
-        renumber(config, key, slots, -1);
+        renumber(config, key, slots, count, -1);
 }
 
 // Every filament number of [model] after [slots] of its [count] filament slots went: objects, parts and their painting, layer ranges
@@ -67,22 +67,22 @@ template<class StateMap, class Model, class GcodeType>
 void renumber_model(Model &model, const std::vector<int> &slots, int count, GcodeType tool_change)
 {
     for (auto &material : model.materials)
-        renumber_features(material.second->config, slots);
+        renumber_features(material.second->config, slots, count);
     const StateMap painted = painted_after<StateMap>(slots, count);
     for (auto &object : model.objects) {
-        renumber_features(object->config, slots);
-        renumber(object->config, "extruder", slots, 1);
+        renumber_features(object->config, slots, count);
+        renumber(object->config, "extruder", slots, count, 1);
         for (auto &range : object->layer_config_ranges) {
-            renumber_features(range.second, slots);
-            renumber(range.second, "extruder", slots, 0);
+            renumber_features(range.second, slots, count);
+            renumber(range.second, "extruder", slots, count, 0);
         }
         for (auto &volume : object->volumes) {
-            renumber_features(volume->config, slots);
+            renumber_features(volume->config, slots, count);
             // One that was past the slots already (ModelVolume::update_extruder_count_when_delete_filament).
             if (volume->config.has("extruder") && volume->config.opt_int("extruder") > count)
                 volume->config.erase("extruder");
             else
-                renumber(volume->config, "extruder", slots, 1);
+                renumber(volume->config, "extruder", slots, count, 1);
             if (!volume->mmu_segmentation_facets.empty())
                 volume->mmu_segmentation_facets.remap_states(*volume, painted);
         }
