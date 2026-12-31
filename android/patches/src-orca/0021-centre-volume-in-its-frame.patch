@@ -1,0 +1,14 @@
+diff --git a/src/libslic3r/Model.cpp b/src/libslic3r/Model.cpp
+index 1015c56..c2f8bdc 100644
+--- a/src/libslic3r/Model.cpp
++++ b/src/libslic3r/Model.cpp
+@@ -3097,7 +3097,8 @@ void ModelVolume::center_geometry_after_creation(bool update_source_offset)
+         }
+         if (m_convex_hull)
+ 			const_cast<TriangleMesh*>(m_convex_hull.get())->translate(-(float)shift(0), -(float)shift(1), -(float)shift(2));
+-        translate(shift);
++        // Android: the mesh moved in the part's own frame, so the part moves by the shift turned and scaled like it.
++        translate(get_transformation().get_matrix_no_offset() * shift);
+     }
+ 
+     if (update_source_offset)
