@@ -397,7 +397,10 @@ class Camera {
         const val PAN_LEVEL_DEG = 45f
         /** The far plane's least distance (mm): the plates around the one in view fit in it. */
         const val SCENE_MM = 2000f
-        /** How far behind the orbit distance the orthographic eye sits (mm; larger than any bed). */
-        const val ORTHO_BACK = 2000f
+        /**
+         * How far behind the orbit distance the orthographic eye sits (mm): more than the plate grid measures corner to corner
+         * (36 plates of a 420 mm bed: 4.3 m). At 2 m the plates far behind, or before, a plate seen from the side were cut off.
+         */
+        const val ORTHO_BACK = 5000f
     }
 }
