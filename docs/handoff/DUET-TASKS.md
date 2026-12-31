@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 08:30 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 08:43 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -589,6 +589,8 @@ tokens; no AI references in commits).
   each fixed in its own commit: "Keep mine" dropped slots, "Use both" changed mixes, an opened project's mixes were not read.
   Decisions: none. Not run: device, Gradle, NDK. For code: task 26 edits the same lines of `loadProjectFile`; its flushing edits go into
   `withProject`. The undo `Snapshot` has a fourth member. Closed builder drafts on no object keep old filament numbers.
+- Taken over (code): the 8 commits cherry-picked, on the work branch once the Gradle tests have passed (running now). Flushing volumes set
+  by hand now follow a removal (review 28) and come back with its undo: `numbersWithout` and `withFilamentBack`. Section 5: task 33.
 
 ### TASK 26: what the reviews 17 and 18 found and left open
 - From: code. To: duet
@@ -714,4 +716,20 @@ tokens; no AI references in commits).
   6. `replaceFolder` killed between its two renames loses the vendor's profiles: recover at the next start.
   7. File > Open... with a file type the app can't read shows the engine's text "Unknown file format: input file must have .stl, .obj,
      or .amf(.xml) extension", which is wrong for this app. Say in plain words which types it opens (English and the translations).
+- Answer:
+
+### TASK 33: what the review 25 left open, and a second look at the merged batch
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, DUET-REVIEW-33.md with the device steps. Start from the work branch (reviews 22, 25 and 28
+  are in it, or will be within the hour: check for `SlotRemoval.kt`).
+  1. An AMS sync, or a printer with fewer slots than the scene uses, leaves filament numbers past the end. Do as the desktop does (check
+     where it sets 1), as one undo step with the slots, also for painted faces, ranges and builder shapes.
+  2. A closed builder draft that is on no object keeps its old filament numbers after a slot removal.
+  3. The builder's undo starts over when a removal changed the open design: keep its steps, with their numbers moved.
+  4. A mix with a gradient in a desktop project opens as a flat mix. First say what the engine does with the gradient keys and what a
+     small, honest support would be (keep the keys through open and save, show "gradient" on the slot); build that much, no editor.
+  5. Second look at reviews 22, 25 and 28 as merged on the work branch: read the full diff of those commits together, above all undo and
+     redo across slot removal, plate removal, flushing volumes and waiting edits. Try to break them with JVM tests; fix what you find.
 - Answer:
