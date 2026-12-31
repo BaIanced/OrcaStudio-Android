@@ -400,4 +400,11 @@ class ReaderHardeningTest {
             PolygonSplitterTest.assertFills(rows("triangle").flatten().flatMap { at[it.toInt()] }.toFloatArray(), 300.0)
         }
     }
+
+    /** Each element is checked against the file's size; together they asked for far more. */
+    @Test fun plyElementsShareTheFilesSize() {
+        val ply = "ply\nformat ascii 1.0\n" + "element vertex 1000000\n".repeat(40) + "end_header\n" + "0 ".repeat(500_000)
+        val f = file("a.ply", ply.toByteArray())
+        ReaderFuzz.guard("40 empty elements") { assertNull(MeshConvert.convert(f, listOf(0xFFFFFF))) }
+    }
 }

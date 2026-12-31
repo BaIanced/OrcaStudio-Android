@@ -325,10 +325,12 @@ object MeshConvert {
             }
         }
         var v = FloatArray(0); var vcol: IntArray? = null
+        var values = 0L // each takes a byte or more
         val out = TriBuilder()
         val splitter = PolygonSplitter()
         for (e in elems) {
-            require(e.count >= 0 && e.count.toLong() * maxOf(1, e.props.size) <= bytes.size) { "PLY element count" }
+            values += e.count.toLong() * maxOf(1, e.props.size)
+            require(e.count >= 0 && values <= bytes.size) { "PLY element count" }
             if (e.name == "vertex") {
                 v = FloatArray(e.count * 3)
                 val hasColor = e.props.any { it.last() == "red" }
