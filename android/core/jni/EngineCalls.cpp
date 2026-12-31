@@ -167,7 +167,7 @@ const std::unordered_map<std::string, Handler> &handlers()
              std::vector<std::pair<int, std::string>> modules;
              for (const json &m : a.at("modules"))
                  modules.emplace_back(m.at(0).get<int>(), m.at(1).get<std::string>());
-             return e.remove_filaments(a.at("slots").get<std::vector<int>>(), a.at("ids").get<std::vector<int>>(), a.at("count"), modules);
+             return e.remove_filaments(a.at("slots").get<std::vector<int>>(), a.at("removals").get<std::vector<int>>(), a.at("count"), modules);
          }},
         {"addPlate", [](OrcaEngine &e, const json &) { return e.add_plate(); }},
         {"deletePlate", [](OrcaEngine &e, const json &a) {

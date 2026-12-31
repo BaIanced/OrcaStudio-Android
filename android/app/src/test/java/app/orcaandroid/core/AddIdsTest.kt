@@ -54,4 +54,10 @@ class AddIdsTest {
         assertTrue(gone is kotlinx.coroutines.CancellationException)
         assertFalse(runCatching { JSONObject("""{"error":"Invalid object index"}""").throwIfError() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
     }
+
+    /** The engine takes "ids" off every call, so an argument of that name would never arrive (removing a filament slot failed so). */
+    @Test fun noCallHasIdsOfItsOwn() {
+        val source = java.io.File("src/main/java/app/orcaandroid/core/Engine.kt").readText()
+        assertFalse(Regex("\"ids\"\\s+to\\b").containsMatchIn(source))
+    }
 }

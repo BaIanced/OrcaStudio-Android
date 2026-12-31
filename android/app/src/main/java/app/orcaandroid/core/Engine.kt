@@ -291,7 +291,7 @@ class Engine(private val cacheDir: File) {
      * holds filament numbers of its own.
      */
     suspend fun removeFilaments(slots: List<Int>, ids: List<Int>, count: Int, modules: Map<Int, String>) =
-        parseScene(call("removeFilaments", args("slots" to slots, "ids" to ids, "count" to count, "modules" to modules.map { listOf(it.key, it.value) })))
+        parseScene(call("removeFilaments", args("slots" to slots, "removals" to ids, "count" to count, "modules" to modules.map { listOf(it.key, it.value) })))
 
     suspend fun addPlate() = parseScene(call("addPlate"))
     suspend fun deletePlate(plate: Int) = parseScene(call("deletePlate", args("plate" to plate)))

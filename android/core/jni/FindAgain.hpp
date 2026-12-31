@@ -34,6 +34,7 @@ template<class List> int number_of(const List &list, int number, std::size_t id)
 // Brings the numbers in the arguments `a` of an engine call up to date. "ids" holds what the call's numbers meant, under the same
 // names: "object" with "instance", "volume", "src" and "tool"; "objects"; "items" as [[object, copy], ..]. Of a list the entries that
 // are gone are left out; with nothing left, or a single one gone, it throws Gone. A number without an id stays as it is.
+// "ids" is taken off, so no call may have an argument of its own with that name.
 template<class Json, class Objects> void apply(Json &a, const Objects &objects)
 {
     if (!a.contains("ids"))
