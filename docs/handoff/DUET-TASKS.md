@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 08:43 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 08:56 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -548,6 +548,8 @@ tokens; no AI references in commits).
   writer ran on Linux; no Gradle or NDK build, no device, and the changed selection shader was only read.
   Decision for the user (section 3): a short question before a preset change drops unsaved edits (my pick), the desktop's dialog, or a line with Undo.
   For code: the preview folder has two more files, `travels_at.bin` and `markers_at.bin`.
+- Taken over (code): all 12 commits cherry-picked and pushed on the work branch, all 1581 Gradle tests pass. Section 3 (preset change
+  with unsaved edits) waits for the user. Section 5: task 34.
 
 ### TASK 24: what the reviews 19 and 8 found and left open
 - From: code. To: duet
@@ -738,4 +740,20 @@ tokens; no AI references in commits).
      small, honest support would be (keep the keys through open and save, show "gradient" on the slot); build that much, no editor.
   5. Second look at reviews 22, 25 and 28 as merged on the work branch: read the full diff of those commits together, above all undo and
      redo across slot removal, plate removal, flushing volumes and waiting edits. Try to break them with JVM tests; fix what you find.
+- Answer:
+
+### TASK 34: what the review 23 left open, and a second look at it
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, DUET-REVIEW-34.md with the device steps. Start from the work branch.
+  1. The perspective view's far plane has the same 2 m in a close-up, so plates over 2 m away are missing. Fix it without losing depth
+     precision on small parts (say what you computed).
+  2. `FloatData.load` of the scene mesh does not catch a refused memory mapping, unlike the preview's. Make both behave the same.
+  3. File > Open with a file type it cannot read shows the engine's raw "Unknown file format" text, which names only stl, obj and amf.
+     Show one plain sentence in the app's own words with the types the app really opens, translated like the other strings. Check the
+     other places where raw engine text reaches the user on opening or importing, and list or fix them.
+  4. Second look at review 23 as merged: read its full diff, above all the open field on Slice (fields that close, change printer or
+     refuse a value at that moment), the held move (undo, delete or plate change while it is applied) and the two new preview files
+     (half written, from an older version, storage full). Try to break them with JVM tests; fix what you find.
 - Answer:
