@@ -127,6 +127,16 @@ internal fun placeholderPiece(scad: String): Boolean {
     return last.startsWith("// (") || last.startsWith("/* (")
 }
 
+/**
+ * The object called [name] that a design was placed as, or null when it is gone: object [at] (the one the editor was opened
+ * on) while it keeps that name, else the last one of that name. Only an object that carries a design counts, so a model of
+ * the user's own that happens to be called "box.stl" is never replaced.
+ */
+internal fun placedObject(objects: List<SceneObject>, name: String?, at: Int?): Int? {
+    fun isIt(o: SceneObject?) = o != null && o.name == name && ScadDesign.of(o) != null
+    return at?.takeIf { isIt(objects.getOrNull(it)) } ?: objects.indexOfLast(::isIt).takeIf { it >= 0 }
+}
+
 private val IDENTITY = listOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
 
 class ScadController(private val store: Store) {
@@ -259,8 +269,7 @@ class ScadController(private val store: Store) {
             )), chrome = it.chrome.copy(screen = Screen.PREPARE))
         }
         onDesignOpened()
-        val placed = st?.onPlate?.let { n -> store.value.workspace.scene.objects.any { it.name == n } } == true
-        if (newDesign && !placed) useEmptyPlate()
+        if (newDesign && placed(st?.onPlate) == null) useEmptyPlate()
         refreshParams(0)
         if (!buildIfShapes()) preview()
     }
@@ -719,7 +728,7 @@ class ScadController(private val store: Store) {
         if (!pushToPlate || dragging) return
         pushToPlate = false
         val s = st ?: return
-        if (s.onPlate == null || store.value.workspace.scene.objects.none { it.name == s.onPlate }) return
+        if (placed(s.onPlate) == null) return
         render()
     }
 
@@ -985,18 +994,9 @@ class ScadController(private val store: Store) {
         return s.objects[index].name
     }
 
-    /**
-     * The object named [name] this editor placed, or null when it is gone: the one the editor was opened on
-     * ([ScadEditorState.onPlateAt]) while it keeps that name, else the last one of that name with a design first.
-     */
-    private fun placed(name: String?): Int? {
-        val objects = store.value.workspace.scene.objects
-        st?.takeIf { name != null && it.onPlate == name }?.onPlateAt
-            ?.takeIf { objects.getOrNull(it)?.let { o -> o.name == name && ScadDesign.of(o) != null } == true }?.let { return it }
-        return name?.let { n ->
-            objects.indexOfLast { it.name == n && ScadDesign.of(it) != null }.takeIf { it >= 0 } ?: objects.indexOfLast { it.name == n }
-        }?.takeIf { it >= 0 }
-    }
+    /** The object named [name] this editor placed ([placedObject]), or null when it is gone. */
+    private fun placed(name: String?): Int? =
+        placedObject(store.value.workspace.scene.objects, name, st?.takeIf { it.onPlate == name }?.onPlateAt)
 
     /** Modifiers and support blockers / enforcers of an object, kept where they are by [Engine.setVolumes]. */
     private fun otherVolumes(volumes: List<Volume>) =
