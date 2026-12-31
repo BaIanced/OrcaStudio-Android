@@ -8,8 +8,8 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (not provoked on r727, 2026-12-30). Mapping it in parts: not done.
 - Blitz 24, not run: r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Passed on the phone (r733, 2026-12-30): live switch, mixed types, badges, selection, from below. Unverified: speed on old tablets and the TV box, shimmer while moving. Faint: inactive plate numbers in the switcher over a light plate at 20 % control opacity. 7-8 bed models without a sheet at z 0 colour only the printable area.
-- Next build, device checks (31 Dec, code): MakerLab 3MF and STL export opens; "Download this file?" answered after more than 60 s still opens the file. Then the device steps of DUET-REVIEW-14 (section 6), -10 (section 3, mostly printer), -11, -13 and -8 (short list in the archive, "Duet reviews 13 and 8"); and a send of plate 1 while the slice of plate 2 ends sends plate 1.
-- Found by the Duet reviews, not fixed: 14: edits to later objects while a delete waits, Redo of a plate delete, "Edit shape" without a change drops slices. 10: `auto_bed_leveling`, empty slots, old trays shown as current, camera surface race, obn.log never trimmed. 11: copied AI token not marked sensitive, printer / plugin pages empty after a page process end, plugin install after an account switch. 13 and 8: archive, "Duet reviews 13 and 8".
+- Next build, device checks (31 Dec, code): MakerLab 3MF and STL export opens; "Download this file?" answered after more than 60 s still opens the file. Then the device steps of DUET-REVIEW-14 (section 6), -10 (section 3, mostly printer), -11, -13, -8, -12 and -15 (short lists in the archive, "Duet reviews 13 and 8", "Duet reviews 12 and 15"); and a send of plate 1 while the slice of plate 2 ends sends plate 1.
+- Found by the Duet reviews, not fixed: 14: edits to later objects while a delete waits, Redo of a plate delete, "Edit shape" without a change drops slices. 10: `auto_bed_leveling`, empty slots, old trays shown as current, camera surface race, obn.log never trimmed. 11: copied AI token not marked sensitive, printer / plugin pages empty after a page process end, plugin install after an account switch. 13, 8, 12, 15: same archive headings.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
 - Crash report: works on WSA (9decd19f). Open: does a real ANR (not a stopped process) carry the main-thread stack? (Claude, 2026-12-24)
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
@@ -27,7 +27,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Printer: net fixes never tried on real hardware (port 322 camera, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - Printer servers (blitz 25): not checked: PrusaLink against a real one, nginx in front, HTTPS, a real printer (limits: archive "Backlog trim 2026-12-31, second").
 - Skip one object of a running Klipper print (blitz 25): not checked: D-pad focus, a real print (same archive heading).
-- Moved from the handoff 2026-12-29: Blitz 8 updater (`PLAN-BLITZ-8.md` Run log); Blitz 12-13: byte compare of the FW preview file, PrusaLink camera only mock-tested; BX (branch b13-BX 5759ce15) goes in only after its look/speed check; Spoolman.kt bug (branch b9-y, PLAN-BLITZ-13); research pass 3 candidates (`NOTES-next-level-research.md`).
 - Blitz 25 leftovers (NOTES-b25-phone.md, NOTES-b25-shield.md): held OK from a real remote; Undo focus after Left from Slice; slower slices on r679; coloured specks (same archive heading).
 - Printer, built b7fe5299, not run on a device: a note under the speed chips says a tapped speed waits (max 15 min; lost when leaving the tab). Needs a real print.
 - Printer, fixed: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
@@ -36,7 +35,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Pen device: palm rejection, pen buttons/eraser, S Pen pressure (built, UI checked on the VD); session when the user says.
 
 ## Needs a user decision
-- Duet reviews (2026-12-31): Undo across an opened project (14); a full storage leaves a cut-off G-code file (14); two-nozzle tray split, engine first (10); plugins get full app access without a warning at install (11); AI tools' "local network" listens on every network (11); the backup text promises printer connections and access codes that are not in it (11; see T-007 below); a dragged circular repeat moves the shape, not the circle's centre (13); left-handed FBX comes in mirrored (8); `cache/downloads` is never cleaned (8).
+- Duet reviews (2026-12-31): Undo across an opened project (14); a full storage leaves a cut-off G-code file (14); two-nozzle tray split, engine first (10); plugins get full app access without a warning at install (11); AI tools' "local network" listens on every network (11); the backup text promises printer connections and access codes that are not in it (11; see T-007 below); a dragged circular repeat moves the shape, not the circle's centre (13); left-handed FBX comes in mirrored (8); `cache/downloads` is never cleaned (8); picking another preset drops unsaved edits without asking, desktop asks (15).
 - Upstream PR for patches 0002-0004: no go yet.
 - AppBackup.kt:39 PREFS = app_settings only (T-007): should export include `secure_settings`?
 - Cut list of 2026-10-28 NOT approved (waits on the lighting review): corner resize gate, pie menu / stylus, view cube, PanelEdge/OpenSCAD grip fling, mismatch guard, SHIELD sign-ins, element blocker, EGL loss, nozzle match, Muse Task 12 JNI leftovers. Features and code stay as they are.
@@ -44,8 +43,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Ideas parked pending the user (all user ideas): off-LAN camera, AI print-failure watch, HD plate extras, proportional slider mode.
 
 ## Known limits
-- Moved to the archive, heading "Backlog trim 2026-12-30": limits of MCP, backup restore, print monitor, hotkeys, very large cubes.
-- Audit-phase items (no action here): Handy/MakerWorld study, Chromebook Play listing, colour icon set, mobilecad takeaways, Draco decoder (not started), VR/Quest input (VR agent backlog).
+- Archive "Backlog trim 2026-12-31, third": untested old blitz items, cloud sign-in links, audit-phase items. Archive "Backlog trim 2026-12-30": limits of MCP, backup restore, print monitor, hotkeys, very large cubes.
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 
 ## Blitz 16 (2026-12-22) leftovers
@@ -53,7 +51,6 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 17/18 (2026-12-23) leftovers
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
-- Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
 - Blitz 24, 7ddd6146, files dragged in from another window: a file from the Files app lands on the plate (WSA, 2026-12-25). Several files at once and over the Models page: PASS on the phone (r730, 2026-12-30). Not tried: a real split screen or Chromebook, mixed file types; a drop onto an open dialog is refused (known limit).
 ## Blitz 19 (2026-12-23) leftovers
