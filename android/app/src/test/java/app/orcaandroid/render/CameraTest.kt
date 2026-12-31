@@ -172,11 +172,11 @@ class CameraTest {
     }
 
     @Test fun clipDistances() {
-        // Perspective: near = max(1, distance / 50), far = distance * 20 but at least 2000. At 400: 8 to 8000.
+        // Perspective: near = max(1, distance / 50), far = distance * 20 but at least distance + 2000 (no scene). At 400: 8 to 8000.
         val c = Camera()
         assertEquals(8f to 8000f, c.clip())
         c.aim(distance = 10f) // near would be 0.2, floored to 1; far would be 200, less than a bed's diagonal
-        assertEquals(1f to 2000f, c.clip())
+        assertEquals(1f to 2010f, c.clip())
         // Orthographic: near is always 1; far = (distance + ORTHO_BACK) + ORTHO_BACK = 400 + 10000.
         c.aim(distance = 400f)
         c.perspective = false
@@ -194,6 +194,19 @@ class CameraTest {
             val depth = (c.eye() - corner).dot(c.towardsEye())
             assertTrue("$side: $depth in $near..$far", depth in near..far)
         }
+    }
+
+    /** The same grid, a close-up (50 mm) of the corner plate: the plate at the far corner (2.53 m away) stays in view. */
+    @Test fun perspectiveCloseUpReachesAcrossThePlateGrid() {
+        val c = Camera()
+        c.setScene(0f, 0f, 1792f, 1792f)
+        c.aim(yaw = -135f, pitch = 20f, distance = 50f, target = Vec3(5f, 5f, 0f))
+        val (near, far) = c.clip()
+        assertEquals(1f, near)
+        val depth = (c.eye() - Vec3(1792f, 1792f, 0f)).dot(c.towardsEye())
+        assertTrue("$depth in $near..$far", depth in near..far)
+        // A tall part (300 mm) on the far plate too.
+        assertTrue((c.eye() - Vec3(1792f, 1792f, 300f)).dot(c.towardsEye()) <= far)
     }
 
     @Test fun viewKeyChangesWithEverythingThatMovesThePicture() {

@@ -524,6 +524,12 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         bedClip = BedShape.clipPolygon(outline)
         nozzleUnreached = unreached
         plateOrigins = origins.ifEmpty { listOf(0f to 0f) }
+        if (outline.size >= 4) {
+            val xs = outline.filterIndexed { i, _ -> i % 2 == 0 }
+            val ys = outline.filterIndexed { i, _ -> i % 2 == 1 }
+            camera.setScene(xs.min() + plateOrigins.minOf { it.first }, ys.min() + plateOrigins.minOf { it.second },
+                xs.max() + plateOrigins.maxOf { it.first }, ys.max() + plateOrigins.maxOf { it.second })
+        }
         bedDirty = true
         badgesDirty = true
         if (reshaped) lastFrame.let { frame(it?.first ?: activePlate, it?.second ?: false) }  // no lastFrame: the camera was restored

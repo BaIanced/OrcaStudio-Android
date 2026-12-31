@@ -300,14 +300,34 @@ class Camera {
         return Vec3((cos(pr) * cos(yr)).toFloat(), (cos(pr) * sin(yr)).toFloat(), sin(pr).toFloat())
     }
 
+    /** The plate grid's box (x0, y0, x1, y1, mm) at z = 0, for the far plane; null while no bed is known. */
+    private var scene: FloatArray? = null
+
+    /** Sets the box that [clip] keeps in view behind the target: all plates' beds. */
+    @Synchronized fun setScene(minX: Float, minY: Float, maxX: Float, maxY: Float) {
+        scene = floatArrayOf(minX, minY, maxX, maxY)
+    }
+
+    /** Farthest corner of [scene] from the target (mm), 0 without a scene. */
+    private fun sceneReach(): Float {
+        val b = scene ?: return 0f
+        var r = 0f
+        for (x in floatArrayOf(b[0], b[2])) for (y in floatArrayOf(b[1], b[3]))
+            r = max(r, kotlin.math.sqrt((x - target[0]) * (x - target[0]) + (y - target[1]) * (y - target[1]) + target[2] * target[2]))
+        return r
+    }
+
     /**
      * Near and far clip distances of the projection. The near plane sits well out (distance / 50): the toolpaths' fixed
      * depth order takes 4 depth-buffer steps a rank (fewer let neighbouring top lines z-fight), and a farther near plane
-     * keeps that from turning into millimetres when zoomed out. The far plane never comes nearer than [SCENE_MM]: at 20 times
-     * a close-up's distance it cut the model and the bed off behind a small detail (depth precision hangs on the near plane).
+     * keeps that from turning into millimetres when zoomed out. The far plane reaches past the farthest plate's corner by
+     * [SCENE_MM] (room for tall parts and objects beside the plates): with a fixed 2 m a close-up lost the plates farther
+     * away. Depth precision hangs on the near plane: a step is z * z * (far - near) / (far * near) of the depth range, so a
+     * farther far plane only moves (far - near) / far, from 0.9995 to at most 1 (near 1 mm).
      */
     @Synchronized fun clip() =
-        if (perspective) max(1f, distance / 50f) to max(distance * 20f, SCENE_MM) else 1f to eyeDistance() + ORTHO_BACK
+        if (perspective) max(1f, distance / 50f) to max(distance * 20f, distance + sceneReach() + SCENE_MM)
+        else 1f to eyeDistance() + ORTHO_BACK
 
     /** Fills [out] with projection * view. */
     @Synchronized fun viewProjection(out: FloatArray) {
@@ -395,7 +415,7 @@ class Camera {
         /** Two-finger pans grab a camera-facing plane at or below this pitch, a level one from [PAN_LEVEL_DEG] up. */
         const val PAN_FACING_DEG = 10f
         const val PAN_LEVEL_DEG = 45f
-        /** The far plane's least distance (mm): the plates around the one in view fit in it. */
+        /** How far the perspective far plane reaches past the plates' farthest corner (mm), for parts above and beside them. */
         const val SCENE_MM = 2000f
         /**
          * How far behind the orbit distance the orthographic eye sits (mm): more than the plate grid measures corner to corner
