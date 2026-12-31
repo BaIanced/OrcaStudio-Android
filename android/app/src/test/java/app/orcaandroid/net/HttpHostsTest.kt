@@ -1046,4 +1046,34 @@ class HttpHostsTest {
             },
         ), "user:password").cameraSnapshot()
     }
+
+    /** What the app shows and logs of an error: its text and those of its causes. */
+    private fun texts(e: Throwable) = generateSequence(e) { it.cause }.joinToString("\n") { it.toString() }
+
+    /** Duet and Repetier take the password or key in the address, and Android's client puts an address it can't read into the error. */
+    @Test
+    fun anInvalidHostNameShowsNoLogin() {
+        for (host in listOf("http://my printer", "http://user:secret@a..b", "http://[::1", "my printer")) for (type in listOf(HostType.DUET, HostType.REPETIER, HostType.MOONRAKER)) {
+            val e = runCatching { PrintHost.create(PrinterConnection(type, host, "secret")).test() }.exceptionOrNull()!!
+            assertFalse("$type $host: ${texts(e)}", "secret" in texts(e))
+        }
+        // As Android 15 writes it.
+        val android = Http.badAddress(java.net.UnknownHostException("Invalid host: http://my printer/rr_connect?password=secret&time=1"))!!
+        assertTrue(android is java.net.UnknownHostException)
+        assertEquals("java.net.UnknownHostException: The printer's address is not a valid host name or IP address", texts(android))
+        assertNull(Http.badAddress(java.net.UnknownHostException("printer.local")))
+        assertNull(Http.badAddress(HttpStatusException(400, "HTTP 400: see http://help?page=1")))
+    }
+
+    /** A Duet address that is another server, which answers with its page. */
+    @Test
+    fun aWebPageInsteadOfTheApiShowsNoLogin() {
+        val s = server("/" to { ex -> ex.reply(200, "<html>router</html>") })
+        for (type in listOf(HostType.DUET, HostType.REPETIER)) {
+            val e = runCatching { PrintHost.create(PrinterConnection(type, url(s), "secret")).test() }.exceptionOrNull()!!
+            assertTrue(texts(e), "No printer API at ${url(s)}" in texts(e))
+            assertFalse(texts(e), "secret" in texts(e))
+        }
+        assertEquals("http://host:80/rr_connect", Http.shown("http://user:pass@host:80/rr_connect?password=secret"))
+    }
 }
