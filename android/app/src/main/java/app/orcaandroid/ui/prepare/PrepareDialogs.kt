@@ -462,6 +462,8 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
     val types = listOf("pause" to R.string.gcode_pause, "color" to R.string.gcode_color, "custom" to R.string.gcode_custom)
     // "template": the printer's template G-code, set in a desktop project. It is kept, not offered.
     val labels = types.toMap() + ("template" to R.string.gcode_template)
+    val ready = type != "color" || state.device.filaments.size >= 2
+    fun entry() = LayerGcode(z, type, extra, state.device.filaments.getOrNull(extruder - 1)?.color.orEmpty(), extruder)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.layer_gcodes)) },
@@ -499,15 +501,19 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
                         }
                     }
                     TextButton(onClick = {
-                        items.add(LayerGcode(z, type, extra, state.device.filaments.getOrNull(extruder - 1)?.color.orEmpty(), extruder))
+                        items.add(entry())
                         adding = false; extra = ""
-                    }, enabled = type != "color" || state.device.filaments.size >= 2) { Text(stringResource(R.string.add)) }
+                    }, enabled = ready) { Text(stringResource(R.string.add)) }
                 } else {
                     TextButton(onClick = { adding = true }) { Text(stringResource(R.string.add_entry)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDismiss(); vm.scene.setLayerGcodes(plate, items.toList()) }) { Text(stringResource(R.string.apply)) } },
+        confirmButton = { TextButton(onClick = {
+            // An entry that is filled in but not added yet counts too: Apply must not drop it without a word.
+            val all = if (adding && ready) items + entry() else items.toList()
+            onDismiss(); vm.scene.setLayerGcodes(plate, all)
+        }) { Text(stringResource(R.string.apply)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
