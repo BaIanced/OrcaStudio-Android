@@ -62,3 +62,4 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Bambuddy: a second tab on Bambu connections, passed against its demo server only; no real server or printer. Later idea: a "Bambuddy" connection type (archive "Backlog trim 2026-12-31").
 - Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions keep blocking (user, 2026-12-31).
 - Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-12 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
+- 3D view, seen once (2026-12-31, second phone, hidden display): after Done in the Shapes room with a shape, a black strip under the view: view and buffer 1080x1681, but the SurfaceView layer clip stayed at 1062x1322 (a size in between). 6 repeats fine; a panel drag repairs it. Check: `orca-android-tools/bounds.sh`.
