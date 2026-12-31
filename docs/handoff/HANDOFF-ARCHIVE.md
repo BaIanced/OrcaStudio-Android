@@ -5909,3 +5909,10 @@ Not fixed: section 3 of the report, now Duet TASK 29.
 ## Duet review 24 taken over (2026-12-31)
 Report: DUET-REVIEW-24.md (leftovers of 19 and 8). Diff read by code; nothing run on a device. Panel grips, borders at 3:1, Connection Remove asks first, guide "Show all tools" (replaces code's `guideNeedsTools`), glTF with its .bin and pictures, big-endian PLY, PLY face colours, 3DS mirrored objects, week-old downloads removed, 788 German texts.
 Known limits: a finger starting in the outermost 8 dp of the 3D view at a grip moves the panel; "scene (1).bin" is not matched to "scene.bin". For the user: 3DS mirrored vertices stay as they are (right for Blender) or flip like Assimp and lib3ds.
+
+## Duet review 21 taken over (2026-12-31)
+Report: DUET-REVIEW-21.md. Diff read by code; nothing run on a device. Pages in the Models tab can ask for files (system picker, `ui/components/PageFiles.kt`, shared with the printer page): one answer per question, a tap needed, pictures/sound/video filtered, a folder question gets a message.
+
+## Device checks on r745/r746, phone (2026-12-31, code)
+- Review 16 step 3 PASS (r745): a mirrored object scaled to 120 % stays mirrored in the saved project.
+- Review 16 step 9 PASS (r746): four big objects, plate 2 = Engineering Plate, arrange all plates: plate 2 keeps its type, the new plates get the printer's default.
