@@ -19,6 +19,8 @@ data class GuideInputs(
     val selected: Boolean,
     /** "One place to edit shapes" is on. */
     val focusRoomOn: Boolean,
+    /** The feature level shows "Edit shape" and Push / pull, the two tools the guide walks through. */
+    val toolsShown: Boolean,
     /** The room is open on the bracket. */
     val inRoom: Boolean,
     val roomTool: RoomTool?,
@@ -38,7 +40,7 @@ data class GuideInputs(
     val result: Boolean,
 )
 
-enum class GuideStep { GONE, SELECT, OPEN, ROOM_OFF, TOOL, FACE, PICK, WRONG_PICK, TYPE, OFF_SIZE, LEAVE_ROOM, SLICE, SLICING, SLICE_FAILED, FINISHED }
+enum class GuideStep { GONE, LEVEL, SELECT, OPEN, ROOM_OFF, TOOL, FACE, PICK, WRONG_PICK, TYPE, OFF_SIZE, LEAVE_ROOM, SLICE, SLICING, SLICE_FAILED, FINISHED }
 
 /** The hole counts as a diameter this close (mm) to [GuideSample.HOLE] / [GuideSample.TARGET]. */
 const val GUIDE_TOLERANCE = 0.05f
@@ -57,6 +59,8 @@ fun guideStep(i: GuideInputs): GuideStep {
         i.slicing || i.autoSlice -> GuideStep.SLICING
         else -> GuideStep.SLICE
     }
+    // Below Everything there is no Push / pull to tap (new installs start on Standard).
+    if (!i.toolsShown) return GuideStep.LEVEL
     if (!i.inRoom) return when {
         !i.focusRoomOn -> GuideStep.ROOM_OFF
         i.selected -> GuideStep.OPEN
@@ -93,6 +97,7 @@ fun guideSlicing(status: SliceStatus, plate: Int?) = plate != null && status is 
 @StringRes
 fun guideStepText(step: GuideStep): Int = when (step) {
     GuideStep.GONE -> R.string.guide_gone
+    GuideStep.LEVEL -> R.string.guide_level
     GuideStep.SELECT -> R.string.guide_select
     GuideStep.OPEN -> R.string.guide_open
     GuideStep.ROOM_OFF -> R.string.guide_room_off

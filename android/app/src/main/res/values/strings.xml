@@ -286,6 +286,7 @@
     <string name="guide_skip_hint">Empty plate. Tap %1$s to put a model on it.</string>
     <string name="guide_stop">Stop the guide</string>
     <string name="guide_stopped">Start it again from More &gt; Help.</string>
+    <string name="guide_level">1 of 3. This needs the Push / pull tool. Choose Everything in More &gt; Tools to show, then come back here.</string>
     <string name="guide_select">1 of 3. A screw won\'t fit this 3 mm hole. Tap the bracket.</string>
     <string name="guide_open">1 of 3. Now tap More, then Edit shape.</string>
     <string name="guide_room_off">1 of 3. This needs \"%1$s\" turned on.</string>
