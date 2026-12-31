@@ -1821,7 +1821,7 @@ json OrcaEngine::split(int object, bool to_parts)
         size_t parts = 0;
         for (size_t v = 0; v < obj.volumes.size(); ++v)
             if (obj.volumes[v]->type() == ModelVolumeType::MODEL_PART)
-                parts += obj.volumes[v]->split(1, false);
+                parts += obj.volumes[v]->split(1, true);
         if (parts <= 1) {
             m_undo.pop_back();
             throw std::runtime_error("The object consists of a single part and cannot be split");
@@ -1829,7 +1829,7 @@ json OrcaEngine::split(int object, bool to_parts)
         obj.invalidate_bounding_box();
     } else {
         ModelObjectPtrs new_objects;
-        obj.split(&new_objects, false);
+        obj.split(&new_objects, true);
         if (new_objects.size() <= 1) {
             // split() added the single copy to the model; drop it again.
             for (ModelObject *o : new_objects)
