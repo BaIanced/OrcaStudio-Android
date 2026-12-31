@@ -837,6 +837,28 @@ class HttpHostsTest {
         assertEquals("/api/v1/files/usb/a b.gcode", path)
     }
 
+    /** Waits out the 15 s read timeout of the request for the challenge; the real request would then wait as long again. */
+    @Test
+    fun prusaLinkThatDoesNotAnswerIsAskedOnce() {
+        val asked = CopyOnWriteArrayList<String>()
+        val done = CountDownLatch(1)
+        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        s.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+        s.createContext("/") { ex -> asked += ex.requestURI.path; ex.reply(200, "[]"); ex.close() }
+        s.createContext("/api/version") { ex -> asked += ex.requestURI.path; done.await(30, TimeUnit.SECONDS); ex.close() }
+        s.start()
+        servers += s
+        try {
+            prusa(s, "maker:pw").cameraSnapshot()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.toString(), e is ConnectException)
+            assertEquals(listOf("/api/version"), asked)
+        } finally {
+            done.countDown()
+        }
+    }
+
     @Test
     fun prusaLinkPlainKeyStillUsesXApiKey() {
         var key: String? = null

@@ -65,8 +65,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
             c.readTimeout = 15_000
             c.instanceFollowRedirects = false
             if (c.responseCode == 401) digest?.learn(c.getHeaderField("WWW-Authenticate"))
-        } catch (_: IOException) {
-            // The real request reports the connection problem.
+        } catch (e: IOException) {
+            // Nobody answers: the real request would only wait as long again.
+            if (e is SocketTimeoutException || nobodyThere(e)) throw e
         } finally {
             c.disconnect()
         }
