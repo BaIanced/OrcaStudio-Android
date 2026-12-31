@@ -822,8 +822,8 @@
     <string name="guide_slice">3 von 3. Tippe auf Slicen.</string>
     <string name="guide_slicing_auto">3 von 3. Es wird von selbst geslict. Einen Moment.</string>
     <string name="guide_slice_failed">Das Slicen ist fehlgeschlagen. Lies den Hinweis und tippe dann erneut auf Slicen.</string>
-    <string name="guide_finish">Fertig: Das Loch ist 3,4 mm groß und der Winkel ist druckbereit.</string>
-    <string name="guide_open_device">An Drucker senden</string>
+    <string name="guide_finish">Fertig: Das Loch ist 3,4 mm groß. Drucke den Winkel aus dem Tab Vorschau.</string>
+    <string name="guide_open_preview">Vorschau öffnen</string>
     <string name="guide_gone">Der Winkel ist weg.</string>
     <string name="guide_put_back">Zurücklegen</string>
     <string name="guide_help_title">Hilfe</string>
@@ -833,4 +833,6 @@
     <string name="control_temp_over">Zu hoch: Es werden %1$d °C eingestellt</string>
     <string name="remove_connection">Verbindung entfernen?</string>
     <string name="remove_connection_text">Die Adresse und der Schlüssel oder Zugangscode von %1$s werden aus dieser App gelöscht.</string>
+    <string name="guide_level">1 von 3. Dafür brauchst du das Werkzeug Push / pull. Unter Mehr &gt; Angezeigte Werkzeuge kannst du Werkzeuge wieder ausblenden.</string>
+    <string name="guide_show_all_tools">Alle Werkzeuge zeigen</string>
 </resources>

@@ -25,6 +25,7 @@ import app.orcaandroid.R
 import app.orcaandroid.render.HoleFinder
 import app.orcaandroid.render.PlateView
 import app.orcaandroid.ui.AppViewModel
+import app.orcaandroid.ui.FeatureLevel
 import app.orcaandroid.ui.GuideStep
 import app.orcaandroid.ui.Screen
 import app.orcaandroid.ui.UiState
@@ -62,9 +63,10 @@ fun GuideBar(state: UiState, vm: AppViewModel) {
     GuideSurface(text, buttons = {
         when (step) {
             GuideStep.GONE -> TextButton(onClick = { vm.guide.putBack() }) { Text(stringResource(R.string.guide_put_back)) }
+            GuideStep.LEVEL -> TextButton(onClick = { vm.setFeatureLevel(FeatureLevel.EVERYTHING) }) { Text(stringResource(R.string.guide_show_all_tools)) }
             GuideStep.ROOM_OFF -> TextButton(onClick = { vm.setFocusRoom(true) }) { Text(stringResource(R.string.guide_turn_on)) }
             GuideStep.PICK, GuideStep.WRONG_PICK -> TextButton(onClick = { vm.guide.pickForMe() }) { Text(stringResource(R.string.guide_pick_for_me)) }
-            GuideStep.FINISHED -> TextButton(onClick = { vm.setScreen(Screen.DEVICE) }) { Text(stringResource(R.string.guide_open_device)) }
+            GuideStep.FINISHED -> TextButton(onClick = { vm.setScreen(Screen.PREVIEW) }) { Text(stringResource(R.string.guide_open_preview)) }
             else -> {}
         }
     }, onClose = if (step == GuideStep.FINISHED) vm.guide::close else vm.guide::stop, closeLabel = stringResource(R.string.guide_stop))
