@@ -407,4 +407,13 @@ class ReaderHardeningTest {
         val f = file("a.ply", ply.toByteArray())
         ReaderFuzz.guard("40 empty elements") { assertNull(MeshConvert.convert(f, listOf(0xFFFFFF))) }
     }
+
+    @Test fun plyWithOldMacLineEndsKeepsItsFirstCharacter() {
+        val ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+            "element face 1\nproperty list uchar int vertex_indices\nend_header\n-5 0 0\n10 0 0\n0 10 0\n3 0 1 2\n"
+        for (end in listOf("\r", "\r\n", "\n")) {
+            val xml = model(convert("a.ply", ply.replace("\n", end).toByteArray())!!)
+            assertTrue(xml, xml.contains("""<vertex x="-5.0" y="0.0" z="0.0"/>"""))
+        }
+    }
 }
