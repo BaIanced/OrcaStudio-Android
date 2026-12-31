@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstdio>
 #include <deque>
+#include <utility>
 
 using roomundo::Room;
 
@@ -287,6 +288,67 @@ int main()
         f.do_undo();
         f.calib = 5;
         assert(!roomundo::undo_leaves_test(f.undo, f.redo, f.calib, false) && f.redo.size() == 1);
+    }
+    // The history's memory: a step is the mesh the scene had (an address and its size) and its own copy of the paint.
+    {
+        using Mesh = std::pair<const void *, std::size_t>;
+        struct Step { Mesh mesh; std::size_t paint = 0; };
+        const auto count = [](const Step &s, roomundo::MemoryCount &m) { m.shared(s.mesh.first, s.mesh.second); m.own(s.paint); };
+        const char at[16] = {}; // only its addresses
+        const auto run = [&](Room &room, std::deque<Step> &undo, const Step &scene, std::size_t limit, std::size_t calib = 0) {
+            roomundo::trim_memory(room, undo, limit, calib, [&](roomundo::MemoryCount &m) { count(scene, m); }, count);
+            return calib;
+        };
+        // Every step a new mesh of 10: three fit into 30 next to the scene's own, the oldest went.
+        Room              shut;
+        std::deque<Step>  undo;
+        for (int i = 0; i < 8; ++i)
+            undo.push_back({{&at[i], 10}});
+        assert(run(shut, undo, {{&at[8], 10}}, 30, 6) == 1 && undo.size() == 3 && undo.front().mesh.first == &at[5]);
+        // Exactly the limit fits, the scene's own mesh is free, and a second run drops nothing more.
+        undo.push_back({{&at[8], 10}});
+        run(shut, undo, {{&at[8], 10}}, 30);
+        assert(undo.size() == 4);
+        // 200 moves of one part share its mesh: it counts once, or not at all while the scene has it.
+        undo.assign(200, {{&at[0], 25}});
+        run(shut, undo, {{&at[1], 25}}, 30);
+        assert(undo.size() == 200);
+        run(shut, undo, {{&at[0], 25}}, 10);
+        assert(undo.size() == 200);
+        // Paint is copied with each step.
+        undo.assign(20, {{&at[0], 25}, 4});
+        run(shut, undo, {{&at[0], 25}, 4}, 30);
+        assert(undo.size() == 7);
+        // The newest step stays, however large; alone it is never dropped.
+        undo.clear();
+        undo.push_back({{&at[0], 1}});
+        undo.push_back({{&at[1], 1000}});
+        run(shut, undo, {{&at[2], 1}}, 30);
+        assert(undo.size() == 1 && undo.front().mesh.first == &at[1]);
+        run(shut, undo, {{&at[2], 1}}, 30);
+        assert(undo.size() == 1);
+        // An open room keeps its entry snapshot: first the steps before the room go, then the oldest made in it.
+        const auto fill = [&](Room &r, std::size_t floor) {
+            undo.clear();
+            for (int i = 0; i < 8; ++i)
+                undo.push_back({{&at[i], 10}});
+            r.open = true;
+            r.floor = r.tool_floor = floor;
+        };
+        Room room;
+        fill(room, 2);
+        run(room, undo, {{&at[8], 10}}, 40); // entry (2) + 7, 6, 5
+        assert(undo.size() == 4 && room.floor == 0 && room.tool_floor == 0);
+        assert(undo[0].mesh.first == &at[2] && undo[1].mesh.first == &at[5] && undo[3].mesh.first == &at[7]);
+        fill(room, 4);
+        run(room, undo, {{&at[8], 10}}, 60); // 4 + 7, 6, 5 and 3, 2 from before the room
+        assert(undo.size() == 6 && room.floor == 2 && undo[room.floor].mesh.first == &at[4]);
+        fill(room, 7); // nothing done in the room yet: the entry snapshot is the newest
+        run(room, undo, {{&at[8], 10}}, 5);
+        assert(undo.size() == 1 && room.floor == 0 && undo[0].mesh.first == &at[7]);
+        // A sixteenth of the device's memory, within bounds.
+        const std::uint64_t gb = 1024ull * 1024 * 1024;
+        assert(roomundo::memory_limit(0) == 64 * 1024 * 1024 && roomundo::memory_limit(4 * gb) == gb / 4 && roomundo::memory_limit(16 * gb) == gb / 2);
     }
     std::printf("room_undo_test: all passed\n");
     return 0;
