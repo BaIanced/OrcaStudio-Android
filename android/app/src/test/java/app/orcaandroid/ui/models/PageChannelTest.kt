@@ -105,5 +105,6 @@ class PageChannelTest {
         assertTrue(js.contains(page.token))
         assertTrue(js.contains("__orcaReadBlob"))
         assertFalse(js.contains("orcaNative"))
+        assertTrue(js.contains("delete window.showSaveFilePicker"))
     }
 }

@@ -891,6 +891,9 @@ internal fun blobJs(page: PageKey, url: String): String =
 
 // Keeps blob downloads readable and notes the file names their links carry.
 private const val DOWNLOAD_NAMES_JS = """
+  // The WebView has the save dialog's API but aborts every call, which pages read as the user cancelling
+  // (MakerLab's exports). Without it they download through a link, which the app handles.
+  delete window.showSaveFilePicker;
   // Affiliate trackers (3D Filament Profiles) add "?..." to every link on its click, which breaks a blob: address.
   function clean(v){ return String(v).replace(/^(blob:[^?]*)\?.*$/, '$1'); }
   var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;

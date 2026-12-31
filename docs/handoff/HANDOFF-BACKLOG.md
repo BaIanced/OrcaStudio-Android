@@ -8,7 +8,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (not provoked on r727, 2026-12-30). Mapping it in parts: not done.
 - Blitz 24, not run: r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Passed on the phone (r733, 2026-12-30): live switch, mixed types, badges, selection, from below. Unverified: speed on old tablets and the TV box, shimmer while moving. Faint: inactive plate numbers in the switcher over a light plate at 20 % control opacity. 7-8 bed models without a sheet at z 0 colour only the printable area.
-- Blitz 10 leftovers: not device-checked: MakerLab exports, long prepare (> 10 s) dialog.
+- Next build, device checks (31 Dec, code): MakerLab 3MF and STL export opens; "Download this file?" answered after more than 60 s still opens the file.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
 - Crash report: works on WSA (9decd19f). Open: does a real ANR (not a stopped process) carry the main-thread stack? (Claude, 2026-12-24)
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?

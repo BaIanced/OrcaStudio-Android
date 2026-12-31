@@ -5832,3 +5832,6 @@ Done items and known limits moved out of the backlog, unchanged.
 - Duet, user: "blitz duet", "maybe a code review or design review"; its watch checks every minute for 8 hours (to about 12:30 MST). TASK 8-20 posted and taken.
 - Model for this work, user asked "opus or sonnet for you?": Opus, for checking the native and security fixes.
 - Page file ready 12 s after the tap (local test page, Models tab): asks "Download this file?"; Download opens the file: PASS. Fault: answered more than 60 s later, the file was gone; fixed in ModelsScreen.kt (kept until answered), not in r741.
+- Same page, r741: Cancel, then two more tries by the page: no new question: PASS. File ready after 6 s: opens without a question: PASS.
+- MakerLab export (Parametric Model Maker, 3MF), r741: FAIL, dialog closes and no file. Cause: the WebView has `showSaveFilePicker` but aborts each call (AbortError), which the page takes as a cancel. With the function deleted in the live page the file came ("Open project?", Import models put 2 objects on a new plate): fix in `DOWNLOAD_NAMES_JS` (ModelsScreen.kt), not in r741. STL uses the same page code, not run.
+- Models tab has no file chooser for page uploads: Duet TASK 21.

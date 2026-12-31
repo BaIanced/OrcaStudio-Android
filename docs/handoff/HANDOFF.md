@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: phone hidden display, screen off (`waitoff.py`): Blitz 10 leftovers, the long prepare (> 10 s) dialog, then a MakerLab export -> OPUS (low)
+Next step: review finished Duet tasks (`duet/task-<n>`, `DUET-REVIEW-<n>.md`; list in the mailbox), take the good fixes, then build and test on phone, TV and the second phone -> OPUS (low)
