@@ -24,6 +24,9 @@ class GpuTimer {
     private var frames = 0
     private var dropped = 0
 
+    /** New GL context: the queries went with the old one, so the next frame makes new ones. */
+    fun newContext() { supported = null; used.fill(0); open = false }
+
     /** At the start of each frame: reads the results of the slot about to be reused. */
     fun beginFrame() {
         if (!enabled) return
