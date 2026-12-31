@@ -37,6 +37,8 @@ import androidx.compose.ui.window.DialogProperties
 import app.orcaandroid.R
 import app.orcaandroid.plugins.Plugins
 import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.PageEnd
+import app.orcaandroid.ui.components.PageOrRetry
 import app.orcaandroid.ui.components.appIsDark
 import app.orcaandroid.ui.components.themedWebView
 import kotlinx.coroutines.launch
@@ -71,10 +73,13 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
         runCatching { Plugins.saveConfig(pluginKey, capability, config) }.fold({ stored ->
             error = null
             text = pretty(stored)
+            // What the page starts from when it has to be opened again.
+            loaded = loaded?.copy(config = stored)
             web?.takeIf { pluginPortAllowed(it.url) }?.evaluateJavascript("window.__orcaConfig && window.__orcaConfig($stored);", null)
         }, { error = it.message ?: it.toString() })
     }
 
+    val end = remember { PageEnd() }
     // One per dialog: an iframe never learns it.
     val key = remember { java.util.UUID.randomUUID().toString() }
     val channel = remember {
@@ -99,7 +104,7 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
                     val config = loaded
                     when {
                         config == null -> if (error == null) CircularProgressIndicator()
-                        config.customHtml.isNotEmpty() -> {
+                        config.customHtml.isNotEmpty() -> PageOrRetry(end) {
                             val dark = appIsDark()
                             val document = configDocument(config.customHtml, config.config, dark, themeCss(MaterialTheme.colorScheme))
                             AndroidView(
@@ -108,6 +113,7 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
                                         layoutParams = android.view.ViewGroup.LayoutParams(
                                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                                         settings.javaScriptEnabled = true
+                                        channel.onGone = { web = null; end.ended(it) }
                                         webViewClient = channel
                                         loadDataWithBaseURL(null, pluginDocument(document, pluginScript(key, CONFIG_HOST_JS)), "text/html", "utf-8", null)
                                         web = this

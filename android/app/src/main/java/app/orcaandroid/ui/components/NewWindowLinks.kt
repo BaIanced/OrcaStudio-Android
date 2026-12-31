@@ -3,6 +3,7 @@ package app.orcaandroid.ui.components
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -31,6 +32,13 @@ internal class NewWindowLinks(private val open: (url: String) -> Unit) : WebChro
                     // Not from inside its own callback; its own post() would wait until it is attached.
                     Handler(Looper.getMainLooper()).post { window.destroy() }
                 }
+                return true
+            }
+
+            // Unanswered, it would end the whole app.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                popup.compareAndSet(window, null)
+                window.destroy()
                 return true
             }
         }

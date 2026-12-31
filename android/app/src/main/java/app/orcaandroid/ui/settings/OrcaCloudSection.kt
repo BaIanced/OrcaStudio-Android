@@ -233,6 +233,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
+    val end = remember { app.orcaandroid.ui.components.PageEnd() }
     var done by remember { mutableStateOf(false) }
     var waitingForBrowser by remember { mutableStateOf(false) }
 
@@ -305,7 +306,8 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
                 }
                 if (waitingForBrowser) Text(stringResource(R.string.orca_cloud_browser_hint), Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall)
-                Box(Modifier.weight(1f)) {
+                // A sign-in in the browser ends without the page; only opening the page again starts over.
+                Box(Modifier.weight(1f)) { app.orcaandroid.ui.components.PageOrRetry(end, onRetry = { waitingForBrowser = false }) {
                     val dark = app.orcaandroid.ui.components.appIsDark()
                     AndroidView(
                         factory = { ctx ->
@@ -335,7 +337,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
                                         if (target == SignInLink.BROWSER && request.hasGesture()) openExternal(url)
                                         return target != SignInLink.STAY
                                     }
-                                }
+                                }.apply { onGone = { web = null; end.ended(it) } }
                                 // The policy links ask for a new window (target=_blank).
                                 settings.setSupportMultipleWindows(true)
                                 webChromeClient = newWindows
@@ -345,7 +347,7 @@ private fun OrcaCloudLoginDialog(onClose: (error: String?) -> Unit, onLogin: (lo
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                }
+                } }
             }
         }
     }

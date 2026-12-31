@@ -125,6 +125,9 @@ object AdBlock {
 
     /** The client every app WebView uses; overrides of the page callbacks call super. */
     open class Client : WebViewClient() {
+        /** The page process ended (see [onRenderProcessGone]); for the owner of the view, which can't be used any more. */
+        var onGone: (WebView) -> Unit = {}
+
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             if (enabled != false && blocks(request.url.host) && isEnabled(view.context)) emptyResponse() else null
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = view.evaluateJavascript(applyJs(view.context, url), null)
@@ -136,6 +139,7 @@ object AdBlock {
          */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w("OrcaWeb", "the page process ended, crashed: ${detail.didCrash()}")
+            onGone(view)
             return true
         }
     }

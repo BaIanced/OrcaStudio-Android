@@ -508,10 +508,11 @@ private fun WebUi(connection: PrinterConnection, say: (String) -> Unit, modifier
     var canGoBack by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = canGoBack) { web?.goBack() }
     val files = app.orcaandroid.ui.components.rememberPageFiles(say)
+    val end = remember { app.orcaandroid.ui.components.PageEnd() }
     Surface(modifier) {
         Box {
             val dark = app.orcaandroid.ui.components.appIsDark()
-            AndroidView(
+            app.orcaandroid.ui.components.PageOrRetry(end) { AndroidView(
                 factory = { ctx ->
                     app.orcaandroid.ui.components.themedWebView(ctx, dark).apply {
                         // AndroidView's default WRAP_CONTENT makes WebView lay pages out with height 0 (CSS 100vh = 0).
@@ -539,13 +540,21 @@ private fun WebUi(connection: PrinterConnection, say: (String) -> Unit, modifier
                             override fun doUpdateVisitedHistory(view: WebView, pageUrl: String?, isReload: Boolean) {
                                 canGoBack = view.canGoBack()
                             }
+                        }.apply {
+                            onGone = {
+                                files.leave()
+                                web = null
+                                loadError = null
+                                canGoBack = false
+                                end.ended(it)
+                            }
                         }
                         loadUrl(url)
                         web = this
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
-            )
+            ) }
             // Its own surface: it covers the web view's error page.
             loadError?.let { err ->
                 Surface(Modifier.fillMaxSize()) {
