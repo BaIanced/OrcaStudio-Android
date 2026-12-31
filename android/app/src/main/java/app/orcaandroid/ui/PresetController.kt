@@ -13,7 +13,6 @@ import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.PrinterSetup
 import app.orcaandroid.core.SettingsGroup
 import app.orcaandroid.core.SettingsPage
-import app.orcaandroid.core.TraySource
 import app.orcaandroid.core.map
 import app.orcaandroid.core.printerKey
 import app.orcaandroid.net.BambuAccount
@@ -346,32 +345,12 @@ class PresetController(private val store: Store, private val device: DeviceContr
             store.toast(store.str(R.string.sync_filaments_none))
             return@launch
         }
-        // One slot per tray, in order. A tray that still reports the filament and colour it had when the user
-        // picked a preset for it keeps that pick; a changed tray (another spool: RFID, or set on the printer)
-        // takes the sync's preset and the old pick is dropped. Never-picked trays keep the sync's preset.
-        val serial = store.value.device.connection?.serial.orEmpty()
-        val available = store.value.device.setup?.filaments.orEmpty()
-        val picks = settings.trayPicks.toMutableMap()
-        val types = available.associate { it.name to it.type }
-        val replaced = mutableListOf<String>()
-        val result = if (slots.size != trays.size) slots else slots.mapIndexed { i, slot ->
-            val t = trays[i]
-            val src = TraySource("$serial/${t.amsId}/${t.slotId}", "${t.filamentId} ${t.color}", slot.preset)
-            val pick = picks[src.key]
-            if (pick != null && pick.first != src.loaded) picks.remove(src.key)
-            var keep = pick?.takeIf { it.first == src.loaded && settings.preferMyFilaments && available.any { f -> f.name == it.second } }
-            // A pick of another material type than the tray holds would fail to slice: the sync's preset wins.
-            if (keep != null && types[slot.preset].orEmpty().isNotEmpty() && !types[keep.second].equals(types[slot.preset], true)) {
-                replaced += "${i + 1}: ${keep.second} -> ${slot.preset}"
-                picks.remove(src.key)
-                keep = null
-            }
-            slot.copy(preset = keep?.second ?: slot.preset, source = src)
-        }
-        settings.trayPicks = picks
-        updateFilaments { withColors(result) }
+        val synced = syncedSlots(slots, trays, store.value.device.connection?.serial.orEmpty(), settings.trayPicks,
+            store.value.device.setup?.filaments.orEmpty().associate { it.name to it.type }, settings.preferMyFilaments)
+        settings.trayPicks = synced.picks
+        updateFilaments { withColors(synced.slots) }
         store.toast(store.plural(R.plurals.sync_filaments_done, slots.size, slots.size) +
-            replaced.joinToString("") { "\n" + store.str(R.string.sync_pick_replaced, it) } +
+            synced.replaced.joinToString("") { "\n" + store.str(R.string.sync_pick_replaced, it) } +
             unknown.joinToString("") { (tray, why) -> "\n$tray: $why" })
     }
 
