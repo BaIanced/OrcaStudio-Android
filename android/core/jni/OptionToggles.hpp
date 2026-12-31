@@ -16,6 +16,9 @@
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/PrintConfig.hpp"
+#include "libslic3r/Utils.hpp"
+
+#include "PrinterConfig.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -35,10 +38,10 @@ struct ToggleApp
 };
 ToggleApp &wxGetApp();
 
-// Bambu device capability lookups; none of the ported printers report them.
+// Bambu device capability lookups.
 struct DevPrinterConfigUtil
 {
-    static bool support_wrapping_detection(const std::string &) { return false; }
+    static bool support_wrapping_detection(const std::string &type) { return printerconfig::flag(resources_dir(), type, "support_wrapping_detection"); }
 };
 
 class ConfigManipulation
