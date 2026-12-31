@@ -2,6 +2,7 @@ package app.orcaandroid.ui
 
 import app.orcaandroid.core.Vec3
 import app.orcaandroid.render.HoleFinder
+import app.orcaandroid.ui.prepare.guideNeedsTools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,6 +57,17 @@ class GuideTest {
         assertEquals(GuideStep.FACE, guideStep(inRoom(kind = "vertex")))
         assertEquals(GuideStep.FACE, guideStep(inRoom(kind = null)))
         assertEquals(GuideStep.PICK, guideStep(inRoom()))
+    }
+
+    /** Push / pull is an Everything tool: at Simple and Standard step 2 named a button that is not in the bar. */
+    @Test fun belowEverythingTheGuideAsksForTheTools() {
+        for (level in listOf(FeatureLevel.SIMPLE, FeatureLevel.STANDARD)) {
+            assertFalse(RoomTool.PUSH_PULL in roomTools(level))
+            for (step in listOf(GuideStep.SELECT, GuideStep.OPEN, GuideStep.TOOL)) assertTrue("$level $step", guideNeedsTools(step, level))
+        }
+        assertTrue(GuideStep.entries.none { guideNeedsTools(it, FeatureLevel.EVERYTHING) })
+        // The room setting, a lost bracket and a hole that is already fixed need no other tools.
+        for (step in listOf(GuideStep.ROOM_OFF, GuideStep.GONE, GuideStep.SLICE, GuideStep.FINISHED)) assertFalse(guideNeedsTools(step, FeatureLevel.SIMPLE))
     }
 
     @Test fun aPickedRoundWallAsksForTheNumber() {
