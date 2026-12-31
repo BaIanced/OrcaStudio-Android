@@ -71,7 +71,7 @@ internal fun PluginConfigDialog(pluginKey: String, capability: Plugins.Capabilit
         runCatching { Plugins.saveConfig(pluginKey, capability, config) }.fold({ stored ->
             error = null
             text = pretty(stored)
-            web?.evaluateJavascript("window.__orcaConfig && window.__orcaConfig($stored);", null)
+            web?.takeIf { pluginPortAllowed(it.url) }?.evaluateJavascript("window.__orcaConfig && window.__orcaConfig($stored);", null)
         }, { error = it.message ?: it.toString() })
     }
 

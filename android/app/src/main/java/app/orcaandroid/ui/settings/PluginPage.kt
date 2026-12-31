@@ -66,7 +66,7 @@ internal fun PluginPageDialog(pluginKey: String, capability: String, onClose: ()
     }
     LaunchedEffect(loaded) {
         val view = loaded ?: return@LaunchedEffect
-        for (message in inbox) view.evaluateJavascript(dispatchScript(message), null)
+        for (message in inbox) if (pluginPortAllowed(view.url)) view.evaluateJavascript(dispatchScript(message), null)
     }
     DisposableEffect(Unit) {
         onDispose { Plugins.closePage(pluginKey, capability) }
