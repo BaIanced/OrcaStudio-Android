@@ -179,8 +179,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 cancel.check()
                 out.write(tail)
             }
+            sentWhole = true
         }
-        sentWhole = true
         finish(c)
     }
 
@@ -194,8 +194,8 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         cancel.run(c::disconnect) {
             // Not after the last piece, see [multipart].
             c.outputStream.use { out -> cancel.check(); copyWithProgress(file, out) { if (it < 1f) cancel.check(); onProgress(it) } }
+            sentWhole = true
         }
-        sentWhole = true
         finish(c)
     }
 
