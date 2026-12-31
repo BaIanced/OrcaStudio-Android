@@ -6,6 +6,8 @@ import app.orcaandroid.net.OrcaCloud
 import app.orcaandroid.net.isAccountId
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -73,10 +75,7 @@ object AppBackup {
                 z.write(it.readBytes())
             }
         }
-        val salt = random(16)
-        val iv = random(12)
-        out.write(MAGIC); out.write(salt); out.write(iv)
-        out.write(cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv).doFinal(zip.toByteArray()))
+        encrypt(zip.toByteArray(), out, passphrase)
     }
 
     /**
@@ -84,16 +83,7 @@ object AppBackup {
      * first; when putting it in place fails, the data from before is back.
      */
     fun import(context: Context, input: InputStream, passphrase: CharArray) {
-        val bytes = input.readBytes()
-        if (bytes.size < MAGIC.size + 28 || !bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC))
-            throw IOException("Not an OrcaStudio backup")
-        val salt = bytes.copyOfRange(MAGIC.size, MAGIC.size + 16)
-        val iv = bytes.copyOfRange(MAGIC.size + 16, MAGIC.size + 28)
-        val zip = try {
-            cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv).doFinal(bytes, MAGIC.size + 28, bytes.size - MAGIC.size - 28)
-        } catch (e: AEADBadTagException) {
-            throw IOException("Wrong passphrase, or the file is damaged")
-        }
+        val zip = decrypt(input, passphrase)
         val roots = mapOf("user" to File(context.filesDir, "data/user"), "obn" to ObnCredentials.dir(context))
         // Holds logins in plain form for a moment: private storage that no system backup takes.
         val work = File(context.noBackupFilesDir, "restore")
@@ -112,6 +102,31 @@ object AppBackup {
             }
         } finally {
             work.deleteRecursively()
+        }
+    }
+
+    internal fun encrypt(zip: ByteArray, out: OutputStream, passphrase: CharArray) {
+        val salt = random(16)
+        val iv = random(12)
+        out.write(MAGIC); out.write(salt); out.write(iv)
+        out.write(cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv).doFinal(zip))
+    }
+
+    /** The zip in a backup file. Any other file is refused by its first bytes, before the rest (a video, say) is read into memory. */
+    internal fun decrypt(input: InputStream, passphrase: CharArray): ByteArray {
+        val head = ByteArray(MAGIC.size + 28)
+        try {
+            DataInputStream(input).readFully(head)
+        } catch (e: EOFException) {
+            throw IOException("Not an OrcaStudio backup")
+        }
+        if (!head.copyOf(MAGIC.size).contentEquals(MAGIC)) throw IOException("Not an OrcaStudio backup")
+        val salt = head.copyOfRange(MAGIC.size, MAGIC.size + 16)
+        val iv = head.copyOfRange(MAGIC.size + 16, MAGIC.size + 28)
+        try {
+            return cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv).doFinal(input.readBytes())
+        } catch (e: AEADBadTagException) {
+            throw IOException("Wrong passphrase, or the file is damaged")
         }
     }
 
