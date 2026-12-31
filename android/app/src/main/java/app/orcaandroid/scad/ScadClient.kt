@@ -79,6 +79,8 @@ class ScadClient(private val context: Context) {
         if (!bound) return
         runCatching { context.unbindService(connection) }
         bound = false
+        // A request still waiting for the connection would wait for ever, and every later one behind it.
+        service.completeExceptionally(ScadUnavailable("OpenSCAD stopped"))
         service = CompletableDeferred()
     }
 

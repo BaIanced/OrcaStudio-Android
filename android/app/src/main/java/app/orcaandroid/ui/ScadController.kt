@@ -521,6 +521,7 @@ class ScadController(private val store: Store) {
         onDesignChanged()
         renderAgain = false
         againJob?.cancel()
+        paramsJob?.cancel()
         renderJob?.cancel()
         previewDelay?.cancel()
         previewJob?.cancel()
