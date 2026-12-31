@@ -5774,3 +5774,10 @@ Done items and known limits moved out of the backlog, unchanged.
 
 ## 2026-12-30 Merge
 - User: "yes merge". PR #118 -> main d0308f76 (lift dot double tap, plugin settings keyboard, plugin defaults); all four checks green first. Main build = run 52902612835 (r736).
+
+## 2026-12-30 Push / pull pick checked on the phone (r735, hidden display)
+- 20 mm cube mesh (MCP `mesh_add`), "Push / pull a face" on: a tap on a flat face shows its outline, arrow and "0.0 mm". A change to another
+  shape keeps the pick; moving its own shape clears it; an arrow drag pushed 7.5 mm and the pick followed; undo restored 20 mm and cleared it. PASS.
+- Found: the outline and arrow used the theme orange and were lost on an orange model. Now white on a dark edge, also for mesh edit (37897c56).
+- MeshPreviewView (blitz 17 fixes ee64a93a, a85234bc): shape designs always show on the plate, the pane is only for code designs, which have no
+  handles or selection. Those two fixes cannot be reached; 298023cd (three-finger pan) can.

@@ -48,14 +48,14 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 
 ## Blitz 3/4 (2026-12-10) leftovers
-- H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
+- H2 face-pick outline: works on the phone (r735); its new white colour (37897c56) needs a look on the next build.
 - D8 not run: the close() flush dialog (needs a shape design with a slow render).
 
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- MeshPreviewView fixes from blitz 17 not run (only in the OpenSCAD preview pane).
+- MeshPreviewView: only code designs show that pane, so only the three-finger pan fix (298023cd) can still be checked.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
