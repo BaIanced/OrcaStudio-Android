@@ -51,6 +51,9 @@ import kotlin.math.roundToInt
 /** The nozzle must be at least this hot (°C) before the extruder moves; the printer refuses colder moves. */
 private const val EXTRUDE_MIN_TEMP = 170f
 
+/** How long the note about a tapped speed stays: a printer that still prepares a print applies it only afterwards. */
+private const val SPEED_HOLD_MS = 15 * 60_000L
+
 /** How long a tapped switch keeps its new position before following the printer's report. */
 private const val ASK_HOLD_MS = 5_000L
 
@@ -111,20 +114,32 @@ private fun MainControls(status: PrinterStatus, send: (PrinterControl) -> Unit, 
         TempTile(stringResource(R.string.device_bed), status.bedTemp, status.bedTarget, Modifier.fillMaxWidth()) { edit(TempTarget.BED) }
 
         Text(stringResource(R.string.control_speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The chips show the reported speed; a tapped one that the printer has not taken yet is named below them.
+        var askedSpeed by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(status.speedLevel, status.isActive) { askedSpeed = null }
+        LaunchedEffect(askedSpeed) { if (askedSpeed != null) { delay(SPEED_HOLD_MS); askedSpeed = null } }
+        val speeds = listOf(
+            PrinterControl.SPEED_SILENT to R.string.control_speed_silent,
+            PrinterControl.SPEED_STANDARD to R.string.control_speed_standard,
+            PrinterControl.SPEED_SPORT to R.string.control_speed_sport,
+            PrinterControl.SPEED_LUDICROUS to R.string.control_speed_ludicrous,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(
-                PrinterControl.SPEED_SILENT to R.string.control_speed_silent,
-                PrinterControl.SPEED_STANDARD to R.string.control_speed_standard,
-                PrinterControl.SPEED_SPORT to R.string.control_speed_sport,
-                PrinterControl.SPEED_LUDICROUS to R.string.control_speed_ludicrous,
-            ).forEach { (level, label) ->
+            speeds.forEach { (level, label) ->
                 FilterChip(
-                    status.speedLevel == level, { send(PrinterControl.speed(level)) },
+                    status.speedLevel == level,
+                    { askedSpeed = level.takeIf { it != status.speedLevel }; send(PrinterControl.speed(level)) },
                     enabled = status.isActive,
                     label = { Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        speeds.firstOrNull { it.first == askedSpeed }?.let { (_, label) ->
+            Text(
+                stringResource(R.string.control_speed_waiting, stringResource(label)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         status.light?.let { on ->
