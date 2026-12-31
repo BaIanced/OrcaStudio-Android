@@ -507,16 +507,20 @@ private fun Modifier.slotSelectGesture(selecting: Boolean, toggle: () -> Unit): 
 private fun QuickSettings(state: UiState, vm: AppViewModel) {
     val t = PresetType.PRINT
     fun num(key: String) = state.device.value(t, key)?.removeSuffix("%")?.toFloatOrNull()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        num("layer_height")?.let { v ->
-            NumberField(v, { vm.presets.setOption(t, "layer_height", it.toString()) }, Modifier.weight(1f), vm.translator.tr("Layer height"), "mm", 2)
-        }
-        num("sparse_infill_density")?.let { v ->
-            NumberField(v, { vm.presets.setOption(t, "sparse_infill_density", "${it.toInt()}%") }, Modifier.weight(1f), vm.translator.tr("Sparse infill density"), "%", 0)
-        }
-        num("wall_loops")?.let { v ->
-            NumberField(v, { vm.presets.setOption(t, "wall_loops", it.toInt().toString()) }, Modifier.weight(1f), vm.translator.tr("Wall loops"), null, 0)
-        }
+    val fields = listOfNotNull<@Composable (Modifier) -> Unit>(
+        num("layer_height")?.let { v -> { m ->
+            NumberField(v, { vm.presets.setOption(t, "layer_height", it.toString()) }, m, vm.translator.tr("Layer height"), "mm", 2)
+        } },
+        num("sparse_infill_density")?.let { v -> { m ->
+            NumberField(v, { vm.presets.setOption(t, "sparse_infill_density", "${it.toInt()}%") }, m, vm.translator.tr("Sparse infill density"), "%", 0)
+        } },
+        num("wall_loops")?.let { v -> { m ->
+            NumberField(v, { vm.presets.setOption(t, "wall_loops", it.toInt().toString()) }, m, vm.translator.tr("Wall loops"), null, 0)
+        } },
+    )
+    // Large text: two across, or the unit covers the number.
+    fields.chunked(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3).forEach { line ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { line.forEach { it(Modifier.weight(1f)) } }
     }
     SwitchRow(vm.translator.tr("Enable support"), state.device.value(t, "enable_support") == "1") { vm.presets.setOption(t, "enable_support", if (it) "1" else "0") }
     // What the threshold angle means: the faces it would support go red in the view, live while the slider moves.
