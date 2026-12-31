@@ -109,14 +109,13 @@ class ResourceStore(private val context: Context) {
 
     /** Vendors whose profiles in the OrcaSlicer repository are newer than the installed ones. */
     suspend fun checkProfileUpdates(): List<ProfileUpdate> = withContext(Dispatchers.IO) {
-        installedVendorIds().map { id ->
-            async {
-                val remote = runCatching { JSONObject(fetch("$RAW/resources/profiles/${enc(id)}.json")).optString("version") }.getOrNull()
-                    ?: return@async null
-                val local = installedVersion(id)
-                if (compareVersions(remote, local) > 0) ProfileUpdate(id, local, remote) else null
-            }
-        }.awaitAll().filterNotNull()
+        val remote = installedVendorIds().map { id ->
+            async { runCatching { id to JSONObject(fetch("$RAW/resources/profiles/${enc(id)}.json")).optString("version") } }
+        }.awaitAll()
+        arrived(remote).mapNotNull { (id, available) ->
+            val local = installedVersion(id)
+            if (compareVersions(available, local) > 0) ProfileUpdate(id, local, available) else null
+        }
     }
 
     /**
@@ -267,6 +266,12 @@ class ResourceStore(private val context: Context) {
             return 0
         }
     }
+}
+
+/** What arrived of several downloads. When the network answered none of them it throws that error: offline is not "nothing new". */
+internal fun <T> arrived(results: List<Result<T>>): List<T> {
+    if (results.isNotEmpty() && results.all { it.exceptionOrNull() is IOException }) throw results.first().exceptionOrNull()!!
+    return results.mapNotNull { it.getOrNull() }
 }
 
 /**
