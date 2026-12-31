@@ -46,7 +46,8 @@ inline void one_column_each(std::vector<int> &ids, std::vector<std::string> &var
 }
 
 // A process setting with one column per nozzle type in a project ([ids], [variants], [values] as text) against its
-// preset's: empty when no nozzle prints with another value, else the project's value, one per nozzle when they differ.
+// preset's: empty when no nozzle prints with another value, else the project's value, or when the nozzles differ
+// all of the preset's columns with each nozzle's value in its own (one per nozzle if the preset has no such lists).
 // The app prints with the first nozzle type the preset lists for a nozzle.
 inline std::string nozzle_edit(const std::vector<int> &ids, const std::vector<std::string> &variants, const std::vector<std::string> &values,
                                const std::vector<int> &preset_ids, const std::vector<std::string> &preset_variants,
@@ -58,8 +59,11 @@ inline std::string nozzle_edit(const std::vector<int> &ids, const std::vector<st
     // Every nozzle has a column, so an odd id from a file cannot make this loop long.
     const int  last    = ids.empty() ? 1 : *std::max_element(ids.begin(), ids.end());
     const int  nozzles = std::clamp(last, 1, std::max(1, int(ids.size())));
-    bool       edited = false, same = true;
-    std::string first, all;
+    // A list with less than the preset's columns loses the right nozzle's value once it is saved as a preset.
+    const bool               full = preset_values.size() == preset_ids.size() && preset_values.size() > std::size_t(nozzles);
+    std::vector<std::string> columns = full ? preset_values : std::vector<std::string>(std::size_t(nozzles));
+    bool                     edited = false, same = true;
+    std::string              first;
     for (int nozzle = 1; nozzle <= nozzles; ++nozzle) {
         const std::size_t preset = column_of(preset_ids, preset_variants, nozzle, "");
         const std::string value  = at(values, column_of(ids, variants, nozzle, preset < preset_variants.size() ? preset_variants[preset] : ""));
@@ -67,9 +71,14 @@ inline std::string nozzle_edit(const std::vector<int> &ids, const std::vector<st
         if (nozzle == 1)
             first = value;
         same &= value == first;
-        all += (nozzle > 1 ? "," : "") + value;
+        columns[full ? preset : std::size_t(nozzle - 1)] = value;
     }
-    return !edited ? "" : same ? first : all;
+    if (!edited || same)
+        return edited ? first : "";
+    std::string all;
+    for (std::size_t i = 0; i < columns.size(); ++i)
+        all += (i > 0 ? "," : "") + columns[i];
+    return all;
 }
 
 } // namespace orca

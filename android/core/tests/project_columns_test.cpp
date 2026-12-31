@@ -58,9 +58,10 @@ int main()
     assert(edit(app_ids, app_variants, {"200", "200"}).empty());
     assert(edit(preset_ids, preset_variants, speed).empty());
     // Only the right nozzle, only the left one, both.
-    assert(edit(app_ids, app_variants, {"200", "150"}) == "200,150");
-    assert(edit(preset_ids, preset_variants, {"200", "500", "500", "150", "500", "500", "500"}) == "200,150");
-    assert(edit(app_ids, app_variants, {"150", "200"}) == "150,200");
+    assert(edit(app_ids, app_variants, {"200", "150"}) == "200,500,500,150,500,500,500");
+    assert(edit(preset_ids, preset_variants, {"200", "500", "500", "150", "500", "500", "500"}) == "200,500,500,150,500,500,500");
+    assert(edit(app_ids, app_variants, {"150", "200"}) == "150,500,500,200,500,500,500");
+    assert(orca::nozzle_edit(app_ids, app_variants, {"200", "150"}, {}, {}, {"200"}) == "200,150"); // a preset without the lists
     assert(edit(app_ids, app_variants, {"150", "150"}) == "150");
     // One value for all nozzles, and a High Flow column the app does not print with.
     assert(edit(app_ids, app_variants, {"150"}) == "150");
