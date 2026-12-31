@@ -14,8 +14,10 @@ import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -36,6 +38,16 @@ internal fun objectNow(index: Int, before: Scene, now: Scene): Int? {
     // Edited or moved in the same step, for example by a new plate grid.
     val alike = now.objects.filter { it.name == was.name && it.triangles == was.triangles }
     return (alike.singleOrNull() ?: alike.firstOrNull { it.index == index })?.index
+}
+
+/** What was picked in [before] as it is in [now], for a delete: null when an edit in between took it away or left it in doubt. */
+internal fun Selection.stillIn(now: Scene, before: Scene): Selection? {
+    val was = before.objects.getOrNull(obj) ?: return null
+    val o = objectNow(obj, before, now)?.let { now.objects[it] } ?: return null
+    if (o.name != was.name || volume >= 0 && o.volumes.size != was.volumes.size) return null
+    if (o.instances.size == was.instances.size) return copy(obj = o.index)
+    val copy = was.instances.getOrNull(instance) ?: return null
+    return o.instances.firstOrNull { it.copy(index = copy.index) == copy }?.let { copy(obj = o.index, instance = it.index) }
 }
 
 /** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
@@ -388,7 +400,30 @@ class Store(val app: Application, val scope: CoroutineScope) {
         )
     }
 
+    /** The edits whose scene has not come yet. Main thread only. */
+    private val edits = LinkedHashSet<Job>()
+
+    /** [launch] for an edit of the scene: a later one can wait for its scene ([afterEarlierEdits]). */
+    fun edit(busy: String? = null, cancel: (() -> Unit)? = null, block: suspend () -> Unit) = launch(busy, cancel) {
+        val own = currentCoroutineContext().job
+        edits += own
+        try {
+            block()
+        } finally {
+            edits -= own
+        }
+    }
+
+    /**
+     * Waits for the scenes of the edits made before the calling one ([edit]). They can wait behind a slice for minutes, and the
+     * object and plate numbers picked on the screen meanwhile are not the engine's any more when the calling edit's turn comes.
+     */
+    suspend fun afterEarlierEdits() {
+        val own = currentCoroutineContext().job
+        edits.takeWhile { it !== own }.forEach { it.join() }
+    }
+
     /** Runs an engine operation that returns the new scene; [commits] as in [applyScene]. */
     fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, block: suspend () -> Scene) =
-        launch(busy, cancel) { applyScene(block(), commits = commits) }
+        edit(busy, cancel) { applyScene(block(), commits = commits) }
 }
