@@ -1566,9 +1566,13 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             if (b != null) glUniform4f(loc(meshProgram, "uCutBand"), b[0], b[1], b[2], b[3])
         }
         selScratch.fill(0f)
-        ids.copyInto(selScratch, endIndex = minOf(ids.size, Shaders.MAX_SELECTED))
-        glUniform1fv(loc(meshProgram, "uSelected"), Shaders.MAX_SELECTED, selScratch, 0)
-        glUniform1i(loc(meshProgram, "uSelectedCount"), minOf(ids.size, Shaders.MAX_SELECTED))
+        if (rangesOf !== copyBounds || !ids.contentEquals(rangesFor)) {
+            rangesOf = copyBounds; rangesFor = ids
+            ranges = selectedRanges(ids, copyBounds.keys)
+        }
+        ranges.copyInto(selScratch, endIndex = minOf(ranges.size, selScratch.size))
+        glUniform2fv(loc(meshProgram, "uSelected"), Shaders.MAX_SELECTED, selScratch, 0)
+        glUniform1i(loc(meshProgram, "uSelectedCount"), minOf(ranges.size / 2, Shaders.MAX_SELECTED))
         val buildSoloMode = when (buildOthers) { 0 -> 4; 1 -> 3; else -> 2 }
         glUniform1i(loc(meshProgram, "uSolo"), if (buildSolo) buildSoloMode else if (solo && ids.isNotEmpty()) 1 else 0)
         glUniform1i(loc(meshProgram, "uHidden"), if (solo) hiddenFilaments else 0)
@@ -2324,7 +2328,11 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     /** Reused direct buffer for uploads (GL thread only; glBuffer(Sub)Data copies it before returning). */
     private var scratch: java.nio.FloatBuffer? = null
     /** drawMesh per-pass uniform arrays (GL thread only; glUniform* copies them). */
-    private val selScratch = FloatArray(Shaders.MAX_SELECTED)
+    private val selScratch = FloatArray(Shaders.MAX_SELECTED * 2)
+    /** The shader's ranges for the selection [rangesFor] among the copies [rangesOf]. */
+    private var ranges = FloatArray(0)
+    private var rangesFor = FloatArray(0)
+    private var rangesOf: Map<Int, FloatArray>? = null
     private val m3Scratch = FloatArray(9)
     private val ONE3 = floatArrayOf(1f, 1f, 1f)
 
