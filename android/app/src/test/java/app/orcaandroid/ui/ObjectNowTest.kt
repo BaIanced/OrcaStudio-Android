@@ -5,7 +5,9 @@ import app.orcaandroid.core.Scene
 import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.Vec3
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Which object the selection is on after a step that shifts the object numbers ([objectNow]). */
@@ -32,5 +34,15 @@ class ObjectNowTest {
         assertEquals(0, objectNow(1, scene(O("A"), O("B")), scene(O("B", 9f))))
         // Two of a kind that both moved: the one with its number.
         assertEquals(0, objectNow(0, scene(O("cube", 1f), O("cube", 2f), O("C")), scene(O("cube", 11f), O("cube", 12f))))
+    }
+
+    /** An AI tool's scene that arrives after the one of a later edit must not bring the older plate back. */
+    @Test fun aSceneTheEngineMadeEarlierIsOlder() {
+        val now = Scene(meshVersion = 8, paintVersion = 3)
+        assertTrue(Scene(meshVersion = 7, paintVersion = 3).olderThan(now))
+        assertTrue(Scene(meshVersion = 8, paintVersion = 2).olderThan(now))
+        assertFalse(now.copy(canUndo = true).olderThan(now))
+        assertFalse(Scene(meshVersion = 9, paintVersion = 3).olderThan(now))
+        assertFalse(now.olderThan(Scene()))
     }
 }

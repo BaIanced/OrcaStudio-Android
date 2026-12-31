@@ -61,6 +61,10 @@ private fun plateEdited(before: Scene, after: Scene, index: Int): Boolean =
     before.printOn(index, tower = false) != after.printOn(index, tower = false) ||
         before.plates.getOrNull(index)?.wipeTowerSet != after.plates.getOrNull(index)?.wipeTowerSet
 
+/** Whether the engine made this scene before [other]: it counts the scenes it draws, and the changes of their paint. */
+internal fun Scene.olderThan(other: Scene): Boolean =
+    meshVersion < other.meshVersion || meshVersion == other.meshVersion && paintVersion < other.paintVersion
+
 /** What stands on plate [index], without places: those move along when another number of plates is laid out anew. */
 private fun Scene.workOn(index: Int) = objectsOn(index).map { o -> Triple(o.name, o.triangles, o.instances.count { it.plate == index }) }
 
@@ -358,6 +362,11 @@ class Store(val app: Application, val scope: CoroutineScope) {
      * commits of an edit that changed nothing the scene doesn't show; plates it left alone then keep theirs ([forScene]).
      */
     fun applyScene(scene: Scene, dirty: Boolean = true, commits: Int = 0) {
+        // A later edit's scene, which has this edit too, was faster: the AI tools read theirs on another thread than the UI.
+        if (scene.olderThan(value.workspace.scene)) {
+            if (dirty) update { it.copy(workspace = it.workspace.copy(projectDirty = true)) }
+            return
+        }
         if (addedPlate?.lives(scene) == false) addedPlate = null
         adoptScene(scene, dirty, commits)
     }
