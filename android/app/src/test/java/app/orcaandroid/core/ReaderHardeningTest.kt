@@ -388,4 +388,16 @@ class ReaderHardeningTest {
         val f = file("a.fbx", scene(listOf(N("Vertices", listOf(triVerts)), N("PolygonVertexIndex", listOf(pvi)))))
         ReaderFuzz.guard("loose points") { assertEquals(1, FbxReader.read(f).second.size) }
     }
+
+    @Test fun aNotchInAPolygonStaysOpen() {
+        val corners = "20 0 0\n20 10 0\n10 10 0\n10 20 0\n0 20 0\n0 0 0\n6 0 1 2 3 4 5\n"
+        val ply = "ply\nformat ascii 1.0\nelement vertex 6\nproperty float x\nproperty float y\nproperty float z\n" +
+            "element face 1\nproperty list uchar int vertex_indices\nend_header\n"
+        for ((name, text) in listOf("a.off" to "OFF\n6 1 0\n$corners", "a.ply" to ply + corners)) {
+            val xml = model(convert(name, text.toByteArray())!!)
+            fun rows(tag: String) = Regex("<$tag \\w+=\"([^\"]+)\" \\w+=\"([^\"]+)\" \\w+=\"([^\"]+)\"").findAll(xml).map { m -> m.groupValues.drop(1).map { it.toFloat() } }.toList()
+            val at = rows("vertex")
+            PolygonSplitterTest.assertFills(rows("triangle").flatten().flatMap { at[it.toInt()] }.toFloatArray(), 300.0)
+        }
+    }
 }

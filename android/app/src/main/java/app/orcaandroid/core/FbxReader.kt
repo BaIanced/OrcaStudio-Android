@@ -655,6 +655,7 @@ object FbxReader {
         val colours = IntArray(count.toInt())
         var at = 0
         var tri = 0
+        val splitter = PolygonSplitter()
         for ((mesh, modelId) in instances) {
             val world = worldOf(modelId, HashSet())
             val geo = geometricMatrix(modelProps[modelId] ?: emptyMap())
@@ -670,10 +671,12 @@ object FbxReader {
                 } else {
                     -1
                 }
+                val split = splitter.split(poly, mesh.positions)
                 for (i in 1 until poly.size - 1) {
-                    val b = if (mirrored) poly[i + 1] else poly[i]
-                    val c = if (mirrored) poly[i] else poly[i + 1]
-                    for (corner in intArrayOf(poly[0], b, c)) {
+                    val a = if (split == null) poly[0] else poly[split[i * 3 - 3]]
+                    val b = if (split == null) poly[i] else poly[split[i * 3 - 2]]
+                    val c = if (split == null) poly[i + 1] else poly[split[i * 3 - 1]]
+                    for (corner in intArrayOf(a, if (mirrored) c else b, if (mirrored) b else c)) {
                         val x = mesh.positions[corner * 3]
                         val y = mesh.positions[corner * 3 + 1]
                         val z = mesh.positions[corner * 3 + 2]
