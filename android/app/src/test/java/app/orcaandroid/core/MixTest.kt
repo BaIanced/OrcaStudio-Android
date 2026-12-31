@@ -17,11 +17,13 @@ class MixTest {
         assertEquals("switched off", emptyList<Pair<Int, Float>>(), Mix.parts(mixed("1,3", "0.5,0.5", Mix.IS_MIXED to "0")))
     }
 
-    /** A 3MF holds no recipe: the one last saved for the slot comes back, but nothing else of that slot. */
-    @Test fun aProjectGetsTheSavedRecipeOnly() {
+    /** Slots picked again hold no recipe: the one last saved for the slot comes back, but nothing else of that slot. */
+    @Test fun aSlotGetsTheSavedRecipeOnly() {
         val saved = mixed("1,2", "0.5,0.5", "nozzle_temperature" to "250")
         val recipe = saved.overrides - "nozzle_temperature"
         assertEquals(mapOf("filament_flow_ratio" to "0.9") + recipe, Mix.carry(FilamentSlot("PLA", overrides = mapOf("filament_flow_ratio" to "0.9")), saved))
+        val plain = FilamentSlot("PLA", overrides = mapOf(Mix.IS_MIXED to "0"))
+        assertEquals("a project's slot that is no mix stays none", plain.overrides, Mix.carry(plain, saved))
         assertEquals("its own wins", mixed("2,3", "0.1,0.9").overrides, Mix.carry(mixed("2,3", "0.1,0.9"), saved))
         assertEquals(emptyMap<String, String>(), Mix.carry(FilamentSlot("PLA"), null))
     }

@@ -20,7 +20,7 @@ internal fun projectPrinter(project: String, current: String?, printers: List<Pr
     return ProjectPrinter(if (restore) own ?: current else current ?: own, !restore && project.isNotBlank() && current != null && project != current)
 }
 
-/** The filament slots of the project itself, each with a colour. */
+/** The filament slots of the project itself, each with a colour. One that is no mix says so ([Mix.IS_MIXED] "0") until [withProject]. */
 internal fun ProjectInfo.slots(): List<FilamentSlot> = PresetController.withColors(filaments.mapIndexed { i, name ->
     FilamentSlot(name, filamentColors.getOrNull(i)?.ifBlank { null }, filamentOverrides.getOrNull(i).orEmpty())
 })
@@ -55,6 +55,6 @@ internal fun DeviceState.withProject(slots: List<FilamentSlot>, edits: Map<Strin
         val same = filaments.getOrNull(i)?.takeIf { it.preset == f.preset }
         if (setup?.filaments?.any { it.name == f.preset } == true) f.copy(source = same?.source, look = same?.look, overrides = Mix.carry(f, same))
         else f.copy(preset = filaments.first().preset)
-    },
+    }.map { if (Mix.isMixed(it)) it else it.copy(overrides = it.overrides - Mix.KEYS) },
     overrides = if (edits.isEmpty()) overrides else overrides + (PresetType.PRINT to edits),
 )
