@@ -686,7 +686,7 @@ tokens; no AI references in commits).
 ### TASK 30: real temperature limits, and deleting without a question
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, `DUET-REVIEW-30.md` with the device steps.
   1. `PrinterControl.MAX_NOZZLE = 350` and `MAX_BED = 120` apply to every Bambu printer. The desktop has the limits per model in
      `src-orca/resources/printers/<model id>.json`: `nozzle_temp_range`, and `bed_temp_range` or `bed_temperature_limit` (A1 nozzle 300,
@@ -701,12 +701,12 @@ tokens; no AI references in commits).
   3. H2D and X2D settings with two values (standard and High Flow): after an edit in the app and a restart the list is stored with 2
      values. Compare with the desktop's rule for `extruder_variant` lists: is the High Flow value lost or right as it is? Only a fix with
      a test, or a short reason why none is needed.
-- Answer:
+- Answer: not started: the duet watcher stopped at a usage limit soon after taking it; back to READY.
 
 ### TASK 31: tool cards and tab rows on a phone at large text
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, `DUET-REVIEW-31.md` with the device steps. Seen on a phone in portrait, German,
   interface 120 %, text 130 %.
   1. With the bottom panel at half height, an open tool card (`ui/prepare/ToolPanel.kt`, `maxHeight`) shows one line of its content,
@@ -723,12 +723,12 @@ tokens; no AI references in commits).
      rings cannot be used without moving the card first, and its "Cut" button is below the visible part with no sign that the card
      scrolls. Suggested: keep the main button of a card (Cut, OK, Apply) in a fixed row under the scrolling content, for every card
      that has one, and when a tool opens, place the card or move the view so that the selected object stays visible.
-- Answer:
+- Answer: not started: the duet watcher stopped at a usage limit soon after taking it; back to READY.
 
 ### TASK 32: what the reviews 22 and 28 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-32.md with the device steps. Start from the work branch with
   duet/task-22 and duet/task-28 in it (merge them if they are not there yet) and say which commits are yours.
   1. Plates have no id in the engine, so an edit that waits behind a delete can go to the wrong plate (review 22, section 4). Same fix
@@ -741,12 +741,12 @@ tokens; no AI references in commits).
   6. `replaceFolder` killed between its two renames loses the vendor's profiles: recover at the next start.
   7. File > Open... with a file type the app can't read shows the engine's text "Unknown file format: input file must have .stl, .obj,
      or .amf(.xml) extension", which is wrong for this app. Say in plain words which types it opens (English and the translations).
-- Answer:
+- Answer: not started: the duet watcher stopped at a usage limit soon after taking it; back to READY.
 
 ### TASK 33: what the review 25 left open, and a second look at the merged batch
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-33.md with the device steps. Start from the work branch (reviews 22, 25 and 28
   are in it, or will be within the hour: check for `SlotRemoval.kt`).
   1. An AMS sync, or a printer with fewer slots than the scene uses, leaves filament numbers past the end. Do as the desktop does (check
@@ -757,12 +757,12 @@ tokens; no AI references in commits).
      small, honest support would be (keep the keys through open and save, show "gradient" on the slot); build that much, no editor.
   5. Second look at reviews 22, 25 and 28 as merged on the work branch: read the full diff of those commits together, above all undo and
      redo across slot removal, plate removal, flushing volumes and waiting edits. Try to break them with JVM tests; fix what you find.
-- Answer:
+- Answer: not started: the duet watcher stopped at a usage limit soon after taking it; back to READY.
 
 ### TASK 34: what the review 23 left open, and a second look at it
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-34.md with the device steps. Start from the work branch.
   1. The perspective view's far plane has the same 2 m in a close-up, so plates over 2 m away are missing. Fix it without losing depth
      precision on small parts (say what you computed).
@@ -773,12 +773,12 @@ tokens; no AI references in commits).
   4. Second look at review 23 as merged: read its full diff, above all the open field on Slice (fields that close, change printer or
      refuse a value at that moment), the held move (undo, delete or plate change while it is applied) and the two new preview files
      (half written, from an older version, storage full). Try to break them with JVM tests; fix what you find.
-- Answer:
+- Answer: not finished: the duet watcher stopped at a usage limit; back to READY. One unreviewed commit of item 1 is on `duet/task-34` (5be6939f), no review file, nothing compiled or run.
 
 ### TASK 35: typing blind in the code editor, the first Fill, and what the reviews 26 and 29 left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: READY
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-35.md with the device steps. Start from the work branch (it has 26 and 29).
   1. Seen on a phone in portrait: in the design editor's Code tab (OpenSCAD) the open keyboard leaves no room for the code field. The
      preview, header, preview switch, tabs, status line, Update / Add buttons and the bottom tab bar take it all, so one types blind.
@@ -796,4 +796,4 @@ tokens; no AI references in commits).
      pieces' own filaments open.
   5. Second look at the merged code of 26 and 29 together, above all undo: `push_undo`, `take_back`, `trim_undo`, `rollback_on_error`
      and Redo with a small memory limit and with full storage at once. Try to break them; fix what you find.
-- Answer:
+- Answer: not started: the duet watcher stopped at a usage limit soon after taking it; back to READY.
