@@ -51,4 +51,18 @@ class MeshFactsTest {
         assertNull(facts.footprint)
         assertEquals(0, facts.copies.size)
     }
+
+    @Test fun clearPassesOnlyForFilamentsInUse() {
+        val materials = listOf(FilamentMaterial.BASIC, FilamentMaterial.TRANSLUCENT, FilamentMaterial.SILK)
+        assertEquals(0b010, clearFilaments(materials))
+        fun part(vararg types: Int) = MeshFacts.of(mesh(types.flatMap { t -> List(3) { vertex(1f, 2f, 3f, 0, t) } })).filaments
+        fun paint(vararg types: Int) = MeshFacts.paintedFilaments(mesh(types.flatMap { t -> List(3) { vertex(1f, 2f, 3f, 0, t) } }))
+        assertEquals(0b101, part(100, 102, 99, 0, 1))
+        assertEquals(0b010, part(101))
+        // Support, seam and fuzzy skin paint are no filaments.
+        assertEquals(0b110, paint(5, 6, 9, 11, 12))
+        assertEquals(1 shl 31, part(100 + 40))
+        assertEquals(1 shl 31, paint(10 + 31))
+        assertEquals(0, clearFilaments(materials) and part(100, 102))
+    }
 }

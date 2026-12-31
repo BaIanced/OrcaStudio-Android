@@ -310,6 +310,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private var meshBounds: FloatArray? = null
     /** The translucent pass finds something in the scene mesh; without, it would run over every triangle to draw none. */
     private var meshTranslucent = false
+    /** The filaments in the scene mesh and in the paint ([MeshFacts.filaments]); the paint's once they are asked for. */
+    private var meshFilaments = 0
+    private var paintFilaments: Int? = null
     private var meshVersion = 0
     private var previewVersion = 0
 
@@ -878,15 +881,19 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glDepthMask(false)
             // Realistic mode's clear filaments (premultiplied): far faces first, then the near ones over them.
-            if (models && realistic && filamentMaterials.any { it.b[3] > 0f }) gpuTimer.section("clear filaments") {
+            val clear = if (models && realistic) clearFilaments(filamentMaterials) else 0
+            val clearMesh = clear and meshFilaments != 0
+            val clearPaint = clear != 0 && paintCount > 0 &&
+                clear and (paintFilaments ?: MeshFacts.paintedFilaments(paintMesh!!).also { paintFilaments = it }) != 0
+            if (clearMesh || clearPaint) gpuTimer.section("clear filaments") {
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
                 glEnable(GL_CULL_FACE)
                 glCullFace(GL_FRONT)
-                drawMesh(meshVbo, meshCount, pass = 7)
-                drawClearPaint()
+                if (clearMesh) drawMesh(meshVbo, meshCount, pass = 7)
+                if (clearPaint) drawClearPaint()
                 glCullFace(GL_BACK)
-                drawMesh(meshVbo, meshCount, pass = 7)
-                drawClearPaint()
+                if (clearMesh) drawMesh(meshVbo, meshCount, pass = 7)
+                if (clearPaint) drawClearPaint()
                 glDisable(GL_CULL_FACE)
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             }
@@ -929,6 +936,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
             meshBounds = facts.footprint
             copyBounds = facts.copies
             meshTranslucent = facts.translucent
+            meshFilaments = facts.filaments
             meshVersion++
             pendingMesh = null
             engineMesh = pendingEngineMesh
@@ -943,6 +951,7 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         pendingPaint?.let {
             val start = android.os.SystemClock.elapsedRealtime()
             paintCount = uploadFloats(paintVbo, it)
+            paintFilaments = null
             pendingPaint = null
             val upload = android.os.SystemClock.elapsedRealtime() - start
             if (upload > 10) android.util.Log.w("OrcaRender", "paint mesh upload $upload ms")
