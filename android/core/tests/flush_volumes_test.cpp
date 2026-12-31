@@ -39,4 +39,12 @@ int main()
     fast.clear();
     orca::align_flush_volumes(1, 2, normal, fast, matrix, [] { return Values{}; });
     assert(matrix == single && normal == Values{0.3} && fast == Values{1.2});
+
+    // A reopened session keeps volumes set by hand, not the ones calculated from the colours.
+    const Values automatic{0, 120, 90, 0};
+    assert(!orca::flush_set_by_hand({0, 120, 90, 0}, automatic));
+    assert(!orca::flush_set_by_hand({0, 120, 90, 0, 0, 120, 90, 0}, automatic));
+    assert(orca::flush_set_by_hand({0, 120, 60, 0}, automatic));
+    assert(orca::flush_set_by_hand({0, 120, 90, 0, 0, 120, 60, 0}, automatic));
+    assert(!orca::flush_set_by_hand({0, 1, 2}, automatic) && !orca::flush_set_by_hand({}, automatic) && !orca::flush_set_by_hand({1}, {}));
 }

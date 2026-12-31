@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -28,6 +29,18 @@ void align_flush_volumes(std::size_t nozzles, std::size_t filaments, std::vector
     matrix.clear();
     for (std::size_t i = 0; i < nozzles; ++i)
         matrix.insert(matrix.end(), first.begin(), first.end());
+}
+
+// Whether [matrix] (one block per nozzle) holds other volumes than [automatic] (one block) gives, in whole mm3 as the
+// app shows and stores them.
+inline bool flush_set_by_hand(const std::vector<double> &matrix, const std::vector<double> &automatic)
+{
+    if (automatic.empty() || matrix.empty() || matrix.size() % automatic.size() != 0)
+        return false;
+    for (std::size_t i = 0; i < matrix.size(); ++i)
+        if (std::lround(matrix[i]) != std::lround(automatic[i % automatic.size()]))
+            return true;
+    return false;
 }
 
 } // namespace orca
