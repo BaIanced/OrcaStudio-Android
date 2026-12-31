@@ -427,4 +427,16 @@ class ReaderHardeningTest {
         assertNull(convert("b.ply", ("ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
             "element face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n10 0 zero\n0 10 0\n3 0 1 2\n").toByteArray()))
     }
+
+    @Test fun plyListOfAVertexIsReadPast() {
+        val body = ByteBuffer.allocate(3 * 12 + 1 + 2 + 3 * 1 + 13).order(ByteOrder.LITTLE_ENDIAN)
+        body.putFloat(0f).putFloat(0f).putFloat(0f).put(2).put(7).put(7)
+        body.putFloat(10f).putFloat(0f).putFloat(0f).put(0)
+        body.putFloat(0f).putFloat(10f).putFloat(0f).put(0)
+        body.put(3).putInt(0).putInt(1).putInt(2)
+        val header = "ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+            "property list uchar uchar groups\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n"
+        val xml = model(convert("a.ply", header.toByteArray() + body.array().copyOf(body.position()))!!)
+        assertTrue(xml, xml.contains("""<vertex x="0.0" y="10.0" z="0.0"/>"""))
+    }
 }
