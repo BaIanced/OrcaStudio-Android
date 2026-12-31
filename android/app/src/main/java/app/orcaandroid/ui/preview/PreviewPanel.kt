@@ -2,7 +2,6 @@ package app.orcaandroid.ui.preview
 
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import app.orcaandroid.ui.components.verticalFocusScroll
@@ -64,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import androidx.core.content.FileProvider
 import app.orcaandroid.R
 import app.orcaandroid.core.SliceResult
@@ -285,7 +286,7 @@ private fun Legend(state: UiState, vm: AppViewModel, r: SliceResult) {
             val total = r.roles.sumOf { it.time.toDouble() }.coerceAtLeast(1.0)
             r.roles.sortedBy { it.role }.forEach { role ->
                 val hidden = p.hiddenRoles and (1 shl role.role) != 0
-                Row(Modifier.fillMaxWidth().clickable { vm.slicing.updatePreview { it.copy(hiddenRoles = it.hiddenRoles xor (1 shl role.role)) } }.padding(vertical = 2.dp),
+                Row(Modifier.fillMaxWidth().toggleable(!hidden, role = Role.Switch) { vm.slicing.updatePreview { it.copy(hiddenRoles = it.hiddenRoles xor (1 shl role.role)) } }.padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(14.dp).background(roleColor(role.role), RoundedCornerShape(3.dp)))
                     Text(vm.translator.tr(ROLE_NAMES.getOrElse(role.role) { "?" }), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,

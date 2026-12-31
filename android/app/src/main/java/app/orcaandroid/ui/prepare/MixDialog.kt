@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -251,9 +252,9 @@ internal fun MixDialog(slots: List<FilamentSlot>, index: Int, sublayers: Boolean
                         chosen.forEachIndexed { j, i -> parts[i] = out[j] * 10 }
                     }
                 }
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 4.dp).toggleRow(blend, Role.Switch) { blend = it }, verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.mix_sublayers), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(blend, { blend = it })
+                    Switch(blend, null)
                 }
             }
         },

@@ -58,6 +58,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import app.orcaandroid.R
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.LayerGcode
@@ -207,9 +208,9 @@ private fun MeshBooleanDialog(state: UiState, vm: AppViewModel, onDismiss: () ->
             { src = it.toInt() }, Modifier.fillMaxWidth())
         PickerField(stringResource(if (op == "difference") R.string.boolean_subtract_with else R.string.boolean_part2), tool.toString(), items,
             { tool = it.toInt() }, Modifier.fillMaxWidth())
-        if (op != "union") Row(verticalAlignment = Alignment.CenterVertically) {
+        if (op != "union") Row(Modifier.toggleRow(keepTool, Role.Switch) { keepTool = it }, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.boolean_keep_tool), Modifier.weight(1f))
-            Switch(keepTool, { keepTool = it })
+            Switch(keepTool, null)
         }
     }
 }
@@ -409,9 +410,9 @@ fun CalibrationDialog(vm: AppViewModel, initial: String? = null, onDismiss: () -
                     FilterChip(pass == 1, { pass = 1 }, label = { Text(stringResource(R.string.pass_n, 1)) })
                     FilterChip(pass == 2, { pass = 2 }, label = { Text(stringResource(R.string.pass_n, 2)) })
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.toggleRow(linear, Role.Switch) { linear = it }, verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.flow_linear), Modifier.weight(1f))
-                    Switch(linear, { linear = it })
+                    Switch(linear, null)
                 }
             }
             else -> {

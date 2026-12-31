@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import app.orcaandroid.R
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
@@ -89,7 +92,7 @@ internal fun ColorDialog(current: String?, onPick: (String) -> Unit, onDismiss: 
             Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.width(88.dp).height(48.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, outline, RoundedCornerShape(10.dp))) {
-                        Box(Modifier.weight(1f).fillMaxHeight().background(colorOf(start)).clickable { set(start) })
+                        Box(Modifier.weight(1f).fillMaxHeight().background(colorOf(start)).clickable { set(start) }.semantics { contentDescription = start })
                         Box(Modifier.weight(1f).fillMaxHeight().background(colorOf(hex)))
                     }
                     KeyboardOnOk { tv, _ ->
@@ -136,7 +139,7 @@ internal fun ColorDialog(current: String?, onPick: (String) -> Unit, onDismiss: 
                         val on = c.equals(hex, true)
                         Box(Modifier.size(30.dp).clip(CircleShape).background(colorOf(c))
                             .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else outline, CircleShape)
-                            .clickable { set(c) })
+                            .selectable(on) { set(c) }.semantics { contentDescription = c })
                     }
                 }
                 val used = inUse.filter { HEX.matches(it) }.map { it.uppercase() }.distinct()
