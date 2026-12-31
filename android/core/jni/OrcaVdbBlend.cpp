@@ -170,7 +170,7 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
     keep->invalidate_convex_hull_2d();
     for (int i = int(obj.volumes.size()) - 1; i > first && parts > 1; --i)
         if (obj.volumes[i]->is_model_part()) {
-            obj.delete_volume(size_t(i));
+            delete_volume_keep_ears(obj, size_t(i));
             --parts;
         }
     obj.sync_painted_modifiers(); // they share their part's mesh

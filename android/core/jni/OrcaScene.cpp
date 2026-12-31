@@ -1924,7 +1924,7 @@ json OrcaEngine::assemble(const Items &items)
 
 // ModelObject::delete_volume() folds the matrix of the last volume left into the copies, which moves the object's frame:
 // the brim ears are kept in that frame, so they have to go along to stay in place.
-static void delete_volume_keep_ears(ModelObject &obj, size_t idx)
+void delete_volume_keep_ears(ModelObject &obj, size_t idx)
 {
     const Transform3d left = obj.volumes.size() == 2 ? obj.volumes[1 - idx]->get_matrix() : Transform3d::Identity();
     obj.delete_volume(idx);
