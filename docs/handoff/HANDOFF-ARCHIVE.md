@@ -5797,3 +5797,6 @@ Done items and known limits moved out of the backlog, unchanged.
   excludes exactly that object, the list shows it as "Skipped". With one object left the list says so and ignores taps; after the job ends button and list go away. PASS.
 - Found: next to six icons the status text was cut to "Printing", without temperatures and progress. On narrow screens it now has its own line while a job runs.
 - r738 on the phone: "Printing", both temperatures, percent and file name are all readable on their own line; after the job is cancelled the bar is back to one row. PASS.
+
+## 2026-12-30 Merge PR #119 (73da7991, user: "yes merge")
+- Device status line on narrow screens (f2564146), white push / pull outline (37897c56).
