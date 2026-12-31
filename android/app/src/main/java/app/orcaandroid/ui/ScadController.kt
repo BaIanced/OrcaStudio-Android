@@ -137,6 +137,18 @@ internal fun placedObject(objects: List<SceneObject>, name: String?, at: Int?): 
     return at?.takeIf { isIt(objects.getOrNull(it)) } ?: objects.indexOfLast(::isIt).takeIf { it >= 0 }
 }
 
+/**
+ * Whether an object's [volumes] still hold the meshes a placement gave them, [pieces] saying which piece volume index holds:
+ * [app.orcaandroid.core.Engine.setVolumes] puts a piece's mesh at its matrix, while the 3MF loader centres every mesh and
+ * moves its offset instead, and a centred mesh put at a piece's matrix lands half its height too low. One volume that is
+ * where it was put is enough: the user may have moved another in Prepare.
+ */
+internal fun asPlaced(volumes: List<Volume>, pieces: Collection<Pair<ShapeDesign.Piece, Int>>): Boolean =
+    pieces.isEmpty() || pieces.any { (p, index) ->
+        val o = volumes.firstOrNull { it.index == index }?.offset ?: return@any false
+        kotlin.math.abs(o.x - p.matrix[3]) < 0.01 && kotlin.math.abs(o.y - p.matrix[7]) < 0.01 && kotlin.math.abs(o.z - p.matrix[11]) < 0.01
+    }
+
 private val IDENTITY = listOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
 
 class ScadController(private val store: Store) {
@@ -1209,8 +1221,8 @@ class ScadController(private val store: Store) {
                                     design: ScadDesign): String {
         val oldIndex = placed(replace)
         val old = oldIndex?.let { store.value.workspace.scene.objects[it] }
-        val keepCenter = old != null && old.name !in placedThisSession
-        val keep = old?.let { kept(it, pieces, stls) }.orEmpty()
+        val keepCenter = old != null && !placedNow(old)
+        val keep = old?.takeIf { !keepCenter }?.let { kept(it, pieces, stls) }.orEmpty()
         val anchor = old?.takeIf { keepCenter }?.let { anchors(it, pieces, stls) }.orEmpty()
         val filaments = store.value.device.filaments.size
         val specs = pieces.mapIndexed { i, p ->
@@ -1256,12 +1268,20 @@ class ScadController(private val store: Store) {
      */
     private val placedThisSession = mutableSetOf<String>()
 
+    /** [obj] was placed since the app started, and is not one of that name read from a project since ([asPlaced]). */
+    private fun placedNow(obj: SceneObject): Boolean {
+        if (obj.name !in placedThisSession) return false
+        val file = st?.file ?: return true
+        val pieces = ScadDesign.of(obj)?.takeIf { it.pieces }?.shapes?.pieces() ?: return true
+        return asPlaced(obj.volumes, matched(obj, pieces, pieces.map { pieceFile(it.scad, file) }).values)
+    }
+
     /**
      * Piece index -> volume of [obj] to keep for it: pieces whose code is unchanged since the object's design was
-     * placed. Empty when not placed this session (see [matched]).
+     * placed. Only for one [placedNow] (see [matched]).
      */
     private fun kept(obj: SceneObject, pieces: List<ShapeDesign.Piece>, stls: List<File>): Map<Int, Int> =
-        if (obj.name !in placedThisSession) emptyMap() else matched(obj, pieces, stls).mapValues { it.value.second }
+        matched(obj, pieces, stls).mapValues { it.value.second }
 
     /**
      * Piece index -> volume of [obj] for pieces neither edited nor moved since the design was last placed: they pin
