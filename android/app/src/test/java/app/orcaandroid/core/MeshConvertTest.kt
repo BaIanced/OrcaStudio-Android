@@ -153,4 +153,15 @@ class MeshConvertTest {
         assertEquals("lid+base 2.bin", MeshConvert.resolveSibling(f, "lid+base%202.bin").name)
         assertEquals("a+b.bin", MeshConvert.resolveSibling(f, "a%2Bb.bin").name)
     }
+
+    private fun floats(vararg v: Float) =
+        java.nio.ByteBuffer.allocate(v.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).also { b -> v.forEach { b.putFloat(it) } }.array()
+
+    @Test fun aMissingTextureCostsOnlyTheColours() {
+        val xml = modelXml(gltf(floats(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f), """{"attributes":{"POSITION":0},"material":0}]}],
+            "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],"textures":[{"source":0}],"images":[{"uri":"textures/gone.png"}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"uri":"m.bin","byteLength":36}]"""))
+        assertEquals(1, Regex("<triangle ").findAll(xml!!).count())
+    }
 }

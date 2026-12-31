@@ -569,7 +569,8 @@ object MeshConvert {
                 im.has("bufferView") -> viewBytes(im.getInt("bufferView")).let { (d, o, _) ->
                     val v = json.getJSONArray("bufferViews").getJSONObject(im.getInt("bufferView")); d.copyOfRange(o, o + v.getInt("byteLength")) }
                 im.optString("uri").startsWith("data:") -> Base64.decode(im.getString("uri").substringAfter(','), Base64.DEFAULT)
-                im.has("uri") -> resolveSibling(file, im.getString("uri")).readBytes()
+                // Opened without its pictures, a model is still a model.
+                im.has("uri") -> try { resolveSibling(file, im.getString("uri")).readBytes() } catch (e: java.io.IOException) { return@getOrPut null }
                 else -> return@getOrPut null
             }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
