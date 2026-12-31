@@ -512,7 +512,7 @@ private fun PresetNameDialog(initial: String, onConfirm: (String) -> Unit, onDis
     )
 }
 
-private fun suggestUserName(base: String): String =base.substringBefore(" @").trim().ifEmpty { base } + " - Custom"
+private fun suggestUserName(base: String): String = base.substringBefore(" @").trim().ifEmpty { base } + " - Custom"
 
 @Composable
 private fun OptionRow(
