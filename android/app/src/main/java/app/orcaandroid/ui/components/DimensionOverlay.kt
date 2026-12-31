@@ -26,14 +26,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * View > Dimensions: CAD-style X / Y / Z size lines beside the selection's box, drawn in screen space over the 3D view
- * (the points go through the camera every frame, like the push / pull arrow). Red / green / blue = X / Y / Z.
+ * (the points go through the camera again whenever it moves, like the push / pull arrow). Red / green / blue = X / Y / Z.
  */
 private fun fmt(v: Float) = String.format(java.util.Locale.ROOT, "%.2f", v).trimEnd('0').trimEnd('.')
 
 @Composable
 fun DimensionOverlay(view: PlateView?, copyKey: Any?, thinnest: suspend () -> Pair<Vec3, Float>?) {
     val frame = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) androidx.compose.runtime.withFrameNanos { frame.longValue = it } }
+    LaunchedEffect(view) { followView(frame) { view?.let { it.camera.viewKey() to it.gizmoBox() } } }
     // Round holes in the selection, found off the main thread whenever the scene mesh or the selection changes.
     val holes = remember { mutableStateOf<HoleFinder.Result?>(null) }
     LaunchedEffect(view) {

@@ -511,10 +511,10 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             drawRect(rectangleColor, topLeft, size, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
         }
     }
-    // Redraws the selected point's ring every frame while there is one (the camera moves under it).
+    // Redraws the selected point's ring while the camera moves under it.
     val activeFrame = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(state.workspace.measureActive != null && state.workspace.tool == Tool.Measure) {
-        if (state.workspace.measureActive != null && state.workspace.tool == Tool.Measure) while (true) androidx.compose.runtime.withFrameNanos { activeFrame.longValue = it }
+        if (state.workspace.measureActive != null && state.workspace.tool == Tool.Measure) followView(activeFrame) { view?.camera?.viewKey() }
     }
     state.workspace.measureActive?.let { state.workspace.measure.getOrNull(it) }?.takeIf { state.workspace.loupe == null && state.workspace.tool == Tool.Measure }?.let { m ->
         // The selected point: a ring round it (drag from it to move it, tap elsewhere to set it).
@@ -633,7 +633,7 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         // Push / pull: the picked face's outline (moved along with a drag) and its arrow; the distance beside the arrow's tip.
         // Mesh edit: the selection's crease edges and vertices the same way, its arrow at the centroid along its normal.
         val frame = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-        LaunchedEffect(pushPick, editSel) { while (true) androidx.compose.runtime.withFrameNanos { frame.longValue = it } }
+        LaunchedEffect(pushPick, editSel) { followView(frame) { view?.let { Triple(it.camera.viewKey(), it.faceD, it.faceArrow) } } }
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val labelStyle = MaterialTheme.typography.labelLarge.copy(color = Color.White)
         // White on a dark edge: the theme colour was lost on a model in a filament of that colour (orange on orange, r735).
@@ -1179,6 +1179,18 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             previewStyle = style
             previewRange = range
         }
+    }
+}
+
+/**
+ * Redraws what reads [frame] once per display frame while [key] (the camera's view and what else the drawing takes from the 3D
+ * view) changes. Without the check these drawings had the whole window redrawn at the display's rate over a still view.
+ */
+internal suspend fun followView(frame: androidx.compose.runtime.MutableLongState, key: () -> Any?) {
+    var seen: Any? = null
+    while (true) androidx.compose.runtime.withFrameNanos {
+        val now = key()
+        if (now != seen) { seen = now; frame.longValue = it }
     }
 }
 
