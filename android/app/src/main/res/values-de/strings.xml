@@ -905,6 +905,7 @@
     <string name="print_doctor">Druckdoktor</string>
     <string name="print_doctor_entry_text">Symptom wählen und passende Einstellungen zum Ausprobieren bekommen</string>
     <string name="print_doctor_text">Wähle, was am Druck nicht stimmt. Die vorgeschlagenen Änderungen kommen als ungespeicherte Änderungen in deine aktuellen Presets, du kannst sie also in den Einstellungen zurücknehmen.</string>
+    <string name="filament_own_value">Eigener Wert für dieses Filament: %s</string>
     <string name="doctor_nothing_to_change">Nichts zu ändern: Die aktuellen Einstellungen entsprechen schon den üblichen Lösungen. Versuche einen Kalibriertest.</string>
     <string name="doctor_open_calibration">Passenden Kalibriertest öffnen</string>
     <string name="doc_stringing">Fäden oder nachlaufendes Filament</string>

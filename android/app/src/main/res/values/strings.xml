@@ -104,6 +104,7 @@
     <string name="print_doctor">Print doctor</string>
     <string name="print_doctor_entry_text">Pick a symptom, get the setting changes to try</string>
     <string name="print_doctor_text">Pick what is wrong with the print. The suggested changes are applied to your current presets as unsaved edits, so you can undo them in the settings.</string>
+    <string name="filament_own_value">Own value for this filament: %s</string>
     <string name="doctor_nothing_to_change">Nothing to change: the current settings already match the usual fixes. Try a calibration test.</string>
     <string name="doctor_open_calibration">Open the matching calibration test</string>
     <string name="doc_stringing">Stringing or oozing</string>

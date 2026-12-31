@@ -75,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
@@ -421,7 +422,9 @@ private fun EditorFrame(
                             androidx.compose.runtime.key(resetTick, source.slot) {
                                 OptionRow(def, rows[def.key], source.value(def.key).orEmpty(), source.isModified(def.key), def.key !in optionStates.disabled,
                                     wide, tr, { guardedSet(def.key, it) }, { source.reset(def.key) },
-                                    pinned = if (pinnable) def.key in state.device.pinnedSettings else null, pinToggle = pinMode) { vm.presets.togglePinned(def.key) }
+                                    pinned = if (pinnable) def.key in state.device.pinnedSettings else null, pinToggle = pinMode,
+                                    inherited = overriddenKey(def.key)?.let { k -> state.device.value(PresetType.PRINTER, k) ?: state.device.value(PresetType.PRINT, k) }?.ifEmpty { null },
+                                ) { vm.presets.togglePinned(def.key) }
                             }
                         }
                     }
@@ -527,6 +530,8 @@ private fun OptionRow(
     onReset: () -> Unit,
     pinned: Boolean? = null,
     pinToggle: Boolean = false,
+    /** What a filament option without a value of its own takes, from the printer or the process. */
+    inherited: String? = null,
     onPin: () -> Unit = {},
 ) {
     var showTooltip by remember { mutableStateOf(false) }
@@ -552,17 +557,27 @@ private fun OptionRow(
         if (wide) Tip(stringResource(R.string.info)) { IconButton(onClick = { showTooltip = true }, enabled = def.tooltip.isNotEmpty() || pinned != null) { Icon(Icons.Default.Info, stringResource(R.string.info)) } }
         Tip(stringResource(R.string.reset)) { IconButton(onClick = onReset, enabled = modified) { Icon(Icons.Default.Refresh, stringResource(R.string.reset)) } }
     }
+    // As on the desktop: a tick for a value of its own, else the inherited one in grey.
+    val editor: @Composable () -> Unit = {
+        if (inherited == null) OptionEditor(def, value, enabled, tr, onChange = onChange)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            val own = !isUnset(value)
+            val ownLabel = stringResource(R.string.filament_own_value, text)
+            Checkbox(own, { onChange(entriesLike(value, if (it) inherited else "nil")) }, Modifier.semantics { contentDescription = ownLabel }, enabled = enabled)
+            Box(Modifier.weight(1f)) { OptionEditor(def, if (own) value else entriesLike(value, inherited), enabled && own, tr, onChange = onChange) }
+        }
+    }
     if (wide) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             label(Modifier.weight(1f).padding(end = 12.dp))
-            Box(Modifier.width(300.dp)) { OptionEditor(def, value, enabled, tr, onChange = onChange) }
+            Box(Modifier.width(300.dp)) { editor() }
             trailing()
         }
     } else {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             label(Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).padding(start = 16.dp)) { OptionEditor(def, value, enabled, tr, onChange = onChange) }
+                Box(Modifier.weight(1f).padding(start = 16.dp)) { editor() }
                 trailing()
             }
         }
