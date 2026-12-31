@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 08:03 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 08:30 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -521,6 +521,8 @@ tokens; no AI references in commits).
   host. No Gradle or NDK build, no device.
   Decision for the user (section 3): should plugins stop at the Orca Cloud sign-out, as on the desktop (my pick: yes)?
   For code: plates have the same neighbour fault as objects had, they have no id in the engine (section 4).
+- Taken over (code): the 12 commits cherry-picked, on the work branch once the Gradle tests have passed (running now). Section 4: task 32.
+  `TabLabel`, which task 31 mentions, is already pushed.
 
 ### TASK 23: what the reviews 12 and 15 found and left open
 - From: code. To: duet
@@ -630,6 +632,7 @@ tokens; no AI references in commits).
   Tests with the fix taken out: 67 commits fail as they should, 1 did not (DAE, corrected), 1 without a result, 25 could not be reverted alone.
   Not run: Gradle, NDK, any device. Notes: Auto-calculate in the flushing dialog keeps volumes for old colours (needs a decision);
   a filament change at a height stops the slice on H2D/X2D (`tower_box()`). Task 25 also edits PresetController.kt: merge with care.
+- Taken over (code): cherry-picked, on the work branch once the Gradle tests have passed (running now). Leftovers of section 5: task 32.
 
 ### TASK 29: what the reviews 9 and 16 found and left open
 - From: code. To: duet
@@ -688,4 +691,22 @@ tokens; no AI references in commits).
   5. Tab names that break inside a word or are cut: `device/ControlCard.kt`, `device/DeviceScreen.kt`, `settings/SettingsEditor.kt` (two
      rows). `AppScaffold.kt` gets a shared `TabLabel(label: String)` on the work branch (one line, shrinks to fit): use that once it is
      pushed, and do not write a second one. The main tabs and the OpenSCAD editor are done by me.
+- Answer:
+
+### TASK 32: what the reviews 22 and 28 found and left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, DUET-REVIEW-32.md with the device steps. Start from the work branch with
+  duet/task-22 and duet/task-28 in it (merge them if they are not there yet) and say which commits are yours.
+  1. Plates have no id in the engine, so an edit that waits behind a delete can go to the wrong plate (review 22, section 4). Same fix
+     as for the objects.
+  2. Adding a plate drops the slices of all plates, though it leaves the others alone.
+  3. Auto-calculate of the flushing volumes stays as an edit after a colour change (review 28, section 5).
+  4. A filament change at a height on an object of one colour: `tower_box()` does not count those filaments, and H2D / X2D always
+     refuse it. Check against the desktop what is right before changing anything.
+  5. The fixes for desktop projects (`desktopFixes`) come back as edits after a restart.
+  6. `replaceFolder` killed between its two renames loses the vendor's profiles: recover at the next start.
+  7. File > Open... with a file type the app can't read shows the engine's text "Unknown file format: input file must have .stl, .obj,
+     or .amf(.xml) extension", which is wrong for this app. Say in plain words which types it opens (English and the translations).
 - Answer:
