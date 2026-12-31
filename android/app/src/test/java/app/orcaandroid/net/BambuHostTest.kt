@@ -148,8 +148,8 @@ class BambuHostTest {
     fun theStatusShowsAManualCommand() {
         val s = PrinterStatus(PrinterStatus.State.IDLE, nozzleTarget = 220f, bedTarget = 60f, speedLevel = 2, partFan = 53)
         fun shown(c: PrinterControl) = BambuCommands.shows(c.print!!, s)
-        assertTrue(shown(PrinterControl.nozzleTemp(220)) && shown(PrinterControl.bedTemp(60)) && shown(PrinterControl.speed(2)) && shown(PrinterControl.partFan(50)))
-        assertFalse(shown(PrinterControl.nozzleTemp(60)) || shown(PrinterControl.bedTemp(220)) || shown(PrinterControl.speed(3)) || shown(PrinterControl.partFan(100)))
+        assertTrue(shown(PrinterControl.nozzleTemp(220, TempLimits.UNKNOWN)) && shown(PrinterControl.bedTemp(60, TempLimits.UNKNOWN)) && shown(PrinterControl.speed(2)) && shown(PrinterControl.partFan(50)))
+        assertFalse(shown(PrinterControl.nozzleTemp(60, TempLimits.UNKNOWN)) || shown(PrinterControl.bedTemp(220, TempLimits.UNKNOWN)) || shown(PrinterControl.speed(3)) || shown(PrinterControl.partFan(100)))
         assertFalse(shown(PrinterControl.home()) || shown(PrinterControl.jog('X', 10.0, true)) || shown(PrinterControl.extrude(5.0)))
         assertFalse(BambuCommands.shows(PrinterControl.speed(2).print!!, PrinterStatus(PrinterStatus.State.IDLE)))
     }

@@ -25,6 +25,7 @@ import app.orcaandroid.net.PrinterControl
 import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterStatus
 import app.orcaandroid.net.PrinterTray
+import app.orcaandroid.net.TempLimits
 import app.orcaandroid.net.UploadCancelledException
 import app.orcaandroid.service.PrintMonitorRules
 import app.orcaandroid.service.PrintMonitorService
@@ -366,6 +367,11 @@ class DeviceController(private val store: Store) {
     }
 
     /** Sends a manual control (temperature, speed, fan, light, jog); the status poll shows the printer's report of it. */
+    /** The hottest targets the printer with [serial] takes, from the desktop's file about its model. */
+    suspend fun tempLimits(serial: String): TempLimits = withContext(Dispatchers.IO) {
+        TempLimits.read(File(store.resources.resourcesDir, "printers"), serial)
+    }
+
     fun sendControl(control: PrinterControl) = store.launch {
         val connection = store.value.device.connection ?: return@launch
         try {

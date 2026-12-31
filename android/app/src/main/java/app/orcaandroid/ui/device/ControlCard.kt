@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import app.orcaandroid.R
 import app.orcaandroid.net.PrinterControl
 import app.orcaandroid.net.PrinterModel
 import app.orcaandroid.net.PrinterStatus
+import app.orcaandroid.net.TempLimits
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.prepare.SwitchRow
 import app.orcaandroid.ui.theme.TouchTarget
@@ -76,6 +78,7 @@ internal fun PrinterControlCard(status: PrinterStatus, serial: String, vm: AppVi
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<TempTarget?>(null) }
     val send: (PrinterControl) -> Unit = { vm.device.sendControl(it) }
+    val limits by produceState(TempLimits.UNKNOWN, serial) { value = vm.device.tempLimits(serial) }
     PanelCard(stringResource(R.string.control_title)) {
         TabRow(selectedTabIndex = tab) {
             Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.control_tab_main)) })
@@ -88,9 +91,9 @@ internal fun PrinterControlCard(status: PrinterStatus, serial: String, vm: AppVi
             TempTarget.NOZZLE -> stringResource(R.string.device_nozzle) to status.nozzleTarget
             TempTarget.BED -> stringResource(R.string.device_bed) to status.bedTarget
         }
-        TempDialog(label, current, if (target == TempTarget.NOZZLE) PrinterControl.MAX_NOZZLE else PrinterControl.MAX_BED, onDismiss = { editing = null }) { celsius ->
+        TempDialog(label, current, if (target == TempTarget.NOZZLE) limits.nozzle else limits.bed, onDismiss = { editing = null }) { celsius ->
             editing = null
-            send(if (target == TempTarget.NOZZLE) PrinterControl.nozzleTemp(celsius) else PrinterControl.bedTemp(celsius))
+            send(if (target == TempTarget.NOZZLE) PrinterControl.nozzleTemp(celsius, limits) else PrinterControl.bedTemp(celsius, limits))
         }
     }
 }
