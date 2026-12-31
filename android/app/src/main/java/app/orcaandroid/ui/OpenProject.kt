@@ -36,7 +36,12 @@ internal fun slotsDiffer(mine: List<FilamentSlot>, project: List<FilamentSlot>):
 internal fun chosenSlots(mode: String, mine: List<FilamentSlot>, project: List<FilamentSlot>): List<FilamentSlot> = when (mode) {
     "mine" -> List(maxOf(mine.size, project.size)) { mine.getOrNull(it) ?: mine.last() }
     // Both: the project's slots stay where its objects use them; mine that it lacks come after.
-    "both" -> project + mine.filter { m -> project.none { it.preset == m.preset && it.color.equals(m.color, true) } }
+    "both" -> {
+        fun inProject(m: FilamentSlot) = project.indexOfFirst { it.preset == m.preset && it.color.equals(m.color, true) }
+        val added = mine.indices.filter { inProject(mine[it]) < 0 }
+        // A mix of mine names its parts by the numbers they had.
+        project + added.map { i -> mine[i].withMixParts { c -> mine.getOrNull(c - 1)?.let { inProject(it).takeIf { at -> at >= 0 } ?: (project.size + added.indexOf(c - 1)) }?.plus(1) ?: c } }
+    }
     else -> project
 }
 

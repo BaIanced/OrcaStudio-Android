@@ -793,6 +793,17 @@ private fun mixRecipe(parts: List<Pair<Int, Float>>) = mapOf(
     Mix.RATIOS to parts.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it.second) },
 )
 
+/** The slot with the parts of its mix renumbered by [number]; two that become the same one are one part, and one part alone is no mix. */
+internal fun FilamentSlot.withMixParts(number: (Int) -> Int): FilamentSlot {
+    val parts = Mix.parts(this)
+    val now = parts.groupBy({ number(it.first) }, { it.second }).map { (c, shares) -> c to shares.sum() }
+    return when {
+        now == parts -> this
+        now.size < 2 -> copy(overrides = overrides - Mix.KEYS)
+        else -> copy(overrides = overrides + mixRecipe(now))
+    }
+}
+
 /**
  * The slots without [slot]. A mix names its parts by slot number, so the numbers above it move down, as on the desktop
  * (src-orca src/libslic3r/FilamentMixer.cpp, remap_mixed_components_on_delete). A mix that used the removed slot keeps its
