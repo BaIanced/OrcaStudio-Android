@@ -102,9 +102,13 @@ internal fun OrcaCloudSection(showPlugins: Boolean = true) {
                 busy = true
                 message = null
                 scope.launch {
-                    onIo { OrcaCloud.subscribedPlugins(context) }.fold({ plugins = it }, { message = "✗ ${it.message}" })
+                    val subscribed = onIo { OrcaCloud.subscribedPlugins(context) }
                     // A rejected session signs out while loading.
                     user = onIo { OrcaCloud.user(context) }.getOrNull()
+                    // Signed in after another account: that one's plugins would show as installed here, and Remove would delete them there.
+                    user?.takeIf { Plugins.isStarted && !Plugins.runsFor(it.id) }
+                        ?.let { Plugins.start(context, File(context.filesDir, "data"), it.id) }
+                    subscribed.fold({ plugins = it }, { message = "✗ ${it.message}" })
                     busy = false
                 }
             }, enabled = !busy) { Text(stringResource(R.string.orca_cloud_plugins)) }
@@ -160,7 +164,7 @@ internal fun OrcaCloudSection(showPlugins: Boolean = true) {
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(list, key = { it.id }) { p ->
                         var status by remember(p.id) {
-                            mutableStateOf(installed.firstOrNull { it.cloudUuid == p.id }?.let { i ->
+                            mutableStateOf(Plugins.plugins.value.firstOrNull { it.cloudUuid == p.id }?.let { i ->
                                 context.getString(R.string.orca_cloud_plugin_installed, i.version)
                             })
                         }
@@ -180,7 +184,7 @@ internal fun OrcaCloudSection(showPlugins: Boolean = true) {
                                         val file = onIo { OrcaCloud.downloadPlugin(context, p) }.getOrThrow()
                                         try {
                                             val u = user ?: error("Sign in to Orca Cloud first")
-                                            if (!Plugins.isStarted) Plugins.start(context, File(context.filesDir, "data"), u.id)
+                                            if (!Plugins.runsFor(u.id)) Plugins.start(context, File(context.filesDir, "data"), u.id)
                                             Plugins.install(file, p.id, p.name, p.version)
                                         } finally {
                                             file.delete()

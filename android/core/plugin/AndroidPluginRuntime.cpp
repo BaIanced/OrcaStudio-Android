@@ -25,6 +25,7 @@ std::mutex g_host_mutex;
 Host       g_host;
 std::mutex g_start_mutex;
 bool       g_started = false;
+std::string g_cloud_user;
 
 std::string result_status(PluginResult status)
 {
@@ -98,6 +99,11 @@ json start(const std::string &cloud_user_id)
 {
     std::lock_guard<std::mutex> lock(g_start_mutex);
     PluginManager &mgr = PluginManager::instance();
+    // Another account signed in: the first one's plugins go, as on the desktop when it signs out. A plugin that both
+    // have would otherwise stay the first one's.
+    if (g_started && cloud_user_id != g_cloud_user)
+        mgr.clear_cloud_plugin_metadata();
+    g_cloud_user = cloud_user_id;
     mgr.set_cloud_user(cloud_user_id);
     if (!g_started) {
         if (!mgr.initialize())

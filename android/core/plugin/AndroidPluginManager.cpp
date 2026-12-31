@@ -102,6 +102,27 @@ void PluginManager::set_cloud_user(const std::string& user_id)
     m_cloud_user_id = user_id;
 }
 
+// Upstream unload_and_erase_if with the cloud plugins: unloaded outside the lock, then gone from the list.
+void PluginManager::clear_cloud_plugin_metadata()
+{
+    std::vector<Plugin> removed;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        for (auto it = m_plugins.begin(); it != m_plugins.end();) {
+            if (!it->descriptor.is_cloud_plugin()) {
+                ++it;
+                continue;
+            }
+            m_load_errors.erase(it->descriptor.plugin_key);
+            removed.push_back(std::move(*it));
+            it = m_plugins.erase(it);
+        }
+    }
+    for (Plugin& plugin : removed)
+        if (plugin.is_loaded())
+            plugin_loader::unload(plugin);
+}
+
 void PluginManager::discover_plugins(bool /*async*/, bool clear)
 {
     std::string cloud_user_id;
