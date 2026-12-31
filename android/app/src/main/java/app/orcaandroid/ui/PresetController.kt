@@ -510,7 +510,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
      * Sets an option; setting it back to the preset's value drops the edit. [slot]: the filament slot it is for, the one in
      * the settings editor unless given (a value typed there may arrive when another one was picked).
      */
-    fun setOption(type: PresetType, key: String, value: String, slot: Int = store.value.device.activeFilament) = store.launch {
+    fun setOption(type: PresetType, key: String, value: String, slot: Int = store.value.device.activeFilament) = store.edit {
         val d = store.value.device
         val preset = if (type != PresetType.FILAMENT || slot == d.activeFilament) d.presetValues[type]
             else d.filaments.getOrNull(slot)?.let { engine.presetValues(type, it.preset) }
@@ -550,7 +550,7 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 
     /** Applies [edit] to the edits of [type] (filament: of the active slot) and syncs the engine. */
-    private fun editOverrides(type: PresetType, edit: (Map<String, String>) -> Map<String, String>) = store.launch {
+    private fun editOverrides(type: PresetType, edit: (Map<String, String>) -> Map<String, String>) = store.edit {
         editOverridesNow(type, store.value.device.activeFilament, edit)
     }
 

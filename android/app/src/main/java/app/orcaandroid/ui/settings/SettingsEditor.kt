@@ -288,6 +288,7 @@ private fun EditorFrame(
         if (rule != null) pendingDanger = rule to apply
         else if (clumping != null) pendingClumping = clumping to apply
         else apply()
+        if (rule != null || clumping != null) OpenField.asks()
     }
     pendingClumping?.let { (question, apply) ->
         ClumpingDialog(question, onConfirm = { apply(); pendingClumping = null }, onDismiss = { pendingClumping = null; resetTick++ })
@@ -565,7 +566,10 @@ private fun OptionRow(
             val own = !isUnset(value)
             val ownLabel = stringResource(R.string.filament_own_value, text)
             Checkbox(own, { onChange(entriesLike(value, if (it) inherited else "nil")) }, Modifier.semantics { contentDescription = ownLabel }, enabled = enabled)
-            Box(Modifier.weight(1f)) { OptionEditor(def, if (own) value else entriesLike(value, inherited), enabled && own, tr, onChange = onChange) }
+            Box(Modifier.weight(1f)) { OptionEditor(def, if (own) value else entriesLike(value, inherited), enabled && own, tr, onChange = {
+                // Unticked while its value was being typed: the greyed field loses the focus and would tick it again.
+                if (own) onChange(it)
+            }) }
         }
     }
     if (wide) {

@@ -1055,7 +1055,7 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
         Box(keys) {
             // The FAB's text isn't in the accessibility tree (no label for TalkBack or ui dumps): name it here.
             ExtendedFloatingActionButton(
-                onClick = { if (result != null) vm.slicing.showPreview() else vm.slicing.slice() },
+                onClick = { vm.slicing.previewOrSlice() },
                 modifier = Modifier.focusRequester(fab).onFocusChanged { focused = it.isFocused }
                     .onKeyEvent { multi && it.isPlainDown(Key.DirectionRight) && more.requestFocus(FocusDirection.Enter) }.then(ring).semantics {
                     contentDescription = when {

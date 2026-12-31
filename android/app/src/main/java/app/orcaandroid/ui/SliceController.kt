@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
  * What a slice progress step shows. The engine reports 100 % "Done" and then still writes the preview, which can take
@@ -73,7 +74,7 @@ class SliceController(private val store: Store, private val presets: PresetContr
     private val parseJobs = mutableMapOf<Int, Job>()
 
     fun slice(plate: Int = store.value.workspace.activePlate) = store.launch {
-        app.orcaandroid.ui.settings.OpenField.commit()
+        if (!commitField()) return@launch
         val running = store.value.slicing.slice as? SliceStatus.Running
         if (running != null && !running.background) return@launch
         if (store.value.workspace.scene.objectsOn(plate).isEmpty()) {
@@ -83,7 +84,8 @@ class SliceController(private val store: Store, private val presets: PresetContr
             return@launch
         }
         // A background slice of this plate is already under way: wait for it instead of starting over.
-        if (running != null && running.plate == plate && promote()) {
+        // Not with an edit on its way: it would be missing in that slice.
+        if (running != null && running.plate == plate && !store.editing && promote()) {
             autoJob?.join()
             return@launch
         }
@@ -91,12 +93,36 @@ class SliceController(private val store: Store, private val presets: PresetContr
         store.holdAutoSlice {
             stopAutoSlice()
             autoJob?.join()
+            store.afterEarlierEdits()
             // Cancel tapped while Slice all waited here.
             if (batch && userCancelled) return@holdAutoSlice
             // A second tap that waited here too: the first one's slice is running.
             if (store.value.slicing.isSlicing) return@holdAutoSlice
             runSlice(plate, background = false)
         }
+    }
+
+    /** The value being typed becomes an edit, as if the field had lost the focus. False: the app asks about it first, so nothing slices yet. */
+    private suspend fun commitField(): Boolean {
+        if (!app.orcaandroid.ui.settings.OpenField.commit()) return false
+        // An edit started inside a running coroutine only begins, and counts as one, once that coroutine waits.
+        yield()
+        return true
+    }
+
+    /** Waits for the edits on their way; a background slice they would wait behind stops. Inside [Store.holdAutoSlice]. */
+    private suspend fun awaitEdits() {
+        if (!store.editing) return
+        stopAutoSlice()
+        autoJob?.join()
+        store.afterEarlierEdits()
+    }
+
+    /** The main button: the active plate's slice in the preview, or a new one if there is none, or the value being typed changes it. */
+    fun previewOrSlice(plate: Int = store.value.workspace.activePlate) = store.launch {
+        if (!commitField()) return@launch
+        store.holdAutoSlice { awaitEdits() }
+        if (plate in store.value.slicing.results) showPreview(plate) else slice(plate)
     }
 
     /** Shows the active plate's current slice in the preview (the Slice button once a background slice is ready). */
@@ -309,7 +335,6 @@ class SliceController(private val store: Store, private val presets: PresetContr
     /** Slices every non-empty plate that has no current result, one after the other, stopping at the first error. With nothing left to slice it shows the Preview. */
     fun sliceAll() = store.launch {
         if (batch) return@launch
-        app.orcaandroid.ui.settings.OpenField.commit()
         batch = true
         // Held between the plates too: the background slice would take the active plate first.
         store.holdAutoSlice { sliceAllPlates() }
@@ -317,12 +342,16 @@ class SliceController(private val store: Store, private val presets: PresetContr
 
     private suspend fun sliceAllPlates() {
         try {
+            if (!commitField()) return
             // A slice the user already waits for ends first: while it runs, slice() refuses every plate.
             if (store.value.slicing.isSlicing) {
                 store.state.first { !it.slicing.isSlicing }
                 if (userCancelled) return
             }
             userCancelled = false
+            // Before the first look at the results: a plate whose edit is still on its way would count as sliced.
+            awaitEdits()
+            if (userCancelled) return
             var sliced = false
             for (p in store.value.workspace.scene.plates.indices) {
                 if (store.value.workspace.scene.objectsOn(p).isEmpty()) continue

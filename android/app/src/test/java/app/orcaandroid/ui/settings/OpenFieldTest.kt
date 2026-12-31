@@ -1,6 +1,8 @@
 package app.orcaandroid.ui.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpenFieldTest {
@@ -17,5 +19,17 @@ class OpenFieldTest {
         OpenField.closed(b)
         OpenField.commit()
         assertEquals(listOf("a", "b"), set)
+    }
+
+    @Test fun aQuestionAboutTheTypedValueHoldsTheSlice() {
+        val a = Any()
+        assertTrue(OpenField.commit())
+        // Asked when the focus left, long before: answered by now.
+        OpenField.asks()
+        assertTrue(OpenField.commit())
+        OpenField.opened(a) { OpenField.asks() }
+        assertFalse(OpenField.commit())
+        OpenField.closed(a)
+        assertTrue(OpenField.commit())
     }
 }

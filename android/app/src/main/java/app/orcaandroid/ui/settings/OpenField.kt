@@ -11,5 +11,15 @@ internal object OpenField {
 
     fun closed(owner: Any) { if (field?.first === owner) field = null }
 
-    fun commit() { field?.second?.invoke() }
+    private var asked = false
+
+    /** The value handed on waits for the answer to a question (a risky one). */
+    fun asks() { asked = true }
+
+    /** Hands on what is typed. False: a question about it is open now, so the settings aren't yet what the screen says. */
+    fun commit(): Boolean {
+        asked = false
+        field?.second?.invoke()
+        return !asked
+    }
 }

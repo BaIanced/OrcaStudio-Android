@@ -448,7 +448,10 @@ class Store(val app: Application, val scope: CoroutineScope) {
     /** The edits whose scene has not come yet. Main thread only. */
     private val edits = LinkedHashSet<Job>()
 
-    /** [launch] for an edit of the scene: a later one can wait for its scene ([afterEarlierEdits]). */
+    /** Whether an edit is on its way. Main thread only. */
+    val editing: Boolean get() = edits.isNotEmpty()
+
+    /** [launch] for an edit of the scene or the settings: a later one, or a slice, can wait for its scene ([afterEarlierEdits]). */
     fun edit(busy: String? = null, cancel: (() -> Unit)? = null, block: suspend () -> Unit) = launch(busy, cancel) {
         val own = currentCoroutineContext().job
         edits += own
@@ -460,7 +463,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     }
 
     /**
-     * Waits for the scenes of the edits made before the calling one ([edit]). They can wait behind a slice for minutes, and the
+     * Waits for the scenes of the edits made before the calling one ([edit]), or for all of them if the caller is none. They can wait behind a slice for minutes, and the
      * object and plate numbers picked on the screen meanwhile are not the engine's any more when the calling edit's turn comes.
      */
     suspend fun afterEarlierEdits() {
