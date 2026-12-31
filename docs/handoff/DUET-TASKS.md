@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 07:45 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 07:50 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -637,4 +637,24 @@ tokens; no AI references in commits).
   9. Review 9: a printer that refuses a file early (storage full, busy): show its reason if it can be read; a test with a local server.
   10. Review 9: an invalid host name: no password or key in the error text or the log, with a test.
 - Not in this task: Repetier with several printers (the user decides), PrusaLink without PUT.
+- Answer:
+
+### TASK 30: real temperature limits, and deleting without a question
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, `DUET-REVIEW-30.md` with the device steps.
+  1. `PrinterControl.MAX_NOZZLE = 350` and `MAX_BED = 120` apply to every Bambu printer. The desktop has the limits per model in
+     `src-orca/resources/printers/<model id>.json`: `nozzle_temp_range`, and `bed_temp_range` or `bed_temperature_limit` (A1 nozzle 300,
+     bed 100; A1 mini bed 80; P1S 300 and 100; H2D 350 and 120). Take the limits from there, in the dialog text, the red line and what is
+     sent. Unknown model: a careful value, say which you chose and why. Check whether these files are in the app's assets; do not copy
+     numbers by hand if they are. Tests per model. Do the same check for the other printer types (Klipper: `configfile` max_temp, if it is
+     already read) and for the MCP tools that set temperatures.
+  2. Audit: every button, menu entry, swipe and MCP tool that deletes or overwrites something the user can't get back (files, presets,
+     plugins, connections, keys, downloads, sketches, restore over the present state). Table: place, what is lost, question or undo today.
+     Add a question (`ConfirmDialog`) or an undo where there is neither. The import credentials ("Remove credentials") are done on the work
+     branch by me: leave them. No question where Undo already brings it back.
+  3. H2D and X2D settings with two values (standard and High Flow): after an edit in the app and a restart the list is stored with 2
+     values. Compare with the desktop's rule for `extruder_variant` lists: is the High Flow value lost or right as it is? Only a fix with
+     a test, or a short reason why none is needed.
 - Answer:
