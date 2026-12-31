@@ -11,9 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -86,13 +86,16 @@ class SliceController(private val store: Store, private val presets: PresetContr
             autoJob?.join()
             return@launch
         }
-        stopAutoSlice()
-        autoJob?.join()
-        // Cancel tapped while Slice all waited here.
-        if (batch && userCancelled) return@launch
-        // A second tap that waited here too: the first one's slice is running.
-        if (store.value.slicing.isSlicing) return@launch
-        runSlice(plate, background = false)
+        // Held until this slice is done: else, on the Preview screen, a new background slice takes the place of the stopped one first.
+        store.holdAutoSlice {
+            stopAutoSlice()
+            autoJob?.join()
+            // Cancel tapped while Slice all waited here.
+            if (batch && userCancelled) return@holdAutoSlice
+            // A second tap that waited here too: the first one's slice is running.
+            if (store.value.slicing.isSlicing) return@holdAutoSlice
+            runSlice(plate, background = false)
+        }
     }
 
     /** Shows the active plate's current slice in the preview (the Slice button once a background slice is ready). */
@@ -266,17 +269,17 @@ class SliceController(private val store: Store, private val presets: PresetContr
      */
     suspend fun autoSlice() {
         val power = store.app.getSystemService(android.os.PowerManager::class.java)
-        store.state.map { s ->
+        combine(store.state, store.autoSliceHolds) { s, holds ->
             val plate = s.workspace.activePlate
             val wanted = s.slicing.autoSlice && s.chrome.phase == Phase.READY && s.slicing.results[plate] == null && s.workspace.scene.objectsOn(plate).isNotEmpty() &&
                 mayStartSlice(plateTriangles(s.workspace.scene, plate), manual = false)
-            Triple(if (wanted) editKey(s, plate) else null, s.slicing.slice == SliceStatus.Idle && s.chrome.busy == null, s.chrome.screen == Screen.PREVIEW)
+            Triple(if (wanted) editKey(s, plate) else null, s.slicing.slice == SliceStatus.Idle && s.chrome.busy == null && holds == 0, s.chrome.screen == Screen.PREVIEW)
         }.distinctUntilChanged().collectLatest { (key, idle, onPreview) ->
             if (key == null || !idle || key == failedKey) return@collectLatest
             if (!onPreview) delay(IDLE_MS)
             if (power?.isPowerSaveMode == true) return@collectLatest
             val s = store.value
-            if (s.slicing.slice != SliceStatus.Idle || s.chrome.busy != null || editKey(s, s.workspace.activePlate) != key || key == failedKey) return@collectLatest
+            if (s.slicing.slice != SliceStatus.Idle || s.chrome.busy != null || store.autoSliceHolds.value > 0 || editKey(s, s.workspace.activePlate) != key || key == failedKey) return@collectLatest
             // Marked running at once, so a Slice tap from here on finds it; its own job, so a plate switch doesn't throw away
             // a slice that is still valid.
             store.update { it.copy(slicing = it.slicing.copy(slice = SliceStatus.Running(key.plate, 0, store.str(R.string.preparing), background = true))) }
@@ -299,11 +302,16 @@ class SliceController(private val store: Store, private val presets: PresetContr
     fun sliceAll() = store.launch {
         if (batch) return@launch
         batch = true
+        // Held between the plates too: the background slice would take the active plate first.
+        store.holdAutoSlice { sliceAllPlates() }
+    }
+
+    private suspend fun sliceAllPlates() {
         try {
             // A slice the user already waits for ends first: while it runs, slice() refuses every plate.
             if (store.value.slicing.isSlicing) {
                 store.state.first { !it.slicing.isSlicing }
-                if (userCancelled) return@launch
+                if (userCancelled) return
             }
             userCancelled = false
             var sliced = false
