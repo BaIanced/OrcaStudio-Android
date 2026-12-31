@@ -165,10 +165,7 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
     if (back.linear().determinant() < 0.)
         its_flip_triangles(out);
     keep->set_mesh(std::move(out));
-    keep->supported_facets.reset();
-    keep->seam_facets.reset();
-    keep->mmu_segmentation_facets.reset();
-    keep->fuzzy_skin_facets.reset();
+    keep->reset_extra_facets();
     keep->calculate_convex_hull();
     keep->invalidate_convex_hull_2d();
     for (int i = int(obj.volumes.size()) - 1; i > first && parts > 1; --i)
@@ -176,6 +173,7 @@ json OrcaEngine::smooth_blend(int object, int instance, double radius)
             obj.delete_volume(size_t(i));
             --parts;
         }
+    obj.sync_painted_modifiers(); // they share their part's mesh
     obj.invalidate_bounding_box();
     drop_to_bed(obj);
     return commit();

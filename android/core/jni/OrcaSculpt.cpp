@@ -377,6 +377,7 @@ bool OrcaEngine::sculpt_flush_locked()
     auto ms = [](auto a, auto b) { return std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count(); };
     BOOST_LOG_TRIVIAL(warning) << "sculpt: flush " << s.mesh.faces.size() << " faces: set mesh " << ms(t0, t_mesh) << " ms, box hull "
                                << ms(t_mesh, std::chrono::steady_clock::now()) << " ms";
+    obj.sync_painted_modifiers(); // they share their part's mesh
     s.current = vol->mesh_ptr();
     s.dirty = false;
     m_aabb.clear();

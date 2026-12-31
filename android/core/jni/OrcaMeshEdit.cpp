@@ -190,10 +190,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.mesh = std::move(m);
         ss.dirty = true;
         sculpt_flush_locked();
-        vol->supported_facets.reset();
-        vol->seam_facets.reset();
-        vol->mmu_segmentation_facets.reset();
-        vol->fuzzy_skin_facets.reset();
+        vol->reset_extra_facets();
         if (op == "inset")
             drop_to_bed(obj);
         scene = commit();
@@ -236,10 +233,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.mesh = std::move(m);
         ss.dirty = true;
         sculpt_flush_locked();
-        vol->supported_facets.reset();
-        vol->seam_facets.reset();
-        vol->mmu_segmentation_facets.reset();
-        vol->fuzzy_skin_facets.reset();
+        vol->reset_extra_facets();
         scene = commit();
         sculpt_build(oi, ii, vi);
         sculpt_copies();
@@ -362,10 +356,7 @@ json OrcaEngine::mesh_edit(const std::array<int, 3> &target, const std::string &
         ss.mesh = std::move(m);
         ss.dirty = true;
         sculpt_flush_locked();
-        vol->supported_facets.reset();
-        vol->seam_facets.reset();
-        vol->mmu_segmentation_facets.reset();
-        vol->fuzzy_skin_facets.reset();
+        vol->reset_extra_facets();
         drop_to_bed(obj);
         scene = commit();
         sculpt_build(oi, ii, vi);

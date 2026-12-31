@@ -229,13 +229,11 @@ json OrcaEngine::hollow_object(int object, int instance, double wall)
     push_undo();
     for (auto &[vol, out] : done) {
         vol->set_mesh(std::move(out));
-        vol->supported_facets.reset();
-        vol->seam_facets.reset();
-        vol->mmu_segmentation_facets.reset();
-        vol->fuzzy_skin_facets.reset();
+        vol->reset_extra_facets();
         vol->calculate_convex_hull();
         vol->invalidate_convex_hull_2d();
     }
+    obj.sync_painted_modifiers(); // they share their part's mesh
     obj.invalidate_bounding_box();
     drop_to_bed(obj);
     return commit();
