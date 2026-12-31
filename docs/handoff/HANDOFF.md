@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Everything up to r739 passed on the phone / SHIELD, and a real print from the phone passed (archive 2026-12-31). SHIELD has r739, the phone r738; data restored. Not on a device yet: 6a47db80 (TV keyboard; all three in CI run 52926565838, b81335a8), b7fe5299 (speed note), send progress in an empty Preview (backlog).
+- Phone and SHIELD have r741 (2026-12-31); all of it passed there except b7fe5299 (speed note, needs a real print). A real print from the phone passed. Data restored. Archive 2026-12-31.
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: install the newest branch build and check 6a47db80 on the SHIELD (ask before using the TV screen) -> SONNET (medium)
+Next step: Duet mailbox "Notes for code": check each note against the source, fix the real ones -> OPUS (medium)

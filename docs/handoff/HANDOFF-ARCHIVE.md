@@ -5812,3 +5812,10 @@ Done items and known limits moved out of the backlog, unchanged.
 - Filament sync: 4 slots with the right colours. Trays with a saved pick keep the picked preset (Matte trays stayed PLA Basic): as designed.
 - Mistake: started without asking which plate was on the printer. Ask before slicing.
 - SHIELD r739: the Done key of the number keyboard keeps the value, closes the keyboard, the field keeps focus. PASS.
+
+## 2026-12-31 r741 on the phone and SHIELD (Claude)
+- SHIELD, 6a47db80: PASS. Sparse infill field: mouse click shows the keyboard, Back hides it, one OK shows it at once; also after D-pad down / up. Values unchanged.
+- Phone hidden display, b81335a8, fake OctoPrint: PASS. After a settings change cleared the slice result, the empty Preview shows "Sending to ...", the progress bar and Cancel. Cancel gives "Sending cancelled", the row goes, the upload was cut at 16 of 31 MB.
+- Test a Cancel with a big file (phone-r5/big.py, 31 MB): a 1.8 MB file is already in the socket buffers, so it arrives whole (by design).
+- Not run on the device: the empty Preview after a closed and reopened window (unit test ReopenedWindowTest.kt only).
+- Seen: the Plate 2 chip in Preview leaves the camera (user, 2026-10-15) and the orange plate outline on plate 1.

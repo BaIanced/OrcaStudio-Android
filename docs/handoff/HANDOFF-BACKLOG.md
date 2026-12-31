@@ -31,7 +31,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Printer, fixed, needs a real send: G-code save during a send, a slice ending during a send (blitz 17).
 - Printer, built b7fe5299, not run on a device: a note under the speed chips says a tapped speed waits (max 15 min; lost when leaving the tab). Needs a real print.
 - Printer, fixed: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
-- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Done key passed r739 (2026-12-31). Left: 6a47db80 (OK reopens the keyboard at once after a mouse click and Back) is not checked on a device.
+- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Done key passed r739 (2026-12-31). Reopening with OK after a mouse click passed r741 (2026-12-31).
 - Phone: long slice with the screen off (wake lock 5094bfd7).
 - Phone: G lead (draw 12 of 20 box triangles while moving) needs a look comparison.
 - Pen device: palm rejection, pen buttons/eraser, S Pen pressure (built, UI checked on the VD); session when the user says.
@@ -62,6 +62,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. The too-many-moves card was only seen in the log, with a file grown by hand (t71, 2026-12-29); auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
 - Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30). Known, on purpose: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
 - Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
-- Built, not run on a device: a Preview without a slice result shows the running send and Cancel. Check with a real send + reopened window.
 - Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions keep blocking (user, 2026-12-31).
 - Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-10 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
