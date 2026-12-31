@@ -390,6 +390,7 @@
     <string name="gcode_color">Color change</string>
     <string name="gcode_custom">Custom G-code</string>
     <string name="gcode_pause">Pause</string>
+    <string name="gcode_template">Template G-code</string>
     <string name="height">Height</string>
     <string name="height_ranges">Height range settings</string>
     <string name="host_type">Printer host</string>

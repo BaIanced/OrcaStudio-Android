@@ -460,6 +460,8 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
     var extra by remember { mutableStateOf("") }
     var extruder by remember { mutableIntStateOf(2) }
     val types = listOf("pause" to R.string.gcode_pause, "color" to R.string.gcode_color, "custom" to R.string.gcode_custom)
+    // "template": the printer's template G-code, set in a desktop project. It is kept, not offered.
+    val labels = types.toMap() + ("template" to R.string.gcode_template)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.layer_gcodes)) },
@@ -468,7 +470,7 @@ internal fun LayerGcodeDialog(state: UiState, vm: AppViewModel, plate: Int, init
                 if (items.isEmpty() && !adding) Text(stringResource(R.string.no_layer_gcodes), style = MaterialTheme.typography.bodySmall)
                 items.sortedBy { it.z }.forEach { g ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("%.2f mm · %s".format(Locale.ROOT, g.z, stringResource(types.first { it.first == g.type }.second)) +
+                        Text("%.2f mm · %s".format(Locale.ROOT, g.z, stringResource(labels[g.type] ?: R.string.gcode_custom)) +
                             if (g.type == "color") " → ${g.extruder}" else if (g.extra.isNotBlank()) " · ${g.extra.take(20)}" else "",
                             Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Tip(stringResource(R.string.delete)) { IconButton(onClick = { items.remove(g) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } }

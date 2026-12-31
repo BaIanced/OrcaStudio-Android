@@ -144,6 +144,7 @@
     <string name="gcode_color">Farbwechsel</string>
     <string name="gcode_custom">Eigener G-Code</string>
     <string name="gcode_pause">Pause</string>
+    <string name="gcode_template">Vorlagen-G-Code</string>
     <string name="height">Höhe</string>
     <string name="height_ranges">Höhenbereich-Einstellungen</string>
     <string name="host_type">Druckerhost</string>

@@ -994,7 +994,7 @@ json OrcaEngine::scene_json()
                                  // set_layer_gcodes() stores a colour change as a tool change; sent back as "pause", the app's next
                                  // edit of the list turned it into one.
                                  {"type", item.type == CustomGCode::ColorChange || item.type == CustomGCode::ToolChange ? "color" :
-                                          item.type == CustomGCode::Custom ? "custom" : "pause"},
+                                          item.type == CustomGCode::Custom ? "custom" : item.type == CustomGCode::Template ? "template" : "pause"},
                                  {"extra", item.extra},
                                  {"color", item.color},
                                  {"extruder", item.extruder}});
