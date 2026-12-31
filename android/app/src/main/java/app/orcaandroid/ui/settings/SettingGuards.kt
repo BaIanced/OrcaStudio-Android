@@ -87,7 +87,6 @@ const val PRESET_NAME_REFUSED = "<>[]:/\\|?*\""
  */
 fun isPresetName(name: String): Boolean = name.isNotBlank() && name.trim().none { it in PRESET_NAME_REFUSED || it.isISOControl() }
 
-
 /**
  * The process options the desktop sets by itself when others rule them out (src-orca src/slic3r/GUI/ConfigManipulation.cpp:823
  * and :1388) and the slicer doesn't check: extrusion rate smoothing can't read the arcs of arc fitting, and reversing only the

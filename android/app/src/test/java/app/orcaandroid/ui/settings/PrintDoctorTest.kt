@@ -22,8 +22,16 @@ class PrintDoctorTest {
     @Test fun nothingToChange() {
         assertNull(fix(DoctorOp.Set("1")).newValue("1"))
         assertNull(fix(DoctorOp.Add(1f)).newValue(null))
-        assertNull(fix(DoctorOp.Scale(2f)).newValue("200,200"))
+        assertNull(fix(DoctorOp.Set("1")).newValue("1,1"))
+        assertNull(fix(DoctorOp.Scale(2f)).newValue("nil,nil"))
         assertNull(fix(DoctorOp.Add(5f, max = 10f)).newValue("10"))
+    }
+
+    @Test fun everyNozzleGetsTheFix() {
+        // Printers with two nozzles, or two kinds of nozzle, have one entry for each.
+        assertEquals("215,215", fix(DoctorOp.Add(-5f, 150f)).newValue("220,220"))
+        assertEquals("3000,600,nil", fix(DoctorOp.Scale(0.6f, 500f, 20000f)).newValue("5000, 1000, nil"))
+        assertEquals("1,1", fix(DoctorOp.Set("1")).newValue("0,1"))
     }
 
     @Test fun bedTempGoesToThePlateThatPrints() {
