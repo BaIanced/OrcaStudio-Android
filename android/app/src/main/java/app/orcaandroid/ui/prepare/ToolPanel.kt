@@ -33,6 +33,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -642,16 +643,20 @@ private fun PaintLayerRow(state: UiState, i: Int, selected: Boolean, percent: In
     Row(Modifier.fillMaxWidth().clip(shape)
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
         .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
-        .clickable(onClick = onClick).padding(start = 10.dp, top = 2.dp, bottom = 2.dp),
+        .padding(top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.alpha(if (flags.hidden) 0.35f else 1f)) { ColorDot(state.device.filaments[i].color, 24) }
-        Column(Modifier.weight(1f).alpha(if (flags.hidden) 0.6f else 1f)) {
-            Text(filamentLabel(state, i), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
-                    Box(Modifier.fillMaxWidth((percent ?: 0) / 100f).height(4.dp).background(MaterialTheme.colorScheme.outline))
+        // The name part takes the tap, not the whole row: a D-pad never gets to buttons inside something it can focus itself.
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(start = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.alpha(if (flags.hidden) 0.35f else 1f)) { ColorDot(state.device.filaments[i].color, 24) }
+            Column(Modifier.weight(1f).alpha(if (flags.hidden) 0.6f else 1f)) {
+                Text(filamentLabel(state, i), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+                        Box(Modifier.fillMaxWidth((percent ?: 0) / 100f).height(4.dp).background(MaterialTheme.colorScheme.outline))
+                    }
+                    Text(percent?.let { "$it %" } ?: "", Modifier.widthIn(min = 40.dp).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
                 }
-                Text(percent?.let { "$it %" } ?: "", Modifier.widthIn(min = 40.dp).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
             }
         }
         Row {
