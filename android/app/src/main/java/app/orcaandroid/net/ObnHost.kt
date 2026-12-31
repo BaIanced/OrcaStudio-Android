@@ -2,6 +2,7 @@ package app.orcaandroid.net
 
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -46,7 +47,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             if (Session.serial != c.serial) Session.report = BambuReport()
             val cloud = ObnCredentials.cloudSettings(ctx).cloud
             val lanError = if (host.isBlank() || c.apiKey.isBlank()) IOException("Enter the printer's IP address and access code")
-            else runCatching { connectLan(ctx, if (cloud) LAN_TRY_MS else CONNECT_TIMEOUT_MS) }.exceptionOrNull()
+            else runCatching { connectLan(ctx, cloud) }.exceptionOrNull()
             if (lanError == null) return Session.report
             if (!cloud || closed) throw lanError
             connectCloud(lanError)
@@ -54,8 +55,8 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         }
     }
 
-    /** The LAN session (MQTT :8883). Called with [Session] locked. */
-    private fun connectLan(ctx: android.content.Context, timeoutMs: Long) {
+    /** The LAN session (MQTT :8883); [cloud]: the cloud may take over when it fails. Called with [Session] locked. */
+    private fun connectLan(ctx: android.content.Context, cloud: Boolean) {
         // Close a dropped session first: an immediate disconnect clears obn's per-session
         // certificate latch (see ObnCredentials.writeDefaultConf), so the new one installs again.
         if (Session.serial != null && !Session.cloud) ObnNative.disconnect()
@@ -72,17 +73,20 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
             throw IOException("Connection to the printer failed (obn $rc)$reason")
         }
         // obn connects asynchronously and reports the result as a "connect" event.
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (!Session.connected && System.currentTimeMillis() < deadline) {
-            drain()
-            Session.lastError?.let { throw IOException(it) }
-            if (closed) {
-                ObnNative.disconnect()
-                throw IOException("The connection was closed")
+        val deadline = System.currentTimeMillis() + if (cloud) LAN_TRY_MS else CONNECT_TIMEOUT_MS
+        try {
+            while (!Session.connected && System.currentTimeMillis() < deadline) {
+                drain()
+                Session.lastError?.let { throw IOException(it) }
+                if (closed) throw IOException("The connection was closed")
+                if (!Session.connected) Thread.sleep(200)
             }
-            if (!Session.connected) Thread.sleep(200)
+            if (!Session.connected) throw IOException("The printer did not answer on $host (MQTT :8883)")
+        } catch (e: IOException) {
+            // Until it is told to stop, obn tries again every second. Beside the cloud that is the way back to the LAN, but not with a refused code.
+            if (!cloud || closed || Session.lastError != null) ObnNative.disconnect()
+            throw e
         }
-        if (!Session.connected) throw IOException("The printer did not answer on $host (MQTT :8883)")
     }
 
     /** The printer through the Bambu account (cloud MQTT), when the LAN failed with [lanError]. Called with [Session] locked. */
@@ -190,7 +194,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     private fun beside(read: (BambuHost) -> PrinterStatus): PrinterStatus? {
         val own = synchronized(Session) {
             if (closed) throw IOException("The connection was closed")
-            val others = Session.hosts.filter { it !== this }.map { it.c.serial }
+            val others = Session.hosts.filter { it !== this && !it.closed }.map { it.c.serial }
             if (host.isBlank() || c.apiKey.isBlank() || !readsBeside(Session.serial, c.serial, others)) {
                 reader?.close()
                 reader = null
@@ -259,16 +263,13 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
     override fun close() {
         // Before the lock: a connect still waiting for this printer gives up and frees it.
         closed = true
-        synchronized(Session) {
-            reader?.close()
-            reader = null
-            if (!joined) return
-            joined = false
-            // The cloud channel stays subscribed; it is cheap and obn reconnects it itself.
-            Session.hosts -= this
-            if (Session.hosts.isEmpty() && Session.connected && !Session.cloud) {
-                ObnNative.disconnect()
-                Session.connected = false
+        // Another printer's connect can hold the lock for many seconds, and the print notification closes its host on the main thread.
+        thread(name = "obn-close") {
+            synchronized(Session) {
+                reader?.close()
+                reader = null
+                if (joined && Session.leave(this)) ObnNative.disconnect()
+                joined = false
             }
         }
     }
@@ -319,6 +320,19 @@ internal class ObnSession {
                 "message" -> report.apply(e.optString("text"))
             }
         }
+    }
+
+    /**
+     * The open [host] was closed. True when it was the last, and obn is to end its LAN session: also one that never
+     * came up, as obn tries again every second until it is told to stop.
+     */
+    fun leave(host: ObnHost): Boolean {
+        hosts -= host
+        if (hosts.isNotEmpty()) return false
+        // The cloud channel stays subscribed, it is cheap and obn reconnects it itself. But its reports overflow the queue while nobody reads it.
+        synced = false
+        if (!cloud) connected = false
+        return true
     }
 
     /** A new connection, also one obn made by itself after a drop: what changed in between is not known. */

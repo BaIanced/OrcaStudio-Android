@@ -41,4 +41,27 @@ class ObnHostTest {
         s.events(connect(0), connect(0, dev = "B"), connect(0, "mqtt disconnect rc=ok"))
         assertFalse(s.connected)
     }
+
+    /** Also when the printer never answered: obn tries again every second until it is told to stop. */
+    @Test
+    fun theLastHostEndsTheLanSessionInAnyCase() {
+        val s = ObnSession().apply { serial = "A" }
+        val tab = ObnHost(PrinterConnection(HostType.BAMBU_SIGNED, serial = "A"))
+        val monitor = ObnHost(PrinterConnection(HostType.BAMBU_SIGNED, serial = "A"))
+        s.hosts += listOf(tab, monitor)
+        assertFalse("the other host still uses it", s.leave(tab))
+        assertFalse(s.connected)
+        assertTrue(s.leave(monitor))
+    }
+
+    /** The cloud channel goes on without a host, but nobody reads its reports. */
+    @Test
+    fun aCloudSessionPickedUpAgainAsksForACompleteReport() {
+        val s = ObnSession().apply { serial = "A"; cloud = true; connected = true; synced = true }
+        val host = ObnHost(PrinterConnection(HostType.BAMBU_SIGNED, serial = "A"))
+        s.hosts += host
+        assertTrue(s.leave(host))
+        assertTrue(s.connected)
+        assertFalse(s.synced)
+    }
 }
