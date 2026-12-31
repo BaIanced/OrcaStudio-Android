@@ -60,6 +60,12 @@ private val PLATE_TEMP_KEYS = mapOf(
 fun DoctorFix.onPlate(bedType: String?): DoctorFix =
     if (key != "hot_plate_temp_initial_layer") this else PLATE_TEMP_KEYS[bedType]?.let { copy(key = it) } ?: this
 
+/** A printer fix for an option the filament has a value of its own for goes there: the printer's isn't used ([filament]: the filament's values). */
+fun DoctorFix.onFilament(filament: (String) -> String?): DoctorFix {
+    val own = "filament_$key"
+    return if (type != PresetType.PRINTER || overriddenKey(own) == null || filament(own)?.let(::isUnset) != false) this else copy(type = PresetType.FILAMENT, key = own)
+}
+
 /** What a fix would do to the current value: null when there is nothing to change (value already there, or a number could not be read). */
 fun DoctorFix.newValue(current: String?): String? {
     // One value per nozzle variant ("220,220"): each gets the fix, one that can't be read ("nil") stays.
@@ -199,13 +205,17 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
     }
     // Only fixes that would change something on the current presets.
     val bedType = if (state.device.supportsBedTypes) state.bedTypeOf(state.workspace.activePlate) else null
-    val changes = if (loaded) s.fixes.map { it.onPlate(bedType) }.mapNotNull { f -> val cur = state.device.value(f.type, f.key); f.newValue(cur)?.let { Triple(f, cur, it) } } else emptyList()
+    val changes = if (loaded) s.fixes.map { it.onPlate(bedType).onFilament { k -> state.device.value(PresetType.FILAMENT, k) } }.mapNotNull { f -> val cur = state.device.value(f.type, f.key); f.newValue(cur)?.let { Triple(f, cur, it) } } else emptyList()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(s.title)) },
         text = {
             Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
+                // The slot last opened in the filament editor: said, or it changes one the user doesn't think of.
+                if (changes.any { it.first.type == PresetType.FILAMENT }) state.device.filaments.getOrNull(state.device.activeFilament)?.let {
+                    Text(stringResource(R.string.doctor_slot, state.device.activeFilament + 1, it.preset), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (loaded && changes.isEmpty()) Text(stringResource(R.string.doctor_nothing_to_change))
                 changes.forEach { (f, cur, new) ->
                     val def = defs[f.type]?.get(f.key)
