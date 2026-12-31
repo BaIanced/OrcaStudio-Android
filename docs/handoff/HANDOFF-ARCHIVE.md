@@ -5791,3 +5791,8 @@ Done items and known limits moved out of the backlog, unchanged.
 - Move + Done at once on a 380k-triangle design: the last edit is on the plate (pieces are cached, so a move needs no render). PASS.
 - Render process held (SIGSTOP `:scad`), new shape, Done: "Placing your last change..." with Cancel; released: dialog and builder close, shape on the plate. PASS.
 - Same, Cancel: builder closes, plate keeps the last finished build, held process is gone; the design opened again renders in a new process. PASS.
+
+## 2026-12-30 Skip one object of a running Klipper print (r737, phone hidden display, simulated Klipper + Moonraker)
+- Button only while printing; list with names, centers and "Printing now"; a very long name wraps. Cancel and a tap outside send nothing; confirming
+  excludes exactly that object, the list shows it as "Skipped". With one object left the list says so and ignores taps; after the job ends button and list go away. PASS.
+- Found: next to six icons the status text was cut to "Printing", without temperatures and progress. On narrow screens it now has its own line while a job runs.

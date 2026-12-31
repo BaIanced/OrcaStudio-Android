@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: skip one object of a running Klipper print, the UI on the phone (r737) against the simulated Klipper + Moonraker (backlog "Skip one object") -> SONNET (medium)
+Next step: status line on the Device tab while a job runs (own line on narrow screens): check the new build on the phone against the simulated Klipper + Moonraker, then ask for the merge -> SONNET (medium)

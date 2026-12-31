@@ -3,6 +3,7 @@ package app.orcaandroid.ui.device
 import android.annotation.SuppressLint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -186,14 +187,19 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
         error != null -> stringResource(R.string.status_failed, error)
         else -> stringResource(R.string.status_unknown)
     }
+    // The job buttons leave a phone no room for temperatures and progress: a line of their own then.
+    val lineBelow = status?.isActive == true && LocalConfiguration.current.screenWidthDp < 600
+    @Composable
+    fun StatusLine(modifier: Modifier = Modifier) =
+        Text(line, modifier, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (status == null && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     Surface(tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                     Text("${state.device.printer.orEmpty()}  ·  ${connection.url}", style = MaterialTheme.typography.labelMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (status == null && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    if (!lineBelow) StatusLine()
                 }
                 if (status?.isActive == true) {
                     if (status.state == PrinterStatus.State.PAUSED)
@@ -209,6 +215,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
                     Tip(stringResource(R.string.refresh)) { IconButton(onClick = vm.device::refreshStatus) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) } }
                 Tip(stringResource(R.string.connection)) { IconButton(onClick = onEdit) { Icon(Icons.Default.Settings, stringResource(R.string.connection)) } }
             }
+            if (lineBelow) StatusLine(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
             status?.progress?.takeIf { status.isActive }?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
             status?.alerts?.firstOrNull()?.let { first ->
                 Row(Modifier.fillMaxWidth().clickable { showAlerts = true }.padding(horizontal = 16.dp, vertical = 6.dp),
