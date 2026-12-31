@@ -27,7 +27,23 @@ data class ScadParam(
         java.math.BigDecimal.valueOf(s).toPlainString().substringAfter('.', "").trimEnd('0').length
     } ?: 2
 
+    /**
+     * [v] as [decode] gives it (numbers and vectors are still text) as a value of this parameter's type; null when it is
+     * none (the parameter changed its type since).
+     */
+    fun read(v: Any): Any? = when (initial) {
+        is Double -> v as? Double ?: (v as? String)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        is List<*> -> (v as? List<*> ?: (v as? String)?.takeIf { it.startsWith("[") && it.endsWith("]") }
+            ?.removeSurrounding("[", "]")?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() })?.takeIf { it.size == initial.size }
+        is Boolean -> v as? Boolean
+        else -> v as? String
+    }
+
     companion object {
+        /** The [values] whose parameter is still in [params], each in its parameter's type ([read]). */
+        fun keep(values: Map<String, Any>, params: List<ScadParam>): Map<String, Any> =
+            params.mapNotNull { p -> values[p.name]?.let(p::read)?.let { p.name to it } }.toMap()
+
         fun parse(json: JSONObject?): List<ScadParam> {
             val list = json?.optJSONArray("parameters") ?: return emptyList()
             return (0 until list.length()).mapNotNull { i -> runCatching { one(list.getJSONObject(i)) }.getOrNull() }
@@ -84,13 +100,13 @@ data class ScadParam(
         fun format(d: Double): String =
             if (d == Math.rint(d) && kotlin.math.abs(d) < 1e15) d.toLong().toString() else d.toString()
 
+        /** What [encode] wrote. A number or a vector stays text, as a text parameter may hold "5" or "[1]" too: [keep] sorts that out. */
         fun decode(json: String?): Map<String, Any> {
             val o = runCatching { JSONObject(json ?: return emptyMap()) }.getOrNull() ?: return emptyMap()
             return o.keys().asSequence().associateWith { k ->
                 when (val v = o.get(k)) {
                     is Boolean -> v
                     is Number -> v.toDouble()
-                    is String -> if (v.startsWith("[")) v.trim('[', ']').split(',').mapNotNull { it.trim().toDoubleOrNull() } else v
                     else -> v.toString()
                 }
             }
