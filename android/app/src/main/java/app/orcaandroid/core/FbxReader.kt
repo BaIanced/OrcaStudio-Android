@@ -447,31 +447,36 @@ object FbxReader {
         // Refused before the per-polygon arrays are built.
         var fanned = 0L
         var corners = 0
+        var faces = 0
         for (entry in pvi) {
             corners++
             if (entry < 0) {
                 fanned += maxOf(0, corners - 2)
+                if (corners > 2) faces++
                 corners = 0
             }
         }
         if (fanned > MeshConvert.MAX_TRIANGLES) throw MeshConvert.TooManyTrianglesException(fanned)
-        // Split into polygons: a negative entry ends a polygon (index = ~entry).
+        // Split into polygons: a negative entry ends a polygon (index = ~entry). Blender writes a loose edge as a 2-corner
+        // polygon: not kept, but counted, as materials are per polygon in the file ([places]).
         val polygons = ArrayList<IntArray>()
-        var current = ArrayList<Int>()
-        for (entry in pvi) {
-            if (entry < 0) {
-                val idx = entry.inv()
-                if (idx >= vcount) fail("vertex index $idx out of range (0..<$vcount)")
-                current.add(idx)
-                // Blender writes a loose edge as a 2-corner polygon: kept, as materials are per polygon, but not drawn.
-                polygons.add(current.toIntArray())
-                current = ArrayList()
-            } else {
-                if (entry >= vcount) fail("vertex index $entry out of range (0..<$vcount)")
-                current.add(entry)
+        val places = IntArray(faces)
+        var seen = 0
+        var start = 0
+        for (i in pvi.indices) {
+            val entry = pvi[i]
+            val idx = if (entry < 0) entry.inv() else entry
+            if (idx >= vcount) fail("vertex index $idx out of range (0..<$vcount)")
+            if (entry >= 0) continue
+            if (i - start >= 2) {
+                places[polygons.size] = seen
+                val first = start
+                polygons.add(IntArray(i - start + 1) { k -> pvi[first + k].let { if (it < 0) it.inv() else it } })
             }
+            seen++
+            start = i + 1
         }
-        if (current.isNotEmpty()) fail("polygon vertex index list ends mid-polygon")
+        if (start < pvi.size) fail("polygon vertex index list ends mid-polygon")
         if (polygons.isEmpty()) return null
 
         // LayerElementMaterial (direct child, or nested in a Layer element).
@@ -488,7 +493,7 @@ object FbxReader {
             }
             materialForPolygon = when {
                 mapping == "AllSame" && indices.isNotEmpty() -> IntArray(polygons.size) { indices[0] }
-                mapping == "ByPolygon" && indices.size == polygons.size -> indices
+                mapping == "ByPolygon" && indices.size == seen -> IntArray(polygons.size) { indices[places[it]] }
                 else -> null
             }
         }
