@@ -76,6 +76,8 @@ import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -153,6 +155,13 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
     // painting (user 2026-10-19, like the Design window). Kept on screen while dragging.
     var drag by remember { mutableStateOf(Offset.Zero) }
     var folded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // What the options and the button in the footer share.
+    val cut = remember(tool is Tool.Cut) { CutChoice() }
+    val quality = remember { mutableFloatStateOf(0.5f) }
+    val main = mainButton(state, vm, tool, cut, quality.floatValue)
+    // The layer height graph is what one works on: more of it stays in sight.
+    val footer = main != null && ToolCardDefaults.footerFits(maxHeight,
+        if (tool == Tool.LayerHeight) 120.dp else 72.dp, androidx.compose.ui.platform.LocalDensity.current.fontScale)
     // Undragged left and bottom edge in the window (the card sits at the bottom of its column), last laid out size, last placement.
     val anchor = remember { FloatArray(2) { Float.NaN } }
     val laidOut = remember { IntArray(2) }
@@ -207,17 +216,47 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
                     is Tool.Paint -> PaintOptions(state, vm, tool)
                     is Tool.Sculpt -> SculptOptions(vm, tool)
                     is Tool.MeshEdit -> {}
-                    is Tool.Cut -> CutOptions(state, vm, tool)
+                    is Tool.Cut -> CutOptions(state, vm, tool, cut)
                     Tool.Measure -> MeasureOptions(state, vm)
                     Tool.LayOnFace -> Text(stringResource(R.string.lay_on_face_hint), style = MaterialTheme.typography.bodySmall)
-                    Tool.LayerHeight -> LayerHeightOptions(state, vm)
+                    Tool.LayerHeight -> LayerHeightOptions(state, vm, quality)
                     is Tool.BrimEars -> BrimEarOptions(state, vm, tool)
                     Tool.None -> {}
                 }
+                // Too low a view for a footer: the button scrolls with the rest.
+                if (main != null && !footer) MainButton(main, Modifier.fillMaxWidth())
+            }
+            if (!folded && footer) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                MainButton(main!!, Modifier.align(Alignment.End))
             }
         }
     }
 }
+
+/** What the Cut card has chosen; the Cut button in the footer reads it. */
+@androidx.compose.runtime.Stable
+private class CutChoice {
+    var upper by mutableStateOf(true)
+    var lower by mutableStateOf(true)
+    var flip by mutableStateOf(false)
+    var onCut by mutableStateOf(false)
+}
+
+private class MainAction(val label: Int, val enabled: Boolean, val run: () -> Unit)
+
+/** The one button a floating tool card is for, null for tools without one and while its data loads. */
+private fun mainButton(state: UiState, vm: AppViewModel, tool: Tool, cut: CutChoice, quality: Float): MainAction? = when {
+    tool is Tool.Cut && state.workspace.selectedObject != null ->
+        MainAction(R.string.perform_cut, cut.upper || cut.lower) { vm.scene.cut(tool, cut.upper, cut.lower, cut.flip, cut.onCut) }
+    tool == Tool.LayerHeight && state.workspace.layerProfile != null -> MainAction(R.string.adaptive, true) { vm.scene.layerAdaptive(quality) }
+    tool is Tool.BrimEars && state.workspace.selection != null && state.workspace.brimEars != null -> MainAction(R.string.brim_ears_auto, true) { vm.scene.brimEarsAuto() }
+    else -> null
+}
+
+@Composable
+private fun MainButton(main: MainAction, modifier: Modifier) =
+    Button(onClick = main.run, modifier.heightIn(min = 40.dp), enabled = main.enabled) { Text(stringResource(main.label), maxLines = 1) }
 
 @Composable
 private fun toolTitle(tool: Tool) = stringResource(
@@ -840,12 +879,8 @@ fun ColorDot(hex: String?, size: Int = 14) {
 }
 
 @Composable
-private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut) {
+private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut, cut: CutChoice) {
     val inst = state.workspace.selectedObject?.instances?.getOrNull(state.workspace.selection?.instance ?: 0) ?: return
-    var keepUpper by remember { mutableStateOf(true) }
-    var keepLower by remember { mutableStateOf(true) }
-    var flip by remember { mutableStateOf(false) }
-    var onCut by remember { mutableStateOf(false) }
     val lo = inst.min.z
     val hi = inst.min.z + inst.size.z
     val tilt = CutPlane.tilt(tool.rot)
@@ -857,21 +892,18 @@ private fun CutOptions(state: UiState, vm: AppViewModel, tool: Tool.Cut) {
     Slider(tool.z.coerceIn(lo, hi), { vm.scene.setTool(tool.copy(z = it, placing = true)) }, Modifier.sliderNamed("Z = %.2f mm".format(Locale.ROOT, tool.z)), valueRange = lo..hi,
         onValueChangeFinished = { (vm.state.value.workspace.tool as? Tool.Cut)?.let { vm.scene.setTool(it.copy(placing = false)) } })
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.toggleRow(keepUpper, Role.Checkbox) { keepUpper = it }, verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(keepUpper, null); Text(stringResource(R.string.keep_upper), Modifier.padding(end = 12.dp))
+        Row(Modifier.toggleRow(cut.upper, Role.Checkbox) { cut.upper = it }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(cut.upper, null); Text(stringResource(R.string.keep_upper), Modifier.padding(end = 12.dp))
         }
-        Row(Modifier.toggleRow(keepLower, Role.Checkbox) { keepLower = it }, verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(keepLower, null); Text(stringResource(R.string.keep_lower), Modifier.padding(end = 12.dp))
+        Row(Modifier.toggleRow(cut.lower, Role.Checkbox) { cut.lower = it }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(cut.lower, null); Text(stringResource(R.string.keep_lower), Modifier.padding(end = 12.dp))
         }
     }
-    Row(Modifier.toggleRow(onCut, Role.Checkbox, keepUpper) { onCut = it }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(onCut, null, enabled = keepUpper); Text(stringResource(R.string.flip_upper))
+    Row(Modifier.toggleRow(cut.onCut, Role.Checkbox, cut.upper) { cut.onCut = it }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(cut.onCut, null, enabled = cut.upper); Text(stringResource(R.string.flip_upper))
     }
-    Row(Modifier.toggleRow(flip, Role.Checkbox, keepUpper) { flip = it }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(flip, null, enabled = keepUpper); Text(stringResource(R.string.flip_upper_down))
-    }
-    FilledTonalButton(onClick = { vm.scene.cut(tool, keepUpper, keepLower, flip, onCut) }, enabled = keepUpper || keepLower, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.perform_cut))
+    Row(Modifier.toggleRow(cut.flip, Role.Checkbox, cut.upper) { cut.flip = it }, verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(cut.flip, null, enabled = cut.upper); Text(stringResource(R.string.flip_upper_down))
     }
 }
 
@@ -949,9 +981,9 @@ private fun measureKindLabel(m: MeasurePoint) = when (m.kind) {
  * the graph raises (right half) or lowers (left half) the layer height around that height.
  */
 @Composable
-private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
+private fun LayerHeightOptions(state: UiState, vm: AppViewModel, share: androidx.compose.runtime.MutableFloatState) {
     val profile = state.workspace.layerProfile
-    var quality by remember { mutableFloatStateOf(0.5f) }
+    var quality by share
     if (profile == null) {
         Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
         return
@@ -1001,7 +1033,6 @@ private fun LayerHeightOptions(state: UiState, vm: AppViewModel) {
         Slider(quality, { quality = it }, Modifier.weight(1f).padding(horizontal = 8.dp).sliderNamed(stringResource(R.string.quality)))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalButton(onClick = { vm.scene.layerAdaptive(quality) }) { Text(stringResource(R.string.adaptive)) }
         OutlinedButton(onClick = { vm.scene.layerSmooth(5, true) }) { Text(stringResource(R.string.smooth)) }
         TextButton(onClick = vm.scene::layerReset) { Text(stringResource(R.string.reset)) }
     }
@@ -1028,10 +1059,7 @@ private fun BrimEarOptions(state: UiState, vm: AppViewModel, tool: Tool.BrimEars
         NumberField(tool.detection, { vm.scene.setTool(tool.copy(detection = it.coerceIn(0f, 100f))) }, Modifier.weight(1f),
             stringResource(R.string.brim_ears_detection), "mm", 1)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilledTonalButton(onClick = { vm.scene.brimEarsAuto() }) { Text(stringResource(R.string.brim_ears_auto)) }
-        TextButton(onClick = { vm.scene.brimEarsClear() }, enabled = ears.ears.isNotEmpty()) { Text(stringResource(R.string.brim_ears_clear)) }
-    }
+    TextButton(onClick = { vm.scene.brimEarsClear() }, enabled = ears.ears.isNotEmpty()) { Text(stringResource(R.string.brim_ears_clear)) }
     val loose = ears.ears.count { !it.valid }
     if (loose > 0) Text(pluralStringResource(R.plurals.brim_ears_loose, loose, loose), style = small, color = MaterialTheme.colorScheme.error)
     if (ears.ears.isNotEmpty() && !ears.painted) {

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.R
+import app.orcaandroid.ui.Tool
 
 /** Sizes of the tool card (design spec section 6). */
 object ToolCardDefaults {
@@ -54,6 +55,19 @@ object ToolCardDefaults {
      */
     fun floatingMaxHeight(w: Dp, h: Dp): Dp =
         (if (w >= 600.dp && w > h) h - 72.dp else h * MAX_HEIGHT_FRACTION).coerceAtLeast(96.dp)
+
+    /** Whether a floating card up to [max] high has room for a fixed footer with [body] of its options still in sight, at the system's [fontScale]. */
+    fun footerFits(max: Dp, body: Dp = ROW * 1.5f, fontScale: Float = 1f): Boolean =
+        max == Dp.Unspecified || max >= HEADER + FOOTER + PAD * 2 + body * fontScale.coerceAtLeast(1f)
+
+    /**
+     * Whether the camera centres the model above [tool]'s floating card on a narrow view. Not for Measure and Lay on face:
+     * one taps the model there, and Measure's card grows with each tap, which would move the model under the finger.
+     */
+    fun liftsView(tool: Tool): Boolean = when (tool) {
+        is Tool.Sculpt, is Tool.Paint, is Tool.Cut, Tool.LayerHeight, is Tool.BrimEars -> true
+        else -> false
+    }
 }
 
 /**
