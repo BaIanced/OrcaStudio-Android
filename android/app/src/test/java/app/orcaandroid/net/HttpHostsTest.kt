@@ -727,6 +727,13 @@ class HttpHostsTest {
         }
     }
 
+    /** The only form its clock takes (HttpResponder.cpp, rr_connect). */
+    @Test
+    fun duetIsToldTheTime() {
+        val time = duetStart("a.gcode").first()
+        assertTrue(time, Regex("""\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d""").matches(time))
+    }
+
     // --- PrusaLink --------------------------------------------------------------------------------
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
