@@ -104,6 +104,17 @@ class CrashReportTest {
         assertTrue(s, "open failed" in s)
     }
 
+    @Test fun redactFindsLabelsInsideLongerNames() {
+        val s = CrashReport.redact(listOf(
+            """org.json.JSONException: Value {"dev_access_code":"madeup1","dev_name":"x"} of type org.json.JSONObject""",
+            """body {\"access_code\":\"madeup2\",\"n\":1}""",
+            "printhost_password=hunter2; printhost_apikey = K3Y, printhost_user: bob",
+            "https_ticket=t1cket refresh_token: 'r3fresh'",
+        ).joinToString("\n"))
+        for (secret in listOf("madeup1", "madeup2", "hunter2", "K3Y", "bob", "t1cket", "r3fresh")) assertFalse("$secret in $s", secret in s)
+        assertTrue(s, "of type org.json.JSONObject" in s && """\"n\":1""" in s)
+    }
+
     @Test fun redactKeepsFrames() {
         val frames = "java.lang.IllegalStateException: boom\n\tat app.orcaandroid.ui.Foo.step(Foo.kt:12)\n" +
             "#00 pc 0000000000001234  liborca_jni.so (_ZN6Slic3r5Print7processEPNSt6__ndk113unordered_mapE+88)"
