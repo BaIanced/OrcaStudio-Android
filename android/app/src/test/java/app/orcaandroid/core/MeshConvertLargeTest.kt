@@ -136,4 +136,22 @@ class MeshConvertLargeTest {
             for ((e, f) in want.zip(got)) assertEquals(e.crc, java.util.zip.CRC32().apply { update(f.readBytes()) }.value)
         }
     }
+
+    private fun zip(name: String, vararg files: Pair<String, ByteArray>): java.io.File {
+        val zip = java.io.File(tmp.newFolder(), name)
+        ZipOutputStream(zip.outputStream()).use { z -> for ((path, data) in files) { z.putNextEntry(ZipEntry(path)); z.write(data); z.closeEntry() } }
+        return zip
+    }
+
+    /** Sketchfab's glTF downloads: the shape is in scene.bin, which the model only names. */
+    @Test fun zipWithAGltfKeepsTheFilesItNames() {
+        val bin = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
+        floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f).forEach { bin.putFloat(it) }
+        val gltf = """{"asset":{"version":"2.0"},"buffers":[{"uri":"data/scene.bin","byteLength":36}],"bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"""
+        val files = ModelDownloads.modelFiles(zip("a.zip", "x/scene.gltf" to gltf.toByteArray(), "x/data/scene.bin" to bin.array(), "license.txt" to ByteArray(3), "../../out.bin" to ByteArray(3)))
+        assertEquals(listOf("scene.gltf"), files.map { it.name })
+        assertTrue(MeshConvert.convert(files[0], listOf(0xFFFFFF))!!.exists())
+        assertTrue(tmp.root.walk().none { it.name == "out.bin" })
+    }
 }
