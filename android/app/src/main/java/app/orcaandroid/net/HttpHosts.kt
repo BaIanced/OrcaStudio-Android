@@ -163,7 +163,7 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         val boundary = "----OrcaAndroid" + UUID.randomUUID().toString().replace("-", "")
         val head = buildString {
             for ((k, v) in fields) append("--$boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n")
-            append("--$boundary\r\nContent-Disposition: form-data; name=\"$fileField\"; filename=\"${remoteName.replace("\"", "")}\"\r\n")
+            append("--$boundary\r\nContent-Disposition: form-data; name=\"$fileField\"; filename=\"${plainName(remoteName)}\"\r\n")
             append("Content-Type: application/octet-stream\r\n\r\n")
         }.toByteArray()
         val tail = "\r\n--$boundary--\r\n".toByteArray()
@@ -271,6 +271,9 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
                 }
             }
         }
+
+        /** A file name as it can stand in a header or a command: a quote would end it there, and what follows a line break would be a line of its own. */
+        fun plainName(name: String): String = name.filter { it != '"' }.map { if (it.isISOControl()) '_' else it }.joinToString("")
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
@@ -914,7 +917,7 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val serial = overSerial()
-        val name = if (serial) shortName(remoteName) else "/$remoteName"
+        val name = if (serial) shortName(remoteName) else "/${Http.plainName(remoteName)}"
         val answer = taken(if (serial) http.multipart("$base/upload_serial", file, name, emptyMap(), onProgress = onProgress)
         else http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "${name}S" to file.length().toString()), fileField = "myfile[]", onProgress = onProgress))
         // {"status":"Upload failed"} comes with HTTP 200 too.
@@ -993,7 +996,8 @@ internal class MksHost(private val c: PrinterConnection, private val replyMs: Lo
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        val body = http.raw("http://${c.baseUrl().substringAfter("://").substringBefore('/')}/upload?X-Filename=${Http.enc(remoteName)}", "POST", file, "application/octet-stream", onProgress = onProgress)
+        val name = Http.plainName(remoteName)
+        val body = http.raw("http://${c.baseUrl().substringAfter("://").substringBefore('/')}/upload?X-Filename=${Http.enc(name)}", "POST", file, "application/octet-stream", onProgress = onProgress)
         // A failed upload is also answered with HTTP 200 (MKS.cpp).
         taken(body)
         val err = runCatching { JSONObject(body).optInt("err", 0) }.getOrDefault(0)
@@ -1001,7 +1005,7 @@ internal class MksHost(private val c: PrinterConnection, private val replyMs: Lo
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
             http.cancel.check()
-            send("M23 $remoteName", "M24")
+            send("M23 $name", "M24")
         }
     }
 
