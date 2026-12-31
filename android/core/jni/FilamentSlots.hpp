@@ -1,0 +1,99 @@
+#pragma once
+
+// Removing filament slots: the filament numbers a model holds move with the slots, as on the desktop (Sidebar::delete_filament and
+// Plater::on_filaments_delete, src-orca Plater.cpp). Templates without libslic3r, so tests/filament_slots_test.cpp runs them on
+// stand-ins. A slot is counted from 0, a number in a setting or in painting from 1, where 0 = none or the object's own.
+
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
+namespace orca::filamentslots {
+
+// What [number] is called once [slots] went, one after the other (each counted in the list the ones before it left); 0 = it went.
+inline int number_after(int number, const std::vector<int> &slots)
+{
+    for (int slot : slots) {
+        if (number == slot + 1)
+            return 0;
+        if (number > slot + 1)
+            --number;
+    }
+    return number;
+}
+
+// Painted colours: a colour above a removed one moves down, what was painted in a removed one (or in one past the [count] slots
+// there were) is unpainted again and prints in the part's own filament (TriangleSelector::deserialize).
+template<class StateMap> StateMap painted_after(const std::vector<int> &slots, int count)
+{
+    StateMap map;
+    for (std::size_t state = 0; state < map.size(); ++state)
+        map[state] = typename StateMap::value_type(int(state) > count ? 0 : number_after(int(state), slots));
+    return map;
+}
+
+// [key] of [config]: a number of a removed slot becomes [gone], or the setting goes when [gone] is negative.
+template<class Config> void renumber(Config &config, const char *key, const std::vector<int> &slots, int gone)
+{
+    if (!config.has(key))
+        return;
+    const int number = config.opt_int(key);
+    if (number <= 0)
+        return;
+    const int now = number_after(number, slots);
+    if (now == 0 && gone < 0)
+        config.erase(key);
+    else if (const int next = now == 0 ? gone : now; next != number)
+        config.set(key, next);
+}
+
+// The process settings an object, part or layer range may have of its own.
+template<class Config> void renumber_features(Config &config, const std::vector<int> &slots)
+{
+    // remap_feature_filaments (FilamentMixer.hpp): a removed one inherits again.
+    for (const char *key : {"outer_wall_filament_id", "inner_wall_filament_id", "sparse_infill_filament_id", "internal_solid_filament_id",
+                            "top_surface_filament_id", "bottom_surface_filament_id"})
+        renumber(config, key, slots, 0);
+    for (const char *key : {"support_filament", "support_interface_filament", "brim_filament_id"})
+        renumber(config, key, slots, -1);
+}
+
+// Every filament number of [model] after [slots] of its [count] filament slots went: objects, parts and their painting, layer ranges
+// and filament changes at a height ([tool_change]). What printed with a removed slot prints with the first one, a layer range with
+// its object's (ObjectList::update_filament_values_for_items_when_delete_filament); filament changes to a removed one go.
+template<class StateMap, class Model, class GcodeType>
+void renumber_model(Model &model, const std::vector<int> &slots, int count, GcodeType tool_change)
+{
+    for (auto &material : model.materials)
+        renumber_features(material.second->config, slots);
+    const StateMap painted = painted_after<StateMap>(slots, count);
+    for (auto &object : model.objects) {
+        renumber_features(object->config, slots);
+        renumber(object->config, "extruder", slots, 1);
+        for (auto &range : object->layer_config_ranges) {
+            renumber_features(range.second, slots);
+            renumber(range.second, "extruder", slots, 0);
+        }
+        for (auto &volume : object->volumes) {
+            renumber_features(volume->config, slots);
+            // One that was past the slots already (ModelVolume::update_extruder_count_when_delete_filament).
+            if (volume->config.has("extruder") && volume->config.opt_int("extruder") > count)
+                volume->config.erase("extruder");
+            else
+                renumber(volume->config, "extruder", slots, 1);
+            if (!volume->mmu_segmentation_facets.empty())
+                volume->mmu_segmentation_facets.remap_states(*volume, painted);
+        }
+    }
+    for (auto &plate : model.plates_custom_gcodes) {
+        auto &items = plate.second.gcodes;
+        items.erase(std::remove_if(items.begin(), items.end(), [&](const auto &item) {
+            return item.type == tool_change && item.extruder > 0 && number_after(item.extruder, slots) == 0;
+        }), items.end());
+        for (auto &item : items)
+            if (item.type == tool_change)
+                item.extruder = number_after(item.extruder, slots);
+    }
+}
+
+} // namespace orca::filamentslots

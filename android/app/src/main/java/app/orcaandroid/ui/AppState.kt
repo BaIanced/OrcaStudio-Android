@@ -484,6 +484,9 @@ data class DeviceState(
     val filaments: List<FilamentSlot> = emptyList(),
     /** Filament slot shown in the settings editor. */
     val activeFilament: Int = 0,
+    /** Every removal of a filament slot since the app started, by its id, and the ones the slots above are without ([app.orcaandroid.core.Scene.removedSlots]; null: no scene seen yet). */
+    val slotRemovals: Map<Int, SlotRemoval> = emptyMap(),
+    val removedSlots: List<Int>? = null,
 ) {
     fun presetName(type: PresetType) = when (type) {
         PresetType.PRINT -> print

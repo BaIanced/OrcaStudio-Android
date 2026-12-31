@@ -162,6 +162,12 @@ const std::unordered_map<std::string, Handler> &handlers()
              return e.set_object_setting(object_list(a), a.value("volume", -1), a.at("key"), a.contains("value") ? a["value"] : json());
          }},
         {"setLayerRanges", [](OrcaEngine &e, const json &a) { return e.set_layer_ranges(a.at("object"), a.at("ranges")); }},
+        {"removeFilaments", [](OrcaEngine &e, const json &a) {
+             std::vector<std::pair<int, std::string>> modules;
+             for (const json &m : a.at("modules"))
+                 modules.emplace_back(m.at(0).get<int>(), m.at(1).get<std::string>());
+             return e.remove_filaments(a.at("slots").get<std::vector<int>>(), a.at("ids").get<std::vector<int>>(), a.at("count"), modules);
+         }},
         {"addPlate", [](OrcaEngine &e, const json &) { return e.add_plate(); }},
         {"deletePlate", [](OrcaEngine &e, const json &a) {
              return e.delete_plates(a.contains("plates") ? a["plates"].get<std::vector<int>>() : std::vector<int>{a.at("plate").get<int>()});

@@ -380,13 +380,21 @@ class Store(val app: Application, val scope: CoroutineScope) {
             return
         }
         if (addedPlate?.lives(scene) == false) addedPlate = null
+        val slots = value.device.removedSlots
         adoptScene(scene, dirty, commits)
+        if (slots != null && slots != scene.removedSlots) slotsJob = slotsMoved?.invoke()
     }
+
+    /** Called after an adopted scene took filament slots along (a removal, its undo or redo), and what the last call started. Set by the view model. */
+    var slotsMoved: (() -> Job)? = null
+    var slotsJob: Job? = null
+        private set
 
     /** For a change of the model that no scene tells of (yet): a sculpt or mesh edit step under way. */
     fun dropResults() = update { if (it.slicing.results.isEmpty()) it else it.copy(slicing = it.slicing.copy(results = emptyMap())) }
 
-    private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { s ->
+    private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { old ->
+        val s = old.withRemovedSlots(scene)
         // The focus room keeps its own object and closes when that one is gone.
         fun Selection.now() = if (s.workspace.focus != null) this else objectNow(obj, s.workspace.scene, scene)?.let { copy(obj = it) }
         val multi = s.workspace.multiSelection.mapNotNull { it.now() }.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }

@@ -244,6 +244,14 @@ class Engine(private val cacheDir: File) {
         parseScene(call("setObjectSetting", args("objects" to objs, "key" to key, "value" to value)))
     suspend fun setLayerRanges(obj: Int, ranges: List<LayerRange>) = parseScene(call("setLayerRanges", args("object" to obj,
         "ranges" to ranges.map { mapOf("from" to it.from, "to" to it.to, "settings" to it.settings) })))
+    /**
+     * The filament slots [slots] of [count] go, one after the other: every filament number of the scene follows, as one undo step.
+     * [ids]: a name for each removal, for [Scene.removedSlots]. [modules]: the new [SceneObject.module] of the objects whose design
+     * holds filament numbers of its own.
+     */
+    suspend fun removeFilaments(slots: List<Int>, ids: List<Int>, count: Int, modules: Map<Int, String>) =
+        parseScene(call("removeFilaments", args("slots" to slots, "ids" to ids, "count" to count, "modules" to modules.map { listOf(it.key, it.value) })))
+
     suspend fun addPlate() = parseScene(call("addPlate"))
     suspend fun deletePlate(plate: Int) = parseScene(call("deletePlate", args("plate" to plate)))
     /** Several plates as one undo step. */
@@ -493,6 +501,7 @@ class Engine(private val cacheDir: File) {
             paintVersion = o.optInt("paint_version"),
             canUndo = o.optBoolean("can_undo"),
             canRedo = o.optBoolean("can_redo"),
+            removedSlots = o.optJSONArray("removed_slots")?.map { (it as Number).toInt() }.orEmpty(),
             calibrationActive = o.optBoolean("calibration_active"),
             plateWidth = size[0],
             plateDepth = size[1],

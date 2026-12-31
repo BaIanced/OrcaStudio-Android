@@ -21,6 +21,7 @@ import app.orcaandroid.net.HostType
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -252,13 +253,40 @@ class PresetController(private val store: Store, private val device: DeviceContr
         else updateFilamentsNow { list -> list + (list.size until c).map { FilamentSlot(list.last().preset, nextColor(it)) } }
     }
     suspend fun removeFilamentNow(slot: Int) = removeFilamentsNow(slot..slot)
-    fun removeFilament(slot: Int) = store.launch { removeFilamentNow(slot) }
+    fun removeFilament(slot: Int): Job {
+        val asked = store.value.device.filaments.size
+        return store.edit {
+            store.afterEarlierEdits()
+            // A second tap while the first waits behind a slice: by now the number is another slot's.
+            if (store.value.device.filaments.size == asked) removeFilamentNow(slot)
+        }
+    }
 
-    /** Removes filament slots one after the other, in the order of [slots]. */
+    /** Waits for a render on its way to the plate: it would bring the old filament numbers back. Set by the view model, which owns the builder. */
+    var beforeSlotsGo: (suspend () -> Unit)? = null
+
+    /**
+     * Removes filament slots one after the other, in the order of [slots], as one undo step. The engine moves the filament numbers
+     * of the scene; the slots themselves follow with its scene ([withRemovedSlots]), as they do on an undo or redo.
+     */
     private suspend fun removeFilamentsNow(slots: Iterable<Int>) {
-        val printer = store.value.device.printer ?: return
-        store.update { s -> slots.fold(s) { st, i -> st.withoutFilament(i) } }
-        settings.setLastFilaments(printer, store.value.device.filaments)
+        if (store.value.device.printer == null) return
+        beforeSlotsGo?.invoke()
+        // The designs below go by object number.
+        store.afterEarlierEdits()
+        val (state, ids) = store.value.removing(slots)
+        if (ids.isEmpty()) return
+        // First, so that the removal is known whichever scene brings it.
+        store.update { it.copy(device = it.device.copy(slotRemovals = it.device.slotRemovals + state.device.slotRemovals)) }
+        val gone = ids.map { state.device.slotRemovals.getValue(it).slot }
+        val scene = store.value.workspace.scene
+        store.applyScene(engine.removeFilaments(gone, ids, state.device.filaments.size, scene.designsWithout(gone)))
+        store.slotsJob?.join()
+    }
+
+    /** After slots went or came back: the settings and the engine get the new list. */
+    suspend fun slotsChanged() {
+        settings.setLastFilaments(store.value.device.printer ?: return, store.value.device.filaments)
         refreshPresetValues(listOf(PresetType.FILAMENT))
     }
     fun setFilamentColor(slot: Int, color: String) = store.launch { setFilamentColorNow(slot, color) }
@@ -747,7 +775,9 @@ internal fun DeviceState.isOtherPrinter(name: String): Boolean = name != printer
 /** A new window's state with the printer, presets and unsaved edits of the [closed] one, for [PresetController.reloadPresets] to keep. */
 internal fun DeviceState.continuing(closed: DeviceState?): DeviceState =
     if (closed?.printer == null) this
-    else copy(printer = closed.printer, print = closed.print, filaments = closed.filaments, activeFilament = closed.activeFilament, overrides = closed.overrides)
+    else copy(printer = closed.printer, print = closed.print, filaments = closed.filaments, activeFilament = closed.activeFilament, overrides = closed.overrides,
+        // The engine still has the undo steps.
+        slotRemovals = closed.slotRemovals, removedSlots = closed.removedSlots)
 
 /** The state with the same printer's new preset lists; a selected process or filament that is no longer in them becomes the default (a mixed slot stays mixed). */
 internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
@@ -811,7 +841,7 @@ internal fun List<FilamentSlot>.withoutSlot(slot: Int): List<FilamentSlot> {
 }
 
 /** Process options that name a filament slot by its number, 0 = none (Plater::on_filaments_delete, and feature_filament_keys in FilamentMixer.hpp). */
-private val FILAMENT_NUMBER_KEYS = listOf("support_filament", "support_interface_filament", "brim_filament_id", "wipe_tower_filament",
+internal val FILAMENT_NUMBER_KEYS = listOf("support_filament", "support_interface_filament", "brim_filament_id", "wipe_tower_filament",
     "outer_wall_filament_id", "inner_wall_filament_id", "sparse_infill_filament_id", "internal_solid_filament_id",
     "top_surface_filament_id", "bottom_surface_filament_id")
 
@@ -822,15 +852,17 @@ internal fun UiState.withoutFilament(slot: Int): UiState {
     val preset = device.presetValues[PresetType.PRINT].orEmpty()
     val active = if (device.activeFilament > slot) device.activeFilament - 1 else device.activeFilament
     return withFilaments(device.filaments.withoutSlot(slot)).let { it.copy(device = it.device.copy(activeFilament = active.coerceAtMost(count - 2))) }
-        .withOverrides(PresetType.PRINT, 0) { edits ->
-            FILAMENT_NUMBER_KEYS.fold(edits) { out, key ->
-                val n = (out[key] ?: preset[key])?.toIntOrNull()
-                if (n == null || n <= slot || n > count) return@fold out
-                val now = if (n == slot + 1) "0" else (n - 1).toString()
-                if (preset[key] == now) out - key else out + (key to now)
-            }
-        }
+        .withOverrides(PresetType.PRINT, 0) { numbersWithout(slot, count, it, preset) }
 }
+
+/** The process [edits] over [preset] after slot [slot] of [count] went. */
+internal fun numbersWithout(slot: Int, count: Int, edits: Map<String, String>, preset: Map<String, String>): Map<String, String> =
+    FILAMENT_NUMBER_KEYS.fold(edits) { out, key ->
+        val n = (out[key] ?: preset[key])?.toIntOrNull()
+        if (n == null || n <= slot || n > count) return@fold out
+        val now = if (n == slot + 1) "0" else (n - 1).toString()
+        if (preset[key] == now) out - key else out + (key to now)
+    }
 
 /** The slices after the settings went from [before] to [after]: they stay only if nothing that a slice is made with changed. */
 private fun SliceState.forSettings(before: DeviceState, after: DeviceState): SliceState =

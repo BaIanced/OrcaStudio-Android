@@ -7,6 +7,7 @@
 // desktop 3MF projects.
 
 #include "OrcaEngine.hpp"
+#include "FilamentSlots.hpp"
 #include "Thumbnails.hpp"
 
 #include <algorithm>
@@ -167,7 +168,7 @@ OrcaEngine::Items OrcaEngine::checked_items(Items items) const
 
 void OrcaEngine::push_undo()
 {
-    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect});
+    m_undo.push_back({std::make_shared<Model>(*m_model), m_plates, m_layout_rect, m_removed_slots});
     trim_undo();
     m_redo.clear();
     if (m_room.open)
@@ -176,9 +177,10 @@ void OrcaEngine::push_undo()
 
 void OrcaEngine::restore_snapshot(const Snapshot &snapshot)
 {
-    m_model       = std::make_unique<Model>(*snapshot.model);
-    m_plates      = snapshot.plates;
-    m_layout_rect = snapshot.layout_rect;
+    m_model         = std::make_unique<Model>(*snapshot.model);
+    m_plates        = snapshot.plates;
+    m_layout_rect   = snapshot.layout_rect;
+    m_removed_slots = snapshot.removed_slots;
     // Taken on a printer with another bed: onto this bed's plate grid, as select_printer() did with the scene. Without
     // a printer (presets being reloaded) the next select_printer() does it.
     if (!m_printer.empty() && bed_rect() != m_layout_rect)
@@ -1010,6 +1012,7 @@ json OrcaEngine::scene_json()
                   {"mesh_version", m_mesh_version},
                   {"can_undo", roomundo::can_undo(m_room, m_undo)},
                   {"can_redo", !m_redo.empty()},
+                  {"removed_slots", m_removed_slots},
                   {"calibration_active", m_calib_config != nullptr},
                   {"plate_size", {rect[2] - rect[0], rect[3] - rect[1]}},
                   {"plates", plates},
@@ -2523,6 +2526,25 @@ json OrcaEngine::set_plate_bed_type(int plate, const std::string &bed_type)
     return commit();
 }
 
+json OrcaEngine::remove_filaments(const std::vector<int> &slots, const std::vector<int> &ids, int count,
+                                  const std::vector<std::pair<int, std::string>> &modules)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (slots.empty() || slots.size() != ids.size() || int(slots.size()) >= count)
+        throw std::runtime_error("Invalid filament slots");
+    for (size_t i = 0; i < slots.size(); ++i)
+        if (slots[i] < 0 || slots[i] >= count - int(i))
+            throw std::runtime_error("Invalid filament slot");
+    for (const auto &[object, module] : modules)
+        object_at(object);
+    push_undo(); // after the checks: a bad call must not leave an empty undo step
+    filamentslots::renumber_model<EnforcerBlockerStateMap>(*m_model, slots, count, CustomGCode::ToolChange);
+    for (const auto &[object, module] : modules)
+        object_at(object).module_name = module;
+    m_removed_slots.insert(m_removed_slots.end(), ids.begin(), ids.end());
+    return commit();
+}
+
 std::vector<undoplates::Copies> OrcaEngine::copies_by_plate() const
 {
     std::vector<undoplates::Copies> plates(m_plates.size());
@@ -2555,7 +2577,7 @@ json OrcaEngine::undo()
         m_room.changed = true;
     const auto was    = std::make_shared<Model>(*m_model);
     const auto was_on = copies_by_plate();
-    m_redo.push_back({was, m_plates, m_layout_rect});
+    m_redo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
     restore_snapshot(m_undo.back());
     m_undo.pop_back();
     // Back before the calibration started: its test settings no longer apply (the desktop starts
@@ -2574,7 +2596,7 @@ json OrcaEngine::redo()
         m_room.changed = true;
     const auto was    = std::make_shared<Model>(*m_model);
     const auto was_on = copies_by_plate();
-    m_undo.push_back({was, m_plates, m_layout_rect});
+    m_undo.push_back({was, m_plates, m_layout_rect, m_removed_slots});
     restore_snapshot(m_redo.back());
     m_redo.pop_back();
     return commit_step(*was, was_on);
