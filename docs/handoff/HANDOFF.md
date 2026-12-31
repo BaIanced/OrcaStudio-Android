@@ -32,7 +32,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Old builds and test G-code are in `D:/build/c-drive-moved/{builds,g}` (moved off C: 2026-12-30). Old CI downloads were deleted 2026-12-30: fetch symbols/mapping again with `gh run download`; delete them after use.
 - Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- **Duet** (user 2026-12-29: offload to it whenever possible, keep READY tasks with a `Model:` line): mailbox = branch duet/mail, `docs/handoff/DUET-TASKS.md` (rules inside); check it at session start. It sees tasks only in a live watch the user starts or when asked: **say when a task is posted or urgent.** `pull --rebase` first, own lines only. TASK 1-7 DONE and picked; nothing READY. After a cherry-pick: `git commit --amend --no-edit --reset-author` (its commits can carry the real e-mail).
+- **Duet** (user 2026-12-29: offload to it whenever possible, keep READY tasks with a `Model:` line): mailbox = branch duet/mail, `docs/handoff/DUET-TASKS.md` (rules inside); check it at session start. It sees tasks only in a live watch the user starts or when asked: **say when a task is posted or urgent.** `pull --rebase` first, own lines only. TASK 1-7 and its "Notes for code" DONE; nothing READY. After a cherry-pick: `git commit --amend --no-edit --reset-author` (its commits can carry the real e-mail).
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
 - GitHub: #96, #97, #100 wait for the reporters (2026-12-27).
 ## User decisions
@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: Duet mailbox "Notes for code": check each note against the source, fix the real ones -> OPUS (medium)
+Next step: phone hidden display, screen off (`waitoff.py`), fake printer (`fakeconn.py`, `fakeprinter.py`): DUET-REVIEW-5 no. 11 + 12 (save / slice end during a send), DUET-REVIEW-7 no. 2 (recentring) -> OPUS (low)
