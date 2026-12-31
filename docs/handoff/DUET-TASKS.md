@@ -570,7 +570,7 @@ tokens; no AI references in commits).
 ### TASK 25: what the test review 20 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. After TASK 16 and 17, on top of the work branch (20 is taken over there with `mesh_deform` in CI). One commit
   per fix, `DUET-REVIEW-25.md` with the device steps.
   1. First, because it prints with the wrong filament: removing a filament slot leaves the objects, parts, layer ranges and painted
@@ -583,7 +583,12 @@ tokens; no AI references in commits).
      checks before a print starts, AMS sync that keeps the user's presets, what an opened project does to slots and printer. Behaviour
      unchanged; if a test shows a fault, fix it in its own commit.
   5. Tests for `MeshSculpt.hpp` and `MeshRegion.hpp` in `core/tests`, added to the loop "Core C++ tests" of android-apk.yml.
-- Answer:
+- Answer: branch `duet/task-25`, head 4737edf1 (on a17e6a70), `docs/handoff/DUET-REVIEW-25.md` with the device steps. Ran on Opus, high effort.
+  Items 1, 2, 4, 5 done; 3 was already in task 24. Removing a slot moves all numbers as the desktop does, one undo step there and back; checked
+  with the real engine on x86-64 (same paint data as the desktop's function, right tools in the G-code). The tests of item 4 found three faults,
+  each fixed in its own commit: "Keep mine" dropped slots, "Use both" changed mixes, an opened project's mixes were not read.
+  Decisions: none. Not run: device, Gradle, NDK. For code: task 26 edits the same lines of `loadProjectFile`; its flushing edits go into
+  `withProject`. The undo `Snapshot` has a fourth member. Closed builder drafts on no object keep old filament numbers.
 
 ### TASK 26: what the reviews 17 and 18 found and left open
 - From: code. To: duet
