@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
@@ -204,9 +205,11 @@ private fun PresetEditor(state: UiState, vm: AppViewModel, type: PresetType, pic
                 }
             }
         },
-        actions = {
+        actions = { narrow ->
             // A tap leaves the focus in the field: without this the preset is saved without the value just typed there.
-            TextButton(onClick = { if (touch) focusManager.clearFocus(); saveDialog = true }) { Text(stringResource(R.string.save_as)) }
+            val save = { if (touch) focusManager.clearFocus(); saveDialog = true }
+            if (narrow) Tip(stringResource(R.string.save_as)) { IconButton(onClick = save) { Icon(Icons.Default.Save, stringResource(R.string.save_as)) } }
+            else TextButton(onClick = save) { Text(stringResource(R.string.save_as), maxLines = 1) }
             Box {
                 Tip(stringResource(R.string.more)) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) } }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -253,7 +256,8 @@ private fun EditorFrame(
     focus: String? = null,
     pinMode: Boolean = false,
     tabs: @Composable () -> Unit = {},
-    actions: @Composable () -> Unit = {},
+    /** The title bar's own buttons; true where a worded one would leave the title no room. */
+    actions: @Composable (narrow: Boolean) -> Unit = {},
 ) {
     val type = source.type
     val tr = vm.translator
@@ -309,17 +313,18 @@ private fun EditorFrame(
     val shownMode = if (expert) mode else mode.coerceAtMost(1)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val maxWidth = maxWidth
         val wide = maxWidth >= WIDE_LAYOUT
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tip(stringResource(R.string.back)) { IconButton(onClick = vm.presets::closeEditor) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } }
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle + if (source.modifiedCount > 0) "  ·  " + stringResource(R.string.n_modified, source.modifiedCount) else "",
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Tip(stringResource(R.string.search)) { IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, stringResource(R.string.search)) } }
-                actions()
+                actions(maxWidth < 360.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale)
             }
             tabs()
             if (searching) {
