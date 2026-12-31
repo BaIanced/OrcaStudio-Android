@@ -831,4 +831,6 @@
     <string name="add_short">Neu</string>
     <string name="control_temp_max">Bis zu %1$d °C</string>
     <string name="control_temp_over">Zu hoch: Es werden %1$d °C eingestellt</string>
+    <string name="remove_connection">Verbindung entfernen?</string>
+    <string name="remove_connection_text">Die Adresse und der Schlüssel oder Zugangscode von %1$s werden aus dieser App gelöscht.</string>
 </resources>
