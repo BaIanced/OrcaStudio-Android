@@ -171,11 +171,11 @@ class CameraTest {
     }
 
     @Test fun clipDistances() {
-        // Perspective: near = max(1, distance / 50), far = distance * 20. At 400: 8 to 8000.
+        // Perspective: near = max(1, distance / 50), far = distance * 20 but at least 2000. At 400: 8 to 8000.
         val c = Camera()
         assertEquals(8f to 8000f, c.clip())
-        c.aim(distance = 10f) // near would be 0.2, floored to 1; far 200
-        assertEquals(1f to 200f, c.clip())
+        c.aim(distance = 10f) // near would be 0.2, floored to 1; far would be 200, less than a bed's diagonal
+        assertEquals(1f to 2000f, c.clip())
         // Orthographic: near is always 1; far = (distance + ORTHO_BACK) + ORTHO_BACK = 400 + 4000.
         c.aim(distance = 400f)
         c.perspective = false
