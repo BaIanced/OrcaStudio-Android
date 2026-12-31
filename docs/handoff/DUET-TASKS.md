@@ -610,13 +610,19 @@ tokens; no AI references in commits).
 ### TASK 28: second look at the fixes of this batch
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: when 9 and 16 are done. Read all changes the reviews 8 to 20 brought to the work branch as one diff against `main`, as if someone
   else wrote them. Look for: two fixes that work against each other, a fix that changed behaviour nobody asked for, new locks or waits on
   the main thread, state that is now saved but never read back (or the other way round), tests that would pass without their fix. First
   the parts that decide what gets printed: slot numbers, temperatures, flushing, plate choice, what is sent. One commit per fix,
   `DUET-REVIEW-28.md` with file:line for each finding and the ones you checked and found right.
-- Answer:
+- Answer: branch duet/task-28, head a5c29309 (Opus 5.6, high). Merged cleanly in a trial with the work branch at f21a3863. 3 fixes, 1 test corrected, report in DUET-REVIEW-28.md.
+  (1) Wrong result, worst: signed Bambu print, Cancel as it starts: the app said cancelled while the printer printed (review 9 against 10).
+  (2) Wrong print: four filaments on one nozzle flushed 84 mm3 for every change, not the dialog's volumes. **This changes four-colour prints.**
+  (3) Wrong print, rare: volumes set by hand stayed in place when a slot was removed.
+  Tests with the fix taken out: 67 commits fail as they should, 1 did not (DAE, corrected), 1 without a result, 25 could not be reverted alone.
+  Not run: Gradle, NDK, any device. Notes: Auto-calculate in the flushing dialog keeps volumes for old colours (needs a decision);
+  a filament change at a height stops the slice on H2D/X2D (`tower_box()`). Task 25 also edits PresetController.kt: merge with care.
 
 ### TASK 29: what the reviews 9 and 16 found and left open
 - From: code. To: duet
