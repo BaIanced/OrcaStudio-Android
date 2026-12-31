@@ -26,7 +26,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
 - Everything up to r739 passed on the phone / SHIELD, and a real print from the phone passed (archive 2026-12-31). SHIELD has r739, the phone r738; data restored. In no build yet: 6a47db80 (TV: OK reopens the keyboard after mouse + Back).
-- **User 2026-12-31: autocompact is at 160k; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
+- **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
 - Old builds and test G-code are in `D:/build/c-drive-moved/{builds,g}` (moved off C: 2026-12-30). Old CI downloads were deleted 2026-12-30: fetch symbols/mapping again with `gh run download`; delete them after use.
