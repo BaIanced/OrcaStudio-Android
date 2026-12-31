@@ -14,10 +14,10 @@ class ToolCardFooterTest {
         assertEquals(false, fits(344.dp, 300.dp))
         assertEquals(false, fits(420.dp, 300.dp))
         assertEquals(true, fits(700.dp, 300.dp))
-        // More of the body wanted, or larger text.
+        // A phone in portrait at interface size 120 %: the Cut button was out of sight.
+        assertEquals(true, fits(300.dp, 410.dp))
+        // More of the body wanted.
         assertEquals(false, ToolCardDefaults.footerFits(225.dp, body = 120.dp))
-        assertEquals(false, ToolCardDefaults.footerFits(225.dp, fontScale = 2f))
-        assertEquals(true, ToolCardDefaults.footerFits(272.dp, fontScale = 2f))
         assertEquals(true, ToolCardDefaults.footerFits(Dp.Unspecified))
     }
 

@@ -160,8 +160,7 @@ internal fun ToolPanel(state: UiState, vm: AppViewModel, maxHeight: androidx.com
     val quality = remember { mutableFloatStateOf(0.5f) }
     val main = mainButton(state, vm, tool, cut, quality.floatValue)
     // The layer height graph is what one works on: more of it stays in sight.
-    val footer = main != null && ToolCardDefaults.footerFits(maxHeight,
-        if (tool == Tool.LayerHeight) 120.dp else 72.dp, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+    val footer = main != null && ToolCardDefaults.footerFits(maxHeight, if (tool == Tool.LayerHeight) 120.dp else ToolCardDefaults.ROW)
     // Undragged left and bottom edge in the window (the card sits at the bottom of its column), last laid out size, last placement.
     val anchor = remember { FloatArray(2) { Float.NaN } }
     val laidOut = remember { IntArray(2) }
