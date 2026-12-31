@@ -740,7 +740,7 @@ tokens; no AI references in commits).
 ### TASK 33: what the review 25 left open, and a second look at the merged batch
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-33.md with the device steps. Start from the work branch (reviews 22, 25 and 28
   are in it, or will be within the hour: check for `SlotRemoval.kt`).
   1. An AMS sync, or a printer with fewer slots than the scene uses, leaves filament numbers past the end. Do as the desktop does (check
