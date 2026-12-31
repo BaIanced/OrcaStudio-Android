@@ -1094,12 +1094,12 @@ private fun SliceButton(state: UiState, vm: AppViewModel, modifier: Modifier,
     }
 }
 
-/** "1 h 2 min · 34.5 g", then the change since the plate's previous slice in the tertiary colour ("+12 min · −3.1 g"; zero parts left out). */
+/** "1 h 2 min · 34.5 g", then the change since the plate's previous slice in bold ("+12 min · −3.1 g"; zero parts left out). */
 @Composable
 private fun sliceStats(seconds: Double, grams: Double, delta: SliceDelta?) = buildAnnotatedString {
     append("${formatDuration(seconds)} · ${"%.1f".format(grams)} g")
     val parts = listOfNotNull(delta?.let { signedDuration(it.seconds) }, delta?.let { signedGrams(it.grams) })
-    if (parts.isNotEmpty()) withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) { append("  " + parts.joinToString(" · ")) }
+    if (parts.isNotEmpty()) withStyle(SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append("  " + parts.joinToString(" · ")) }
 }
 
 /** "+12 min", "−1 h 5 min", "+20 s"; null when it rounds to nothing. */

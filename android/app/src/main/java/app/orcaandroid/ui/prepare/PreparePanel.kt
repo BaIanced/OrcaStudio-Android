@@ -331,7 +331,7 @@ private fun FilamentSlots(state: UiState, vm: AppViewModel, userGroup: String, v
             if (state.device.filaments.size > 1) Tip(stringResource(R.string.delete)) { IconButton(onClick = { vm.presets.removeFilament(i) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } }
         }
         if (problem != null) Text(stringResource(R.string.filament_type_mismatch, problem.have, problem.tray),
-            style = MaterialTheme.typography.bodySmall, color = Color.Red)
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (colorDialog) ColorDialog(slot.color, { vm.presets.setFilamentColor(i, it) }, { colorDialog = false },
             state.device.filaments.filterIndexed { j, _ -> j != i }.mapNotNull { it.color })
     }
@@ -378,7 +378,7 @@ private fun FilamentTiles(state: UiState, vm: AppViewModel, userGroup: String, v
         }
     }
     problems.forEach { (i, p) ->
-        Text("${i + 1}: " + stringResource(R.string.filament_type_mismatch, p.have, p.tray), style = MaterialTheme.typography.bodySmall, color = Color.Red)
+        Text("${i + 1}: " + stringResource(R.string.filament_type_mismatch, p.have, p.tray), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 

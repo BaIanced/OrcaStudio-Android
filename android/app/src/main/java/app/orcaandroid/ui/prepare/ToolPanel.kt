@@ -871,7 +871,11 @@ private fun MeasureOptions(state: UiState, vm: AppViewModel) {
                 else -> r.distance to null
             }
             Text(stringResource(R.string.measure_points, measureKindLabel(pts[0]), measureKindLabel(pts[1])), style = MaterialTheme.typography.bodySmall)
-            Text("%.2f mm".format(Locale.ROOT, head), style = MaterialTheme.typography.headlineSmall, color = lock?.let { measureLockColor(it.axis) } ?: Color.Unspecified)
+            // The locked axis is a dot beside the number: as text its colour is too pale on the light card.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (lock != null) Box(Modifier.size(12.dp).background(measureLockColor(lock.axis), CircleShape))
+                Text("%.2f mm".format(Locale.ROOT, head), style = MaterialTheme.typography.headlineSmall)
+            }
             caption?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             if (head != r.distance) Text(stringResource(R.string.measure_straight, "%.2f".format(Locale.ROOT, r.distance)), style = MaterialTheme.typography.bodySmall)
             r.angle?.let { Text(stringResource(R.string.measure_angle, "%.1f".format(Locale.ROOT, it)), style = MaterialTheme.typography.bodySmall) }
