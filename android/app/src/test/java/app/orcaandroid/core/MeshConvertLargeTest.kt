@@ -154,4 +154,13 @@ class MeshConvertLargeTest {
         assertTrue(MeshConvert.convert(files[0], listOf(0xFFFFFF))!!.exists())
         assertTrue(tmp.root.walk().none { it.name == "out.bin" })
     }
+
+    /** Android's file systems take names of up to 255 bytes; a Chinese letter has 3. */
+    @Test fun zipWithALongChineseNameIsUnpacked() {
+        val files = ModelDownloads.modelFiles(zip("a.zip", "\u6A21".repeat(110) + ".stl" to ByteArray(5)))
+        assertEquals(listOf(5L), files.map { it.length() })
+        assertTrue(files[0].name.endsWith("\u6A21.stl"))
+        assertEquals("\u6A21".repeat(78) + ".stl", ModelDownloads.safeName("\u6A21".repeat(110) + ".stl"))
+        assertEquals("a".repeat(116) + ".stl", ModelDownloads.safeName("a".repeat(200) + ".stl"))
+    }
 }

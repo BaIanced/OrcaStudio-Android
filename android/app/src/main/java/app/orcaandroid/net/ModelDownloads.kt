@@ -350,11 +350,17 @@ object ModelDownloads {
         return file
     }
 
-    /** A plain file name of up to 120 characters; a long one is cut before its extension. */
+    /** What Android's file systems take is 255 bytes; the rest is for "_files" and numbers added later. */
+    private const val MAX_NAME_BYTES = 240
+
+    /** A plain file name of up to 120 characters and [MAX_NAME_BYTES]; a long one is cut before its extension. */
     internal fun safeName(name: String): String {
         val clean = name.substringAfterLast('/').replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_").trim('.', ' ')
-        if (clean.length <= 120) return clean
+        fun fits(s: String) = s.length <= 120 && s.toByteArray().size <= MAX_NAME_BYTES
+        if (fits(clean)) return clean
         val tail = if (extensionOf(clean).isEmpty()) "" else clean.substring(clean.lastIndexOf('.'))
-        return clean.take(120 - tail.length) + tail
+        var stem = clean.removeSuffix(tail).take(120 - tail.length)
+        while (!fits(stem + tail)) stem = stem.dropLast(1)
+        return stem + tail
     }
 }
