@@ -101,6 +101,9 @@ object OrcaCloud {
             .toString()
     }
 
+    /** The state value the running browser sign-in has to come back with, or null when none was asked for. */
+    fun signInState(): String? = synchronized(lock) { pkce?.state }
+
     /** Completes a browser sign-in: exchanges the code from the loopback redirect (exchange_auth_code). */
     fun loginWithCode(context: Context, code: String, state: String): User {
         val p = synchronized(lock) { pkce } ?: throw IOException("Orca Cloud sign-in expired, please try again")
