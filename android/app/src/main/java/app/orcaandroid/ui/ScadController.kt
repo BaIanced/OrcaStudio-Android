@@ -432,7 +432,7 @@ class ScadController(private val store: Store) {
             // In the focus room the wrap is a plate step of its own: the room's entry snapshot is then the untagged mesh (without
             // it the first render's step snapshots the tagged object and Undo / a discarding roomEnd would keep the design).
             store.applyScene(engine.setObjectModule(index, ScadDesign(name, d.toScad(), emptyMap(), shapes = d, pieces = true).encode(),
-                undo = inRoom))
+                undo = inRoom), commits = 1)
             if (st == null) open(newDesign = false, draft = false).join()
             load(name, draftFile.path, d.toScad(), onPlate = obj.name, shapes = d, onPlateAt = index)
         } finally {
@@ -1342,7 +1342,7 @@ class ScadController(private val store: Store) {
         buildShown = o
         // Leaving the builder: does the design fit the printer in its print pose? (Notices offers a fix.)
         if (o < 0) store.checkFit(left)
-        store.launch { store.applyScene(engine.setBuildObject(o), dirty = false) }
+        store.launch { store.applyScene(engine.setBuildObject(o), dirty = false, commits = 1) }
         if (o >= 0 && opened && ScadDesign.of(store.value.workspace.scene.objects.getOrNull(o))?.shapes != st?.shapes) pushBuild()
         if (o < 0 && st?.shapes != null && !store.value.design.scadOnPlate) preview()
     }

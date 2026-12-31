@@ -289,7 +289,7 @@ class Engine(private val cacheDir: File) {
      */
     suspend fun roomBegin() = parseScene(call("roomBegin"))
     suspend fun roomFloor() = parseScene(call("roomFloor"))
-    suspend fun roomEnd(discard: Boolean = false) = parseScene(call("roomEnd", args("discard" to discard)))
+    suspend fun roomEnd(discard: Boolean = false) = call("roomEnd", args("discard" to discard)).let { if (discard) parseStep(it) else parseScene(it) }
     suspend fun addPrimitive(shape: String, size: Vec3, plate: Int, round: Float = 0f) = parseScene(call("addPrimitive", args("shape" to shape, "size" to size, "plate" to plate, "round" to round)))
     /** Shape builder Blend joins: [spec] = {radius, parts} (ShapeDesign.blendCode) fused in OCCT into the STL [out]; its triangle count. */
     suspend fun blendSolids(spec: JSONObject, out: File): Int =
@@ -509,7 +509,7 @@ class Engine(private val cacheDir: File) {
         pluginType = o.optString("plugin_type"),
     )
 
-    /** The scene of an undo or redo, with [Scene.samePlates]. */
+    /** The scene of an undo, a redo or a discarded visit of the focus room, with [Scene.samePlates]. */
     private fun parseStep(o: JSONObject): Scene =
         parseScene(o).copy(samePlates = o.optJSONArray("same_plates")?.map { (it as Number).toInt() }.orEmpty().toSet())
 

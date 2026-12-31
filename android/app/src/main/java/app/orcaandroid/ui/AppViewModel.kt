@@ -216,7 +216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // A running slice holds the engine thread (minutes on a dense mesh): stopped first, then the room opens.
                 if (!store.stopSliceForEdit()) return@launch
-                store.applyScene(store.engine.roomBegin(), dirty = false)
+                store.applyScene(store.engine.roomBegin(), dirty = false, commits = NO_COMMIT)
             } finally {
                 roomOpening = false
             }
@@ -243,7 +243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.launch {
             try {
                 if (!store.stopSliceForEdit()) return@launch
-                store.applyScene(store.engine.roomBegin(), dirty = false)
+                store.applyScene(store.engine.roomBegin(), dirty = false, commits = NO_COMMIT)
             } finally {
                 roomOpening = false
             }
@@ -275,7 +275,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Other work since the wrap (files shared to the app, a paste, an AI tool) is part of the same visit: a discard would take it along.
         val discard = focus?.leavesNothing(plain) == true && roomWrapped?.let { store.value.workspace.scene.onlyWrapped(it, focus.obj) } != false
         try {
-            store.applyScene(store.engine.roomEnd(discard), dirty = false)
+            store.applyScene(store.engine.roomEnd(discard), dirty = false, commits = if (discard) 1 else NO_COMMIT)
         } finally {
             store.update { it.copy(workspace = it.workspace.copy(focus = null)) }
         }
@@ -324,7 +324,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         scene.setTool(Tool.None).join()
                         scad.editMesh(f.obj).join()
                         if (roomKind(store.value.workspace.scene.objects.getOrNull(f.obj)) != RoomKind.DESIGN) return
-                        store.applyScene(store.engine.roomFloor(), dirty = false)
+                        store.applyScene(store.engine.roomFloor(), dirty = false, commits = NO_COMMIT)
                         roomWrapped = store.value.workspace.scene
                         wrapped = true
                     } else if (state.value.design.scad == null && f.obj >= 0) scad.editObject(f.obj).join()
@@ -361,11 +361,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             scad.awaitIdle()
             scad.close()?.join()
         }
-        store.applyScene(store.engine.setObjectModule(obj, "", undo = true))
+        store.applyScene(store.engine.setObjectModule(obj, "", undo = true), commits = 1)
         if (state.value.workspace.focus != null) {
             // A freeze is a change of the visit: it no longer ends as "nothing happened".
             store.update { it.copy(workspace = it.workspace.copy(focus = it.workspace.focus?.copy(wrapOnly = false))) }
-            store.applyScene(store.engine.roomFloor(), dirty = false)
+            store.applyScene(store.engine.roomFloor(), dirty = false, commits = NO_COMMIT)
         }
     }
 
@@ -384,7 +384,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // The open builder is this object's when it was opened on it; the name only counts for one opened without a place.
         val builderIsThis = ed != null && (if (ed.onPlateAt != null) ed.onPlateAt == obj else ed.onPlate == o?.name)
         if (state.value.workspace.focus?.obj == obj || builderIsThis) freezeObject(obj)
-        else store.applyScene(store.engine.setObjectModule(obj, "", undo = true))
+        else store.applyScene(store.engine.setObjectModule(obj, "", undo = true), commits = 1)
         return true
     }
 

@@ -64,12 +64,12 @@ internal fun objectNow(index: Int, before: Scene, now: Scene): Int? {
 /** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
 private fun Vec3.flat() = copy(z = (z * 1e4f).roundToInt() / 1e4f)
 
-/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). */
+/** What the scene shows of plate [index]'s print: the plate and the objects with copies on it, in order; numbers that only count the rest of the scene are left out, and the design tag, which is only kept in the project. The [tower]'s box and place can change with no edit of the plate ([plateEdited]). */
 private fun Scene.printOn(index: Int, tower: Boolean = true): List<Any?>? {
     val plate = plates.getOrNull(index) ?: return null
     // The tower is an array, which equals only itself.
     return listOf(plate.copy(tower = null, wipeTower = plate.wipeTower.takeIf { tower }, wipeTowerSet = null), plate.tower?.toList().takeIf { tower }) + objectsOn(index).map { o ->
-        o.copy(index = 0, instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null, offset = it.offset.flat(), min = it.min.flat()) })
+        o.copy(index = 0, module = "", instances = o.instances.filter { it.plate == index }.map { it.copy(index = 0, design = null, offset = it.offset.flat(), min = it.min.flat()) })
     }
 }
 
@@ -96,6 +96,9 @@ private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.
     o.instances.getOrNull(issue.instance)?.let { listOf(o.name, it.rotation, it.scale, it.mirror, it.size) }
 }
 
+/** `commits` of a call that only moves marks in the undo history (the focus room's): the model is as it was. */
+internal const val NO_COMMIT = -1
+
 /**
  * Whether the results of plates that look the same in [before] and [after] still fit: only for an edit of [commits] engine
  * commits whose whole effect the scene shows. Mesh edits, sculpting and paint don't show in it, so nothing else may have
@@ -103,8 +106,8 @@ private fun Scene.poseOf(issue: FitIssue): List<Any>? = objects.getOrNull(issue.
  * New plates come last, so they leave the others alone; with a plate gone, a number may mean another plate.
  * An undo or redo may take back anything: its scene names the plates it did not touch otherwise ([Scene.samePlates]).
  */
-private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = commits > 0 && (after === before ||
-    after.meshVersion == before.meshVersion + commits && after.paintVersion == before.paintVersion &&
+private fun onlyVisibleChanges(before: Scene, after: Scene, commits: Int): Boolean = (commits > 0 || commits == NO_COMMIT) && (after === before ||
+    after.meshVersion == before.meshVersion + maxOf(commits, 0) && after.paintVersion == before.paintVersion &&
     after.plates.size >= before.plates.size && after.plateWidth == before.plateWidth && after.plateDepth == before.plateDepth &&
     !after.calibrationActive && !before.calibrationActive)
 
@@ -382,7 +385,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
 
     /**
      * Adopts a scene from the engine. Every slice result is stale afterwards, unless [commits] is set: the number of engine
-     * commits of an edit that changed nothing the scene doesn't show; plates it left alone then keep theirs ([forScene]).
+     * commits of an edit that changed nothing the scene doesn't show, or [NO_COMMIT]; plates it left alone then keep theirs ([forScene]).
      */
     fun applyScene(scene: Scene, dirty: Boolean = true, commits: Int = 0) {
         // A later edit's scene, which has this edit too, was faster: the AI tools read theirs on another thread than the UI.
