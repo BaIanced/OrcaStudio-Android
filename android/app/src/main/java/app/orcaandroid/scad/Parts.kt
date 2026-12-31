@@ -77,11 +77,12 @@ object SavedParts {
     /** Slider names [g] and its children use (bound fields, constraints of their drawings). */
     fun dimsUsed(g: Shape): Set<String> = g.all().flatMap { it.dimNames().asSequence() }.toSet()
 
-    /** [group] of [d] at the origin as a standalone design with just the sliders it uses. */
+    /** [group] of [d] at the origin (its place follows no slider there) as a standalone design with just the sliders it uses. */
     fun encode(d: ShapeDesign, group: Shape): String {
-        val used = dimsUsed(group)
-        val kids = group.all().toList()
-        return ShapeDesign(listOf(group.copy(pos = D3())), d.dims.filter { it.name in used }, (kids.maxOfOrNull { it.id } ?: 0) + 1).encode()
+        val g = group.copy(pos = D3(), bind = group.bind.filterKeys { !it.startsWith("pos.") }, repeat = group.repeat?.moved(D3() - d.pos(group)))
+        val used = dimsUsed(g)
+        val kids = g.all().toList()
+        return ShapeDesign(listOf(g), d.dims.filter { it.name in used }, (kids.maxOfOrNull { it.id } ?: 0) + 1).encode()
     }
 
     /**
