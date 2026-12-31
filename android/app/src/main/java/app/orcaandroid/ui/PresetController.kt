@@ -188,7 +188,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         val s = store.value
         val print = s.device.print ?: return
         if (s.device.filaments.isEmpty()) return
-        val bed = engine.setSelection(print, s.device.filaments, s.device.overrides[PresetType.PRINTER].orEmpty() + s.device.overrides[PresetType.PRINT].orEmpty())
+        val bed = engine.setSelection(print, s.device.filaments, s.device.overrides[PresetType.PRINTER].orEmpty() + s.device.overrides[PresetType.PRINT].orEmpty() +
+            app.orcaandroid.ui.settings.desktopFixes { s.device.value(PresetType.PRINT, it) })
         store.update { it.copy(device = it.device.withBed(bed)) }
         if (bed.changed) store.applyScene(engine.scene(), dirty = false)
     }

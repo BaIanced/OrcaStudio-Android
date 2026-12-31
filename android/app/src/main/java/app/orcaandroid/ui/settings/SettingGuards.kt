@@ -78,6 +78,17 @@ fun clumpingQuestion(type: PresetType, key: String, value: String, current: (Str
     else -> null
 }
 
+
+/**
+ * The process options the desktop sets by itself when others rule them out (src-orca src/slic3r/GUI/ConfigManipulation.cpp:823
+ * and :1388) and the slicer doesn't check: extrusion rate smoothing can't read the arcs of arc fitting, and reversing only the
+ * inner walls means on every layer, not only over a steep overhang. [value]: the process's values.
+ */
+fun desktopFixes(value: (String) -> String?): Map<String, String> = buildMap {
+    if ((value("max_volumetric_extrusion_rate_slope")?.toDoubleOrNull() ?: 0.0) > 0) put("enable_arc_fitting", "disabled")
+    if (value("overhang_reverse_internal_only") == "1") put("overhang_reverse_threshold", "0%")
+}.filter { (key, fixed) -> value(key).let { it != null && it != fixed } }
+
 /** Printer options whose change sets bed_exclude_area on a printer with parallel printheads ([parallelHeadsExcludeArea]). */
 val PARALLEL_HEAD_KEYS = setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas")
 
