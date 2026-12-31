@@ -1829,30 +1829,6 @@ static void split_brim_ears(const ModelObject &from, const ModelObjectPtrs &piec
     }
 }
 
-// The new objects of ModelObject::split() where the parts stood. A piece's middle is added to its part's place without the
-// part's own turn and scale (ModelVolume::center_geometry_after_creation), so the pieces of a turned part moved apart.
-static void place_split_pieces(const ModelObject &from, const ModelObjectPtrs &pieces)
-{
-    std::vector<const ModelVolume *> parts; // as split() takes them: several parts whole, or one part in pieces
-    for (const ModelVolume *vol : from.volumes)
-        if (vol->is_model_part() && vol->mesh().facets_count() >= 3)
-            parts.push_back(vol);
-    const ModelInstance &first = *from.instances.front();
-    for (size_t n = 0; n < pieces.size(); ++n) {
-        const ModelVolume &part   = *parts[parts.size() > 1 ? n : 0];
-        const Vec3d        middle = first.get_transformation().get_matrix_no_offset().inverse() *
-                                 (pieces[n]->instances.front()->get_offset() - first.get_offset()) - part.get_offset();
-        const Vec3d        off = part.get_transformation().get_matrix_no_offset() * middle - middle;
-        for (ModelInstance *inst : pieces[n]->instances)
-            inst->set_offset(inst->get_offset() + inst->get_transformation().get_matrix_no_offset() * off);
-        // The modifiers that came along stay where they are; a painted one sits on its part.
-        for (size_t v = 1; v < pieces[n]->volumes.size(); ++v)
-            if (!pieces[n]->volumes[v]->is_painted_modifier())
-                pieces[n]->volumes[v]->translate(-off);
-        pieces[n]->invalidate_bounding_box();
-    }
-}
-
 json OrcaEngine::split(int object, bool to_parts)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -1866,12 +1842,7 @@ json OrcaEngine::split(int object, bool to_parts)
             for (size_t v = 0; v < obj.volumes.size(); ++v) {
                 if (obj.volumes[v]->type() != ModelVolumeType::MODEL_PART)
                     continue;
-                const Transform3d placed = obj.volumes[v]->get_matrix();
-                const size_t      end    = v + obj.volumes[v]->split(1, true);
-                // As in place_split_pieces().
-                for (; v < end; ++v)
-                    obj.volumes[v]->set_offset(placed * Vec3d(obj.volumes[v]->get_offset() - placed.translation()));
-                --v;
+                v += obj.volumes[v]->split(1, true) - 1;
             }
             if (obj.volumes.size() == before)
                 throw std::runtime_error("The object consists of a single part and cannot be split");
@@ -1881,7 +1852,6 @@ json OrcaEngine::split(int object, bool to_parts)
             obj.split(&new_objects, true);
             if (new_objects.size() <= 1)
                 throw std::runtime_error("The object consists of a single part and cannot be split");
-            place_split_pieces(obj, new_objects);
             split_brim_ears(obj, new_objects);
             m_model->delete_object(size_t(object));
             for (ModelObject *o : new_objects)
