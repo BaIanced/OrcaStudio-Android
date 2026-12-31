@@ -120,7 +120,8 @@ class PresetController(private val store: Store, private val device: DeviceContr
         // The printer in use, with new profiles: the user's presets and unsaved edits stay.
         selectPrinterNow(printer.name, before.print, before.filaments)
         store.update { it.copy(device = it.device.withEditsOf(before)) }
-        refreshPresetValues(listOf(PresetType.PRINT))
+        // The filament too: the values read above are those of slot 1, not of the slot in the editor.
+        refreshPresetValues(listOf(PresetType.PRINT, PresetType.FILAMENT))
     }
 
     fun selectPrinter(name: String) {
@@ -166,10 +167,10 @@ class PresetController(private val store: Store, private val device: DeviceContr
 
     /** Reads the option values of the selected presets of [types] and pushes the selection to the engine. */
     suspend fun refreshPresetValues(types: Collection<PresetType>) {
-        val s = store.value
-        val values = s.device.presetValues.toMutableMap()
-        for (type in types) s.device.presetName(type)?.let { values[type] = engine.presetValues(type, it) }
-        store.update { it.copy(device = it.device.copy(presetValues = values)) }
+        val device = store.value.device
+        val read = types.mapNotNull { type -> device.presetName(type)?.let { type to engine.presetValues(type, it) } }
+        // Added to the newest state: another pick may have read other types meanwhile.
+        store.update { it.copy(device = it.device.copy(presetValues = it.device.presetValues + read)) }
         syncSelection()
         refreshOptionStates()
         refreshTowers()
