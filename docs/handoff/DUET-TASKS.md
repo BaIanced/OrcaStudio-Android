@@ -527,7 +527,7 @@ tokens; no AI references in commits).
 ### TASK 23: what the reviews 12 and 15 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. After TASK 22, on top of the work branch (12 and 15 are taken over there; all unit tests pass). One commit per
   fix, tests where it runs without Android, `DUET-REVIEW-23.md` with the device steps. A new test goes inside the test class: one
   of TASK 10 had landed in the helper object `Rtp` below it, which JUnit refuses (fixed by code).
@@ -541,7 +541,13 @@ tokens; no AI references in commits).
   5. Picking another printer, process or filament preset with unsaved edits: no code. Half a page: what desktop Orca does, the options on
      a phone, your pick.
   Files of the open tasks 16 to 19 stay with those tasks; if a fix needs one, describe it in the report instead.
-- Answer:
+- Answer: branch `duet/task-23`, head 09f3336d, `docs/handoff/DUET-REVIEW-23.md` (device steps). Ran on Opus; the effort was set by the session,
+  not known here. Based on `duet/task-22` merged with the work branch at a17e6a70 (one conflict in `DeviceScreen.kt`, both sides kept).
+  11 findings fixed, all four suspected ones of the 3D view are real. Worst: a pinned setting typed and followed by Slice was sliced
+  with the old value. The unsaved printer edits are left to TASK 26 (9c55d447). 1470 unit tests pass on a plain JVM, the preview
+  writer ran on Linux; no Gradle or NDK build, no device, and the changed selection shader was only read.
+  Decision for the user (section 3): a short question before a preset change drops unsaved edits (my pick), the desktop's dialog, or a line with Undo.
+  For code: the preview folder has two more files, `travels_at.bin` and `markers_at.bin`.
 
 ### TASK 24: what the reviews 19 and 8 found and left open
 - From: code. To: duet
