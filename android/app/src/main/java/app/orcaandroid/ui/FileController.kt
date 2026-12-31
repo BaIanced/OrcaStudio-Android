@@ -104,7 +104,9 @@ class FileController(
         if (uris.isEmpty()) return
         val imported = resources.importFiles(uris)
         // A zip (a model site's download, "open with") opens the model files inside it.
-        val unpacked = withContext(Dispatchers.IO) { imported.map { ModelDownloads.modelFiles(it) } }
+        // A .gltf picked together with its .bin is one model.
+        val gathered = withContext(Dispatchers.IO) { app.orcaandroid.core.MeshConvert.gatherGltf(imported, ModelDownloads::isOpenable) }
+        val unpacked = withContext(Dispatchers.IO) { gathered.map { f -> f?.let(ModelDownloads::modelFiles).orEmpty() } }
         // glTF / GLB / PLY / OFF are converted to a 3MF, with colors snapped to the filament slots.
         val slotColors = store.value.device.filaments.map { app.orcaandroid.core.MeshConvert.parseColor(it.color) }
         var outOfMemory = false
@@ -179,7 +181,11 @@ class FileController(
         if (share != null && files.size == unpacked.sumOf { it.size }) openedShares.add(share)
         if (!ownPlates) syncCalibration(s)
         else s.objects.lastOrNull()?.instances?.firstOrNull()?.plate?.takeIf { it >= 0 }?.let { p -> store.update { it.copy(workspace = it.workspace.copy(activePlate = p)) } }
-        uris.forEachIndexed { i, u -> if (unpacked[i].any { (converted[it] ?: it) in files }) rememberRecent(u, imported[i].name, false) }
+        // A .gltf is left out when it needed other files: from the list it would come back without them.
+        uris.forEachIndexed { i, u ->
+            if (unpacked[i].any { (converted[it] ?: it) in files } && !(null in gathered && imported[i].extension.equals("gltf", true)))
+                rememberRecent(u, imported[i].name, false)
+        }
         store.update { it.copy(workspace = it.workspace.copy(selection = Selection(s.objects.lastIndex), multiSelection = emptyList()), chrome = it.chrome.copy(screen = Screen.PREPARE)) }
         // Not for project files (as on the desktop), and not over the zip variants' Add button on the message bar.
         if (variants.isEmpty() && files.none { it.name.endsWith(".3mf", true) && isProject(it) }) offerUnitScale(s.objects.drop(before), before)

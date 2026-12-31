@@ -835,4 +835,5 @@
     <string name="remove_connection_text">Die Adresse und der Schlüssel oder Zugangscode von %1$s werden aus dieser App gelöscht.</string>
     <string name="guide_level">1 von 3. Dafür brauchst du das Werkzeug Push / pull. Unter Mehr &gt; Angezeigte Werkzeuge kannst du Werkzeuge wieder ausblenden.</string>
     <string name="guide_show_all_tools">Alle Werkzeuge zeigen</string>
+    <string name="mesh_convert_failed">Diese 3D-Datei konnte nicht gelesen werden. Wähle eine .gltf zusammen mit ihrer .bin-Datei aus; komprimierte glTF-Dateien werden nicht unterstützt.</string>
 </resources>
