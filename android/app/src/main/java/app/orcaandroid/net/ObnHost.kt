@@ -191,7 +191,7 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
      * for each poll would make two printers disconnect each other all the time. Only commands and prints take it.
      * Null = read through the session.
      */
-    private fun beside(read: (BambuHost) -> PrinterStatus): PrinterStatus? {
+    private fun beside(read: (BambuHost) -> PrinterStatus?): PrinterStatus? {
         val own = synchronized(Session) {
             if (closed) throw IOException("The connection was closed")
             val others = Session.hosts.filter { it !== this && !it.closed }.map { it.c.serial }
@@ -234,15 +234,19 @@ internal class ObnHost(private val c: PrinterConnection) : PrintHost {
         return report.status()
     }
 
-    override fun fullStatus(): PrinterStatus {
-        beside { it.fullStatus() }?.let { return it }
+    override fun fullStatus(): PrinterStatus? {
+        var read = false
+        beside { host -> host.fullStatus().also { read = true } }.let { if (read) return it }
         val old = ensureConnected()
-        val before = old.trayCount
-        val full = old.fullCount
+        var before = old.trayCount
+        var full = old.fullCount
         val report = pushAll()
+        // The session served another printer meanwhile: a new report, which counts from the start.
+        if (report !== old) { before = 0; full = 0 }
         // A model without tray data sends none, also not in its complete report.
-        report.await(5_000, ::drain) { report.trayCount > before || report.fullCount > full }
-        return report.status()
+        val answered = report.await(5_000, ::drain) { report.trayCount > before || report.fullCount > full }
+        // Without an answer the trays are only right when no change of them can have been missed.
+        return report.takeIf { answered || synchronized(Session) { Session.report === it && Session.current } }?.status()
     }
 
     // ensureConnected() reads obn's queue first, so an old answer still in it is found too.
@@ -296,6 +300,14 @@ internal class ObnSession {
     var connected = false
     /** The snapshot has been refreshed by a pushall since the last (re)connect; the printer sends only changes otherwise. */
     var synced = false
+        set(value) {
+            field = value
+            if (!value) fullBefore = report.fullCount
+        }
+    /** The complete reports there were when changes may have been missed. */
+    private var fullBefore = 0
+    /** A complete report came since the last (re)connect: the snapshot misses no change. */
+    val current get() = report.fullCount > fullBefore
     var lastError: String? = null
     /** Counts the (re)connects, so a caller that waited can tell whether the session is still the one it asked. */
     var epoch = 0

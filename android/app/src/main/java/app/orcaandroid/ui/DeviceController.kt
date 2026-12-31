@@ -214,7 +214,7 @@ class DeviceController(private val store: Store) {
             if (container.sendCancelled) return sendEnded(out)
             when (stepAfterReport(status, connection, store.value.device.connection)) {
                 TrayStep.SEND -> {}
-                TrayStep.NO_ANSWER -> throw PrinterFailure(SocketTimeoutException("The printer did not answer with its loaded filaments"))
+                TrayStep.NO_ANSWER -> throw noTrays()
                 TrayStep.PRINTER_CHANGED -> {
                     val text = store.str(R.string.print_printer_changed)
                     // Without a window of its own any more, as an error the next one shows.
@@ -436,8 +436,10 @@ class DeviceController(private val store: Store) {
     suspend fun loadedFilaments(): List<PrinterTray> {
         val connection = store.value.device.connection?.takeIf { it.type.isBambu }
             ?: throw IOException(store.str(R.string.sync_filaments_no_bambu))
-        return withHost(connection) { it.fullStatus()?.trays.orEmpty() }
+        return (withHost(connection) { it.fullStatus() } ?: throw noTrays()).trays
     }
+
+    private fun noTrays() = PrinterFailure(SocketTimeoutException("The printer did not answer with its loaded filaments"))
 
     private suspend fun <T> withHost(connection: PrinterConnection, block: (PrintHost) -> T): T = container.liveHost.use(connection, block)
 

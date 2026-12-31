@@ -42,8 +42,31 @@ class BambuHostTest {
             val host = printer.host()
             host.status()
             val start = System.nanoTime()
-            assertTrue(host.fullStatus().complete)
+            assertTrue(host.fullStatus()!!.complete)
             assertTrue("waited for trays that never come", System.nanoTime() - start < 3_000_000_000L)
+            host.close()
+        }
+    }
+
+    private fun FakeBambuPrinter.trays(vararg types: String) = report(JSONObject().put("print", JSONObject().put("command", "push_status").put("msg", 0)
+        .put("ams", JSONObject().put("ams", org.json.JSONArray().put(JSONObject().put("id", "0").put("tray", org.json.JSONArray(types.mapIndexed { i, t ->
+            JSONObject().put("id", "$i").put("tray_type", t).put("tray_color", "FF0000FF") }))))) ).toString())
+
+    /** The printer was away and a spool was changed: without its answer the list from before is not shown as the loaded one. */
+    @Test
+    fun traysFromBeforeAReconnectAreNotCurrent() {
+        var answers = true
+        FakeBambuPrinter { if (it.has("pushing") && answers) trays("PLA", "PETG") }.use { printer ->
+            val host = printer.host(replyMs = 400)
+            assertEquals(listOf("PLA", "PETG"), host.fullStatus()?.trays?.map { it.type })
+            answers = false
+            // The connection is the same: a change would have come, so the list is right without an answer too.
+            assertEquals(listOf("PLA", "PETG"), host.fullStatus()?.trays?.map { it.type })
+            printer.drop()
+            waitFor("no new connection") { host.fullStatus() == null }
+            assertEquals(2, printer.connects.get())
+            answers = true
+            assertEquals(2, host.fullStatus()?.trays?.size)
             host.close()
         }
     }

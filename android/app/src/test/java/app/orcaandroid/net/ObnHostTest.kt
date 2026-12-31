@@ -35,6 +35,25 @@ class ObnHostTest {
         assertNotEquals("a refresh still waiting would count as done", epoch, s.epoch)
     }
 
+    private fun full() = """{"kind":"message","dev":"A","text":"{\"print\":{\"msg\":0,\"gcode_state\":\"IDLE\"}}"}"""
+
+    /** Which trays may be shown when the printer does not answer: not those from before a drop. */
+    @Test
+    fun onlyACompleteReportSinceTheConnectIsCurrent() {
+        val s = ObnSession().apply { serial = "A" }
+        s.events(connect(0))
+        assertFalse(s.current)
+        s.events(full())
+        assertTrue(s.current)
+        // Waited for in vain once: still nothing missed.
+        s.synced = true
+        assertTrue(s.current)
+        s.events(connect(2, "mqtt disconnect rc=timeout"), connect(0))
+        assertFalse(s.current)
+        s.events(full())
+        assertTrue(s.current)
+    }
+
     @Test
     fun theEndOfASessionIsNotAConnection() {
         val s = ObnSession().apply { serial = "A" }
