@@ -1040,19 +1040,20 @@ internal object Shaders {
     const val OUTLINE_FS = """#version 300 es
         precision mediump float;
         uniform sampler2D uMask;
-        uniform vec2 uTexel;
+        // highp: where mediump is 16 bits it steps by 1/2048 above 0.5, more than a pixel of a tall view: a rough edge.
+        uniform highp vec2 uTexel;
         uniform float uWidth;
         uniform vec3 uColor;
         uniform int uOutline;
         uniform int uXray;
-        in vec2 vUv;
+        in highp vec2 vUv;
         out vec4 color;
         void main() {
             vec2 c = texture(uMask, vUv).rg;
             vec2 near = vec2(0.0);
             for (int i = 0; i < 12; ++i) {
                 float a = float(i) * 0.5235988;
-                vec2 d = vec2(cos(a), sin(a)) * uTexel * uWidth;
+                highp vec2 d = vec2(cos(a), sin(a)) * uTexel * uWidth;
                 near = max(near, max(texture(uMask, vUv + d).rg, texture(uMask, vUv + d * 0.5).rg));
             }
             float alpha = 0.0;
