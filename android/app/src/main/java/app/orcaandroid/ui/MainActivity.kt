@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
             android.util.Log.d("OrcaInput", "shortcut $keyCode ctrl=${event.isCtrlPressed} viewFocused=$viewFocused " +
                 "view=${view?.let { System.identityHashCode(it) }} focus=${window.decorView.findFocus()?.javaClass?.simpleName} screen=${s.chrome.screen} editor=${s.chrome.editor != null}")
         if (!event.isCtrlPressed) return super.onKeyShortcut(keyCode, event)
+        if (s.editsDesign && s.chrome.editor == null) designKey(keyCode, ctrl = true, shift)?.let { vm.shapes.press(it); return true }
         when {
             keyCode == KeyEvent.KEYCODE_Z && shift -> vm.scene.redo()
             keyCode == KeyEvent.KEYCODE_Z -> vm.scene.undo()
@@ -362,6 +363,12 @@ class MainActivity : ComponentActivity() {
 
     /** Single-key shortcuts of the Prepare 3D view, as on the desktop. */
     private fun prepareKey(keyCode: Int, event: KeyEvent, s: UiState): Boolean {
+        // With no shape selected they do nothing; an arrow is then free to move the focus.
+        if (s.editsDesign) designKey(keyCode, ctrl = false, event.isShiftPressed)?.let { key ->
+            if (s.design.scad?.selected.isNullOrEmpty()) return key !is DesignKey.Move
+            vm.shapes.press(key)
+            return true
+        }
         val any = s.workspace.selectedItems.isNotEmpty()
         val single = s.workspace.selection != null
         val step = if (event.isShiftPressed) 1f else 10f
