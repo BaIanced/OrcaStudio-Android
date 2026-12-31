@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +89,7 @@ import app.orcaandroid.ui.components.ConfirmDialog
 import app.orcaandroid.ui.components.PickerField
 import app.orcaandroid.ui.components.PickerItem
 import app.orcaandroid.ui.components.formatDuration
+import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.prepare.ColorDot
 import app.orcaandroid.ui.prepare.SwitchRow
 import java.util.Locale
@@ -219,7 +221,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
             if (lineBelow) StatusLine(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
             status?.progress?.takeIf { status.isActive }?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
             status?.alerts?.firstOrNull()?.let { first ->
-                Row(Modifier.fillMaxWidth().clickable { showAlerts = true }.padding(horizontal = 16.dp, vertical = 6.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable { showAlerts = true }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     Text(alertText(first) + if (status.alerts.size > 1) "  (+${status.alerts.size - 1})" else "",
@@ -268,7 +270,8 @@ private fun ObjectList(status: PrinterStatus, onClose: () -> Unit, onSkip: (Prin
                         if (o.x != null && o.y != null) stringResource(R.string.skip_object_center, "%.0f".format(Locale.ROOT, o.x), "%.0f".format(Locale.ROOT, o.y)) else null,
                         stringResource(R.string.skip_object_bad_name).takeIf { !o.skipped && !o.hasSafeName },
                     )
-                    Column(Modifier.fillMaxWidth().clickable(enabled = status.canSkip(o)) { onSkip(o) }.padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(enabled = status.canSkip(o)) { onSkip(o) }.padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.Center) {
                         Text(o.name, style = MaterialTheme.typography.bodyMedium,
                             color = if (status.canSkip(o)) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (notes.isNotEmpty()) Text(notes.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall,
@@ -659,7 +662,7 @@ private fun ConnectionDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                 }
                 state.device.discovered.filter { !bambuPrinter || it.type == HostType.BAMBU }.forEach { d ->
                     Text("${d.name} · ${d.type.label}\n${d.address}", style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth().clickable {
+                        modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable {
                             // A discovered Bambu printer keeps the signed mode if the user chose it.
                             type = if (d.type == HostType.BAMBU && type == HostType.BAMBU_SIGNED) type else d.type; url = d.address; urlTyped = false; awaited = null
                             if (d.serial.isNotEmpty()) serial = d.serial

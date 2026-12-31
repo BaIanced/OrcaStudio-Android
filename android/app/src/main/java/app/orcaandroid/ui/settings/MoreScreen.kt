@@ -72,6 +72,7 @@ import app.orcaandroid.ui.Feature
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.shows
+import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.components.SectionTitle
 import app.orcaandroid.ui.prepare.CalibrationDialog
 import app.orcaandroid.ui.prepare.SwitchRow
@@ -329,7 +330,7 @@ private fun RecentRow(r: app.orcaandroid.core.RecentFile, onClick: () -> Unit, o
     val place = remember(r.uri) { recentPlace(context, r.uri) }
     var menu by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onClick = onClick)
+        Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).combinedClickable(onLongClick = { menu = true }, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(if (r.isProject) Icons.Outlined.FolderZip else Icons.Outlined.Description, null, Modifier.size(18.dp),
@@ -571,7 +572,7 @@ private fun ThemePresetList(state: UiState, vm: AppViewModel) {
 
 @Composable
 private fun Entry(title: String, subtitle: String?, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
