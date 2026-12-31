@@ -876,14 +876,37 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        taken(http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "/${remoteName}S" to file.length().toString()),
-            fileField = "myfile[]", onProgress = onProgress))
+        val serial = overSerial()
+        val name = if (serial) shortName(remoteName) else "/$remoteName"
+        val answer = taken(if (serial) http.multipart("$base/upload_serial", file, name, emptyMap(), onProgress = onProgress)
+        else http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "${name}S" to file.length().toString()), fileField = "myfile[]", onProgress = onProgress))
+        // {"status":"Upload failed"} comes with HTTP 200 too.
+        if (answer.contains("fail", ignoreCase = true)) throw IOException("The printer did not take the file")
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
             http.cancel.check()
-            command("M23 /$remoteName")
+            command("M23 $name")
             command("M24")
         }
+    }
+
+    /**
+     * Whether files go through the printer's serial line, the only way on most boards and the desktop's (ESP3D.cpp). ESP3D 3 on an MKS
+     * board has /upload instead and answers 404 here; ESP3D 2 answers a path it does not have with a web page.
+     */
+    private fun overSerial(): Boolean = try {
+        JSONObject(http.get("$base/upload_serial")).has("status")
+    } catch (e: HttpStatusException) {
+        if (e.code != 404) throw e
+        false
+    } catch (_: org.json.JSONException) {
+        false
+    }
+
+    /** The printer's firmware takes only 8.3 names there and can crash over others (ESP3D.cpp, get_short_name). */
+    private fun shortName(name: String): String {
+        val plain = name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return plain.substringBeforeLast('.').replace('.', '_').take(8) + "." + plain.substringAfterLast('.', "gco").take(3)
     }
 
     override fun cancelUpload() = http.cancel.cancel()

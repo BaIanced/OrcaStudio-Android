@@ -497,6 +497,41 @@ class HttpHostsTest {
         assertTrue("no wait after the upload", started - uploaded >= 1_400_000_000L)
     }
 
+    /** ESP3D 2.1 on a printer's serial line: only /upload_serial takes files, and any unknown path gets a web page with HTTP 200 (syncwebserver.cpp, handle_not_found). */
+    private fun esp3d(sent: MutableList<String>, result: String = "Ok", serial: Boolean = true) = server(
+        "/" to { ex -> ex.requestBody.readBytes(); ex.reply(200, "<html><title>Page not found!</title></html>") },
+        "/command" to { ex -> sent += ex.requestURI.query; ex.reply(200, "ok") },
+        *(if (!serial) emptyArray() else arrayOf<Pair<String, (HttpExchange) -> Unit>>("/upload_serial" to { ex ->
+            val name = Regex("filename=\"(.*)\"").find(ex.requestBody.readBytes().toString(Charsets.UTF_8))?.groupValues?.get(1)
+            if (name != null) sent += name
+            ex.reply(200, """{"status":"${if (name != null) result else "Ok"}"}""")
+        })),
+    )
+
+    private fun esp3dUpload(s: HttpServer, name: String) =
+        PrintHost.create(PrinterConnection(HostType.ESP3D, url(s))).upload(tempGcode(), name, true) {}
+
+    @Test
+    fun esp3dSendsOverTheSerialLineUnderAShortName() {
+        val sent = mutableListOf<String>()
+        esp3dUpload(esp3d(sent), "Würfel mit Loch.gcode")
+        assertEquals(listOf("W_rfel_m.gco", "plain=M23 W_rfel_m.gco", "plain=M24"), sent)
+    }
+
+    @Test
+    fun esp3dUploadThatFailedIsNotStarted() {
+        for (s in listOf<(MutableList<String>) -> HttpServer>({ esp3d(it, result = "Upload failed") }, { esp3d(it, serial = false) })) {
+            val sent = mutableListOf<String>()
+            try {
+                esp3dUpload(s(sent), "a.gcode")
+                fail("expected IOException")
+            } catch (e: IOException) {
+                assertTrue(e.message!!, e.message!!.contains("did not take the file"))
+            }
+            assertTrue("$sent", sent.none { "M2" in it })
+        }
+    }
+
     // --- Duet -------------------------------------------------------------------------------------
 
     /** A RepRapFirmware that takes two status polls to pause (never with [stuck]) and, like the real one, refuses M0 before that. */
