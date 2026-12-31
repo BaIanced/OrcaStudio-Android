@@ -5901,6 +5901,10 @@ Not fixed: section 3 of the report, now Duet TASK 29.
 - Review 17 step 1 PASS: A1, PLA + PETG, mixed temperatures allowed: PLA 220; PETG 240 first layer, then 250, pressure advance 0.04, flush 240/260; `filament_self_index = 1,2`, flow 0.98/0.97. Without the option the slice stops with "Selected nozzle temperatures are incompatible" (correct).
 - Review 17 steps 2 and 6 PASS (H2D): outer wall `200,500,500,150,...` gives `outer_wall_speed = 200,150` in the G-code, also after a restart (the edit then shows as `200,150`).
 - Review 17 step 5 PASS: a two-line filament start G-code is still an unsaved edit after force-stop and restart. A force-stop within the 60 s auto-save loses it (expected; Home on the virtual display does not trigger the save).
+- Review 17 step 9 PASS: a printer API key and address set by hand are in no file of the saved session project.
+- Review 17 step 10 PASS (export only, not printed): H2D, two filaments, `.gcode.3mf`: `filament_maps` is `2 1`, both nozzles listed.
+- Review 17 step 7 PASS: a flushing volume set by hand (555) is there after a restart; without one, a new slot colour changes both volumes (314/457 to 290/570). Found: the help text in that dialog ran off the right edge; fixed (only the table scrolls sideways), check on the next build.
+- Review 17 step 3 PASS: X2D, two PLA: `filament_retraction_length = 3,0.4` with `filament_map = 2,1` (Bowden 3, direct drive 0.4).
 
 ## Duet review 24 taken over (2026-12-31)
 Report: DUET-REVIEW-24.md (leftovers of 19 and 8). Diff read by code; nothing run on a device. Panel grips, borders at 3:1, Connection Remove asks first, guide "Show all tools" (replaces code's `guideNeedsTools`), glTF with its .bin and pictures, big-endian PLY, PLY face colours, 3DS mirrored objects, week-old downloads removed, 788 German texts.
