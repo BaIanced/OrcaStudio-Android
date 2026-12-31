@@ -1,6 +1,15 @@
 package app.orcaandroid.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -145,9 +154,9 @@ fun PickerDialog(
                             if (name == null) {
                                 sectionItems.forEach { item ->
                                     item(key = "i:${item.path.joinToString("/")}:${item.id}") {
-                                        Row(Modifier.fillMaxWidth().clickable { onPick(item.id) }.padding(start = (depth * 12).dp),
+                                        Row(Modifier.fillMaxWidth().radioRow(item.id == selected) { onPick(item.id) }.padding(start = (depth * 12).dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            RadioButton(selected = item.id == selected, onClick = { onPick(item.id) })
+                                            RadioButton(selected = item.id == selected, onClick = null, Modifier.size(TouchTarget.MIN))
                                             if (item.color.isNotEmpty()) androidx.compose.foundation.layout.Box(Modifier.padding(end = 8.dp)) { app.orcaandroid.ui.prepare.ColorDot(item.color, 16) }
                                             val badge = CALIBRATED_SUFFIX.find(item.label)
                                             androidx.compose.foundation.layout.Column {
@@ -181,6 +190,25 @@ fun PickerDialog(
     )
 }
 
+/**
+ * One choice of a list: the whole row is one radio button, named by the row's text. The circle inside passes a null onClick;
+ * with one of its own it was a second stop for a D-pad and an unnamed one for a screen reader.
+ */
+fun Modifier.radioRow(selected: Boolean, onClick: () -> Unit): Modifier =
+    heightIn(min = TouchTarget.MIN).selectable(selected, role = Role.RadioButton, onClick = onClick)
+
+/** For a slider whose [label] ("Name: value") is a text above it: a screen reader says that name and value, not a bare percentage. */
+fun Modifier.sliderLabel(label: String): Modifier = semantics {
+    contentDescription = label.substringBeforeLast(':')
+    if (':' in label) stateDescription = label.substringAfterLast(':').trim()
+}
+
+/** A section title for a screen reader: a heading, and if it folds ([onToggle]) also whether it is open. */
+private fun Modifier.foldTitle(open: Boolean, onToggle: (() -> Unit)?): Modifier = semantics {
+    heading()
+    if (onToggle != null) { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }
+}
+
 /** A [PickerDialog] section title; collapsible ones show an arrow and their item count. */
 @Composable
 private fun SectionHeader(
@@ -194,7 +222,7 @@ private fun SectionHeader(
 ) {
     Row(
         modifier.fillMaxWidth().then(if (collapsible) Modifier.heightIn(min = TouchTarget.MIN) else Modifier)
-            .clickable(enabled = collapsible, onClick = onToggle).padding(top = 12.dp, bottom = 4.dp),
+            .clickable(enabled = collapsible, onClick = onToggle).foldTitle(open, onToggle.takeIf { collapsible }).padding(top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (collapsible)
@@ -326,7 +354,7 @@ fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Text(text, modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
 /**
@@ -336,7 +364,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun CollapsibleTitle(text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, summary: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(onClick = onToggle).padding(top = 8.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).clickable(onClick = onToggle).foldTitle(open, onToggle).padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.sliderLabel
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -164,9 +165,10 @@ private fun MainControls(status: PrinterStatus, send: (PrinterControl) -> Unit, 
             if (a != null && reported != null && abs(reported - a.first) <= FAN_MATCH_PCT) asked = null
         }
         LaunchedEffect(reported, asked, dragging) { if (!dragging && asked == null) fan = (reported ?: 0).toFloat() }
-        Text(stringResource(R.string.control_part_fan, fan.roundToInt()), style = MaterialTheme.typography.bodyMedium)
+        val fanText = stringResource(R.string.control_part_fan, fan.roundToInt())
+        Text(fanText, style = MaterialTheme.typography.bodyMedium)
         Slider(
-            fan, { fan = it; dragging = true }, enabled = reported != null, valueRange = 0f..100f,
+            fan, { fan = it; dragging = true }, Modifier.sliderLabel(fanText), enabled = reported != null, valueRange = 0f..100f,
             onValueChangeFinished = {
                 dragging = false
                 val target = fan.roundToInt()
@@ -214,7 +216,7 @@ private fun MoveControls(status: PrinterStatus, serial: String, send: (PrinterCo
 /** "215° / 220°" (current / target); a tap opens the target-temperature dialog. */
 @Composable
 private fun TempTile(label: String, current: Float?, target: Float?, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.heightIn(min = TouchTarget.MIN).clickable(onClick = onClick)) {
+    Column(modifier.heightIn(min = TouchTarget.MIN).clickable(onClickLabel = stringResource(R.string.control_set_temp, label), onClick = onClick)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text((current?.let { "%.0f°".format(Locale.ROOT, it) } ?: "—") +
             (target?.takeIf { it > 0f }?.let { " / %.0f°".format(Locale.ROOT, it) } ?: ""),

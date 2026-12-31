@@ -27,7 +27,6 @@ import app.orcaandroid.ui.theme.ThemeDesignPanel
 import app.orcaandroid.ui.theme.Themed
 import app.orcaandroid.ui.theme.contrast
 import app.orcaandroid.ui.theme.onColor
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -111,6 +110,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -125,6 +129,8 @@ import app.orcaandroid.ui.prepare.PlateSwitcherBar
 import app.orcaandroid.ui.prepare.PrepareOverlay
 import app.orcaandroid.ui.prepare.inPaintShop
 import app.orcaandroid.ui.prepare.room
+import app.orcaandroid.ui.prepare.toggleRow
+import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.prepare.ProblemFocus
 import app.orcaandroid.ui.prepare.PreparePanel
 import app.orcaandroid.ui.preview.PreviewOverlay
@@ -556,11 +562,18 @@ private fun DragHandle(vertical: Boolean, header: (@Composable () -> Unit)? = nu
         val dps = with(density) { speed.release(vertical = !vertical).toDp() }
         if (onFling != null && kotlin.math.abs(dps.value) >= FLING_DP_PER_S) onFling(dps.value > 0)
     }
+    // A screen reader can't drag: it gets the two sizes a flick goes to.
+    val label = stringResource(R.string.panel_size)
+    val sizes = if (onFling == null) Modifier else Modifier.semantics {
+        contentDescription = label
+        expand { onFling(false); true }
+        collapse { onFling(true); true }
+    }
     // Something nested on the grip (the plate switcher): it rides on top of the grip row, which alone drags.
     if (header != null && !vertical) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
             header()
-            Box(Modifier.height(20.dp).fillMaxWidth().trackFinger(speed).draggable(drag, Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped), contentAlignment = Alignment.Center) {
+            Box(Modifier.height(20.dp).fillMaxWidth().then(sizes).trackFinger(speed).draggable(drag, Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
             }
         }
@@ -569,6 +582,7 @@ private fun DragHandle(vertical: Boolean, header: (@Composable () -> Unit)? = nu
     Box(
         (if (vertical) Modifier.width(16.dp).fillMaxHeight() else Modifier.height(20.dp).fillMaxWidth())
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(sizes)
             .trackFinger(speed)
             .draggable(drag, if (vertical) Orientation.Horizontal else Orientation.Vertical, onDragStarted = { GripGlide.job?.cancel() }, onDragStopped = stopped),
         contentAlignment = Alignment.Center,
@@ -870,8 +884,8 @@ private fun FilamentChoiceDialog(choice: FilamentChoice, onAnswer: (mode: String
                 }
                 row(R.string.filament_current, choice.current)
                 row(R.string.filament_project, choice.project)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp).then(Modifier.clickable { remember = !remember }), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Checkbox(remember, { remember = it })
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).toggleRow(remember, Role.Checkbox) { remember = it }, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(remember, null, Modifier.size(TouchTarget.MIN))
                     Text(stringResource(R.string.filament_remember), style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

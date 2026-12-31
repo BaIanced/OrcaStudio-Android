@@ -69,6 +69,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,6 +178,9 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     var skipName by remember(connection) { mutableStateOf<String?>(null) }
     var showAlerts by remember(connection) { mutableStateOf(false) }
     var dismissedPrompt by rememberSaveable(connection) { mutableStateOf<String?>(null) }
+    // What the flame and the plate in the line stand for, for a screen reader.
+    val nozzle = stringResource(R.string.device_nozzle)
+    val bed = stringResource(R.string.device_bed)
     val line = when {
         !connection.type.canUpload -> stringResource(R.string.web_ui_only_short)
         status != null -> listOfNotNull(
@@ -194,7 +199,7 @@ private fun StatusBar(state: UiState, vm: AppViewModel, connection: PrinterConne
     val lineBelow = status?.isActive == true && LocalConfiguration.current.screenWidthDp < 600
     @Composable
     fun StatusLine(modifier: Modifier = Modifier) =
-        Text(line, modifier, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(line, modifier.semantics { contentDescription = line.replace("🔥", nozzle).replace("▭", bed) }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (status == null && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     Surface(tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth()) {
