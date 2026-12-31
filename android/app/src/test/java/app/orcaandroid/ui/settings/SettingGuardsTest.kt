@@ -14,6 +14,9 @@ class SettingGuardsTest {
             noticeFix("Spiral (vase) mode does not work when an object contains more than one material."))
         assertEquals(NoticeFix.Option(PresetType.PRINT, "support_type"),
             noticeFix("Variable layer height is not supported with Organic supports."))
+        // Print.cpp:2994: painted or placed enforcers with Enable support off.
+        assertEquals(NoticeFix.Option(PresetType.PRINT, "enable_support"),
+            noticeFix("Support enforcers are used but support is not enabled. Please enable support."))
         assertEquals(NoticeFix.Go(Screen.MORE), noticeFix("Selected nozzle temperatures are incompatible: PLA, PETG"))
         assertNull(noticeFix("Something unrelated happened"))
     }
