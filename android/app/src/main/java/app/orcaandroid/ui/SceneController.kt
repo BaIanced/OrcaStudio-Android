@@ -555,6 +555,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (!restored) revealChanged(old, scene)
         if (store.value.workspace.calibration != null && !scene.calibrationActive)
             store.update { it.copy(workspace = it.workspace.copy(calibration = null, projectName = it.workspace.nameBeforeCalibration)) }
+        if (store.value.workspace.tool == Tool.LayerHeight) readLayerProfile()
     }
     fun redo() = store.edit {
         val could = store.value.workspace.scene.canRedo
@@ -571,6 +572,7 @@ class SceneController(private val store: Store, private val presets: PresetContr
         if (could) store.toast(store.str(R.string.redone))
         // After the scene is adopted: the view then knows the plates, and the active plate is the one the scene left.
         revealChanged(old, scene)
+        if (store.value.workspace.tool == Tool.LayerHeight) readLayerProfile()
     }
 
     /** Fills the process's flushing matrix from the filament colours (like the desktop's auto-calc). */
@@ -626,11 +628,13 @@ class SceneController(private val store: Store, private val presets: PresetContr
         old?.let { lastPaint[it.kind] = it }
         if (tool is Tool.Sculpt) rememberSculpt(tool)
         measureGrabbed = false; measureGrabPoint = null; measureMoved = false
-        store.update { it.copy(workspace = it.workspace.withTool(tool).run { if (tool is Tool.BrimEars) this else copy(brimEars = null) }) }
+        // Before the tool shows: its curve may still be of the object it was open on last.
+        if (tool == Tool.LayerHeight) profileOf = selection?.obj
+        store.update { it.copy(workspace = it.workspace.withTool(tool).run { if (tool is Tool.BrimEars) this else copy(brimEars = null) }.run { if (tool == Tool.LayerHeight) copy(layerProfile = null) else this }) }
         if (tool !is Tool.Paint || tool.shape != "regions" || tool.kind != old?.kind) regionPick.value = null
         if (tool is Tool.Paint && old != null && tool.kind == old.kind && tool.shape == old.shape && (tool.shape == "fill" || tool.shape == "regions")
             && (tool.edgeAngle != old.edgeAngle || tool.overColours != old.overColours)) refillLast()
-        if (tool == Tool.LayerHeight) loadLayerProfile { engine.layerProfile(it) }
+        if (tool == Tool.LayerHeight) readLayerProfile()
         if (tool !is Tool.MeshEdit) meshEditSel.value = null
     }
 
@@ -1354,12 +1358,30 @@ class SceneController(private val store: Store, private val presets: PresetContr
 
     // --- Variable layer height ------------------------------------------------------------------------
 
-    private suspend fun loadLayerProfile(op: suspend (Int) -> Pair<Scene, LayerProfile>) {
+    /** The object the panel's curve ([SceneState.layerProfile]) is of, or is being read for. */
+    private var profileOf: Int? = null
+
+    private suspend fun loadLayerProfile(edit: Boolean = true, op: suspend (Int) -> Pair<Scene, LayerProfile>) {
         val sel = selection ?: return
+        // The curve of another object must not be tapped meanwhile: a tap's height counts from that object's top.
+        if (profileOf != sel.obj) store.update { it.copy(workspace = it.workspace.copy(layerProfile = null)) }
+        profileOf = sel.obj
         presets.syncSelection()
         val (scene, profile) = op(sel.obj)
-        store.applyScene(scene)
-        store.update { it.copy(workspace = it.workspace.copy(layerProfile = profile)) }
+        store.applyScene(scene, dirty = edit, commits = if (edit) 0 else 1)
+        // Another object was picked meanwhile: its own read is on the way.
+        if (profileOf == sel.obj) store.update { it.copy(workspace = it.workspace.copy(layerProfile = profile)) }
+    }
+
+    /** Shows the selected object's curve; the model stays as it is. */
+    private suspend fun readLayerProfile() = loadLayerProfile(edit = false) { engine.layerProfile(it) }
+
+    init {
+        // Another object tapped with the tool open.
+        store.scope.launch {
+            store.state.map { it.workspace.run { if (tool == Tool.LayerHeight) selection?.obj else null } }.distinctUntilChanged()
+                .collect { obj -> if (obj != null && obj != profileOf) store.launch { readLayerProfile() } }
+        }
     }
 
     fun layerAdaptive(quality: Float) = store.launch { loadLayerProfile { engine.layerAdaptive(it, quality) } }
