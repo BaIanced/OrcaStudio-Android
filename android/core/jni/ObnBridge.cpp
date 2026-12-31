@@ -40,6 +40,7 @@ void bambu_network_install_device_cert(void *agent, std::string dev_id, bool lan
 int bambu_network_set_on_local_connect_fn(void *agent, BBL::OnLocalConnectedFn fn);
 int bambu_network_set_on_local_message_fn(void *agent, BBL::OnMessageFn fn);
 int bambu_network_set_on_message_fn(void *agent, BBL::OnMessageFn fn);
+int bambu_network_set_on_server_connected_fn(void *agent, BBL::OnServerConnectedFn fn);
 int bambu_network_start_local_print(void *agent, BBL::PrintParams params, BBL::OnUpdateStatusFn update_fn,
                                     BBL::WasCancelledFn cancel_fn);
 std::string bambu_network_get_version();
@@ -70,7 +71,7 @@ int bambu_network_start_print(void *agent, BBL::PrintParams params, BBL::OnUpdat
 namespace {
 
 struct Event {
-    std::string kind; // "connect" | "message"
+    std::string kind; // "connect" | "server" (the cloud channel is up) | "message"
     std::string dev_id;
     int status = 0;
     std::string text;
@@ -205,6 +206,10 @@ JNIEXPORT jstring JNICALL Java_app_orcaandroid_net_ObnNative_init(JNIEnv *env, j
             };
             bambu_network_set_on_local_message_fn(agent, on_msg);
             bambu_network_set_on_message_fn(agent, on_msg);
+            // obn connects the cloud channel again by itself; Kotlin has to know, as reports are lost in between.
+            bambu_network_set_on_server_connected_fn(agent, [](int status, int) {
+                if (status == 0) push_event({"server", "", status, ""});
+            });
             bambu_network_start(agent);
             std::lock_guard<std::mutex> lk(g_mu);
             g_agent = agent;
