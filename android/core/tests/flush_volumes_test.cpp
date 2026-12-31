@@ -30,10 +30,22 @@ int main()
     assert(normal == Values({0.2, 0.6}));
     assert(fast == Values({1.1, 1.1}));
 
+    // Volumes set for one nozzle (the app's dialog, a project of a printer with one) are for both.
+    const Values one{0, 70, 45, 0};
+    matrix = one;
+    orca::align_flush_volumes(2, 2, normal, fast, matrix, [] { return Values{}; });
+    assert(matrix == Values({0, 70, 45, 0, 0, 70, 45, 0}));
+
     // Switching to one nozzle must drop stale multipliers and the extra block.
-    const Values single{0, 30, 40, 0};
-    orca::align_flush_volumes(1, 2, normal, fast, matrix, [&] { return single; });
+    matrix = custom;
+    const Values single{0, 90, 60, 0};
+    orca::align_flush_volumes(1, 2, normal, fast, matrix, [] { return Values{}; });
     assert(matrix == single && normal == Values{0.2} && fast == Values{1.1});
+
+    // Another number of filaments: calculated.
+    matrix = Values(16, 280.);
+    orca::align_flush_volumes(1, 2, normal, fast, matrix, [&] { return single; });
+    assert(matrix == single);
 
     normal.clear();
     fast.clear();

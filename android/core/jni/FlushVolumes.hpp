@@ -24,6 +24,19 @@ void align_flush_volumes(std::size_t nozzles, std::size_t filaments, std::vector
     if (matrix.size() == block * nozzles)
         return;
 
+    // Volumes for one nozzle count for every nozzle, and one nozzle takes the first one's of two, as on the desktop
+    // (Plater::update_flush_volume_matrix). No other split into nozzles and filaments has these sizes.
+    if (matrix.size() == block) {
+        const auto one = matrix;
+        for (std::size_t i = 1; i < nozzles; ++i)
+            matrix.insert(matrix.end(), one.begin(), one.end());
+        return;
+    }
+    if (nozzles == 1 && matrix.size() == 2 * block) {
+        matrix.resize(block);
+        return;
+    }
+
     // Rebuild invalid matrices even for a single filament (ToolOrdering reads it).
     const auto first = make_block();
     matrix.clear();
