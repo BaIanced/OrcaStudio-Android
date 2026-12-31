@@ -26,6 +26,15 @@ class PartsTest {
         assertEquals(40.0, d.bounds(d.shapes[0]).let { it.max.x - it.min.x }, 1e-6)
     }
 
+    @Test fun theHingeTurns() {
+        val kids = Part.HINGE.build(1, "H").children.associateBy { it.name }
+        val knuckle = kids.getValue("Knuckle loose")
+        val leaf = kids.getValue("Leaf loose")
+        val inner = leaf.pos.x - leaf.size.x / 2
+        // The leaf joins the knuckle's wall and stays out of its bore, where the pin is.
+        assertTrue("$inner", inner >= knuckle.size.x / 2 - knuckle.x(Shape.WALL, 0.0) && inner < knuckle.size.x / 2)
+    }
+
     @Test fun placedPartHasASizeSliderThatScalesIt() {
         val (g, dim) = Part.WHEEL.place(1, "Wheel 1") { it == "Wheel_1_size" }
         assertEquals("Wheel_1_size_2", dim.name)
