@@ -464,6 +464,14 @@ class HttpHostsTest {
         assertNull(st.bedTemp)
     }
 
+    @Test
+    fun aLineBreakInANameStartsNoHeader() {
+        var body = ""
+        val s = server("/server/files/upload" to { ex -> body = ex.requestBody.readBytes().toString(Charsets.UTF_8); ex.reply(201, """{"print_started":false}""") })
+        moonraker(s).upload(tempGcode(), "a\r\nX-Other: \"b\".gcode", false) {}
+        assertTrue(body, body.contains("filename=\"a__X-Other: b.gcode\"\r\n"))
+    }
+
     // --- OctoPrint --------------------------------------------------------------------------------
 
     private fun octoprint(s: HttpServer) = PrintHost.create(PrinterConnection(HostType.OCTOPRINT, url(s)))
@@ -574,6 +582,18 @@ class HttpHostsTest {
         }
     }
 
+    /** ESP3D 3 on an MKS board, which has /upload and answers 404 to a path it does not have (http_server.cpp). */
+    @Test
+    fun esp3dNameWithALineBreakIsNoCommand() {
+        val sent = mutableListOf<String>()
+        esp3dUpload(server(
+            "/upload" to { ex -> ex.requestBody.readBytes(); ex.reply(200, """{"status":"ok"}""") },
+            "/upload_serial" to { ex -> ex.requestBody.readBytes(); ex.reply(404) },
+            "/command" to { ex -> sent += ex.requestURI.query; ex.reply(200, "ok") },
+        ), "a\nM112.gcode")
+        assertEquals(listOf("plain=M23 /a_M112.gcode", "plain=M24"), sent)
+    }
+
     /** The console of the MKS firmware (MksWifi.ino, loop) at [address]: it takes one client, and turns a second one away that waits at the same time. */
     private fun mksConsole(address: String, got: MutableList<String>, answers: Boolean = true) {
         val console = ServerSocket(8080, 5, InetAddress.getByName(address)).apply { soTimeout = 20 }
@@ -620,6 +640,11 @@ class HttpHostsTest {
         mksConsole("127.0.0.81", got, answers = false)
         assertTrue(MksHost(PrinterConnection(HostType.MKS, "127.0.0.81"), replyMs = 500).control(PrintHost.JobAction.PAUSE))
         assertEquals(listOf("M25"), got)
+    }
+
+    @Test
+    fun mksNameWithALineBreakIsNoCommand() {
+        assertEquals(listOf("X-Filename=a_M112.gcode", "M23 a_M112.gcode", "M24"), mksStart("127.0.0.80", "a\nM112.gcode"))
     }
 
     // --- Duet -------------------------------------------------------------------------------------

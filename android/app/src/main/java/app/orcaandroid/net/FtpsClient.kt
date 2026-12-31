@@ -113,6 +113,8 @@ internal class FtpsClient(private val host: String, private val user: String, pr
         }
 
         private fun send(line: String) {
+            // What follows a line break, which the name of a downloaded model can hold, would be a command of its own.
+            if (line.any { it == '\r' || it == '\n' }) throw ReplyException("The file name has a line break. Rename the object or project.")
             writer.write("$line\r\n".toByteArray())
             writer.flush()
         }

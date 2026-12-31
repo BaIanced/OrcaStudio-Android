@@ -35,8 +35,8 @@ internal class CrealityHost(c: PrinterConnection, private val ws: Ws = Ws()) : P
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val model = model()
         val folder = remoteName.substringBeforeLast('/', "")
-        // The multipart header drops quotes, so the start must not name them either.
-        val name = remoteName.substringAfterLast('/').replace(' ', '_').replace("\"", "")
+        // As the multipart header names it, so the start finds the file.
+        val name = Http.plainName(remoteName.substringAfterLast('/').replace(' ', '_'))
         // Models that can have a CFS get no folder and keep the file right under gcodes.
         val multiColor = model in CFS_MODELS
         http.multipart("$base/upload/${Http.enc(name)}", file, name, if (multiColor) emptyMap() else mapOf("path" to folder), onProgress = onProgress)

@@ -78,8 +78,8 @@ internal class ElegooHost(c: PrinterConnection, private val ws: Ws = Ws()) : Pri
         val kind = detect()
         if (kind == Kind.OCTOPRINT) return octoPrint.upload(file, remoteName, startPrint, ams, onProgress)
         if (file.length() == 0L) throw IOException("The file is empty or could not be read.")
-        // The multipart header drops quotes, so the start must not name them either.
-        val name = remoteName.substringAfterLast('/').replace("\"", "")
+        // As the multipart header names it, so the start finds the file.
+        val name = Http.plainName(remoteName.substringAfterLast('/'))
         if (kind == Kind.CC2) {
             uploadCc2(file, name, onProgress)
             // As on the desktop, which offers no start for these.

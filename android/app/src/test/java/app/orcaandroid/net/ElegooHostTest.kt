@@ -308,4 +308,12 @@ class ElegooHostTest : FakePrinter() {
         assertTrue("$error", error is UploadCancelledException)
         assertEquals(listOf(0), commands())
     }
+
+    /** The start names the file as the upload did, also when the model's name has a quote or a line break. */
+    @Test
+    fun theStartNamesTheFileAsItWasSent() {
+        host(http(page, sdcpUpload()), printer()).upload(tempGcode(), "a\n\"b\".gcode", true) {}
+        assertTrue(pieces.single().body, pieces.single().body.contains("filename=\"a_b.gcode\"\r\n"))
+        assertEquals("/local/a_b.gcode", sent.last().getJSONObject("Data").getJSONObject("Data").getString("Filename"))
+    }
 }

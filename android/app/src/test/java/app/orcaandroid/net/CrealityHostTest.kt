@@ -320,4 +320,12 @@ class CrealityHostTest : FakePrinter() {
         val loop = good.copyOf().also { it[12] = 0xC0.toByte(); it[13] = 12 }
         assertNull(CrealityMdns.printerIn(loop, loop.size))
     }
+
+    /** The start names the file as the upload did, also when the model's name has a quote or a line break. */
+    @Test
+    fun theStartNamesTheFileAsItWasSent() {
+        assertEquals("printprt:/usr/data/printer_data/gcodes/a_b.gcode", startedPath("K1C", "a\n\"b\".gcode", """{"retGcodeFileInfo":{"fileInfo":""}}"""))
+        assertEquals("/upload/a_b.gcode", uploadPath)
+        assertTrue(uploadBody, uploadBody.contains("filename=\"a_b.gcode\"\r\n"))
+    }
 }

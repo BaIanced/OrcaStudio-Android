@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -30,6 +31,7 @@ class FtpsClientTest {
         val port get() = server.localPort
         val sessions = AtomicInteger()
         val clientClosed = CountDownLatch(1)
+        val commands = CopyOnWriteArrayList<String>()
         @Volatile var received = ""
         @Volatile var receivedProtected = false
 
@@ -48,6 +50,7 @@ class FtpsClientTest {
             say("220 hello")
             while (true) {
                 val line = input.readLine() ?: return
+                commands += line
                 when (line.substringBefore(' ')) {
                     "USER" -> say("331 password")
                     "PASS" -> say(passReply)
@@ -138,5 +141,12 @@ class FtpsClientTest {
         assertTrue(s.uploadFails().startsWith("Login refused"))
         assertEquals(1, s.sessions.get())
         assertTrue(s.clientClosed.await(5, TimeUnit.SECONDS))
+    }
+
+    /** The name can come from a downloaded model; after a line break it would be a command to the printer. */
+    @Test
+    fun aNameWithALineBreakIsNotSent() = FakeFtps().use { s ->
+        assertThrows(IOException::class.java) { FtpsClient("127.0.0.1", "u", "p", s.port).upload(file(), "a\r\nDELE b.3mf") {} }
+        assertEquals(emptyList<String>(), s.commands.filter { it.startsWith("STOR") || it.startsWith("DELE") })
     }
 }
