@@ -260,7 +260,7 @@ tokens; no AI references in commits).
 ### TASK 8: code review, model file readers (untrusted files)
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `core/FbxReader.kt`, `ColladaReader.kt`, `Max3dsReader.kt`, `MeshoptDecoder.kt`, `MeshConvert.kt`, `net/LooseZip.kt`,
      `net/ModelDownloads.kt`, `ui/ImportGate.kt`, `ui/ImportUnits.kt`, `ui/PendingFiles.kt`, `ui/FileDrop.kt`.
@@ -275,7 +275,7 @@ tokens; no AI references in commits).
 ### TASK 9: code review, printer connections
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `net/HttpHosts.kt`, `ElegooHost.kt`, `CrealityHost.kt`, `CrealityMdns.kt`, `PrintHost.kt`, `PrinterControl.kt`,
      `PrinterModel.kt`, `Discovery.kt`, `DigestAuth.kt`, `WebSocketClient.kt`, `FtpsClient.kt`, `MqttClient.kt`, `UploadCancel.kt`, `Tls.kt`.
@@ -289,7 +289,7 @@ tokens; no AI references in commits).
 ### TASK 10: code review, Bambu connection, camera and print monitor
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `net/Bambu*.kt`, `net/Obn*.kt`, `net/AmsMapping.kt`, `HmsCatalog.kt`, `Rtsp*.kt`, `jni/ObnBridge.cpp`, `ui/DeviceController.kt`,
      `ui/device/LiveHost.kt`, `ui/device/CameraCard.kt`, `ui/device/BambuAccountSection.kt`, `service/PrintMonitor*.kt`, `service/PrintWidget.kt`.
@@ -303,7 +303,7 @@ tokens; no AI references in commits).
 ### TASK 11: security review: web pages, local servers, plugins, updates, accounts, backup
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `ui/models/ModelsScreen.kt`, `ui/models/PageChannel.kt`, `net/AdBlock.kt`, `net/OrcaCloud.kt`, `OrcaCloudLoopback.kt`,
      `net/FilamentProfiles.kt`, `ai/McpServer.kt`, `McpHttp.kt`, `LogMask.kt`, `LogTail.kt`, `plugins/*.kt`, `jni/OrcaPlugins.cpp`,
@@ -319,7 +319,7 @@ tokens; no AI references in commits).
 ### TASK 12: code review, 3D view and rendering
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `render/*.kt` and `ui/components/Viewport.kt`, `DimensionOverlay.kt`, `SectionViewPanel.kt`, `PlateBadgeAtlas.kt`.
   2. Look for: GL calls outside the GL thread, buffers and textures not freed or used after the surface is lost, shared state
@@ -332,7 +332,7 @@ tokens; no AI references in commits).
 ### TASK 13: code review, shape builder, sketches and OpenSCAD
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `scad/*.kt`, `ui/ScadController.kt`, `ui/ShapeController.kt`, `ui/Measure.kt`, `ui/scad/*.kt`.
   2. Look for: OpenSCAD text built from user values (quotes, commas as decimals, negative and zero sizes, very small or large
@@ -345,7 +345,7 @@ tokens; no AI references in commits).
 ### TASK 14: code review, state, undo, files and slicing order
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `ui/AppViewModel.kt`, `AppState.kt`, `Store.kt`, `SceneController.kt`, `SliceController.kt`, `SliceMarker.kt`, `SliceSavers.kt`,
      `AutoSliceCap.kt`, `FileController.kt`, `CreateNamedDocument.kt`, `AddedPlate.kt`, `TowerPlace.kt`, `MainActivity.kt`,
@@ -360,7 +360,7 @@ tokens; no AI references in commits).
 ### TASK 15: code review, presets and the settings editor
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `ui/PresetController.kt`, `ui/settings/SettingsEditor.kt`, `SettingGuards.kt`, `SettingPath.kt`, `SettingHeading.kt`,
      `CodeText.kt`, `JsonText.kt`, `PrinterSetupScreen.kt`, `PrintDoctor.kt`, `core/AppSettings.kt`, `core/ResourceStore.kt`,
@@ -375,7 +375,7 @@ tokens; no AI references in commits).
 ### TASK 16: code review, native scene and tools code
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `jni/OrcaScene.cpp`, `OrcaTools.cpp`, `OrcaRegion.cpp`, `MeshRegion.hpp`, `UndoPlates.hpp`, `RayAim.hpp`, `Thumbnails.*`.
   2. Look for: object, volume and instance indices used after a change, exceptions that cross JNI, local references in loops,
@@ -387,7 +387,7 @@ tokens; no AI references in commits).
 ### TASK 17: code review, native engine, projects and mesh editing
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Owned: `jni/OrcaEngine.*`, `EngineCalls.*`, `OrcaProject.cpp`, `Preview.*`, `OrcaBlend.cpp`, `OrcaVdbBlend.cpp`, `OrcaDeform.cpp`,
      `MeshDeform.hpp`, `OrcaMeshEdit.cpp`, `MeshEdit.hpp`, `OrcaSculpt.cpp`, `MeshSculpt.hpp`, `SculptSession.hpp`, `RoomUndo.hpp`,
@@ -402,7 +402,7 @@ tokens; no AI references in commits).
 ### TASK 18: design review, Prepare and Preview (phone, tablet, TV)
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Read `docs/design/*.md`, `docs/handoff/NOTES-b23-ui.md` and `SIGNOFF-CHECKLIST.md` first: decisions there are the user's and
      stay. No feature is to be removed.
@@ -419,7 +419,7 @@ tokens; no AI references in commits).
 ### TASK 19: design review, Device, Models, More, settings and the app frame
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Same method, documents, checks and results as TASK 18.
   2. Owned: `ui/AppScaffold.kt`, `ui/device/DeviceScreen.kt`, `ControlCard.kt`, `ui/settings/MoreScreen.kt`, `LayoutPrefs.kt`,
@@ -435,7 +435,7 @@ tokens; no AI references in commits).
 ### TASK 20: test gaps: what would break without anyone noticing
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above, and:
   1. Own only new test files, under `android/app/src/test` and `android/core/tests`. No
      changes to app code: a fault you find goes into the review with a failing test as text, not committed.
