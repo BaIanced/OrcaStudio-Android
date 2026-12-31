@@ -756,7 +756,7 @@ tokens; no AI references in commits).
 ### TASK 34: what the review 23 left open, and a second look at it
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-34.md with the device steps. Start from the work branch.
   1. The perspective view's far plane has the same 2 m in a close-up, so plates over 2 m away are missing. Fix it without losing depth
      precision on small parts (say what you computed).
