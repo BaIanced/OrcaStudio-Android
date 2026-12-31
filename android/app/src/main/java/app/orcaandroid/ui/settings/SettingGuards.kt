@@ -98,6 +98,19 @@ fun desktopFixes(value: (String) -> String?): Map<String, String> = buildMap {
     if (value("overhang_reverse_internal_only") == "1") put("overhang_reverse_threshold", "0%")
 }.filter { (key, fixed) -> value(key).let { it != null && it != fixed } }
 
+/**
+ * The filament [edits] with the filament_diameter that goes with a change of pellet_flow_coefficient, if that is among the options
+ * [changed]: the slicer reads only the diameter, and the desktop's filament tab sets it along (src-orca src/slic3r/GUI/Tab.cpp:2500,
+ * Preset.hpp:436). A change that sets the diameter itself keeps what it set.
+ */
+fun withPelletDiameter(changed: Set<String>, edits: Map<String, String>): Map<String, String> {
+    if ("pellet_flow_coefficient" !in changed || "filament_diameter" in changed) return edits
+    val flow = edits["pellet_flow_coefficient"] ?: return edits - "filament_diameter"
+    val diameters = flow.split(',').map { it.trim().toDoubleOrNull()?.takeIf { f -> f > 0 } ?: return edits }
+        .map { "%.5f".format(java.util.Locale.ROOT, kotlin.math.sqrt(4 / (Math.PI * it))) }
+    return edits + ("filament_diameter" to diameters.joinToString(","))
+}
+
 /** Printer options whose change sets bed_exclude_area on a printer with parallel printheads ([parallelHeadsExcludeArea]). */
 val PARALLEL_HEAD_KEYS = setOf("parallel_printheads_count", "parallel_printheads_bed_exclude_areas")
 

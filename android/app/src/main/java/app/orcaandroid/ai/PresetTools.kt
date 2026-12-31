@@ -241,8 +241,10 @@ internal class PresetTools(
         change {
             presets.editOverridesNow(type, slot) { cur ->
                 val edits = changes.entries.fold(cur) { m, (k, v) -> if (v == null || v == preset[k]) m - k else m + (k to v) }
-                // As the printer editor does when one of these changes.
-                if (type == PresetType.PRINTER && PARALLEL_HEAD_KEYS.any { edits[it] != cur[it] }) withParallelHeadsArea(changes.keys, edits, preset) else edits
+                // As the editor does when one of these changes.
+                if (type == PresetType.PRINTER && PARALLEL_HEAD_KEYS.any { edits[it] != cur[it] }) withParallelHeadsArea(changes.keys, edits, preset)
+                else if (type == PresetType.FILAMENT) app.orcaandroid.ui.settings.withPelletDiameter(changes.keys, edits)
+                else edits
             }
         }
         store.toast(store.str(R.string.ai_edit, "changed ${changes.size} ${label(type)} setting(s)"))
