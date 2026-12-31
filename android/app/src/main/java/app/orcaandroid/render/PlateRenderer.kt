@@ -1988,22 +1988,21 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     }
 
     private fun setFilamentColors(program: Int) {
-        val arr = FloatArray(16 * 3) { 0.8f }
-        filamentColors.take(16).forEachIndexed { i, c -> arr[i * 3] = c[0]; arr[i * 3 + 1] = c[1]; arr[i * 3 + 2] = c[2] }
-        glUniform3fv(loc(program, "uFilamentColors"), 16, arr, 0)
+        glUniform3fv(loc(program, "uFilamentColors"), Shaders.MAX_FILAMENTS, Shaders.filamentColors(filamentColors), 0)
     }
 
     private fun setFilamentMaterials(program: Int) {
-        val a = FloatArray(16 * 4)
-        val b = FloatArray(16 * 4)
-        val p = FloatArray(16 * 4)
-        for (i in 0 until 16) {
+        val n = Shaders.MAX_FILAMENTS
+        val a = FloatArray(n * 4)
+        val b = FloatArray(n * 4)
+        val p = FloatArray(n * 4)
+        for (i in 0 until n) {
             val m = filamentMaterials.getOrNull(i) ?: FilamentMaterial.BASIC
             m.a.copyInto(a, i * 4); m.b.copyInto(b, i * 4); m.p.copyInto(p, i * 4)
         }
-        glUniform4fv(loc(program, "uMatA"), 16, a, 0)
-        glUniform4fv(loc(program, "uMatB"), 16, b, 0)
-        glUniform4fv(loc(program, "uMatP"), 16, p, 0)
+        glUniform4fv(loc(program, "uMatA"), n, a, 0)
+        glUniform4fv(loc(program, "uMatB"), n, b, 0)
+        glUniform4fv(loc(program, "uMatP"), n, p, 0)
     }
 
     /** The section view's cut for [program]; [on] false draws it whole (beds, overlays). */

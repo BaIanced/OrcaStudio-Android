@@ -37,6 +37,16 @@ internal object Shaders {
     /** Selected copies the mesh shader highlights and drags (more are selected but not drawn so). */
     const val MAX_SELECTED = 64
 
+    /** Filament slots with a colour and material of their own in the shaders: the engine's most paintable ones (EnforcerBlockerType::ExtruderMax). */
+    const val MAX_FILAMENTS = 32
+
+    /** [colors] (r, g, b each) as the shaders' uFilamentColors; missing slots light grey. */
+    fun filamentColors(colors: List<FloatArray>): FloatArray {
+        val out = FloatArray(MAX_FILAMENTS * 3) { 0.8f }
+        colors.take(MAX_FILAMENTS).forEachIndexed { i, c -> c.copyInto(out, i * 3, 0, 3) }
+        return out
+    }
+
     /**
      * Scene mesh: position, normal, (selection id = object * INSTANCE_ID_STRIDE + instance, volume
      * type; 100 + filament for parts).
@@ -104,13 +114,13 @@ internal object Shaders {
         uniform float uShadowFade;
         uniform vec3 uPartColor;
         uniform vec3 uSelectedColor;
-        uniform vec3 uFilamentColors[16];
+        uniform vec3 uFilamentColors[$MAX_FILAMENTS];
         // Surface look per filament (FilamentMaterial): a = highlight power, strength, metallic tint, sky reflection;
         // b = grazing sheen, wrap lighting, diffuse factor.
-        uniform vec4 uMatA[16];
-        uniform vec4 uMatB[16];
+        uniform vec4 uMatA[$MAX_FILAMENTS];
+        uniform vec4 uMatB[$MAX_FILAMENTS];
         // Realistic mode (uRealistic 1): perceptual roughness, metallic, clear coat, clear coat roughness per filament.
-        uniform vec4 uMatP[16];
+        uniform vec4 uMatP[$MAX_FILAMENTS];
         uniform int uRealistic;
         uniform int uHidden;
         uniform highp vec4 uSection;
@@ -325,7 +335,7 @@ internal object Shaders {
             vec3 base;
             float alpha = 1.0;
             if (part) {
-                vec3 own = type >= 100 ? uFilamentColors[clamp(type - 100, 0, 15)] : uPartColor;
+                vec3 own = type >= 100 ? uFilamentColors[clamp(type - 100, 0, $MAX_FILAMENTS - 1)] : uPartColor;
                 // Very dark filaments keep some shading (black would be a flat silhouette).
                 own = max(own, vec3(0.13));
                 base = (uSelStyle & 32) != 0 ? mix(own, uSelectedColor, vSelected * 0.75) : own;
@@ -341,17 +351,17 @@ internal object Shaders {
             else if (type == 9) base = vec3(1.0, 0.6, 0.1);
             else if (type == 99) { base = vec3(0.70, 0.89, 0.67); alpha = 0.5; }
             else if (type == 98) { base = vec3(0.96, 0.58, 0.2); alpha = 0.45; }
-            else base = uFilamentColors[clamp(type - 10, 0, 15)];
+            else base = uFilamentColors[clamp(type - 10, 0, $MAX_FILAMENTS - 1)];
             // Paint shop: hidden filament layers (bit = 0-based filament) are a plain grey, parts and paint alike.
             int filament = type >= 100 ? type - 100 : (type >= 10 && type < 98 ? type - 10 : -1);
-            bool hidden = filament >= 0 && filament < 16 && ((uHidden >> filament) & 1) != 0;
+            bool hidden = filament >= 0 && filament < $MAX_FILAMENTS && ((uHidden >> filament) & 1) != 0;
             if (hidden) base = vec3(0.62);
             // Colour paint (pass 2, over the parts) is lit like a part of its filament: material, shadow, realistic mode.
             bool paint = (uPass == 2 || uPass == 7) && type >= 10 && type < 98;
             if (paint) base = max(base, vec3(0.13));
             if (part || paint) {
                 // The filament's material; parts without one and hidden filaments keep the plain plastic look.
-                int mi = hidden ? -1 : (paint ? clamp(type - 10, 0, 15) : (type >= 100 ? clamp(type - 100, 0, 15) : -1));
+                int mi = hidden ? -1 : (paint ? clamp(type - 10, 0, $MAX_FILAMENTS - 1) : (type >= 100 ? clamp(type - 100, 0, $MAX_FILAMENTS - 1) : -1));
                 vec4 ma = mi >= 0 ? uMatA[mi] : vec4(36.0, 0.16, 0.0, 0.0);
                 vec4 mb = mi >= 0 ? uMatB[mi] : vec4(0.0, 0.0, 1.0, 0.0);
                 // Clear filaments (transmission mb.w), parts and paint, leave pass 0/2 for pass 7 in realistic mode; elsewhere opaque.
@@ -732,7 +742,7 @@ internal object Shaders {
         uniform int uHidden;
         uniform vec2 uRange;
         uniform vec3 uRoleColors[20];
-        uniform vec3 uFilamentColors[16];
+        uniform vec3 uFilamentColors[$MAX_FILAMENTS];
         // Index of the first drawn segment, so a segment's depth order (below) doesn't change with the layer slider.
         uniform int uFirst;
         layout(location = 0) in vec3 aCorner;
@@ -835,7 +845,7 @@ internal object Shaders {
             vWidth = 2.0 * w;
             vHeight = h;
             if (uScheme == 0) vColor = uRoleColors[role];
-            else if (uScheme == 7) vColor = uFilamentColors[clamp(int(aValue + 0.5), 0, 15)];
+            else if (uScheme == 7) vColor = uFilamentColors[clamp(int(aValue + 0.5), 0, $MAX_FILAMENTS - 1)];
             else vColor = gradient((aValue - uRange.x) / max(uRange.y - uRange.x, 1e-6));
             vWorld = pos;
             // Beads of different roles overlap on the same plane (skin ends run into the walls): which one won the
