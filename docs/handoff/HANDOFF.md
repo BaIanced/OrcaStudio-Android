@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: merge the PR of `claude/handoff-continuation-rseql3` (print block, app-wide sends, plain connection-error text) once the user says yes, then trim the backlog to ~10 KB -> SONNET (medium)
+Next step: merge PR #117 (print block, app-wide sends, plain connection-error text) once the user says yes, then try dropping several files at once on the phone (backlog, Blitz 24 7ddd6146) -> SONNET (medium)

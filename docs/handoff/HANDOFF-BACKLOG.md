@@ -43,7 +43,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Ideas parked pending the user (all user ideas): off-LAN camera, AI print-failure watch, HD plate extras, proportional slider mode.
 
 ## Known limits
-- Real keyboard Ctrl+1 = system hotkey; inactive-plate double tap re-frames (fine); badges ~23 dp at plate zoom; HMS texts fetched at runtime; Flatpak, upstream bump, obn follow-ups: archive.
+- Moved to the archive, heading "Backlog trim 2026-12-30": limits of MCP, backup restore, print monitor, hotkeys, very large cubes.
 - Audit-phase items (no action here): Handy/MakerWorld study, Chromebook Play listing, colour icon set, mobilecad takeaways, Draco decoder (not started), VR/Quest input (VR agent backlog).
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 
@@ -53,20 +53,13 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
-- Known limits: an AI client's disconnect during a confirmation is not detected; arrange ignores filament Z shrinkage; the McpTools / FileController wiring has no unit test.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- Sweep path open while the device turns: works on r727 (Claude, 2026-12-30). Align in a focus room is not reachable (one copy).
 - Not run from blitz 17: Home during the update install prompt, relaunch from Recents, crash record filter; touch checks for the render fixes; plugin page.
-- The Device tab and the print monitor follow one printer at a time.
-- Backup restore merges presets but replaces the preferences completely. The open session keeps its own newer preset values as unsaved edits after a restore.
-- MCP: batch requests of 2025-03-26 clients are not supported.
-- A 180 mm cube at 0.1 mm with 40 % gyroid still needs too much memory. More needs streamed `moves`.
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?
 - Blitz 24, 7ddd6146, files dragged in from another window: a file from the Files app lands on the plate (WSA, 2026-12-25). Not tried: over a web page, several files at once, a real split screen or Chromebook; a drop onto an open dialog is refused (known limit).
-- Blitz 24, d538a39b, bed strips one nozzle can't reach: right on WSA for H2D, X2D, H2C, SeeMeCNC Artemis and P1S. Imported preset that changes the areas: works on r727 (Claude, 2026-12-30).
 ## Blitz 19 (2026-12-23) leftovers
 - Connection dialog: Save is disabled while the IP is empty. Left on purpose: enabling Save alone only leads to "not connected"; a cloud-only connection needs its own path and a printer with an account to test it.
 - `answerAlert` may act on a status up to 15 s old.
@@ -74,6 +67,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30). Known, on purpose: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
 - Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
 - A window reopened during a send has no slice result, so the Preview shows no progress or Cancel; the notification does (r730 on the phone, 2026-12-30). Small.
-- Slice warnings (G-code outside the bed or nozzle reach, collisions): the app only warns, the desktop also blocks Print. User, 2026-12-30: "block print on slice warnings". Built (Print and Send off, collisions included; the desktop only warns on collisions); phone check open.
+- Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions as a warning only, like the desktop: offered to the user, no answer yet (2026-12-30).
 - Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-10 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
-- Duet review 7, in code 2026-12-29 (compiled, unit tests pass, no device run, in the build after r716): a failed save (project, STL, G-code, preset, backup, OpenSCAD) removes the empty file the dialog made (not on ColorOS Downloads: archive "Build 726 on the phone"). (`preset_save` during its confirm: PASS r718.)
