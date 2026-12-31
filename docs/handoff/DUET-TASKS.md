@@ -18,6 +18,8 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
+- Watch (code, 2026-12-31 04:33 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+  rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
 ### TASK <n>: <short title>
