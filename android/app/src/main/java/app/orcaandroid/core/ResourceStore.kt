@@ -42,6 +42,7 @@ class ResourceStore(private val context: Context) {
 
     /** Extracts bundled resources on first start or after an app update, and clears old files from the cache except those at [inUse] (recent files). */
     suspend fun prepare(inUse: Set<String> = emptySet()) = withContext(Dispatchers.IO) {
+        restoreReplaced(systemDir)
         val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
         if (prefs.getLong("resources_version", -1) != version || !resourcesDir.isDirectory) {
@@ -281,8 +282,10 @@ internal fun <T> arrived(results: List<Result<T>>): List<T> {
 /**
  * Replaces folder [target] by a copy of [from]. The copy is made beside it and renamed into place, so a full disk or the app being
  * closed on the way leaves the old folder, not half of the new one (rename alone fails between the cache and the files folder).
+ * Closed between the two renames there is no [target]: [restoreReplaced] brings the old one back.
  */
 internal fun replaceFolder(from: File, target: File) {
+    target.parentFile?.let(::restoreReplaced)
     val next = File(target.parentFile, ".${target.name}.new").apply { deleteRecursively() }
     val old = File(target.parentFile, ".${target.name}.old").apply { deleteRecursively() }
     try {
@@ -295,6 +298,20 @@ internal fun replaceFolder(from: File, target: File) {
     } finally {
         next.deleteRecursively()
         if (target.exists()) old.deleteRecursively()
+    }
+}
+
+/** Ends what an interrupted [replaceFolder] left in [dir]: a folder moved aside whose place is empty comes back, the rest goes. */
+internal fun restoreReplaced(dir: File) {
+    val left = dir.listFiles { f -> f.isDirectory && f.name.startsWith(".") }.orEmpty()
+    for (f in left) {
+        val name = f.name.drop(1).substringBeforeLast('.')
+        when {
+            name.isEmpty() -> {}
+            f.name.endsWith(".new") -> f.deleteRecursively()
+            // When it can't be moved back it stays for the next start.
+            f.name.endsWith(".old") -> File(dir, name).let { if (it.exists()) f.deleteRecursively() else f.renameTo(it) }
+        }
     }
 }
 

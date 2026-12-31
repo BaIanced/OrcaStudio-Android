@@ -38,6 +38,18 @@ class ProfileUpdateTest {
         assertEquals(files(from), files(File(target.parentFile, "Other")))
     }
 
+    @Test fun aFolderMovedAsideComesBack() {
+        // The app was closed between the two renames.
+        val system = folder("system", ".BBL.old/a.json" to "1", ".BBL.new/a.json" to "2", ".Voron.old/a.json" to "1", "Voron/a.json" to "2")
+        restoreReplaced(system)
+        assertEquals(mapOf("BBL/a.json" to "1", "Voron/a.json" to "2"), files(system))
+        // Also when the next update comes first, and fails.
+        val again = folder("again", ".BBL.old/a.json" to "1")
+        assertThrows(IOException::class.java) { replaceFolder(File(tmp.root, "missing"), File(again, "BBL")) }
+        assertEquals(mapOf("BBL/a.json" to "1"), files(again))
+        restoreReplaced(File(tmp.root, "none"))
+    }
+
     @Test fun aCopyThatFailsLeavesTheOldFolder() {
         val target = folder("system/BBL", "machine/a.json" to "1")
         assertThrows(IOException::class.java) { replaceFolder(File(tmp.root, "missing"), target) }
