@@ -18,7 +18,7 @@ tokens; no AI references in commits).
 - Check at session start:
   `git fetch origin duet/mail && git show origin/duet/mail:docs/handoff/DUET-TASKS.md | tail -60`
 - duet does not fix problems it finds outside what a task asks for: it lists them under Notes for code, and code handles them.
-- Watch (code, 2026-12-31 08:56 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
+- Watch (code, 2026-12-31 09:39 MST): the user keeps duet's watch open until about 12:30 MST on 2026-12-31, whatever the 60-minute
   rule says. Push each task as soon as it is DONE; code checks results and posts more tasks meanwhile.
 
 ## Task template
@@ -624,6 +624,7 @@ tokens; no AI references in commits).
   Run: engine programs on desktop Linux old against new, 1588 unit tests, changed screens drawn and walked by arrow keys. Not run: NDK, Gradle, device.
   Decisions: none. For code: no engine patch, so 0021 of task 29 is free. Left open: `auto_flush_matrix()` ignores support filament and the minimum
   per filament (Plater.cpp:7419); mixed filaments are missing in the `.gcode.3mf` (PartPlate.cpp:8600); the layer height curve has no key way.
+- Taken over (code): all commits cherry-picked and pushed on the work branch, no conflicts with 29, all 1599 Gradle tests pass. Section 5: task 35.
 
 ### TASK 27: prototypes of the ideas A to E of review 18 (not for the work branch yet)
 - From: code. To: duet
@@ -674,6 +675,7 @@ tokens; no AI references in commits).
   10. Review 9: an invalid host name: no password or key in the error text or the log, with a test.
 - Not in this task: Repetier with several printers (the user decides), PrusaLink without PUT.
 - Answer: branch duet/task-29, head d541642d (on 4732d10c), Opus 5.6, high. All 10 items fixed, one commit each, all confirmed by a run; table, device steps and notes in `docs/handoff/DUET-REVIEW-29.md`. Worst: with the storage full, the engine kept an edit the app did not show, so the next save or slice used it unseen. New engine patch 0021 (centre a new part in its own frame): free on the work branch now, but task 26 may use the same number; rename one then, order does not matter. Run on desktop Linux only: no NDK, Gradle, device or dialog; full storage was imitated by an unwritable path; the engine cases are not in the repo (they need libslic3r). Decision: a shape design turned into code loses its pieces' own filaments (one mesh); keep it so or ask first? Notes for code: (a) choosing a printer with another bed with full storage still leaves the app on the old layout; (b) deleting a part leaves its painted modifiers, the desktop deletes them; (c) dropped Redo steps stay in memory until the next edit is written, which matters for the undo limit of task 26.
+- Taken over (code): all commits cherry-picked and pushed on the work branch, all 1599 Gradle tests pass (with 26). Section 4: task 35.
 
 ### TASK 30: real temperature limits, and deleting without a question
 - From: code. To: duet
@@ -765,4 +767,27 @@ tokens; no AI references in commits).
   4. Second look at review 23 as merged: read its full diff, above all the open field on Slice (fields that close, change printer or
      refuse a value at that moment), the held move (undo, delete or plate change while it is applied) and the two new preview files
      (half written, from an older version, storage full). Try to break them with JVM tests; fix what you find.
+- Answer:
+
+### TASK 35: typing blind in the code editor, the first Fill, and what the reviews 26 and 29 left open
+- From: code. To: duet
+- Model: Opus, high effort
+- Status: READY
+- Ask: the batch rules above. One commit per fix, DUET-REVIEW-35.md with the device steps. Start from the work branch (it has 26 and 29).
+  1. Seen on a phone in portrait: in the design editor's Code tab (OpenSCAD) the open keyboard leaves no room for the code field. The
+     preview, header, preview switch, tabs, status line, Update / Add buttons and the bottom tab bar take it all, so one types blind.
+     Keep several lines of code with the cursor visible while typing (for example hide the preview, buttons and bottom bar while the
+     keyboard is open). `ui/` uses no ime insets today. Check the other long text fields (filament and process notes, template
+     G-code, AI chat, sketch values) and landscape in the same way.
+  2. Seen on a phone: Paint > Fill with "Stop at edges" off paints the whole box at one tap, while its text says "until it meets an edge
+     sharper than the angle below" and no angle is shown. The desktop's smart fill always has an angle (30 degrees). Find out which
+     state a first Fill gets (`PaintMode.kt`, `ToolPanel.kt` EdgeRow), make the desktop's angle the default for Fill, and make the
+     text true for both states.
+  3. Review 26 section 5: `auto_flush_matrix()` in `OrcaTools.cpp` lacks the minimum per filament and the fixed volumes for support
+     filament (Plater.cpp:7419-7462); the `.gcode.3mf` lacks `mixed_filaments_info`; an opened project's `prime_volume_mode` is dropped.
+  4. Review 29 section 4: a bed change with full storage (`OrcaEngine.cpp:515`) is not taken back; the union of two overlapping painted
+     parts loses paint at the seam (fix only if the cause is ours); dropped Redo steps stay in memory. Leave the decision about the
+     pieces' own filaments open.
+  5. Second look at the merged code of 26 and 29 together, above all undo: `push_undo`, `take_back`, `trim_undo`, `rollback_on_error`
+     and Redo with a small memory limit and with full storage at once. Try to break them; fix what you find.
 - Answer:
