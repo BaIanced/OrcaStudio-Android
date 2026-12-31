@@ -1,5 +1,8 @@
 package app.orcaandroid.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,8 +103,14 @@ fun ModeStrip(room: Room, name: String, canUndo: Boolean, canRedo: Boolean, onUn
                     Spacer(Modifier.size(8.dp))
                 }
                 if (showWord) Text(stringResource(room.label), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge)
-                Text(stringResource(R.string.mode_editing, name), Modifier.weight(1f).widthIn(min = ModeStripDefaults.TITLE_MIN),
-                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val editing = stringResource(R.string.mode_editing, name)
+                val measure = rememberTextMeasurer()
+                val style = MaterialTheme.typography.titleMedium
+                BoxWithConstraints(Modifier.weight(1f).widthIn(min = ModeStripDefaults.TITLE_MIN)) {
+                    // "Editing: B…" says nothing: where not all of it fits, the name has the room to itself.
+                    val fits = measure.measure(editing, style, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+                    Text(if (fits) editing else name, Modifier.semantics { contentDescription = editing }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 actions()
                 val colors = IconButtonDefaults.iconButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.38f))
                 Tip(stringResource(R.string.undo)) {
