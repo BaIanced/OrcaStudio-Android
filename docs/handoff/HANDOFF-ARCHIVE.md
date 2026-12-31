@@ -6000,3 +6000,9 @@ Device checks, open:
 Scripts `phone-r5/sh33.py`, `sh331.py` (the latter enables a second printer in the app's prefs: MCP `preset_select` only takes visible printers).
 - 33.1 PASS: object on filament 3 and painting on 2 and 4, switch to a printer never used (one slot): numbers 1, painting gone; Undo brings slots 2-4, numbers and painting back (slot 1 keeps the new printer's colour, as designed); Redo takes them away again; no crash. AMS sync with fewer trays: not checked.
 - 33.5 part PASS: MCP remove of slot 1 and Undo sent 0.7 s into a slice: slots, numbers and painting as before, slice finished, no crash. Still open: setting an object's filament, a filament change, a colour swap, two plate deletes and two range settings during a slice.
+
+## Task 31 on the second phone (2026-12-31)
+`.proto` test copy of the current code with the native libs of r759, hidden display, portrait, German, interface 120 %, text 130 %. `op.sh shot` decodes the whole recording: after hours it needs about a minute (a too short timeout shows old pictures).
+- PASS: Cut button always in sight (after a fix: one option row is enough for the footer), object visible above the card, room title, panel low while a tool is open and its height back after Done, a drag while the tool is open stays afterwards, preset tab names whole.
+- Found and fixed there: settings title one letter per line over half the screen (now one line, Save as = icon on narrow screens); Shapes room: tool names cut off, start hint over the buttons, the hint's new ground kept touches from the handles below it, Update squeezed to an empty blob beside "Add as new" (now an icon on narrow screens). Handles under the hint can be dragged: checked.
+- Left: "Push / pull" and "Edit mesh" are still cut off in German in the Shapes room. Not checked: edge menu handle beside the card, Paint, Layer height and Brim ears cards, tab names of Control and Device, folding the card, Details with a tool open.
