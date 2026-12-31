@@ -44,6 +44,14 @@ tokens; no AI references in commits).
 - Task 7: `export_gcode` without a name fails with "Bad name" when the project or object name holds a "/" (ai/McpTools.kt:801).
 - Task 7: `object_fit_check` with fix answers success when only some copies fit afterwards.
 - Task 7: two MCP clients: presets can change while another client's `preset_save` waits for Allow.
+- Task 9 (decision): Repetier-Server with several printers always prints on the first one. Pick: name the printer in the
+  address and refuse a start without it.
+- Task 9 (decision): add the desktop's second upload way for PrusaLink without PUT, and for Duet with a single-board computer?
+- Task 9: `gcodeFileName` (ui/FileController.kt) keeps "/" and line breaks from names.
+- Task 9: ESP3D 2 files get 8.3 names, so equal first 8 letters overwrite each other, as on the desktop; TESTING.md:57 needs a line.
+- Task 9: PrinterModel.kt:16 counts H2D Pro as H2D, so no model warning.
+- Task 16: smooth blend makes brim ears jump (OrcaVdbBlend.cpp:176); Model.cpp:3089 moves split pieces apart (a patch would cover all callers).
+- Task 16: a desktop template G-code turns into a pause at the next Apply (PrepareDialogs.kt:455); turning a shape design into code drops painting (ScadController.kt:973).
 
 ## Tasks
 ### TASK 1: engine patch 0018, one time slot per move, and a design for file-backed moves
@@ -262,7 +270,7 @@ tokens; no AI references in commits).
 ### TASK 8: code review, model file readers (untrusted files)
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `core/FbxReader.kt`, `ColladaReader.kt`, `Max3dsReader.kt`, `MeshoptDecoder.kt`, `MeshConvert.kt`, `net/LooseZip.kt`,
      `net/ModelDownloads.kt`, `ui/ImportGate.kt`, `ui/ImportUnits.kt`, `ui/PendingFiles.kt`, `ui/FileDrop.kt`.
@@ -272,12 +280,13 @@ tokens; no AI references in commits).
      than 4 corners, index base, materials and colours, non-English number formats.
   4. Write a small fuzz test (fixed seed, short) that feeds cut and altered valid files to each reader on a plain JVM: the
      only allowed result is a mesh or a clean error.
-- Answer:
+- Answer: branch `duet/task-8`, head d3392fb9, `docs/handoff/DUET-REVIEW-8.md`. Ran at xhigh effort on Opus, as suggested.
+  23 findings fixed (10 wrong shape, colour or load order; 4 hang or memory; 9 annoyances). 196 plain-JVM tests pass.
 
 ### TASK 9: code review, printer connections
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `net/HttpHosts.kt`, `ElegooHost.kt`, `CrealityHost.kt`, `CrealityMdns.kt`, `PrintHost.kt`, `PrinterControl.kt`,
      `PrinterModel.kt`, `Discovery.kt`, `DigestAuth.kt`, `WebSocketClient.kt`, `FtpsClient.kt`, `MqttClient.kt`, `UploadCancel.kt`, `Tls.kt`.
@@ -286,12 +295,14 @@ tokens; no AI references in commits).
      spaces, quotes or non-ASCII letters, sockets and streams not closed, passwords in logs or in an address after a redirect.
   3. Compare each host type (OctoPrint, Moonraker, PrusaLink and the others) with the desktop's `src/slic3r/Utils` code: say
      where the request differs in a way that matters.
-- Answer:
+- Answer: branch `duet/task-9`, head 75056c4e, `docs/handoff/DUET-REVIEW-9.md`. Ran at xhigh effort on Opus, as suggested.
+  14 findings fixed (1 crash, 9 wrong result, 4 annoyance); ESP3D 2 never received a file yet said Print started.
+  193 `net` tests pass on a plain JVM.
 
 ### TASK 10: code review, Bambu connection, camera and print monitor
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `net/Bambu*.kt`, `net/Obn*.kt`, `net/AmsMapping.kt`, `HmsCatalog.kt`, `Rtsp*.kt`, `jni/ObnBridge.cpp`, `ui/DeviceController.kt`,
      `ui/device/LiveHost.kt`, `ui/device/CameraCard.kt`, `ui/device/BambuAccountSection.kt`, `service/PrintMonitor*.kt`, `service/PrintWidget.kt`.
@@ -300,12 +311,13 @@ tokens; no AI references in commits).
      close, JNI local references and exceptions left pending, monitor that never stops or stops too soon, battery drain.
   3. Camera: cut or altered RTP packets, H264 fragments out of order, decoder and surface released in the wrong order.
   4. Never write how to get certificates or keys; never put tokens or serials in the review. No printer commands are sent.
-- Answer:
+- Answer: branch `duet/task-10`, head 8573961e, `docs/handoff/DUET-REVIEW-10.md`. Ran at xhigh effort on Opus, as suggested.
+  11 findings fixed (5 wrong result, 6 annoyance). 78 JVM tests pass; DeviceController.kt, PrintWidget.kt not compiled.
 
 ### TASK 11: security review: web pages, local servers, plugins, updates, accounts, backup
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `ui/models/ModelsScreen.kt`, `ui/models/PageChannel.kt`, `net/AdBlock.kt`, `net/OrcaCloud.kt`, `OrcaCloudLoopback.kt`,
      `net/FilamentProfiles.kt`, `ai/McpServer.kt`, `McpHttp.kt`, `LogMask.kt`, `LogTail.kt`, `plugins/*.kt`, `jni/OrcaPlugins.cpp`,
@@ -316,12 +328,13 @@ tokens; no AI references in commits).
      exported components, addresses the app opens for others, MCP token, origin and binding checks (DNS rebinding), update
      signature and downgrade, paths in a restored backup, tokens in logs, crash reports and backups.
   4. The repo is public: describe a serious hole in the review by its effect and fix only, without working attack steps.
-- Answer:
+- Answer: branch `duet/task-11`, head a9424fb6, `docs/handoff/DUET-REVIEW-11.md`. Ran at xhigh effort on Opus, as suggested.
+  9 findings fixed (2 security, 3 crash, 2 private data shown, 2 annoyance). 1276 unit tests pass.
 
 ### TASK 12: code review, 3D view and rendering
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `render/*.kt` and `ui/components/Viewport.kt`, `DimensionOverlay.kt`, `SectionViewPanel.kt`, `PlateBadgeAtlas.kt`.
   2. Look for: GL calls outside the GL thread, buffers and textures not freed or used after the surface is lost, shared state
@@ -329,12 +342,13 @@ tokens; no AI references in commits).
      with several plates, instances, mirrored or scaled objects, camera maths near its limits, gizmo jumps, NaN.
   3. Then cost: work done per frame that only changes with the scene, allocations per frame, redraws with nothing changing.
      Give each an estimate and say how to measure it. Fix only when the gain is clear and the picture stays the same.
-- Answer:
+- Answer: branch `duet/task-12`, head 913e93d9, `docs/handoff/DUET-REVIEW-12.md`. Ran at xhigh effort on Opus, as suggested.
+  13 findings fixed (4 crash) and 4 cost fixes. 1272 unit tests pass; shaders not run on a GPU.
 
 ### TASK 13: code review, shape builder, sketches and OpenSCAD
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `scad/*.kt`, `ui/ScadController.kt`, `ui/ShapeController.kt`, `ui/Measure.kt`, `ui/scad/*.kt`.
   2. Look for: OpenSCAD text built from user values (quotes, commas as decimals, negative and zero sizes, very small or large
@@ -342,12 +356,13 @@ tokens; no AI references in commits).
      code, jobs that are not cancelled, the STL read back wrongly, sketch maths (crossing lines, arcs, closed outlines).
   3. Check every template and snippet: does the text it makes parse, and do its limits hold? Run OpenSCAD if you can install
      it there; render each template at its smallest, default and largest values and list what fails.
-- Answer:
+- Answer: branch `duet/task-13`, head 6e0cad71, `docs/handoff/DUET-REVIEW-13.md`. Ran at xhigh effort on Opus, as suggested.
+  15 findings fixed (2 data loss). 1287 unit tests pass; 700 renders with OpenSCAD 2021.01, not the app's newer one.
 
 ### TASK 14: code review, state, undo, files and slicing order
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `ui/AppViewModel.kt`, `AppState.kt`, `Store.kt`, `SceneController.kt`, `SliceController.kt`, `SliceMarker.kt`, `SliceSavers.kt`,
      `AutoSliceCap.kt`, `FileController.kt`, `CreateNamedDocument.kt`, `AddedPlate.kt`, `TowerPlace.kt`, `MainActivity.kt`,
@@ -357,12 +372,13 @@ tokens; no AI references in commits).
      locks taken in different order, lost projects on process death, a full disk, or two windows.
   3. One of the notes above is yours to settle: reopening right after closing a large project (`AppViewModel.kt:146` does not
      wait for `SessionFiles.lock`). Confirm or refute it; fix it if confirmed.
-- Answer:
+- Answer: branch `duet/task-14`, head e3b01faa, `docs/handoff/DUET-REVIEW-14.md`. Ran at xhigh effort on Opus, as suggested.
+  13 findings fixed (4 data loss, 7 wrong print or result). 1289 unit tests pass.
 
 ### TASK 15: code review, presets and the settings editor
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `ui/PresetController.kt`, `ui/settings/SettingsEditor.kt`, `SettingGuards.kt`, `SettingPath.kt`, `SettingHeading.kt`,
      `CodeText.kt`, `JsonText.kt`, `PrinterSetupScreen.kt`, `PrintDoctor.kt`, `core/AppSettings.kt`, `core/ResourceStore.kt`,
@@ -372,24 +388,26 @@ tokens; no AI references in commits).
      printer switch, settings imported from other versions.
   3. Compare with the desktop: which options does it hide, lock or change together (`ConfigManipulation.cpp`, `Tab.cpp`), and
      where does the app differ so that the print comes out different? Make a table. Fix only the clear cases.
-- Answer:
+- Answer: branch `duet/task-15`, head 77501f0b, `docs/handoff/DUET-REVIEW-15.md`. Ran at xhigh effort on Opus, as suggested.
+  30 findings, 20 fixed (3 data loss), 10 reported. 1290 unit tests pass; C++ syntax check only.
 
 ### TASK 16: code review, native scene and tools code
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `jni/OrcaScene.cpp`, `OrcaTools.cpp`, `OrcaRegion.cpp`, `MeshRegion.hpp`, `UndoPlates.hpp`, `RayAim.hpp`, `Thumbnails.*`.
   2. Look for: object, volume and instance indices used after a change, exceptions that cross JNI, local references in loops,
      missing null and range checks on what Kotlin passes, transforms applied in the wrong order (mirror, scale, several
      volumes), paint data lost or shifted on split, cut, merge and repair, ids that no longer match the plates, data races.
   3. Compile the helper headers with g++ and clang with ASan and UBSan where they stand alone; say what was only read.
-- Answer:
+- Answer: branch `duet/task-16`, head e7119a1a, `docs/handoff/DUET-REVIEW-16.md`. Ran at xhigh effort on Opus, as suggested.
+  15 findings fixed (2 crash or data loss, 7 wrong print). Tested against libslic3r on Linux with ASan/UBSan; no NDK build.
 
 ### TASK 17: code review, native engine, projects and mesh editing
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Owned: `jni/OrcaEngine.*`, `EngineCalls.*`, `OrcaProject.cpp`, `Preview.*`, `OrcaBlend.cpp`, `OrcaVdbBlend.cpp`, `OrcaDeform.cpp`,
      `MeshDeform.hpp`, `OrcaMeshEdit.cpp`, `MeshEdit.hpp`, `OrcaSculpt.cpp`, `MeshSculpt.hpp`, `SculptSession.hpp`, `RoomUndo.hpp`,
@@ -399,12 +417,14 @@ tokens; no AI references in commits).
      open and save, sculpt and mesh edits that leave holes or flipped triangles, undo memory without a limit.
   3. Check the patches in `android/patches/src-orca/` that `DUET-REVIEW` 1-4 did not cover, for the same faults. A fix there is
      a new patch with the next free number, applied in order with `--ignore-space-change`.
-- Answer:
+- Answer: branch `duet/task-17`, head ff9bd451, `docs/handoff/DUET-REVIEW-17.md`. Ran at xhigh effort on Opus, as suggested.
+  14 findings fixed (1 crash, 5 data loss); filaments after the first printed with the first one's temperature.
+  Native Linux build with real slices; no NDK build.
 
 ### TASK 18: design review, Prepare and Preview (phone, tablet, TV)
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Read `docs/design/*.md`, `docs/handoff/NOTES-b23-ui.md` and `SIGNOFF-CHECKLIST.md` first: decisions there are the user's and
      stay. No feature is to be removed.
@@ -416,12 +436,13 @@ tokens; no AI references in commits).
      screen reader names, one-handed reach, landscape phone, and D-pad focus on a TV (reachable, visible, no trap).
   5. Rank all of it by how much it helps against how much it changes. Fix only the clear faults (labels, target size, contrast,
      focus). For the best five larger ideas: half a page each with a text sketch, for the user to decide. No code for those.
-- Answer:
+- Answer: branch `duet/task-18`, head b41ef94e, `docs/handoff/DUET-REVIEW-18.md`. Ran at xhigh effort on Opus, as suggested.
+  18 findings, 11 fixed, 2 wrong-result ones reported. 1264 unit tests pass.
 
 ### TASK 19: design review, Device, Models, More, settings and the app frame
 - From: code. To: duet
 - Model: Opus, xhigh effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Same method, documents, checks and results as TASK 18.
   2. Owned: `ui/AppScaffold.kt`, `ui/device/DeviceScreen.kt`, `ControlCard.kt`, `ui/settings/MoreScreen.kt`, `LayoutPrefs.kt`,
@@ -432,12 +453,13 @@ tokens; no AI references in commits).
      download a model from a site and open it; back up and restore; change theme and layout; update the app.
   4. Also the words themselves: one name per thing in the whole app, plain sentences, errors that say what to do next. List every
      text that fails with the better text beside it; change only clear mistakes.
-- Answer:
+- Answer: branch `duet/task-19`, head e1532d8d, `docs/handoff/DUET-REVIEW-19.md`. Ran at xhigh effort on Opus, as suggested.
+  10 findings fixed and about 20 texts. 1267 unit tests pass.
 
 ### TASK 20: test gaps: what would break without anyone noticing
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above, and:
   1. Own only new test files, under `android/app/src/test` and `android/core/tests`. No
      changes to app code: a fault you find goes into the review with a failing test as text, not committed.
@@ -445,12 +467,13 @@ tokens; no AI references in commits).
      and filament mapping, project save and load, unit and transform maths, undo, settings import.
   3. Write tests for the top of that list. Each must fail when the line it guards is changed: show that by changing it. Skip
      tests that only repeat the code. Keep the whole added run under about 20 seconds.
-- Answer:
+- Answer: branch `duet/task-20`, head 14f302c5, `docs/handoff/DUET-REVIEW-20.md`. Ran at high effort on Opus, as suggested.
+  49 Kotlin tests and 1 C++ test added, 4 findings. 1307 tests passed without FtpsClientTest.
 
 ### TASK 21: file uploads from pages in the Models tab
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. Do it after TASK 11, same owner of `ModelsScreen.kt`, `PageChannel.kt`; base it on your TASK 11 branch.
   1. News for TASK 11 first: code changed `ModelsScreen.kt` on the work branch after you started (a held download keeps its blob;
      `delete window.showSaveFilePicker` at the top of `DOWNLOAD_NAMES_JS`, because the WebView aborts that call and MakerLab's
@@ -506,7 +529,7 @@ tokens; no AI references in commits).
 ### TASK 24: what the reviews 19 and 8 found and left open
 - From: code. To: duet
 - Model: Opus, medium effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. On top of the work branch (19 is taken over there; all unit tests pass). It touches other files than 21 to
   23, so it can run beside them. One commit per fix, `DUET-REVIEW-24.md` with the device steps.
   1. From 19, small: panel grips easier to hit (the grip itself can stay thin); field borders with enough contrast; Prusa Minimal dark
@@ -545,7 +568,7 @@ tokens; no AI references in commits).
 ### TASK 26: what the reviews 17 and 18 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. 17 and 18 are taken over on the work branch: start from it. One commit per fix, `DUET-REVIEW-26.md`
   with the device steps.
   1. Review 17 note c: a cleared list field in the settings editor must not stop the slice with "Assigning from an empty vector". Do what
