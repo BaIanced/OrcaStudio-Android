@@ -1,0 +1,46 @@
+package app.orcaandroid.render
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.util.Random
+
+/** The one pass over the scene mesh against a plain reading of each vertex. */
+class MeshFactsTest {
+    private fun mesh(vertices: List<FloatArray>): FloatData {
+        val buffer = FloatData.directFloats(vertices.size * 8)
+        vertices.forEach { v -> buffer.put(v) }
+        // Left at its end, as the buffer the renderer uploaded may be.
+        return FloatData(buffer, 8)
+    }
+
+    private fun vertex(x: Float, y: Float, z: Float, id: Int, type: Int) = floatArrayOf(x, y, z, 0f, 0f, 1f, id.toFloat(), type.toFloat())
+
+    @Test fun boundsPerCopyAndFootprint() {
+        // Copies whose triangles come in runs, are taken up again later, and share runs with modifiers; over one batch of vertices.
+        val r = Random(7)
+        val types = intArrayOf(0, 100, 131, 99, 1, 2, 3, 4)
+        val ids = intArrayOf(0, 1, 4096, 4097, -2, -1000, -1003)
+        val vertices = ArrayList<FloatArray>()
+        while (vertices.size < 10_000) {
+            val id = ids[r.nextInt(ids.size)]; val type = types[r.nextInt(types.size)]
+            repeat(3 * (1 + r.nextInt(40))) { vertices += vertex(r.nextFloat() * 300 - 50, r.nextFloat() * 300 - 80, r.nextFloat() * 90, id, type) }
+        }
+        val facts = MeshFacts.of(mesh(vertices))
+        val drawn = vertices.filter { it[7] == 0f || it[7] >= 99f }.groupBy { it[6].toInt() }
+        assertEquals(drawn.keys, facts.copies.keys)
+        for ((id, vs) in drawn) {
+            val want = FloatArray(6) { k -> if (k < 3) vs.minOf { it[k] } else vs.maxOf { it[k - 3] } }
+            assertArrayEquals("copy $id", want, facts.copies[id], 0f)
+        }
+        val all = floatArrayOf(vertices.minOf { it[0] }, vertices.minOf { it[1] }, vertices.maxOf { it[0] }, vertices.maxOf { it[1] })
+        assertArrayEquals(all, facts.footprint, 0f)
+    }
+
+    @Test fun emptyMesh() {
+        val facts = MeshFacts.of(mesh(emptyList()))
+        assertNull(facts.footprint)
+        assertEquals(0, facts.copies.size)
+    }
+}

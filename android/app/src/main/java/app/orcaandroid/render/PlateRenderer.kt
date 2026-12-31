@@ -921,8 +921,9 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
     private fun upload() {
         pendingMesh?.let {
             meshCount = uploadFloats(meshVbo, it)
-            meshBounds = footprint(it)
-            copyBounds = copyBounds(it)
+            val facts = MeshFacts.of(it)
+            meshBounds = facts.footprint
+            copyBounds = facts.copies
             meshVersion++
             pendingMesh = null
             engineMesh = pendingEngineMesh
@@ -1048,19 +1049,6 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glBufferData(GL_ARRAY_BUFFER, data.size * 4, floats(data), GL_STATIC_DRAW)
         badgeCount = data.size / 5
         badgeRects = rects
-    }
-
-    /** x0, y0, x1, y1 of the scene mesh's vertices (stride 8, position first), or null when empty. */
-    private fun footprint(data: FloatData): FloatArray? {
-        if (data.count == 0) return null
-        val b = data.data
-        val r = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (i in 0 until data.count) {
-            val x = b.get(i * 8); val y = b.get(i * 8 + 1)
-            if (x < r[0]) r[0] = x; if (y < r[1]) r[1] = y
-            if (x > r[2]) r[2] = x; if (y > r[3]) r[3] = y
-        }
-        return r
     }
 
     private fun uploadPatch(p: app.orcaandroid.core.MeshPatch) {
@@ -1975,25 +1963,6 @@ class PlateRenderer(val camera: Camera) : GLSurfaceView.Renderer {
         glDrawArrays(GL_LINES, 0, data.size / 3)
         glDisableVertexAttribArray(0)
         glLineWidth(1f)
-    }
-
-    /** Bounds of the parts (type 0, 100+) and prime towers (99) per selection id; stride 8 (position, normal, id, type). */
-    private fun copyBounds(data: FloatData): Map<Int, FloatArray> {
-        val out = HashMap<Int, FloatArray>()
-        val f = data.data
-        for (i in 0 until data.count) {
-            val type = Math.round(f.get(i * 8 + 7))
-            if (type != 0 && type != 99 && type < 100) continue
-            val r = out.getOrPut(Math.round(f.get(i * 8 + 6))) {
-                floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-            }
-            for (k in 0..2) {
-                val v = f.get(i * 8 + k)
-                if (v < r[k]) r[k] = v
-                if (v > r[k + 3]) r[k + 3] = v
-            }
-        }
-        return out
     }
 
     private fun setFilamentColors(program: Int) {
