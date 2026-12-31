@@ -76,6 +76,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +88,7 @@ import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
 import app.orcaandroid.ui.components.KeyboardOnOk
 import app.orcaandroid.ui.components.rowKeys
+import app.orcaandroid.ui.components.sliderLabel
 import app.orcaandroid.ui.components.verticalFocusScroll
 import app.orcaandroid.ui.edgeMenuOn
 import kotlin.math.roundToInt
@@ -389,7 +392,7 @@ private fun ColorEditor(key: String, color: Color, custom: Boolean, onChange: (C
             { v = it; onChange(hsv(), false) }, { onChange(hsv(), true) })
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             SWATCHES.forEach { c ->
-                Box(Modifier.size(TouchTarget.MIN).clip(CircleShape).clickable { onChange(c, true) }.padding(10.dp)
+                Box(Modifier.size(TouchTarget.MIN).clip(CircleShape).clickable { onChange(c, true) }.semantics { contentDescription = hex(c) }.padding(10.dp)
                     .background(c, CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
             }
         }
@@ -403,7 +406,7 @@ private fun GradientSlider(label: String, value: Float, brush: Brush, onValue: (
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(brush)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp)))
-            Slider(value, onValue, Modifier.fillMaxWidth(), onValueChangeFinished = onDone,
+            Slider(value, onValue, Modifier.fillMaxWidth().sliderLabel(label), onValueChangeFinished = onDone,
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.onSurface,
                     activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent))
         }

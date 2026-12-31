@@ -58,6 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.orcaandroid.BuildConfig
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,8 +77,11 @@ import app.orcaandroid.ui.edgeMenuOn
 import app.orcaandroid.ui.shows
 import app.orcaandroid.ui.theme.TouchTarget
 import app.orcaandroid.ui.components.SectionTitle
+import app.orcaandroid.ui.components.radioRow
+import app.orcaandroid.ui.components.sliderLabel
 import app.orcaandroid.ui.prepare.CalibrationDialog
 import app.orcaandroid.ui.prepare.SwitchRow
+import app.orcaandroid.ui.prepare.toggleRow
 
 /** App settings, preset management, calibration, recent files and about. */
 @Composable
@@ -330,7 +336,7 @@ private fun RecentRow(r: app.orcaandroid.core.RecentFile, onClick: () -> Unit, o
     val place = remember(r.uri) { recentPlace(context, r.uri) }
     var menu by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).combinedClickable(onLongClick = { menu = true }, onClick = onClick)
+        Row(Modifier.fillMaxWidth().heightIn(min = TouchTarget.MIN).combinedClickable(onLongClickLabel = stringResource(R.string.recent_remove), onLongClick = { menu = true }, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(if (r.isProject) Icons.Outlined.FolderZip else Icons.Outlined.Description, null, Modifier.size(18.dp),
@@ -397,7 +403,7 @@ private fun TuningSection() {
         Text("${k.label}: ${t.fmt(v)}${k.unit}" + if (kotlin.math.abs(v - k.default) > 1e-4f) "  (${t.fmt(k.default)})" else "", style = MaterialTheme.typography.bodyMedium)
         val steps = if (k.step > 0f) ((k.max - k.min) / k.step).toInt() - 1 else 0
         androidx.compose.material3.Slider(v, { t.set(k.key, if (k.step > 0f) k.min + kotlin.math.round((it - k.min) / k.step) * k.step else it) },
-            valueRange = k.min..k.max, steps = steps.coerceIn(0, 200))
+            Modifier.sliderLabel("${k.label}: ${t.fmt(v)}${k.unit}"), valueRange = k.min..k.max, steps = steps.coerceIn(0, 200))
     }
     TextButton(onClick = { t.reset() }) { Text(stringResource(R.string.reset)) }
 }
@@ -405,8 +411,9 @@ private fun TuningSection() {
 /** A zoom speed slider (in %, the label takes the formatted value), applied live. */
 @Composable
 private fun ZoomSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, onSet: (Float) -> Unit) {
-    Text(stringResource(label, kotlin.math.round(value * 100).toInt().toString() + "%"), style = MaterialTheme.typography.bodyMedium)
-    androidx.compose.material3.Slider(value, onSet, valueRange = range)
+    val text = stringResource(label, kotlin.math.round(value * 100).toInt().toString() + "%")
+    Text(text, style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.material3.Slider(value, onSet, Modifier.sliderLabel(text), valueRange = range)
 }
 
 /** Asks for the backup passphrase ([confirm]: twice, for a new backup). */
@@ -561,9 +568,9 @@ private fun ThemePresetList(state: UiState, vm: AppViewModel) {
     Text(stringResource(R.string.color_preset), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     app.orcaandroid.ui.theme.ThemePreset.entries.forEach { p ->
         val selected = !state.chrome.dynamicColor && state.chrome.themeSpec.preset == p.key
-        Row(Modifier.fillMaxWidth().clickable { vm.setThemePreset(p.key) }.padding(vertical = 2.dp),
+        Row(Modifier.fillMaxWidth().radioRow(selected) { vm.setThemePreset(p.key) }.padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RadioButton(selected, { vm.setThemePreset(p.key) })
+            RadioButton(selected, null, Modifier.size(TouchTarget.MIN))
             Text(stringResource(p.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             app.orcaandroid.ui.theme.PresetSwatches(p, dark, 16)
         }
@@ -607,8 +614,8 @@ private fun FilamentVendorsDialog(state: UiState, vm: AppViewModel, onDismiss: (
                 }
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(shown) { v ->
-                        Row(Modifier.fillMaxWidth().clickable { hidden = if (v in hidden) hidden - v else hidden + v }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(v !in hidden, { hidden = if (it) hidden - v else hidden + v })
+                        Row(Modifier.fillMaxWidth().toggleRow(v !in hidden, Role.Checkbox) { hidden = if (it) hidden - v else hidden + v }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(v !in hidden, null, Modifier.size(TouchTarget.MIN))
                             Text(v)
                         }
                     }
@@ -634,18 +641,21 @@ private fun PlateTypesDialog(state: UiState, vm: AppViewModel, onDismiss: () -> 
                 item {
                     Text(stringResource(R.string.plate_types_hint), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth().clickable { preferred = "" }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(preferred.isEmpty(), { preferred = "" })
+                    Row(Modifier.fillMaxWidth().radioRow(preferred.isEmpty()) { preferred = "" }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(preferred.isEmpty(), null, Modifier.size(TouchTarget.MIN))
                         Text(stringResource(R.string.plate_type_printer_default))
                     }
                     HorizontalDivider()
                 }
                 items(types) { t ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val name = vm.translator.plate(t)
+                        val useNew = stringResource(R.string.plate_type_for_new, name)
                         // The default stays visible.
-                        Checkbox(t !in hidden || t == preferred, { hidden = if (it) hidden - t else hidden + t }, enabled = t != preferred)
-                        Text(vm.translator.plate(t), Modifier.weight(1f))
-                        RadioButton(t == preferred, { preferred = t; hidden = hidden - t })
+                        Checkbox(t !in hidden || t == preferred, { hidden = if (it) hidden - t else hidden + t },
+                            Modifier.semantics { contentDescription = name }, enabled = t != preferred)
+                        Text(name, Modifier.weight(1f))
+                        RadioButton(t == preferred, { preferred = t; hidden = hidden - t }, Modifier.semantics { contentDescription = useNew })
                     }
                 }
             }

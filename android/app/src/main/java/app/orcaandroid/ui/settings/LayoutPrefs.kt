@@ -23,6 +23,7 @@ import app.orcaandroid.R
 import app.orcaandroid.core.ViewDefaults
 import app.orcaandroid.ui.AppViewModel
 import app.orcaandroid.ui.UiState
+import app.orcaandroid.ui.components.sliderLabel
 import app.orcaandroid.ui.prepare.SwitchRow
 import kotlin.math.roundToInt
 
@@ -85,8 +86,10 @@ internal fun EdgeHandlePrefs(state: UiState, vm: AppViewModel) {
 @Composable
 private fun PercentSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, onRelease: Boolean, onSet: (Float) -> Unit, scale: Int = 100) {
     var live by remember(value) { mutableFloatStateOf(value) }
-    Text(stringResource(label, (live * scale).roundToInt()), style = MaterialTheme.typography.bodyMedium)
-    if (onRelease) Slider(live, { live = it }, valueRange = range, onValueChangeFinished = { onSet((live * 20).roundToInt() / 20f) })
-    else Slider(value, onSet, valueRange = range)
+    val text = stringResource(label, (live * scale).roundToInt())
+    Text(text, style = MaterialTheme.typography.bodyMedium)
+    val name = Modifier.sliderLabel(text)
+    if (onRelease) Slider(live, { live = it }, name, valueRange = range, onValueChangeFinished = { onSet((live * 20).roundToInt() / 20f) })
+    else Slider(value, onSet, name, valueRange = range)
 }
 
