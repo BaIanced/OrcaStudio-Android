@@ -1,6 +1,7 @@
 package app.orcaandroid.ui
 
 import app.orcaandroid.core.Instance
+import app.orcaandroid.core.ObjectIds
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.SceneObject
 import app.orcaandroid.core.Vec3
@@ -34,6 +35,35 @@ class ObjectNowTest {
         assertEquals(0, objectNow(1, scene(O("A"), O("B")), scene(O("B", 9f))))
         // Two of a kind that both moved: the one with its number.
         assertEquals(0, objectNow(0, scene(O("cube", 1f), O("cube", 2f), O("C")), scene(O("cube", 11f), O("cube", 12f))))
+    }
+
+    /** The engine's ids decide where a scene has them: [ids] per object as "object:copies:parts". */
+    private fun known(vararg ids: String) = scene(*Array(ids.size) { O("cube") }).copy(ids = ids.map { s ->
+        val (o, copies, parts) = s.split(":").map { part -> part.split(",").map { it.toLong() } }
+        ObjectIds(o.single(), copies, parts)
+    })
+    private val three = known("1:11:21", "2:12,13,14:22,23,24", "3:15:25")
+
+    @Test fun idsTellTwinsApart() {
+        assertEquals(1, objectNow(2, three, known("1:11:21", "3:15:25")))
+        assertNull(objectNow(1, three, known("1:11:21", "3:15:25")))
+        // One went and one came: as many objects as before, but not the same.
+        assertNull(objectNow(1, three, known("1:11:21", "3:15:25", "4:16:26")))
+        assertEquals(1, objectNow(2, three, known("1:11:21", "3:15:25", "4:16:26")))
+        // Made anew in its place.
+        assertEquals(1, objectNow(1, three, known("1:11:21", "9:12:22", "3:15:25")))
+    }
+
+    @Test fun theSelectedCopyAndPartMoveUp() {
+        val fewer = known("2:12,14:23,24", "3:15:25")
+        assertEquals(Selection(0, 1), Selection(1, 2).after(three, fewer))
+        assertEquals(Selection(0, 0, 0), Selection(1, 0, 1).after(three, fewer))
+        // Gone: the number stays, the selection then takes one that exists.
+        assertEquals(Selection(0, 1), Selection(1, 1).after(three, fewer))
+        assertEquals(Selection(1), Selection(2).after(three, fewer))
+        assertNull(Selection(0).after(three, fewer))
+        // Without ids as before.
+        assertEquals(Selection(0, 2, 1), Selection(1, 2, 1).after(scene(O("A"), O("B")), scene(O("B"))))
     }
 
     /** An AI tool's scene that arrives after the one of a later edit must not bring the older plate back. */

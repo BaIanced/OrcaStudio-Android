@@ -2,7 +2,10 @@ package app.orcaandroid.core
 
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +36,31 @@ internal class BackgroundSlice {
 }
 
 /**
+ * Coroutine context of an edit: the scene its object, copy and part numbers were picked in. The engine then finds the same ones when
+ * the call's turn comes, or ends it with [ObjectGone]: a delete that waits behind a slice shifts the numbers of all later ones.
+ */
+class PickedIn(val scene: Scene) : AbstractCoroutineContextElement(PickedIn) {
+    companion object Key : CoroutineContext.Key<PickedIn>
+}
+
+/** Adds what the numbers in [args] mean in the scene [picked], as "ids" (jni/FindAgain.hpp). Numbers it does not have get none. */
+internal fun addIds(args: JSONObject, picked: Scene): JSONObject {
+    val out = JSONObject()
+    if (args.has("object")) picked.ids.getOrNull(args.optInt("object", -1))?.let { o ->
+        out.put("object", o.obj)
+        o.copies.getOrNull(args.optInt("instance", -1))?.let { out.put("instance", it) }
+        for (part in listOf("volume", "src", "tool")) o.parts.getOrNull(args.optInt(part, -1))?.let { out.put(part, it) }
+    }
+    // Of a list all or none: the engine reads them side by side.
+    args.optJSONArray("objects")?.map { picked.ids.getOrNull(it as Int)?.obj }?.takeIf { null !in it }?.let { out.put("objects", JSONArray(it)) }
+    args.optJSONArray("items")?.map { item ->
+        val (o, i) = item as? List<*> ?: (item as JSONArray).map { it }
+        picked.ids.getOrNull(o as Int)?.let { ids -> ids.copies.getOrNull(i as Int)?.let { JSONArray(listOf(ids.obj, it)) } }
+    }?.takeIf { null !in it }?.let { out.put("items", JSONArray(it)) }
+    return if (out.length() == 0) args else args.put("ids", out)
+}
+
+/**
  * Typed Kotlin API over the native engine. The core is not re-entrant, so every call runs on one
  * dedicated thread; only [cancel] may be called concurrently.
  */
@@ -42,6 +70,7 @@ class Engine(private val cacheDir: File) {
 
     private suspend fun call(method: String, args: JSONObject = JSONObject()): JSONObject {
         preempt()
+        currentCoroutineContext()[PickedIn]?.let { addIds(args, it.scene) }
         return withContext(thread) {
             // Android's JSONObject.toString() returns null when a nested array holds NaN or Infinity (put() rejects them
             // only at the top level); unchecked, that null surfaced as a bare NullPointerException dialog (r197).
@@ -516,6 +545,10 @@ class Engine(private val cacheDir: File) {
                     wipeTowerSet = p.optJSONArray("wipe_tower_set")?.floats()?.let { it[0] to it[1] },
                 )
             } },
+            ids = o.getJSONArray("objects").map {
+                fun ids(a: JSONArray) = a.map { e -> (e as JSONObject).getLong("id") }
+                (it as JSONObject).let { obj -> ObjectIds(obj.getLong("id"), ids(obj.getJSONArray("instances")), ids(obj.getJSONArray("volumes"))) }
+            },
             objects = o.getJSONArray("objects").let { a -> List(a.length()) { i ->
                 val obj = a.getJSONObject(i)
                 SceneObject(

@@ -6,6 +6,7 @@
 // under the centre of its bounding box. Keeping this layout makes positions compatible with
 // desktop 3MF projects.
 
+#include "FindAgain.hpp"
 #include "OrcaEngine.hpp"
 #include "Thumbnails.hpp"
 
@@ -933,7 +934,8 @@ json OrcaEngine::scene_json()
             if (plate >= 0)
                 ++per_plate[plate];
             Vec3d rot = inst->get_rotation() * (180. / M_PI);
-            instances.push_back({{"plate", plate},
+            instances.push_back({{"id", inst->id().id},
+                                 {"plate", plate},
                                  {"offset", vec_json(inst->get_offset())},
                                  {"rotation", vec_json(rot)},
                                  {"scale", vec_json(inst->get_scaling_factor())},
@@ -954,7 +956,8 @@ json OrcaEngine::scene_json()
         for (const ModelVolume *vol : obj->volumes) {
             triangles += vol->mesh().facets_count();
             const Vec3d size = vol->mesh().bounding_box().size().cwiseProduct(vol->get_scaling_factor());
-            volumes.push_back({{"name", vol->name},
+            volumes.push_back({{"id", vol->id().id},
+                               {"name", vol->name},
                                {"type", volume_type_code(vol->type())},
                                {"settings", config_json(vol->config)},
                                {"offset", vec_json(vol->get_offset())},
@@ -965,7 +968,8 @@ json OrcaEngine::scene_json()
         json ranges = json::array();
         for (const auto &[range, cfg] : obj->layer_config_ranges)
             ranges.push_back({{"from", range.first}, {"to", range.second}, {"settings", config_json(cfg)}});
-        objects.push_back({{"name", obj->name},
+        objects.push_back({{"id", obj->id().id},
+                           {"name", obj->name},
                            {"triangles", triangles},
                            {"layer_ranges", ranges},
                            {"layer_profile", !obj->layer_height_profile.empty()},
@@ -1076,6 +1080,12 @@ json OrcaEngine::scene()
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     return commit();
+}
+
+void OrcaEngine::find_again(json &args)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    findagain::apply(args, m_model->objects);
 }
 
 json OrcaEngine::refresh_towers()

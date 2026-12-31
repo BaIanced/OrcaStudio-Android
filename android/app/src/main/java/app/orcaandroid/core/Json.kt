@@ -5,7 +5,11 @@ import org.json.JSONObject
 
 class OrcaException(message: String) : Exception(message)
 
+/** An edit whose object, copy or part is gone when its turn comes ([PickedIn]): a cancellation, so it ends without a message. */
+class ObjectGone(message: String) : kotlinx.coroutines.CancellationException(message)
+
 internal fun JSONObject.throwIfError(): JSONObject {
+    if (optBoolean("gone")) throw ObjectGone(getString("error"))
     if (has("error")) throw OrcaException(getString("error"))
     return this
 }

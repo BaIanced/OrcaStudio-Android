@@ -7,6 +7,7 @@ import app.orcaandroid.R
 import app.orcaandroid.container
 import app.orcaandroid.core.PrintHistory
 import app.orcaandroid.core.FitIssue
+import app.orcaandroid.core.PickedIn
 import app.orcaandroid.core.PresetType
 import app.orcaandroid.core.Scene
 import app.orcaandroid.core.Vec3
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** The selection as far as [scene] still has it: a copy that is gone gives the object's last one, a part that is gone the object. */
@@ -28,26 +30,35 @@ internal fun Selection.within(scene: Scene): Selection? {
 }
 
 /**
+ * What was selected in [before], in [now]: a delete, an undo or a redo shifts the numbers of objects, copies and parts. Null when the
+ * object is gone; of a copy or part that is gone the number stays ([within] then picks one that exists).
+ */
+internal fun Selection.after(before: Scene, now: Scene): Selection? {
+    val o = objectNow(obj, before, now) ?: return null
+    val was = before.ids.getOrNull(obj)
+    val ids = now.ids.getOrNull(o)?.takeIf { it.obj == was?.obj } ?: return copy(obj = o)
+    // The same place first: parts copied inside an object can share an id.
+    fun number(n: Int, was: List<Long>, now: List<Long>) = if (n !in was.indices || now.getOrNull(n) == was[n]) n else now.indexOf(was[n]).takeIf { it >= 0 } ?: n
+    return copy(obj = o, instance = number(instance, was!!.copies, ids.copies), volume = number(volume, was.parts, ids.parts))
+}
+
+/**
  * The number in [now] of object [index] of [before]: a delete, an undo or a redo shifts the numbers. Null when the object is gone or
  * can't be told from another.
  */
 internal fun objectNow(index: Int, before: Scene, now: Scene): Int? {
+    val id = before.ids.getOrNull(index)?.obj
+    if (id != null && now.ids.isNotEmpty()) {
+        now.ids.indexOfFirst { it.obj == id }.takeIf { it >= 0 }?.let { return it }
+        // The edit made a new object of it, in its place.
+        return index.takeIf { now.ids.size == before.ids.size && it in now.ids.indices && before.ids.none { o -> o.obj == now.ids[it].obj } }
+    }
     if (now.objects.size == before.objects.size) return index.takeIf { it in now.objects.indices }
     val was = before.objects.getOrNull(index) ?: return null
     now.objects.firstOrNull { it.copy(index = was.index) == was }?.let { return it.index }
     // Edited or moved in the same step, for example by a new plate grid.
     val alike = now.objects.filter { it.name == was.name && it.triangles == was.triangles }
     return (alike.singleOrNull() ?: alike.firstOrNull { it.index == index })?.index
-}
-
-/** What was picked in [before] as it is in [now], for a delete: null when an edit in between took it away or left it in doubt. */
-internal fun Selection.stillIn(now: Scene, before: Scene): Selection? {
-    val was = before.objects.getOrNull(obj) ?: return null
-    val o = objectNow(obj, before, now)?.let { now.objects[it] } ?: return null
-    if (o.name != was.name || volume >= 0 && o.volumes.size != was.volumes.size) return null
-    if (o.instances.size == was.instances.size) return copy(obj = o.index)
-    val copy = was.instances.getOrNull(instance) ?: return null
-    return o.instances.firstOrNull { it.copy(index = copy.index) == copy }?.let { copy(obj = o.index, instance = it.index) }
 }
 
 /** The height without its rounding residue: an edit of one copy puts them all on the bed again, which leaves about 1e-15 mm. */
@@ -388,7 +399,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
 
     private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { s ->
         // The focus room keeps its own object and closes when that one is gone.
-        fun Selection.now() = if (s.workspace.focus != null) this else objectNow(obj, s.workspace.scene, scene)?.let { copy(obj = it) }
+        fun Selection.now() = if (s.workspace.focus != null) this else after(s.workspace.scene, scene)
         val multi = s.workspace.multiSelection.mapNotNull { it.now() }.filter { it.obj < scene.objects.size && it.instance < scene.objects[it.obj].instances.size }
         s.copy(
             // samePlates is about this step alone.
@@ -423,7 +434,12 @@ class Store(val app: Application, val scope: CoroutineScope) {
         edits.takeWhile { it !== own }.forEach { it.join() }
     }
 
-    /** Runs an engine operation that returns the new scene; [commits] as in [applyScene]. */
-    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, block: suspend () -> Scene) =
-        edit(busy, cancel) { applyScene(block(), commits = commits) }
+    /**
+     * Runs an engine operation that returns the new scene; [commits] as in [applyScene]. The object, copy and part numbers it names
+     * are those of the scene on the screen now ([PickedIn]), also when it has to wait behind a slice and other edits.
+     */
+    fun sceneOp(busy: String? = null, cancel: (() -> Unit)? = null, commits: Int = 0, block: suspend () -> Scene): Job {
+        val picked = PickedIn(value.workspace.scene)
+        return edit(busy, cancel) { applyScene(withContext(picked) { block() }, commits = commits) }
+    }
 }

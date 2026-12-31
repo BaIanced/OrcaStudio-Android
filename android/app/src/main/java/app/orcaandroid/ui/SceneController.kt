@@ -256,37 +256,18 @@ class SceneController(private val store: Store, private val presets: PresetContr
     /** Deletes the selected part, else the selected copy, else the whole object; or all selected copies. */
     fun deleteSelected() {
         val multi = store.value.workspace.multiSelection
-        val picked = store.value.workspace.scene
         if (multi.isNotEmpty()) {
             store.update { it.copy(workspace = it.workspace.copy(multiSelection = emptyList(), tool = Tool.None)) }
-            store.edit {
-                val items = still(multi, picked).ifEmpty { return@edit }
-                store.applyScene(engine.deleteItems(items.map { it.obj to it.instance }), commits = 1)
-            }
+            store.sceneOp(commits = 1) { engine.deleteItems(multi.map { it.obj to it.instance }) }
             return
         }
-        val asked = selection ?: return
+        val sel = selection ?: return
+        val type = store.value.workspace.scene.objects.getOrNull(sel.obj)?.volumes?.firstOrNull { it.index == sel.volume }?.type
         store.update { it.copy(workspace = it.workspace.copy(selection = null, tool = Tool.None)) }
-        store.edit {
-            val sel = still(listOf(asked), picked).firstOrNull() ?: return@edit
-            val obj = store.value.workspace.scene.objects.getOrNull(sel.obj)
-            val vol = obj?.volumes?.firstOrNull { it.index == sel.volume }
-            val scene = when {
-                sel.volume >= 0 -> if (volumeRebuiltByDesign(vol?.type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume)
-                (obj?.instances?.size ?: 1) > 1 -> engine.deleteInstance(sel.obj, sel.instance)
-                else -> engine.deleteObject(sel.obj)
-            }
-            store.applyScene(scene, commits = if (sel.volume >= 0) 0 else 1)
-        }
-    }
-
-    /**
-     * [items] picked in the scene [picked], as they are once the edits before this one are done. A delete that still waits behind a
-     * slice leaves its object on the screen, and a second one by the old number would take the next object.
-     */
-    private suspend fun still(items: List<Selection>, picked: Scene): List<Selection> {
-        store.afterEarlierEdits()
-        return items.mapNotNull { it.stillIn(store.value.workspace.scene, picked) }.distinct()
+        // The object goes with its last copy. Behind a slice it stays on the screen; deleted a second time meanwhile, it is gone by then
+        // and the next one stays.
+        if (sel.volume < 0) store.sceneOp(commits = 1) { engine.deleteItems(listOf(sel.obj to sel.instance)) }
+        else store.sceneOp { if (volumeRebuiltByDesign(type)) tagged(sel.obj) { engine.deleteVolume(sel.obj, sel.volume) } else engine.deleteVolume(sel.obj, sel.volume) }
     }
 
     /** Deletes every object, as one undo step. */
