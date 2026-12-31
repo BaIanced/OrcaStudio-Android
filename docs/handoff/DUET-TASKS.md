@@ -472,6 +472,8 @@ tokens; no AI references in commits).
 - Ask: the batch rules above. Do it after TASK 21, on top of the work branch: 14, 10 and 11 are taken over there, plus a code fix for
   the send bug of review 14 (a send keeps the plate that was tapped), so leave that one out. One commit per fix, tests where it runs
   without Android, and `DUET-REVIEW-22.md` with the device steps.
+  0. Update (code): 13 and 8 are taken over too. The redirect cookies of point 3 are fixed by task 8, so leave them out. Take these small
+     ones along: `toPlate` in `McpTools.kt` says it replaces a model that it now keeps (13); a .gltf picked together with its .bin (8).
   1. Review 14: edits to later objects while a delete waits hit the neighbour (object ids instead of positions); Redo of a plate
      delete leaves another plate active; "Edit shape" without a change drops every slice.
   2. Review 10: `onSurfaceTextureDestroyed` and the lost camera picture; old trays from `fullStatus()` shown as current; obn.log
