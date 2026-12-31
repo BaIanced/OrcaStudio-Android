@@ -529,6 +529,14 @@ object MeshConvert {
             return out.array()
         }
 
+        private var spent = 0L
+
+        /** Counts what is read: every node reads its mesh again, so a small file could ask for hours of it. */
+        fun spend(n: Long) {
+            spent += n
+            if (spent > MAX_NUMBERS_READ) throw ModelDataTooLargeException()
+        }
+
         /** An accessor as floats (count x components); integer types are read as their value. */
         fun accessor(i: Int): Pair<FloatArray, Int> {
             val a = json.getJSONArray("accessors").getJSONObject(i)
@@ -538,6 +546,7 @@ object MeshConvert {
             require(count >= 0) { "accessor count" }
             if (!a.has("bufferView")) {
                 require(count <= MAX_ZERO_ACCESSOR) { "accessor count" }
+                spend(count.toLong() * comps)
                 return FloatArray(count * comps) to comps
             }
             val (data, off, stride0) = viewBytes(a.getInt("bufferView"))
@@ -546,6 +555,7 @@ object MeshConvert {
             val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
             val base = off + a.optInt("byteOffset", 0)
             require(count == 0 || (base >= 0 && base + (count - 1L) * stride + comps * csize <= data.size)) { "accessor outside its buffer" }
+            spend(count.toLong() * comps)
             val out = FloatArray(count * comps)
             for (e in 0 until count) for (c in 0 until comps) {
                 val p = base + e * stride + c * csize
@@ -581,6 +591,7 @@ object MeshConvert {
         fun mesh(mesh: JSONObject, m: FloatArray, out: TriBuilder) {
             val prims = mesh.getJSONArray("primitives")
             for (pi in 0 until prims.length()) {
+                spend(100)
                 val p = prims.getJSONObject(pi)
                 val mode = p.optInt("mode", 4)
                 if (mode !in 4..6) continue
@@ -658,6 +669,7 @@ object MeshConvert {
             const val MAX_NODE_DEPTH = 1000
             const val MAX_JSON_DEPTH = 256
             const val MAX_ZERO_ACCESSOR = 1_000_000
+            const val MAX_NUMBERS_READ = 400_000_000L // a model at the triangle cap, colored and textured, needs 150 million
             val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         }
     }
