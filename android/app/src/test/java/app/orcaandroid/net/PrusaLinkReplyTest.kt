@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -63,5 +64,13 @@ class PrusaLinkReplyTest {
             }
         }
         assertEquals(List(3) { "GET /api/v1/job" }, asked)
+    }
+
+    @Test
+    fun aMissingTemperatureIsNotReported() {
+        status = """{"printer":{"state":"IDLE","temp_nozzle":24.1}}"""
+        val s = host.status()!!
+        assertEquals(24.1f, s.nozzleTemp)
+        assertNull(s.bedTemp)
     }
 }

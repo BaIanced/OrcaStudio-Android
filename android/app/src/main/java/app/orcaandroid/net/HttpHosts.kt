@@ -312,6 +312,9 @@ private fun taken(answer: String): String {
     return answer
 }
 
+/** A temperature of a status reply; null when it is missing or null there, as for a heater the printer does not have. */
+private fun JSONObject.temperature(name: String): Float? = optDouble(name).takeIf { !it.isNaN() }?.toFloat()
+
 private fun keyHeaders(c: PrinterConnection) = if (c.apiKey.isBlank()) emptyMap() else mapOf("X-Api-Key" to c.apiKey)
 
 // --- Klipper / Moonraker -------------------------------------------------------------------------------
@@ -484,8 +487,8 @@ internal class MoonrakerHost(
         val message = why?.takeIf { halted } ?: ps?.optString("message")?.ifBlank { null } ?: why
         return PrinterStatus(
             state, progress, ps?.optString("filename")?.ifBlank { null }, remaining,
-            r.optJSONObject("extruder")?.optDouble("temperature")?.toFloat(),
-            r.optJSONObject("heater_bed")?.optDouble("temperature")?.toFloat(),
+            r.optJSONObject("extruder")?.temperature("temperature"),
+            r.optJSONObject("heater_bed")?.temperature("temperature"),
             message,
             nozzleTarget = r.optJSONObject("extruder")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
             bedTarget = r.optJSONObject("heater_bed")?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
@@ -588,8 +591,8 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
             completion?.let { (it / 100).toFloat() },
             file?.takeIf { !it.isNull("name") }?.optString("name"),
             p?.optLong("printTimeLeft")?.takeIf { it > 0 },
-            tool?.optDouble("actual")?.toFloat(),
-            bed?.optDouble("actual")?.toFloat(),
+            tool?.temperature("actual"),
+            bed?.temperature("actual"),
             nozzleTarget = tool?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
             bedTarget = bed?.optDouble("target")?.takeIf { !it.isNaN() }?.toFloat(),
         )
@@ -698,7 +701,7 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
             state, job?.optDouble("progress")?.takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, job?.optInt("id", -1)?.takeIf { it >= 0 }?.let(::fileName),
             // Missing while the printer has no estimate yet.
             job?.optLong("time_remaining", -1)?.takeIf { it >= 0 },
-            printer?.optDouble("temp_nozzle")?.toFloat(), printer?.optDouble("temp_bed")?.toFloat(),
+            printer?.temperature("temp_nozzle"), printer?.temperature("temp_bed"),
             nozzleTarget = printer?.optDouble("target_nozzle")?.takeIf { !it.isNaN() }?.toFloat(),
             bedTarget = printer?.optDouble("target_bed")?.takeIf { !it.isNaN() }?.toFloat(),
         )
@@ -780,7 +783,7 @@ internal class DuetHost(
         return PrinterStatus(
             state, s.optDouble("fractionPrinted", Double.NaN).takeIf { !it.isNaN() }?.let { (it / 100).toFloat() }, null,
             s.optJSONObject("timesLeft")?.optLong("file")?.takeIf { it > 0 },
-            temps?.optJSONArray("current")?.optDouble(1)?.toFloat(), temps?.optJSONObject("bed")?.optDouble("current")?.toFloat(),
+            temps?.optJSONArray("current")?.optDouble(1)?.takeIf { !it.isNaN() }?.toFloat(), temps?.optJSONObject("bed")?.temperature("current"),
         )
     }
 

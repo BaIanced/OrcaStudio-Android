@@ -129,4 +129,14 @@ class OctoPrintHostTest {
             assertTrue(e.message!!, e.message!!.contains("may not print"))
         }
     }
+
+    /** OctoPrint sends null for a heater the printer does not have or has not reported yet. */
+    @Test
+    fun aMissingTemperatureIsNotReported() {
+        job("Operational", "null")
+        temps = """{"temperature":{"bed":{"actual":null,"offset":0,"target":null},"tool0":{"actual":21.5,"offset":0,"target":0.0}}}"""
+        val s = host.status()!!
+        assertEquals(21.5f, s.nozzleTemp)
+        assertNull(s.bedTemp)
+    }
 }
