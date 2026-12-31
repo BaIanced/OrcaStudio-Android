@@ -756,7 +756,7 @@ private fun GlobalDialogs(state: UiState, vm: AppViewModel, bar: MessageBar) {
             title = { Text(stringResource(R.string.error)) },
             // Engine errors are OrcaSlicer's (translatable) messages; show them in the app's language.
             text = {
-                Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(if (state.chrome.errorDetails != null) Modifier.verticalFocusScroll() else Modifier.verticalTextScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(engineErrorText(message, vm.translator))
                     state.chrome.errorHint?.let { Text(it) }
                     state.chrome.errorDetails?.let { details ->
