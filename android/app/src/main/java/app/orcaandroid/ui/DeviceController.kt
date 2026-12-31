@@ -91,7 +91,7 @@ class DeviceController(private val store: Store) {
         val asked = store.value.device.amsPrompt != null
         pendingPrint = null
         sendAnyway = null
-        store.update { it.copy(device = it.device.copy(printerStatus = null, printerStatusError = null, amsPrompt = null, mismatchPrompt = null)) }
+        store.update { it.copy(device = it.device.copy(printerStatus = null, printerStatusError = null, printerNoStatus = false, amsPrompt = null, mismatchPrompt = null)) }
         if (asked) store.toast(store.str(R.string.print_printer_changed))
     }
 
@@ -416,7 +416,8 @@ class DeviceController(private val store: Store) {
     /** False when the printer did not answer. */
     private suspend fun refreshNow(): Boolean {
         val connection = store.value.device.connection ?: return true
-        val result = withHost(connection) { host -> runCatching { host.status()?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
+        var noStatus = false
+        val result = withHost(connection) { host -> runCatching { host.status().also { noStatus = it == null && host.hasNoStatus }?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
         // A late answer of the printer shown before: its state and job buttons must not appear under this one.
         if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return true
         val now = SystemClock.elapsedRealtime()
@@ -425,7 +426,7 @@ class DeviceController(private val store: Store) {
         if (error != null && store.container.printerStatus.value != null && keepsLastStatus(error, answeredAt?.let { now - it })) return false
         if (error == null) answeredAt = now
         store.container.printerStatus.value = result.getOrNull()
-        store.update { it.copy(device = it.device.copy(printerStatusError = error?.let { e -> e.message ?: e.toString() })) }
+        store.update { it.copy(device = it.device.copy(printerStatusError = error?.let { e -> e.message ?: e.toString() }, printerNoStatus = noStatus)) }
         return error == null
     }
 

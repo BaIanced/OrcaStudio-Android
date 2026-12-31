@@ -211,6 +211,8 @@ internal class ElegooHost(c: PrinterConnection, private val ws: Ws = Ws()) : Pri
     // The desktop reads no job state from the Centauri models, so only the OctoPrint kind has one.
     override fun status(): PrinterStatus? = if ((known ?: detect()) == Kind.OCTOPRINT) octoPrint.status() else null
 
+    override val hasNoStatus get() = known.let { it != null && it != Kind.OCTOPRINT }
+
     override fun control(action: PrintHost.JobAction): Boolean = (known ?: detect()) == Kind.OCTOPRINT && octoPrint.control(action)
 
     private companion object {

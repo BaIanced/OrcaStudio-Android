@@ -146,6 +146,9 @@ interface PrintHost {
     /** Current job state, or null if the protocol cannot report it. */
     fun status(): PrinterStatus?
 
+    /** After a [status] without an answer: the printer was reached and has no state to give, so waiting for one is no use. */
+    val hasNoStatus: Boolean get() = false
+
     /** Pause/resume/cancel of the running job; false if unsupported. */
     fun control(action: JobAction): Boolean = false
 
