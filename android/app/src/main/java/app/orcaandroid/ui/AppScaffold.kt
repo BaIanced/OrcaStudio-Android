@@ -453,23 +453,21 @@ private fun WorkspaceBody(state: UiState, vm: AppViewModel, wide: Boolean, shop:
                 val noSolid = remember(scad.shapes) { scad.shapes.pieces().none { !it.hole } }
                 val error = scad.status?.takeIf { !noSolid && scad.statusError }
                 // On its own ground over the plate, clear of the tools at the left edge and low enough to fit between the plate bar and Slice.
-                Surface(Modifier.align(Alignment.Center).padding(start = 60.dp, end = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-                    Text(error ?: stringResource(R.string.shape_start), Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
+                // (No Surface: that would keep touches from the view below it.)
+                Text(error ?: stringResource(R.string.shape_start), Modifier.align(Alignment.Center).padding(start = 60.dp, end = 8.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             // The Build workspace: the design's object alone, its shapes picked and dragged in this view.
             if (state.buildObject != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 // On its own ground: over the plate's grid lines the small letters were hard to read.
-                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-                    Text(stringResource(R.string.shape_preview_help), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
+                // No Surface: that would keep touches from a shape's handles below it.
+                Text(stringResource(R.string.shape_preview_help), Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         } else if (scad != null) Themed(Region.OPENSCAD) { Surface(m) { ScadPreviewPane(scad, vm, Modifier.fillMaxSize().then(belowHole)) } } else viewport(m)
     }

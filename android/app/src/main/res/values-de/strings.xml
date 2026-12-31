@@ -536,7 +536,7 @@
     <string name="scad_customizer">Customizer</string>
     <string name="scad_parameters">Parameter</string>
     <string name="scad_render">Auf die Platte</string>
-    <string name="scad_update">Auf der Platte aktualisieren</string>
+    <string name="scad_update">Aktualisieren</string>
     <string name="scad_add_copy">Als neues hinzufügen</string>
     <string name="scad_stop">Stopp</string>
     <string name="scad_rendering">Rendere…</string>

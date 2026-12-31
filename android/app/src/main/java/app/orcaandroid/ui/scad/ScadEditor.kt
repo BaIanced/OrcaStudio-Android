@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.AddToPhotos
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Visibility
@@ -739,7 +740,9 @@ private fun Console(s: ScadEditorState, onLine: ((Int) -> Unit)?, lineOnly: Bool
 }
 
 @Composable
-private fun Actions(s: ScadEditorState, vm: AppViewModel) {
+private fun Actions(s: ScadEditorState, vm: AppViewModel) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Where both don't fit "Add as new" is an icon: it squeezed the main button to an empty blob at large text.
+    val narrow = maxWidth < 360.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (s.rendering || s.previewing) {
@@ -752,7 +755,11 @@ private fun Actions(s: ScadEditorState, vm: AppViewModel) {
                 Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(stringResource(if (s.onPlate != null) R.string.scad_update else R.string.scad_render), maxLines = 1)
             }
-            if (s.onPlate != null) OutlinedButton(onClick = { vm.scad.render(asNew = true) }) {
+            if (s.onPlate != null && narrow) Tip(stringResource(R.string.scad_add_copy)) {
+                androidx.compose.material3.OutlinedIconButton(onClick = { vm.scad.render(asNew = true) }, modifier = Modifier.size(48.dp)) {
+                    Icon(androidx.compose.material.icons.Icons.Default.AddToPhotos, stringResource(R.string.scad_add_copy))
+                }
+            } else if (s.onPlate != null) OutlinedButton(onClick = { vm.scad.render(asNew = true) }) {
                 Text(stringResource(R.string.scad_add_copy), maxLines = 1)
             }
         }
