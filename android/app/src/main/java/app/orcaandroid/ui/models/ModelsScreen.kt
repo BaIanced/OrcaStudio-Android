@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import app.orcaandroid.ui.components.KeyboardOnOk
+import app.orcaandroid.ui.components.PageFiles
 import app.orcaandroid.ui.components.SplitAroundCutout
 import app.orcaandroid.ui.components.rowKeys
 import androidx.compose.material3.FilterChip
@@ -133,7 +134,7 @@ data class ModelSite(val label: String, val home: String, val hosts: List<String
  * The Models tab's browser. It outlives the tab (kept by the caller), so switching tabs keeps the
  * page, its history and the sign-in.
  */
-class ModelBrowser(private val context: Context, private val vm: AppViewModel, private val dark: Boolean) {
+class ModelBrowser internal constructor(private val context: Context, private val vm: AppViewModel, private val dark: Boolean, private val files: PageFiles) {
     private val scope: CoroutineScope = MainScope()
     private val prefs = context.getSharedPreferences("orca", Context.MODE_PRIVATE)
     var site by mutableStateOf(ModelSite.MAKERWORLD)
@@ -226,7 +227,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
                 android.view.MotionEvent.ACTION_DOWN -> still = !autoTap
                 android.view.MotionEvent.ACTION_MOVE -> if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop) still = false
                 android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_CANCEL -> still = false
-                android.view.MotionEvent.ACTION_UP -> if (still) gate.tapped(page.origin)
+                android.view.MotionEvent.ACTION_UP -> if (still) { gate.tapped(page.origin); fileTaps.tapped(page.origin) }
             }
             when (e.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -246,10 +247,13 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
             }
             false
         }
-        // Enter on a focused link or button (hardware keyboard, D-pad) counts as a tap too.
+        // Enter on a focused link or button (hardware keyboard, D-pad) counts as a tap too; Space presses buttons only.
         setOnKeyListener { _, code, e ->
-            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0 &&
-                code in setOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER)) gate.tapped(page.origin)
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+                val enter = code in setOf(android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+                if (enter) gate.tapped(page.origin)
+                if (enter || code == android.view.KeyEvent.KEYCODE_SPACE) fileTaps.tapped(page.origin)
+            }
             false
         }
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -266,6 +270,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                files.leave()
                 pendingBlobs.clear()
                 channel.started(url)
                 picking = false
@@ -299,6 +304,8 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
         }
         webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) { this@ModelBrowser.progress = newProgress }
+            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =
+                files.ask(callback, params, tapped = fileTaps.request(page.origin) == DownloadGate.Answer.START || assisted())
         }
         // Plain file downloads (Printables, Thingiverse, MakerWorld's "Download STL/3MF").
         setDownloadListener { url, _, disposition, mime, _ ->
@@ -361,6 +368,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
     private fun pageProcessGone(dead: WebView) {
         if (dead !== web) return
         loads++
+        files.leave()
         channel.close()
         pendingBlobs.clear()
         pendingDownload = null
@@ -480,6 +488,10 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
     /** The document in the main frame; replaced whenever another one starts. */
     private val page: PageKey get() = channel.page
     private val gate = DownloadGate(android.os.SystemClock::elapsedRealtime)
+    /** One file question per tap, counted apart from the downloads: a page may take a picture and hand back a model. */
+    private val fileTaps = DownloadGate(android.os.SystemClock::elapsedRealtime)
+    /** A screen reader or switch presses the page's buttons without a touch or key here; WebView asks for a tap itself. */
+    private fun assisted() = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isEnabled == true
     /** The app's own tap on a human check is under way: it is not the user's. */
     private var autoTap = false
 
@@ -603,6 +615,7 @@ class ModelBrowser(private val context: Context, private val vm: AppViewModel, p
     fun destroy() {
         loads++
         if (active?.get() === this) active = null
+        files.leave()
         (web.parent as? ViewGroup)?.removeView(web)
         channel.close()
         web.destroy()
@@ -938,6 +951,8 @@ private const val DOWNLOAD_NAMES_JS = """
   // The WebView has the save dialog's API but aborts every call, which pages read as the user cancelling
   // (MakerLab's exports). Without it they download through a link, which the app handles.
   delete window.showSaveFilePicker;
+  // The same for opening: without these, pages use a file input, which the app answers.
+  delete window.showOpenFilePicker; delete window.showDirectoryPicker;
   // Affiliate trackers (3D Filament Profiles) add "?..." to every link on its click, which breaks a blob: address.
   function clean(v){ return String(v).replace(/^(blob:[^?]*)\?.*$/, '$1'); }
   var proto = HTMLAnchorElement.prototype, href = Object.getOwnPropertyDescriptor(proto, 'href'), setAttr = proto.setAttribute;

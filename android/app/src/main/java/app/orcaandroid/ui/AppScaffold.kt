@@ -231,7 +231,8 @@ private fun MainLayout(state: UiState, vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // A theme change makes a new browser: the WebView takes light / dark from the context it is made with.
     val dark = app.orcaandroid.ui.components.appIsDark()
-    val browser = remember(dark) { lazy { ModelBrowser(context, vm, dark) } }
+    val pageFiles = app.orcaandroid.ui.components.rememberPageFiles(vm::toast)
+    val browser = remember(dark) { lazy { ModelBrowser(context, vm, dark, pageFiles) } }
     DisposableEffect(browser) { onDispose { if (browser.isInitialized()) browser.value.destroy() } }
     LaunchedEffect(browser, state.chrome.modelsUrl) {
         state.chrome.modelsUrl?.let { browser.value.openUrl(it); vm.modelsUrlOpened() }
