@@ -58,7 +58,8 @@
     <string name="color_scheme">Farbschema</string>
     <string name="compare_presets">Presets vergleichen</string>
     <string name="compare_with">Vergleichen mit…</string>
-    <string name="connect_printer">Drucker verbinden, um Drucke zu senden</string>
+    <string name="connect_printer_short">Drucker verbinden</string>
+    <string name="change_connection">Verbindung ändern</string>
     <string name="connection">Verbindung</string>
     <string name="cost">Kosten</string>
     <string name="creating_text">Erzeuge Text…</string>
@@ -263,6 +264,7 @@
     <string name="sample_models">Beispielmodelle</string>
     <string name="save">Speichern</string>
     <string name="save_as">Speichern als…</string>
+    <string name="save_gcode">G-Code speichern</string>
     <string name="save_gcode_3mf">Geslicte Platte speichern (.gcode.3mf)</string>
     <string name="save_preset_title">Als eigenes Preset speichern</string>
     <string name="save_project">Projekt speichern…</string>

@@ -1,6 +1,5 @@
 package app.orcaandroid.ui.preview
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,26 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import app.orcaandroid.ui.components.verticalFocusScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import app.orcaandroid.ui.SliceStatus
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,13 +47,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
-import androidx.core.content.FileProvider
 import app.orcaandroid.R
 import app.orcaandroid.core.SliceResult
 import app.orcaandroid.render.PreviewData
@@ -89,10 +74,8 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.orcaandroid.ui.prepare.SliceRunning
-import app.orcaandroid.ui.prepare.Tip
 
 /** Extrusion role names as the desktop shows them, by ExtrusionRole value. */
 internal val ROLE_NAMES = listOf(
@@ -111,7 +94,19 @@ private fun roleColor(role: Int): Color {
 @Composable
 fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
     val result = state.slicing.shownResult
-    Column(Modifier.fillMaxSize().verticalFocusScroll().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var timeInBar by remember { mutableStateOf(true) }
+    Column(Modifier.fillMaxSize()) {
+        // Above the scrolling part, so Print stays in view: also with the panel at its smallest, which is as high as the bar.
+        if (result != null) PrintBar(state, vm, result) { timeInBar = it }
+        PreviewBody(state, vm, result, timeInBar, Modifier.weight(1f).fillMaxWidth())
+    }
+}
+
+/** What scrolls below the print bar. */
+@Composable
+private fun PreviewBody(state: UiState, vm: AppViewModel, result: SliceResult?, timeInBar: Boolean, modifier: Modifier) {
+    Column(modifier.verticalFocusScroll().padding(start = 12.dp, end = 12.dp, top = if (result != null) 0.dp else 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (result == null) {
             val running = state.slicing.slice as? SliceStatus.Running
             // Slicing (also a repeat after a setting changed meanwhile): the 3D view's Slice button shows this only on Prepare.
@@ -149,8 +144,8 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
         }
         // Another plate is slicing (Slice all) while this one is open: its progress and Cancel.
         (state.slicing.slice as? SliceStatus.Running)?.takeIf { !it.background }?.let { SliceRunning(it, vm) }
-        Summary(state, vm, result)
-        Actions(state, vm, result)
+        SendNotes(state, vm, result)
+        Summary(state, vm, result, timeInBar)
         if (state.slicing.preview.showGcode) GcodeView(state, result)
         Legend(state, vm, result)
         if (!result.external) LayerTools(state, vm, result)
@@ -158,10 +153,10 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
 }
 
 @Composable
-private fun Summary(state: UiState, vm: AppViewModel, r: SliceResult) {
+private fun Summary(state: UiState, vm: AppViewModel, r: SliceResult, timeInBar: Boolean) {
     Card(shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(formatDuration(r.printTimeSeconds), style = MaterialTheme.typography.headlineSmall)
+            if (!timeInBar) Text(formatDuration(r.printTimeSeconds), style = MaterialTheme.typography.headlineSmall)
             LabeledValue(stringResource(R.string.filament), "%.2f m · %.1f g".format(Locale.ROOT, r.filamentMm / 1000, r.filamentGrams))
             if (r.cost > 0) LabeledValue(stringResource(R.string.cost), "%.2f".format(Locale.ROOT, r.cost))
             LabeledValue(stringResource(R.string.layers), r.layers.size.toString())
@@ -187,95 +182,26 @@ private fun Summary(state: UiState, vm: AppViewModel, r: SliceResult) {
 
 /** Progress and Cancel of the send that runs. */
 @Composable
-private fun SendRunning(upload: UploadState.Running, vm: AppViewModel) {
+internal fun SendRunning(upload: UploadState.Running, vm: AppViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.weight(1f))
         TextButton(onClick = { vm.device.cancelUpload() }) { Text(stringResource(R.string.cancel)) }
     }
 }
 
+/** What the print bar has no room for: why Print is off, and what became of the last send. */
 @Composable
-private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
-    val context = LocalContext.current
-    val shareScope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(false) }
-    val savers = app.orcaandroid.ui.LocalSliceSavers.current
-    var menu by remember { mutableStateOf(false) }
+private fun SendNotes(state: UiState, vm: AppViewModel, r: SliceResult) {
     val connection = state.device.connection
-    val upload = state.device.upload
-    val canSend = upload !is UploadState.Running && r.blockers.isEmpty()
-
-    if (connection?.isConfigured == true && connection.type.canUpload) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.device.upload(true) }, enabled = canSend, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.PlayArrow, null); Text(stringResource(R.string.print))
-            }
-            FilledTonalButton(onClick = { vm.device.upload(false) }, enabled = canSend, modifier = Modifier.weight(1f)) {
-                Icon(Icons.AutoMirrored.Filled.Send, null); Text(stringResource(R.string.send))
-            }
-        }
-        if (r.blockers.isNotEmpty()) Text(stringResource(R.string.print_blocked), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    } else {
+    if (connection?.isConfigured == true) {
         // A "web UI only" connection cannot receive files; say so instead of asking to connect.
-        val label = if (connection?.isConfigured == true) stringResource(R.string.connection_cannot_upload, connection.type.label)
-        else stringResource(R.string.connect_printer)
-        OutlinedButton(onClick = { vm.device.connectionDialogRequested = true; vm.setScreen(Screen.DEVICE) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        if (!connection.type.canUpload) Text(stringResource(R.string.connection_cannot_upload, connection.type.label), style = MaterialTheme.typography.bodySmall)
+        else if (r.blockers.isNotEmpty()) Text(stringResource(R.string.print_blocked), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
-    state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
-    state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }
-    when (upload) {
-        is UploadState.Running -> SendRunning(upload, vm)
-        is UploadState.Done -> {
-            Text(upload.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-            // Like the site's slicer logger, which asks after each slice: log what was just sent.
-            TextButton(onClick = vm.files::logPrintToFilamentProfiles) { Text(stringResource(R.string.fp_log_print)) }
-        }
-        null -> {}
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { savers.gcode(vm.files.gcodeFileName()) }) { Icon(Icons.Default.Save, null); Text(" G-code") }
-        Tip(stringResource(R.string.share)) { IconButton(enabled = !sharing, onClick = {
-            val name = vm.files.gcodeFileName()
-            // One at a time: each share empties the folder first.
-            sharing = true
-            shareScope.launch {
-                // Receivers show the file's own name, so share a copy named like "Save G-code" would.
-                val file = try {
-                    val exported = vm.files.exportedGcode("File", name) ?: return@launch
-                    withContext(Dispatchers.IO) {
-                        File(context.cacheDir, "out/share").let { dir ->
-                            dir.deleteRecursively(); dir.mkdirs()
-                            exported.copyTo(File(dir, name), overwrite = true)
-                        }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    vm.showError(e.message ?: e.toString())
-                    return@launch
-                } finally {
-                    sharing = false
-                }
-                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-                    .putExtra(Intent.EXTRA_TITLE, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(Intent.createChooser(send, null))
-            }
-        }) { Icon(Icons.Default.Share, stringResource(R.string.share)) } }
-        Tip(stringResource(R.string.show_gcode)) { IconButton(onClick = { vm.slicing.updatePreview { it.copy(showGcode = !it.showGcode) } }) {
-            Icon(Icons.Default.Code, stringResource(R.string.show_gcode), tint = if (state.slicing.preview.showGcode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        } }
-        Box {
-            Tip(stringResource(R.string.more)) { IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) } }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (!r.external) DropdownMenuItem(text = { Text(stringResource(R.string.save_gcode_3mf)) },
-                    onClick = { menu = false; savers.archive(vm.files.gcodeFileName().removeSuffix(".gcode") + ".gcode.3mf") })
-                DropdownMenuItem(text = { Text(stringResource(R.string.fp_log_print)) }, onClick = { menu = false; vm.files.logPrintToFilamentProfiles() })
-                if (!r.external && state.workspace.scene.plates.size > 1)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.slice_all)) }, onClick = { menu = false; vm.slicing.sliceAll() })
-                if (r.external) DropdownMenuItem(text = { Text(stringResource(R.string.close)) }, onClick = { menu = false; vm.slicing.closeExternal() })
-            }
-        }
+    (state.device.upload as? UploadState.Done)?.let {
+        Text(it.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        // Like the site's slicer logger, which asks after each slice: log what was just sent.
+        TextButton(onClick = vm.files::logPrintToFilamentProfiles) { Text(stringResource(R.string.fp_log_print)) }
     }
 }
 

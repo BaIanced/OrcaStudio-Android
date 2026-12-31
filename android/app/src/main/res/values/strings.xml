@@ -147,7 +147,8 @@
     <string name="color_scheme">Color scheme</string>
     <string name="compare_presets">Compare presets</string>
     <string name="compare_with">Compare with…</string>
-    <string name="connect_printer">Connect a printer to send prints</string>
+    <string name="connect_printer_short">Connect printer</string>
+    <string name="change_connection">Change connection</string>
     <string name="connection">Connection</string>
     <string name="cost">Cost</string>
     <string name="creating_text">Creating text…</string>
@@ -598,6 +599,7 @@
     <string name="sample_models">Sample models</string>
     <string name="save">Save</string>
     <string name="save_as">Save as…</string>
+    <string name="save_gcode">Save G-code</string>
     <string name="save_gcode_3mf">Save sliced plate (.gcode.3mf)</string>
     <string name="save_preset_title">Save as user preset</string>
     <string name="save_project">Save project…</string>
