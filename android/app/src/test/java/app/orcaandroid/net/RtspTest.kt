@@ -154,4 +154,39 @@ internal object Rtp {
             byteArrayOf(((nal[0].toInt() and 0x60) or 28).toByte(), (flags or (nal[0].toInt() and 0x1F)).toByte()) + c.toByteArray()
         }
     }
+
+    /** Lost, repeated and swapped packets cost pictures, but none comes out changed; altered ones do no harm. Fixed seed. */
+    @Test fun brokenPacketsNeverChangeAPicture() {
+        val random = java.util.Random(10)
+        val sent = (0 until 40).map { n ->
+            val nal = ByteArray(200 + random.nextInt(3000)).also { random.nextBytes(it); it[0] = if (n % 8 == 0) 0x65 else 0x41 }
+            if (n % 8 == 0) listOf(byteArrayOf(0x67, n.toByte()), byteArrayOf(0x68, 3), nal) else listOf(nal)
+        }
+        var seq = 65_500
+        val packets = sent.flatMapIndexed { n, nals ->
+            val parts = (if (nals.size > 1) listOf(Rtp.stapA(nals[0], nals[1])) else emptyList()) + Rtp.fuA(nals.last(), 400)
+            parts.mapIndexed { i, p -> Rtp.packet(seq and 0xFFFF, n * 3000L, i == parts.size - 1, p).also { seq++ } }
+        }
+        val pictures = sent.map { AccessUnit(it, 0).annexB().toList() }.toSet()
+        fun run(list: List<ByteArray>) = ArrayList<AccessUnit>().also { out -> H264Depacketizer(96, 90_000, out::add).run { list.forEach(::packet) } }
+        assertEquals(sent.size, run(packets).size)
+        repeat(300) {
+            val list = packets.toMutableList()
+            repeat(1 + random.nextInt(4)) {
+                val at = random.nextInt(list.size - 1)
+                when (random.nextInt(3)) {
+                    0 -> list.removeAt(at)
+                    1 -> list.add(at, list[at])
+                    else -> java.util.Collections.swap(list, at, at + 1)
+                }
+            }
+            for (u in run(list)) assertTrue("a changed picture", u.annexB().toList() in pictures)
+            // Cut and altered bytes: anything may come out, but no exception.
+            run(packets.map { p ->
+                val cut = if (random.nextInt(10) == 0) p.copyOf(random.nextInt(p.size + 1)) else p.copyOf()
+                if (cut.isNotEmpty() && random.nextInt(5) == 0) cut[random.nextInt(minOf(cut.size, 20))] = random.nextInt(256).toByte()
+                cut
+            })
+        }
+    }
 }
