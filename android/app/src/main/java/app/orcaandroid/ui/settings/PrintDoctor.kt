@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.settings
 
+import app.orcaandroid.ui.components.sliderNamed
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -190,8 +191,9 @@ fun PrintDoctorDialog(state: UiState, vm: AppViewModel, onCalibration: (String) 
             text = {
                 Column(Modifier.verticalFocusScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(s.text), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.doc_slider_value, fmt(snapped)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    Slider(snapped, { pos = it }, Modifier.fillMaxWidth(), valueRange = sl.min..sl.max, steps = Math.round((sl.max - sl.min) / sl.step) - 1)
+                    val valueText = stringResource(R.string.doc_slider_value, fmt(snapped))
+                    Text(valueText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Slider(snapped, { pos = it }, Modifier.fillMaxWidth().sliderNamed(valueText), valueRange = sl.min..sl.max, steps = Math.round((sl.max - sl.min) / sl.step) - 1)
                 }
             },
             confirmButton = {

@@ -1,5 +1,6 @@
 package app.orcaandroid.ui.scad
 
+import app.orcaandroid.ui.components.sliderNamed
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -593,7 +594,7 @@ private fun Param(p: ScadParam, value: Any, modified: Boolean, onSlide: (Any) ->
                         // Many steps would draw a solid row of tick dots; show ticks only when they're few.
                         colors = if (count > 20) SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
                             else SliderDefaults.colors(),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).sliderNamed("$label: ${"%.${p.decimals(value)}f".format(v)}"),
                     )
                     Spacer(Modifier.width(12.dp))
                     NumberField(v, { onChange(it.typed().coerceIn(min, max)) }, Modifier.width(96.dp), decimals = p.decimals(value))
