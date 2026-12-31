@@ -976,7 +976,7 @@
     <string name="plugin_settings">%1$s settings</string>
     <string name="orca_cloud_plugin_installed">Installed (%1$s)</string>
     <string name="orca_cloud_browser_hint">Finish signing in in the browser, then come back to this app.</string>
-    <string name="orca_cloud_no_loopback">The browser sign-in could not start: another app uses its local ports (41172-41174). Close other slicers and try again, or sign in with your e-mail.</string>
+    <string name="orca_cloud_no_loopback">The browser sign-in could not start: its local ports (41172-41174) are not free. Close other slicers and try again, or sign in with your e-mail.</string>
     <string name="sync_orca_cloud_presets">Sync presets from Orca Cloud</string>
     <string name="sync_orca_cloud_presets_text">Your presets synced to Orca Cloud by OrcaSlicer on the desktop</string>
     <string name="syncing_orca_cloud_presets">Loading presets from Orca Cloud…</string>
