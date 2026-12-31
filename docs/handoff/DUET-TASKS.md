@@ -652,7 +652,7 @@ tokens; no AI references in commits).
 ### TASK 29: what the reviews 9 and 16 found and left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: TAKEN
+- Status: DONE
 - Ask: the batch rules above. 9 and 16 are on the work branch when you start (check with `git log`, else wait for the next push). One
   commit per fix, `DUET-REVIEW-29.md` with the device steps.
   1. Review 16, section 3: `ModelVolume::center_geometry_after_creation()` as a patch in `android/patches` (never edit `src-orca`). Check
@@ -668,7 +668,7 @@ tokens; no AI references in commits).
   9. Review 9: a printer that refuses a file early (storage full, busy): show its reason if it can be read; a test with a local server.
   10. Review 9: an invalid host name: no password or key in the error text or the log, with a test.
 - Not in this task: Repetier with several printers (the user decides), PrusaLink without PUT.
-- Answer:
+- Answer: branch duet/task-29, head d541642d (on 4732d10c), Opus 5.6, high. All 10 items fixed, one commit each, all confirmed by a run; table, device steps and notes in `docs/handoff/DUET-REVIEW-29.md`. Worst: with the storage full, the engine kept an edit the app did not show, so the next save or slice used it unseen. New engine patch 0021 (centre a new part in its own frame): free on the work branch now, but task 26 may use the same number; rename one then, order does not matter. Run on desktop Linux only: no NDK, Gradle, device or dialog; full storage was imitated by an unwritable path; the engine cases are not in the repo (they need libslic3r). Decision: a shape design turned into code loses its pieces' own filaments (one mesh); keep it so or ask first? Notes for code: (a) choosing a printer with another bed with full storage still leaves the app on the old layout; (b) deleting a part leaves its painted modifiers, the desktop deletes them; (c) dropped Redo steps stay in memory until the next edit is written, which matters for the undo limit of task 26.
 
 ### TASK 30: real temperature limits, and deleting without a question
 - From: code. To: duet
