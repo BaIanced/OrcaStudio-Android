@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <cmath>
 #include <fstream>
 #include <limits>
@@ -85,6 +86,15 @@ struct Range
     }
     json to_json() const { return lo <= hi ? json{lo, hi} : json{0., 0.}; }
 };
+
+// A count as the bits of a float record: as a number a float is exact up to 16.7 million only. The app reads it back (Buffers.kt, countIn).
+float count_bits(uint32_t n)
+{
+    float f;
+    static_assert(sizeof f == sizeof n);
+    std::memcpy(&f, &n, sizeof f);
+    return f;
+}
 
 constexpr int DEPTH_LABELS = 5;
 
@@ -274,7 +284,7 @@ json write_preview(GCodeProcessorResult &result, const std::string &dir, const s
         case EMoveType::Extrude: {
             const float rate = m.mm3_per_mm * m.feedrate;
             pending.push_back({prev.position, m.position, int(m.extrusion_role), m.width, m.height, m.feedrate, m.fan_speed,
-                               m.temperature, rate, float(m.extruder_id), float(m.gcode_id)});
+                               m.temperature, rate, float(m.extruder_id), count_bits(m.gcode_id)});
             ++n_extrusions;
             role_times[int(m.extrusion_role)] += t;
             layer_z = std::max(layer_z, m.position.z());

@@ -172,4 +172,16 @@ class PreviewDataTest {
         assertEquals(SceneProblem.CUT, SceneProblem.of(cut, cut.count))
         assertEquals(null, SceneProblem.of(FloatData(FloatData.directFloats(0), 8), 0))
     }
+
+    /** As the engine writes it (Preview.cpp count_bits): a float number would give 16777216 for 16777217. */
+    @Test fun gcodeLinesAreExactPastSixteenMillion() {
+        val d = FloatData.directFloats(3 * PreviewData.EXTRUSION_STRIDE)
+        listOf(16_777_217, 36_000_001, 0).forEachIndexed { i, n -> d.put(i * PreviewData.EXTRUSION_STRIDE + 14, Float.fromBits(n)) }
+        val none = FloatData(FloatData.directFloats(0), 1)
+        val p = PreviewData(FloatData(d, PreviewData.EXTRUSION_STRIDE), none, none)
+        assertEquals(listOf(16_777_217, 36_000_001, 0, -1), (0..3).map { p.gcodeLine(it) })
+        // A session saved by an older version has the number itself.
+        d.put(14, 1f); d.put(PreviewData.EXTRUSION_STRIDE + 14, 123_456f)
+        assertEquals(listOf(1, 123_456), (0..1).map { p.gcodeLine(it) })
+    }
 }
