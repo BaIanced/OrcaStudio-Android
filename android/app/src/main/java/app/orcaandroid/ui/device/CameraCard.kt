@@ -155,12 +155,7 @@ private fun BambuCameraCard(connection: PrinterConnection, camera: BambuCameraRe
                     // The surface can go and come back while the card stays.
                     snapshotFlow { video.surface }.collectLatest { texture ->
                         if (texture == null) return@collectLatest
-                        val surface = Surface(texture)
-                        try {
-                            RtspCamera.show(host, connection.apiKey, transport, surface) { w, h -> video.size = w to h }
-                        } finally {
-                            surface.release()
-                        }
+                        video.drawOn(texture) { surface -> RtspCamera.show(host, connection.apiKey, transport, surface) { w, h -> video.size = w to h } }
                     }
                 } catch (e: BambuCamera.CameraException) {
                     val closed = e.kind == BambuCamera.CameraException.Kind.LIVEVIEW_OFF || e.kind == BambuCamera.CameraException.Kind.UNREACHABLE
@@ -198,9 +193,26 @@ private fun BambuCameraCard(connection: PrinterConnection, camera: BambuCameraRe
     }
 }
 
-/** The view an RTSP stream is decoded onto. */
+/** The view an RTSP stream is decoded onto. Main thread only. */
 private class VideoView {
     var surface by mutableStateOf<SurfaceTexture?>(null)
+    private var drawnOn: SurfaceTexture? = null
+
+    /**
+     * Runs [decode] on [texture], which Android takes back with the view: it has to outlast the decoder, or its last picture
+     * fails and the card says that the camera is broken.
+     */
+    suspend fun drawOn(texture: SurfaceTexture, decode: suspend (Surface) -> Unit) {
+        val target = Surface(texture)
+        drawnOn = texture
+        try {
+            decode(target)
+        } finally {
+            target.release()
+            drawnOn = null
+            if (surface !== texture) texture.release()
+        }
+    }
 
     /** The stream's picture size, from its first picture on. */
     var size by mutableStateOf<Pair<Int, Int>?>(null)
@@ -225,7 +237,8 @@ private class VideoView {
                         override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
                         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                             if (surface === texture) surface = null
-                            return true
+                            // False: not released by the view, but by [drawOn] once the decoder has stopped.
+                            return drawnOn !== texture
                         }
                     }
                 }

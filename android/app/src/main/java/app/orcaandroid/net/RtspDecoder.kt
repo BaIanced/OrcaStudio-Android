@@ -24,7 +24,7 @@ private class RtspDecoder(private val surface: Surface, private val onSize: (Int
     private var codec: MediaCodec? = null
     private var sps: ByteArray? = null
     private var pps: ByteArray? = null
-    private var waitForKey = true
+    private val gate = PictureGate()
     private val info = MediaCodec.BufferInfo()
 
     fun track(t: RtspTrack) {
@@ -35,8 +35,7 @@ private class RtspDecoder(private val surface: Surface, private val onSize: (Int
     fun picture(u: AccessUnit) {
         u.nal(NAL_SPS)?.let { sps = it }
         u.nal(NAL_PPS)?.let { pps = it }
-        // Decoding can only start at a picture that needs no earlier one.
-        if (waitForKey && !u.isKey && u.nal(NAL_SPS) == null) return
+        if (gate.skips(u)) return
         val c = codec ?: start(sps ?: return, pps ?: return)
         val data = u.annexB()
         var index = -1
@@ -49,13 +48,13 @@ private class RtspDecoder(private val surface: Surface, private val onSize: (Int
         if (buffer == null || buffer.capacity() < data.size) {
             // The pictures after a skipped one build on it, so go on at the next full one.
             if (index >= 0) c.queueInputBuffer(index, 0, 0, u.timeUs, 0)
-            waitForKey = true
+            gate.missed()
             return
         }
         buffer.clear()
         buffer.put(data)
         c.queueInputBuffer(index, 0, data.size, u.timeUs, 0)
-        waitForKey = false
+        gate.decoded()
         drain(c)
     }
 

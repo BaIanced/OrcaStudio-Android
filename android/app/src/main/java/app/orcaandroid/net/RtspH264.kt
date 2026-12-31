@@ -38,8 +38,8 @@ internal const val NAL_SPS = 7
 internal const val NAL_PPS = 8
 internal fun nalType(first: Byte) = first.toInt() and 0x1F
 
-/** One picture: its NAL units, and the time from the RTP clock. */
-internal class AccessUnit(val nals: List<ByteArray>, val timeUs: Long) {
+/** One picture: its NAL units, and the time from the RTP clock. [afterLoss]: a picture right before it was lost. */
+internal class AccessUnit(val nals: List<ByteArray>, val timeUs: Long, val afterLoss: Boolean = false) {
     val isKey get() = nals.any { nalType(it[0]) == NAL_IDR }
     fun nal(type: Int) = nals.firstOrNull { nalType(it[0]) == type }
 
@@ -52,6 +52,29 @@ internal class AccessUnit(val nals: List<ByteArray>, val timeUs: Long) {
 }
 
 /**
+ * Which pictures the decoder leaves out: most of them only change the one before, so decoding starts at a full one and goes on at
+ * the next full one after a gap. For a lost picture that wait has an end, as a camera may send full ones rarely: moving with
+ * smears is better than a still picture then.
+ */
+internal class PictureGate {
+    private var waiting = true
+    private var untilUs: Long? = null
+
+    fun skips(u: AccessUnit): Boolean {
+        if (u.afterLoss && !waiting) { waiting = true; untilUs = u.timeUs + MAX_WAIT_US }
+        return waiting && !u.isKey && u.nal(NAL_SPS) == null && untilUs.let { it == null || u.timeUs < it }
+    }
+
+    /** The picture that was not skipped went in. */
+    fun decoded() { waiting = false; untilUs = null }
+
+    /** It did not: the pictures after it build on it. */
+    fun missed() { waiting = true; untilUs = null }
+
+    private companion object { const val MAX_WAIT_US = 3_000_000L }
+}
+
+/**
  * Puts pictures together from RTP packets (RFC 6184, packetization mode 1: single NAL units, STAP-A, FU-A).
  * A picture that misses a packet is dropped.
  */
@@ -60,6 +83,7 @@ internal class H264Depacketizer(private val payloadType: Int, private val clockR
     private var size = 0
     private var fragment: ByteArrayOutputStream? = null
     private var damaged = false
+    private var lost = false
     private var lastSeq = -1
     private var lastStamp = 0L
     private var ticks = 0L
@@ -125,7 +149,11 @@ internal class H264Depacketizer(private val payloadType: Int, private val clockR
     }
 
     private fun finish() {
-        if (!damaged && fragment == null && nals.isNotEmpty()) onPicture(AccessUnit(nals.toList(), ticks * 1_000_000 / clockRate))
+        if (damaged || fragment != null) lost = true
+        else if (nals.isNotEmpty()) {
+            onPicture(AccessUnit(nals.toList(), ticks * 1_000_000 / clockRate, lost))
+            lost = false
+        }
         nals.clear()
         size = 0
         fragment = null
