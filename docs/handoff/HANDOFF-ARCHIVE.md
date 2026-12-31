@@ -5926,3 +5926,14 @@ Report: DUET-REVIEW-21.md. Diff read by code; nothing run on a device. Pages in 
 ## Duet review 28 taken over (2026-12-31)
 Report: DUET-REVIEW-28.md (second look at reviews 8 to 20). Diff read by code; nothing run on a device. Signed Bambu print that started before a late cancel is shown as a print; four filaments on one nozzle flush the volumes for their colours (were 280 each: changes prints); removing a filament slot keeps flushing volumes set by hand with their filaments.
 Open notes (its section 5): Auto-calculate stays as an edit after a colour change; filament change at a height on a one-colour object: tower_box() does not count those filaments, H2D/X2D always refuse; desktopFixes come back as edits after a restart; replaceFolder killed between two renames loses the vendor's profiles.
+
+## glTF with its .bin and picture, r747, phone (2026-12-31, code)
+PASS: Import model / project, the three files picked together, opens one 20 mm cube with its texture read. Red and blue both went to the dark slot 4 (#161616): the nearest by slotOf's weighted distance, with yellow, black and light as the other slots. File > Open... takes one file only. An unsupported file there shows the engine's raw "Unknown file format" text, which names only stl, obj and amf.
+
+## Duet review 22 taken over (2026-12-31)
+Report: DUET-REVIEW-22.md (leftovers of 14, 10, 11; device steps in its section 2). Diff read by code; nothing run on a device. An edit waiting behind a delete goes to its own object; Redo of a plate delete keeps the active plate; Edit shape without a change keeps slices; design_to_plate asks correctly; no 15 s wait when switching printers; camera surface; trays from before a reconnect are not offered as current; obn.log trimmed; AI setup command sensitive; page process end shows Retry; plugin install after an account switch.
+Open (its section 4): plate numbers have the same fault as fix 1 (plates have no id in the engine); adding a plate drops every slice. User decision open: plugins after signing out of Orca Cloud (keep / unload at sign-out like desktop / at the next sign-in with another account; Duet and code suggest unload at sign-out).
+
+## r748 on the phone, German, interface 1.2, text 1.3 (2026-12-31)
+PASS (hidden display): the five bottom tab names are whole; long summaries in the More list end in "..." without pushing the title; Connection > "Zugangsdaten entfernen" asks first, Abbrechen keeps the files (still "importiert"); the five Edit shape tabs are on screen. No crash of the app.
+Not checked: Flushing volumes help text at this size.

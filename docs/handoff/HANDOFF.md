@@ -25,7 +25,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Phone and SHIELD have r747 (Duet reviews up to 21, and 24). r748 (tab names shrink to fit, credentials Remove asks) is run 52987915351; the guide fixes and Duet review 28 come in the build after it. Device checks of 17, 18, 9, 16, 28 open, few of 24 and 21 (steps: backlog "Next build").
+- Phone and SHIELD have r748. The build with the guide fixes and Duet reviews 28 and 22 (all 1532 unit tests pass) is run RUNID; review 25 comes after it. Device checks of 17, 18, 9, 16, 28, 22 open, few of 24 and 21 (steps: backlog "Next build").
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
