@@ -21,9 +21,9 @@ internal class HttpStatusException(val code: Int, message: String, val challenge
 /**
  * Minimal blocking HTTP helper shared by the HTTP-based hosts. Redirects are never followed
  * automatically (the JDK would re-send our key header to any host); GET follows redirects that stay on
- * the same host and port.
+ * the same host and port. With [asksWhy], for servers that refuse an upload from its head alone, see [refusal].
  */
-internal class Http(private val headers: Map<String, String> = emptyMap(), private val digest: DigestAuth? = null) {
+internal class Http(private val headers: Map<String, String> = emptyMap(), private val digest: DigestAuth? = null, private val asksWhy: Boolean = false) {
     /** JWT for `Authorization: Bearer`, set by the host after a login. */
     @Volatile var bearer: String? = null
 
@@ -48,13 +48,14 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         readTimeout = 120_000
         instanceFollowRedirects = false
         doOutput = method != "GET" && method != "DELETE"
-        headers.forEach { (k, v) -> setRequestProperty(k, v) }
-        bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
-        if (digest != null) {
-            if (!digest.hasChallenge) probeDigest(url)
-            if (digest.hasChallenge) setRequestProperty("Authorization", digest.header(method, url))
-        }
+        if (digest?.hasChallenge == false) probeDigest(url)
+        logins(method, url).forEach { (k, v) -> setRequestProperty(k, v) }
     }
+
+    /** The headers of a request to [url] that hold the login. */
+    private fun logins(method: String, url: String): Map<String, String> = headers +
+        bearer?.let { mapOf("Authorization" to "Bearer $it") }.orEmpty() +
+        digest?.takeIf { it.hasChallenge }?.let { mapOf("Authorization" to it.header(method, url)) }.orEmpty()
 
     /** Asks for the Digest challenge once (an unauthenticated GET of the API root). */
     private fun probeDigest(url: String) {
@@ -172,14 +173,16 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         c.setFixedLengthStreamingMode(head.size + file.length() + tail.size)
         // Once the whole request is out the printer may have the job already, so its answer tells and not the cancel.
-        cancel.run(c::disconnect) {
-            c.outputStream.use { out ->
-                out.write(head)
-                copyWithProgress(file, out) { cancel.check(); onProgress(it) }
-                cancel.check()
-                out.write(tail)
+        explained(url, "POST", mapOf("Content-Type" to "multipart/form-data; boundary=$boundary", "Content-Length" to "${head.size + file.length() + tail.size}")) {
+            cancel.run(c::disconnect) {
+                c.outputStream.use { out ->
+                    out.write(head)
+                    copyWithProgress(file, out) { cancel.check(); onProgress(it) }
+                    cancel.check()
+                    out.write(tail)
+                }
+                sentWhole = true
             }
-            sentWhole = true
         }
         finish(c)
     }
@@ -191,12 +194,104 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
         c.setRequestProperty("Content-Type", contentType)
         extraHeaders.forEach { (k, v) -> c.setRequestProperty(k, v) }
         c.setFixedLengthStreamingMode(file.length())
-        cancel.run(c::disconnect) {
-            // Not after the last piece, see [multipart].
-            c.outputStream.use { out -> cancel.check(); copyWithProgress(file, out) { if (it < 1f) cancel.check(); onProgress(it) } }
-            sentWhole = true
+        explained(url, method, extraHeaders + mapOf("Content-Type" to contentType, "Content-Length" to "${file.length()}")) {
+            cancel.run(c::disconnect) {
+                // Not after the last piece, see [multipart].
+                c.outputStream.use { out -> cancel.check(); copyWithProgress(file, out) { if (it < 1f) cancel.check(); onProgress(it) } }
+                sentWhole = true
+            }
         }
         finish(c)
+    }
+
+    /** Runs [send], the body of an upload; when the connection breaks in it, the error is the server's own reason if it tells one. */
+    private fun explained(url: String, method: String, head: Map<String, String>, send: () -> Unit) = try {
+        send()
+    } catch (e: IOException) {
+        val connected = e !is UploadCancelledException && e !is SocketTimeoutException && e !is ConnectException && !nobodyThere(e)
+        throw (if (asksWhy && connected) refusal(url, method, head) else null) ?: e
+    }
+
+    /**
+     * Why the server broke off an upload. One that refuses it from its head alone (storage full, file too large, busy) answers and
+     * closes, and Android's client can't read an answer once a write has failed. So the same head goes out once more, without the
+     * file and without the wish to print it. Null when the server has nothing against it, or doesn't say so at once.
+     */
+    private fun refusal(url: String, method: String, head: Map<String, String>): HttpStatusException? = Socket().use { plain ->
+        try {
+            cancel.run(plain::close) {
+                val u = URL(url)
+                val host = u.host.trim('[', ']')
+                val port = if (u.port != -1) u.port else u.defaultPort
+                plain.connect(InetSocketAddress(host, port), WHY_MS)
+                plain.soTimeout = WHY_MS
+                val s = if (u.protocol != "https") plain else {
+                    val tls = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(plain, host, port, true) as javax.net.ssl.SSLSocket
+                    tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                    tls
+                }
+                val all = linkedMapOf("Host" to u.authority.substringAfterLast('@')) + logins(method, url) + head.filterKeys { it != "Print-After-Upload" } + mapOf("Connection" to "close")
+                s.getOutputStream().run {
+                    write(("$method ${u.file.ifEmpty { "/" }} HTTP/1.1\r\n" + all.entries.joinToString("") { (k, v) -> "$k: $v\r\n" } + "\r\n").toByteArray())
+                    flush()
+                }
+                readRefusal(s.getInputStream().buffered())
+            }
+        } catch (e: UploadCancelledException) {
+            throw e
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /** The error of an HTTP answer, or null when it is none; "100 Continue" and the like are passed over. */
+    private fun readRefusal(input: java.io.InputStream): HttpStatusException? {
+        val until = System.nanoTime() + WHY_MS * 1_000_000L
+        fun line(): String {
+            val out = java.io.ByteArrayOutputStream()
+            while (true) {
+                val b = input.read()
+                if (b < 0 && out.size() == 0) throw java.io.EOFException()
+                if (b < 0 || b == '\n'.code) return out.toString("ISO-8859-1").trimEnd('\r')
+                if (out.size() > 8192 || System.nanoTime() > until) throw IOException("No HTTP answer")
+                out.write(b)
+            }
+        }
+        while (true) {
+            val code = Regex("""HTTP/1\.[01] (\d{3}).*""").matchEntire(line())?.groupValues?.get(1)?.toInt() ?: return null
+            val fields = HashMap<String, String>()
+            while (true) line().ifEmpty { null }?.let { fields[it.substringBefore(':').trim().lowercase()] = it.substringAfter(':').trim() } ?: break
+            if (code < 200) continue
+            if (code < 300) return null
+            val body = java.io.ByteArrayOutputStream()
+            var left = fields["content-length"]?.toLongOrNull()?.coerceAtMost(MAX_ERROR_TEXT.toLong()) ?: MAX_ERROR_TEXT.toLong()
+            // The reason may be there though the rest never comes.
+            runCatching {
+                while (left > 0 && System.nanoTime() < until) {
+                    val b = input.read()
+                    if (b < 0) break
+                    body.write(b)
+                    left--
+                }
+            }
+            val chunked = fields["transfer-encoding"]?.equals("chunked", ignoreCase = true) == true
+            val text = body.toString("UTF-8").let { if (chunked) unchunked(it) else it }.trim()
+            val plain = text.takeIf { fields["content-type"].orEmpty().startsWith("text/plain") && it.isNotEmpty() && '\n' !in it }?.take(200)
+            return statusError(code, text, fields["www-authenticate"], plain)
+        }
+    }
+
+    /** The text of a short chunked body: sizes and pieces take turns. */
+    private fun unchunked(body: String): String {
+        val out = StringBuilder()
+        var at = 0
+        while (true) {
+            val end = body.indexOf("\r\n", at).takeIf { it > 0 } ?: return out.toString()
+            val size = body.substring(at, end).substringBefore(';').trim().toIntOrNull(16)?.takeIf { it > 0 } ?: return out.toString()
+            out.append(body, end + 2, (end + 2 + size).coerceAtMost(body.length))
+            at = end + 2 + size + 2
+            if (at >= body.length) return out.toString()
+        }
     }
 
     private fun finish(c: HttpURLConnection): String {
@@ -205,29 +300,35 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
             val ok = code in 200..299
             // An error body is cut off rather than refused, so the status still gets reported.
             val body = (if (ok) c.inputStream else c.errorStream)?.use { readCapped(it, if (ok) MAX_TEXT else MAX_ERROR_TEXT, truncate = !ok) }.orEmpty()
-            if (code !in 200..299) {
-                val hint = when (code) {
-                    401, 403 -> " – check the API key / password (Moonraker: or add this device to trusted_clients)"
-                    404 -> " – not found: check the address and printer type"
-                    409 -> " – the printer is busy"
-                    422 -> " – the printer rejected the data (checksum?)"
-                    503 -> " – the printer firmware is not ready (Klippy not connected or shut down)"
-                    in 300..399 -> " – redirected to another address; update the printer address"
-                    else -> ""
-                }
-                val detail = serverMessage(body)?.let { ": $it" }.orEmpty()
-                throw HttpStatusException(code, "HTTP $code$hint$detail", if (code == 401) c.getHeaderField("WWW-Authenticate") else null)
-            }
+            if (code !in 200..299) throw statusError(code, body, c.getHeaderField("WWW-Authenticate"))
             return body
         } finally {
             c.disconnect()
         }
     }
 
+    private fun statusError(code: Int, body: String, challenge: String?, plain: String? = null): HttpStatusException {
+        val hint = when (code) {
+            401, 403 -> " – check the API key / password (Moonraker: or add this device to trusted_clients)"
+            404 -> " – not found: check the address and printer type"
+            409 -> " – the printer is busy"
+            413 -> " – the file is too large for the printer's server"
+            422 -> " – the printer rejected the data (checksum?)"
+            503 -> " – the printer firmware is not ready (Klippy not connected or shut down)"
+            507 -> " – the printer's storage is full"
+            in 300..399 -> " – redirected to another address; update the printer address"
+            else -> ""
+        }
+        val detail = (serverMessage(body) ?: plain)?.let { ": $it" }.orEmpty()
+        return HttpStatusException(code, "HTTP $code$hint$detail", if (code == 401) challenge else null)
+    }
+
     companion object {
         const val MAX_SNAPSHOT = 10 * 1024 * 1024
         const val MAX_TEXT = 16 * 1024 * 1024
         private const val MAX_ERROR_TEXT = 64 * 1024
+        /** How long a server may take to say why it refused an upload. */
+        private const val WHY_MS = 3_000
         const val BROKE_OFF = "The connection broke off before the answer came"
         private val BROKEN_TEXTS = listOf("reset", "broken pipe", "connection abort")
 
@@ -346,7 +447,7 @@ internal class MoonrakerHost(
 ) : PrintHost {
     /** "user:password" in the key field logs in with a JWT; a plain key is sent as X-Api-Key. */
     private val login: Pair<String, String>? = c.apiKey.indexOf(':').takeIf { it > 0 }?.let { c.apiKey.substring(0, it) to c.apiKey.substring(it + 1) }
-    private val http = Http(if (login != null) emptyMap() else keyHeaders(c))
+    private val http = Http(if (login != null) emptyMap() else keyHeaders(c), asksWhy = true)
 
     /**
      * Moonraker's API is usually proxied by the web UI's nginx on port 80 (Mainsail, Fluidd,
@@ -561,7 +662,7 @@ internal class MoonrakerHost(
 // --- OctoPrint -----------------------------------------------------------------------------------------
 
 internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
-    private val http = Http(keyHeaders(c))
+    private val http = Http(keyHeaders(c), asksWhy = true)
     private val base = c.baseUrl()
 
     override fun test() = "OctoPrint ${http.getJson("$base/api/version").optString("server")}"
@@ -637,7 +738,7 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
     // The official spec lists only Digest, but PrusaLink (and PrusaSlicer) still take X-Api-Key, so a plain
     // key keeps working; "user:password" in the key field answers the Digest challenge instead.
     private val digest = DigestAuth.fromCredential(c.apiKey)
-    private val http = if (digest != null) Http(emptyMap(), digest) else Http(keyHeaders(c))
+    private val http = if (digest != null) Http(emptyMap(), digest, asksWhy = true) else Http(keyHeaders(c), asksWhy = true)
     private val base = c.baseUrl()
 
     override fun test() = "PrusaLink ${http.getJson("$base/api/version").optString("server")}"
@@ -849,7 +950,7 @@ internal class DuetHost(
 // --- Repetier-Server -------------------------------------------------------------------------------------
 
 internal class RepetierHost(private val c: PrinterConnection) : PrintHost {
-    private val http = Http()
+    private val http = Http(asksWhy = true)
     private val base = c.baseUrl()
     private fun key() = if (c.apiKey.isBlank()) "" else "apikey=${Http.enc(c.apiKey)}"
 

@@ -1076,4 +1076,74 @@ class HttpHostsTest {
         }
         assertEquals("http://host:80/rr_connect", Http.shown("http://user:pass@host:80/rr_connect?password=secret"))
     }
+
+    /**
+     * A server that answers each upload from its head alone with [answer] and closes, most of the file unread; other requests get "{}".
+     * [heads]: what it was sent up to the blank line, [bodies]: how many bytes of a second upload's body came.
+     */
+    private fun refusing(answer: String, heads: MutableList<String>, bodies: java.util.Queue<Int> = java.util.concurrent.LinkedBlockingQueue()): String {
+        val s = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).also { open += it }
+        thread(isDaemon = true) {
+            while (true) {
+                val k = runCatching { s.accept() }.getOrNull() ?: break
+                runCatching {
+                    k.use {
+                        val input = k.getInputStream()
+                        val head = StringBuilder()
+                        while (!head.endsWith("\r\n\r\n")) head.append(input.read().also { b -> if (b < 0) error("closed") }.toChar())
+                        val upload = head.startsWith("PUT") || head.startsWith("POST")
+                        if (upload) heads += head.toString()
+                        k.getOutputStream().write((if (upload) answer else "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").toByteArray())
+                        k.getOutputStream().flush()
+                        if (upload && heads.size > 1) { k.soTimeout = 300; bodies += runCatching { input.read() }.getOrDefault(-1) }
+                    }
+                }
+            }
+        }
+        return "http://127.0.0.1:${s.localPort}"
+    }
+
+    /** Larger than what the system buffers of a connection nobody reads. */
+    private fun bigGcode(): File = File.createTempFile("orca", ".gcode").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) }; deleteOnExit() }
+
+    private fun answer(status: String, body: String, type: String = "application/json") =
+        "HTTP/1.1 $status\r\nContent-Type: $type\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+
+    private fun failedUpload(type: HostType, url: String, key: String = "", start: Boolean = true, file: File = bigGcode()) =
+        runCatching { PrintHost.create(PrinterConnection(type, url, key)).upload(file, "part 1.gcode", start) {} }.exceptionOrNull()!!
+
+    @Test
+    fun anUploadRefusedEarlyTellsWhy() {
+        val heads = CopyOnWriteArrayList<String>()
+        val bodies = java.util.concurrent.LinkedBlockingQueue<Int>()
+        val e = failedUpload(HostType.PRUSALINK, refusing(answer("507 Insufficient Storage", """{"title":"No space","message":"Not enough space on the USB drive"}"""), heads, bodies), "key")
+        assertEquals("HTTP 507 – the printer's storage is full: Not enough space on the USB drive", e.message)
+        assertEquals(2, heads.size)
+        assertTrue(heads[0], heads[0].contains("Print-After-Upload: ?1", ignoreCase = true))
+        // The question why can't start a print, holds none of the file, and logs in like the upload.
+        assertFalse(heads[1], heads[1].contains("Print-After-Upload", ignoreCase = true))
+        assertTrue(heads[1], heads[1].startsWith("PUT /api/v1/files/usb/part%201.gcode HTTP/1.1\r\n") && "X-Api-Key: key\r\n" in heads[1] && "Content-Length: ${64L shl 20}\r\n" in heads[1])
+        assertEquals(-1, bodies.poll(5, java.util.concurrent.TimeUnit.SECONDS)) // the server reads on after its answer
+        assertEquals("HTTP 413 – the file is too large for the printer's server", failedUpload(HostType.MOONRAKER, refusing(answer("413 Request Entity Too Large", "<html>nginx</html>", "text/html"), CopyOnWriteArrayList())).message)
+        assertEquals("HTTP 409 – the printer is busy: Another transfer is running", failedUpload(HostType.OCTOPRINT, refusing(answer("409 Conflict", "Another transfer is running", "text/plain"), CopyOnWriteArrayList())).message)
+        val chunked = "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 507 X\r\nTransfer-Encoding: chunked\r\n\r\n12\r\n{\"message\":\"Drive \r\n6\r\nfull\"}\r\n0\r\n\r\n"
+        assertEquals("HTTP 507 – the printer's storage is full: Drive full", failedUpload(HostType.PRUSALINK, refusing(chunked, CopyOnWriteArrayList())).message)
+    }
+
+    @Test
+    fun anUploadBrokenOffWithoutAReasonSaysSo() {
+        // Nothing to read, no HTTP, or a yes: the connection broke for another reason.
+        for (nothing in listOf("", "hello\r\n", "HTTP/1.1 201 Created\r\n\r\n")) {
+            val e = failedUpload(HostType.PRUSALINK, refusing(nothing, CopyOnWriteArrayList()))
+            assertFalse("$nothing: $e", e is HttpStatusException)
+        }
+    }
+
+    /** Boards whose firmware opens the file with the request are not asked again. */
+    @Test
+    fun aBoardIsAskedOnce() {
+        val heads = CopyOnWriteArrayList<String>()
+        failedUpload(HostType.MKS, refusing(answer("507 Insufficient Storage", "{}"), heads), start = false)
+        assertEquals(1, heads.size)
+    }
 }
