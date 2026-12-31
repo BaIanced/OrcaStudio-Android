@@ -129,7 +129,7 @@ sealed interface SliceStatus {
 data class SliceDelta(val plate: Int, val seconds: Double, val grams: Double)
 
 sealed interface UploadState {
-    data class Running(val progress: Float, val startPrint: Boolean) : UploadState
+    data class Running(val progress: Float, val startPrint: Boolean, val printer: String) : UploadState
     data class Done(val message: String) : UploadState
 }
 

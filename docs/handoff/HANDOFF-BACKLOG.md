@@ -8,7 +8,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Preview over 2 GB or over the graphics memory: a card with the reason (blitz 25), not seen on a device (not provoked on r727, 2026-12-30). Mapping it in parts: not done.
 - Blitz 24, not run: r670 against r666 G-code time on a quiet PC.
 - Realistic plates (option, off by default, a08207b0): the user wants more time with it before deciding on the default. Known weak spot: a grey model on the grey Engineering plate. Passed on the phone (r733, 2026-12-30): live switch, mixed types, badges, selection, from below. Unverified: speed on old tablets and the TV box, shimmer while moving. Faint: inactive plate numbers in the switcher over a light plate at 20 % control opacity. 7-8 bed models without a sheet at z 0 colour only the printable area.
-- Blitz 10 leftovers: not device-checked: MakerLab exports, recentring when the printer changes while another tab is open, long prepare (> 10 s) dialog.
+- Blitz 10 leftovers: not device-checked: MakerLab exports, long prepare (> 10 s) dialog.
 - Blitz 11 leftovers (2026-12-21, r618), not checked: 3DFP profile import (needs the user's OK to tick the site's printer-damage liability box); Bambu / Orca Cloud sign-in (user's accounts); MCP over TCP (only port 8765 = the user's); web links on WSA (open the PC's browser); timer-started blob.
 - Crash report: works on WSA (9decd19f). Open: does a real ANR (not a stopped process) carry the main-thread stack? (Claude, 2026-12-24)
 - Blitz 9 user decisions: branches b9-p (slicing speed), b9-r (rebuild mesh), b9-y (WIP); should Stop calibration bring the old project back (the next auto-save overwrites the kept session)?
@@ -22,15 +22,15 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - [Opus] Assemble A3 cut suggestion (designed, uncoded) and A4 connectors: hold until the CAD scope audit.
 
 ## For outside testers (needs a real printer, TV, phone or pen device)
-- Printer: SIGNOFF S-15 (Device tab controls, paint depth print, fan hold, Extrude F150, G6/G7 checks, Sync swatch, 3MF in desktop Orca).
-- Printer: net fixes never tried on real hardware (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
+- Printer: SIGNOFF S-15, left after the real print of 2026-12-31: moving the axes, Extrude F150, setting temperatures and the fan by hand, paint depth print, G6/G7 checks, 3MF in desktop Orca.
+- Printer: net fixes never tried on real hardware (port 322 camera, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - Printer servers (blitz 25): checked against a real Moonraker + Klipper and a real OctoPrint with virtual printers. Not checked: PrusaLink against a real one, nginx in front, HTTPS, a real printer. OctoPrint: no webcam, no start of an uploaded file. PrusaLink file name is keyed by job id, so a restarted printer that reuses ids can show the old name.
 - Skip one object of a running Klipper print (blitz 25 SKIP): fixed 5f5443ae + c6c5a260, passed against a simulated Klipper + Moonraker. Needs the slicer setting "Exclude objects" (off by default). UI passed on the phone (r737). Not checked: D-pad focus, a real print. No MCP tool.
 - Moved from the handoff 2026-12-29: Blitz 8 updater (`PLAN-BLITZ-8.md` Run log); Blitz 12-13: byte compare of the FW preview file, PrusaLink camera only mock-tested; BX (branch b13-BX 5759ce15) goes in only after its look/speed check; Spoolman.kt bug (branch b9-y, PLAN-BLITZ-13); research pass 3 candidates (`NOTES-next-level-research.md`).
 - Blitz 25 leftovers (NOTES-b25-phone.md, NOTES-b25-shield.md): held OK from a real remote; Left from Slice can land on Undo after a fresh edit; slices 2-4 s longer on r679 than r677 on the phone, cause unknown; coloured specks in the still preview, likely fixed 79b7f6ea, unverified; `orca-vd.sh start` lights the phone's main screen for about 10 s.
-- Printer, fixed, needs a real send or print: G-code save during a send, a slice ending during a send, a window reopened during a print, the print notification (blitz 17).
+- Printer, built b7fe5299, not run on a device: a note under the speed chips says a tapped speed waits (max 15 min; lost when leaving the tab). Needs a real print.
 - Printer, fixed: two printers with a web page, camera and polling stopping in the background, the closed printer message after a Wi-Fi gap, the error of a refused command, status kept 15 s after a missed poll, address rules in the Connection dialog.
-- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Left: its Done key closing the keyboard needs the TV screen on (ask first).
+- TV: number fields open the on-screen keyboard only on OK (544ebbfc, checked on a TV r631, NOTES-b16-dev.md). Done key passed r739 (2026-12-31). Reopening with OK after a mouse click passed r741 (2026-12-31).
 - Phone: long slice with the screen off (wake lock 5094bfd7).
 - Phone: G lead (draw 12 of 20 box triangles while moving) needs a look comparison.
 - Pen device: palm rejection, pen buttons/eraser, S Pen pressure (built, UI checked on the VD); session when the user says.
@@ -61,6 +61,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - [Opus] Very large slice on a 3 GB device: 100x100x200 at 0.1 mm passes on r712 (2 of 2, SHIELD, 2026-12-29), peak 1236-1306 MB, still a thin margin. The too-many-moves card was only seen in the log, with a file grown by hand (t71, 2026-12-29); auto-slice on again at the first launch after the hidden display started (once, r704); memory is not released while the app is in the background.
 - Preview and slice-card fixes, not run on a device: redraw after a real GL context loss (holds by reading; no safe way found to provoke one, 2026-12-30). Known, on purpose: a paint or mesh edit on any plate clears the error card of any plate. One ANR on the hidden display (r687).
 - Bambuddy (asked 2026-12-25): its page is a second tab on Bambu connections (optional address in the connection dialog); PASS on WSA against its demo server (r665/r666). Limits: switching tabs reloads the page; no real server or printer tried. Later idea: a "Bambuddy" connection type that sends the sliced file to its library or queue over its API (API not checked; routes library.py, print_queue.py). Untested: its virtual printer as a normal Bambu LAN connection.
-- A window reopened during a send has no slice result, so the Preview shows no progress or Cancel; the notification does (r730 on the phone, 2026-12-30). Small.
-- Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions as a warning only, like the desktop: offered to the user, no answer yet (2026-12-30).
-- Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-10 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
+- Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions keep blocking (user, 2026-12-31).
+- Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-12 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.

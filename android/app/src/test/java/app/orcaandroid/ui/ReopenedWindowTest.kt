@@ -8,7 +8,7 @@ import org.junit.Test
 class ReopenedWindowTest {
     private val fresh = DeviceState(selectedPrinters = setOf("v/P"))
     private val closed = DeviceState(printer = "P", print = "fine", filaments = listOf(FilamentSlot("A"), FilamentSlot("B")),
-        activeFilament = 1, overrides = mapOf(PresetType.PRINT to mapOf("b" to "2")), upload = UploadState.Running(0.5f, true))
+        activeFilament = 1, overrides = mapOf(PresetType.PRINT to mapOf("b" to "2")), upload = UploadState.Running(0.5f, true, "P"))
 
     @Test fun theSelectionAndEditsComeBack() {
         val next = fresh.continuing(closed)

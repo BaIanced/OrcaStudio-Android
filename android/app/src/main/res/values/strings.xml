@@ -1465,6 +1465,7 @@
     <string name="control_speed_standard">Standard</string>
     <string name="control_speed_sport">Sport</string>
     <string name="control_speed_ludicrous">Ludicrous</string>
+    <string name="control_speed_waiting">Asked for %1$s. The printer has not switched yet; while it prepares a print, this can take some minutes.</string>
     <string name="control_light">Light</string>
     <string name="control_part_fan">Part fan: %1$d %%</string>
     <string name="control_set_temp">Set %1$s temperature (°C, 0 = off)</string>

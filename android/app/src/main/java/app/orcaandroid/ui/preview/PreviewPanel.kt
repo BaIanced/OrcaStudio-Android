@@ -137,6 +137,11 @@ fun PreviewPanel(state: UiState, vm: AppViewModel, wide: Boolean) {
                 }
             }
             OutlinedButton(onClick = { vm.setScreen(Screen.PREPARE) }) { Text(stringResource(R.string.tab_prepare)) }
+            // A send goes on without its slice result: the window was closed and opened again, or the plate changed meanwhile.
+            (state.device.upload as? UploadState.Running)?.let {
+                Text(stringResource(R.string.sending_to, it.printer), style = MaterialTheme.typography.bodySmall)
+                SendRunning(it, vm)
+            }
             return@Column
         }
         // Another plate is slicing (Slice all) while this one is open: its progress and Cancel.
@@ -177,6 +182,15 @@ private fun Summary(state: UiState, vm: AppViewModel, r: SliceResult) {
     }
 }
 
+/** Progress and Cancel of the send that runs. */
+@Composable
+private fun SendRunning(upload: UploadState.Running, vm: AppViewModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.weight(1f))
+        TextButton(onClick = { vm.device.cancelUpload() }) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
 @Composable
 private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     val context = LocalContext.current
@@ -207,10 +221,7 @@ private fun Actions(state: UiState, vm: AppViewModel, r: SliceResult) {
     state.device.amsPrompt?.let { AmsMappingDialog(it, vm) }
     state.device.mismatchPrompt?.let { MismatchDialog(it, vm) }
     when (upload) {
-        is UploadState.Running -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            LinearProgressIndicator(progress = { upload.progress }, modifier = Modifier.weight(1f))
-            TextButton(onClick = { vm.device.cancelUpload() }) { Text(stringResource(R.string.cancel)) }
-        }
+        is UploadState.Running -> SendRunning(upload, vm)
         is UploadState.Done -> {
             Text(upload.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             // Like the site's slicer logger, which asks after each slice: log what was just sent.

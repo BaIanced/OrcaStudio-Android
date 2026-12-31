@@ -5797,3 +5797,32 @@ Done items and known limits moved out of the backlog, unchanged.
   excludes exactly that object, the list shows it as "Skipped". With one object left the list says so and ignores taps; after the job ends button and list go away. PASS.
 - Found: next to six icons the status text was cut to "Printing", without temperatures and progress. On narrow screens it now has its own line while a job runs.
 - r738 on the phone: "Printing", both temperatures, percent and file name are all readable on their own line; after the job is cancelled the bar is back to one row. PASS.
+
+## 2026-12-30 Merge PR #119 (73da7991, user: "yes merge")
+- Device status line on narrow screens (f2564146), white push / pull outline (37897c56).
+
+## 2026-12-31 Decision: collisions block Print
+- User: "keep print blocked on collisions". No change needed; unlike the desktop, which only warns.
+
+## 2026-12-31 First real print from the phone (r738, 20 mm cube, PLA Basic, SuperTack plate; user near the printer, OK given)
+- PASS: tray match in the Print dialog, upload, start (signed), live status line, camera, light, pause / resume, speed Silent and Standard
+  (shown within 6 s), print history, notification with progress and "Print finished", app window closed and reopened during the print
+  (same process, live state). The cube finished cleanly.
+- A speed tapped during the printer's start sequence took effect only after it. "0 min left" shows for the first seconds.
+- Filament sync: 4 slots with the right colours. Trays with a saved pick keep the picked preset (Matte trays stayed PLA Basic): as designed.
+- Mistake: started without asking which plate was on the printer. Ask before slicing.
+- SHIELD r739: the Done key of the number keyboard keeps the value, closes the keyboard, the field keeps focus. PASS.
+
+## 2026-12-31 r741 on the phone and SHIELD (Claude)
+- SHIELD, 6a47db80: PASS. Sparse infill field: mouse click shows the keyboard, Back hides it, one OK shows it at once; also after D-pad down / up. Values unchanged.
+- Phone hidden display, b81335a8, fake OctoPrint: PASS. After a settings change cleared the slice result, the empty Preview shows "Sending to ...", the progress bar and Cancel. Cancel gives "Sending cancelled", the row goes, the upload was cut at 16 of 31 MB.
+- Test a Cancel with a big file (phone-r5/big.py, 31 MB): a 1.8 MB file is already in the socket buffers, so it arrives whole (by design).
+- Not run on the device: the empty Preview after a closed and reopened window (unit test ReopenedWindowTest.kt only).
+- Seen: the Plate 2 chip in Preview leaves the camera (user, 2026-10-15) and the orange plate outline on plate 1.
+
+## 2026-12-31 Sends and bed view on r741 (Claude, phone hidden display, fake OctoPrint, 31 MB G-code)
+- DUET-REVIEW-5 no. 11, Save G-code during a send: PASS. Saved at 14 of 31 MB; the saved file and the file the printer received have the slice's md5.
+- DUET-REVIEW-5 no. 12, a slice of plate 2 ends while plate 1 is sending: PASS. Progress and Cancel stay, Print and Send are grey and send nothing when tapped; one upload, whole, same md5.
+- DUET-REVIEW-7 no. 2, printer changed while the Device tab is open (180 -> 350 x 320 and back to 180; 256 -> 180 was done in Prepare): PASS, the whole bed is in view in Prepare. The Device tab has no printer picker with one connection, so the switch went through MCP `preset_select`.
+- Seen: the send progress runs ahead of what the printer has received (75 % at 5.7 of 31 MB), probably socket buffers; not verified.
+- No new crash lines; phone data restored.
