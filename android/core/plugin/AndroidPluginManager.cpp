@@ -266,6 +266,24 @@ void PluginManager::load_plugin_impl(const std::string& plugin_key, bool skip_de
     Plugin      loaded;
     std::string error;
     const bool  ok = plugin_loader::load(descriptor, skip_deps, capabilities_to_enable, {}, loaded, error);
+    // As upstream's load_plugin_impl: a capability without a stored config starts with its own defaults.
+    // Written at once, since Android may end the process without a shutdown.
+    if (ok) {
+        for (const auto& cap : loaded.capabilities) {
+            const PluginCapabilityId id = cap->identity();
+            if (m_config.has_config(id))
+                continue;
+            try {
+                const nlohmann::json defaults = cap->get_default_config();
+                if (!defaults.empty())
+                    m_config.save_config({id, loaded.descriptor.installed_version, defaults});
+            } catch (const std::exception& ex) {
+                BOOST_LOG_TRIVIAL(error) << "Plugin " << plugin_key << ": get_default_config() of " << id.name << " failed: " << ex.what();
+            }
+        }
+        if (m_config.dirty())
+            m_config.save();
+    }
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_load_in_progress.erase(plugin_key);
