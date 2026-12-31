@@ -1228,7 +1228,10 @@ json OrcaEngine::set_transform(int object, int instance, const json &transform, 
         const Vec3d s = vec_from(transform["scale"]);
         if (s.minCoeff() <= 0.)
             throw std::runtime_error("Scale must be positive");
+        // set_scaling_factor() drops the mirror; most callers send the scale alone.
+        const Vec3d mirror = t.get_mirror();
         t.set_scaling_factor(s);
+        t.set_mirror(mirror);
     }
     if (transform.contains("mirror"))
         t.set_mirror(vec_from(transform["mirror"]));
