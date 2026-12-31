@@ -495,11 +495,12 @@ private fun RemapSection(state: UiState, vm: AppViewModel) {
 @Composable
 internal fun ColorPaintOptions(state: UiState, vm: AppViewModel, tool: Tool.Paint, layers: Boolean = false) {
     if (PaintMode.needsFilament(tool.kind, state.device.filaments.size)) {
-        Text(stringResource(R.string.paint_needs_filament), style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = vm.presets::addFilament) {
+        // The one there is, and the way to a second (as the row over the 3D view: FilamentRow.kt).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+            FilamentDot(state.device.filaments.firstOrNull()?.color, 1, true, Modifier.semantics { if (state.device.filaments.isNotEmpty()) contentDescription = filamentLabel(state, 0) })
+            FilledTonalButton(onClick = vm.presets::addFilament, Modifier.align(Alignment.CenterVertically)) {
                 Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.add_filament), Modifier.padding(start = 6.dp))
+                Text(stringResource(R.string.filament_add_to_paint), Modifier.padding(start = 6.dp))
             }
             // Paint from when there were more filaments.
             TextButton(onClick = { vm.scene.paintClear(tool.kind) }) { Text(stringResource(R.string.clear_painting)) }
@@ -663,7 +664,7 @@ private fun paintChangeEstimate(state: UiState): ColourChangeEstimate.Estimate? 
 }
 
 /** A filament's name without the printer suffix ("Bambu PLA Basic @BBL A1" -> "Bambu PLA Basic"). */
-private fun filamentLabel(state: UiState, i: Int) = "${i + 1} " + state.device.filaments[i].preset.substringBefore(" @")
+internal fun filamentLabel(state: UiState, i: Int) = "${i + 1} " + state.device.filaments[i].preset.substringBefore(" @")
 
 /** A filament layer's hide / lock state and their toggles. */
 private class LayerFlags(val hidden: Boolean, val locked: Boolean, val toggleHidden: () -> Unit, val toggleLocked: () -> Unit)

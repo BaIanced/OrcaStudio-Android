@@ -241,6 +241,9 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         // full-height panel divider instead. Left from there goes back to the same tool, or to the filmstrip when it shows.
         val sliceFocus = remember { FocusRequester() }
         val toolFocus = remember { FocusRequester() }
+        val rowFocus = remember { FocusRequester() }
+        // The selected objects' filament (FilamentRow.kt), between the tools and Slice for a D-pad too.
+        val filamentObjects = filamentRowObjects(state)
         val focusManager = LocalFocusManager.current
         val toSliceKeys = Modifier.onKeyEvent {
             if (!it.isPlainDown(Key.DirectionRight)) false
@@ -248,10 +251,11 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
                 toolFocus.saveFocusedChild()
                 val waiting = (state.slicing.slice as? SliceStatus.Running)?.background == false
                 val moved = !waiting && state.workspace.tool != Tool.None && focusManager.moveFocus(FocusDirection.Right)
-                moved && inOverlay || sliceFocus.requestFocus(FocusDirection.Enter) || moved
+                moved && inOverlay || filamentObjects.isNotEmpty() && rowFocus.requestFocus(FocusDirection.Enter) || sliceFocus.requestFocus(FocusDirection.Enter) || moved
             }
         }
         val backToTools = { column && !filmstrip && (toolFocus.restoreFocusedChild() || toolFocus.requestFocus(FocusDirection.Enter)) }
+        val leftOfSlice = { filamentObjects.isNotEmpty() && rowFocus.requestFocus(FocusDirection.Enter) || backToTools() }
         // Left from the panel divider: to Slice / Cancel, without one to the tools.
         androidx.compose.runtime.SideEffect { fromPanel.enter = { sliceFocus.requestFocus(FocusDirection.Enter) || backToTools() } }
         if (column) {
@@ -319,10 +323,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         if (stripWithSlice) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = if (column) 60.dp else 0.dp)) {
             if (maxWidth >= 360.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.weight(1f)) }
-                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, backToTools)
+                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, leftOfSlice)
             } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.fillMaxWidth()) }
-                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, backToTools)
+                if (!sliceOnGrip && !ViewDefaults.SLICE_FLOATING) SliceButton(state, vm, Modifier, sliceFocus, leftOfSlice)
             }
         } else if (filmstrip) PlateScale(state.chrome.plateScale) { Filmstrip(state, vm, view, Modifier.align(Alignment.BottomStart).padding(bottom = 120.dp)) }
         // The layer height graph is tall: on wide layouts it sits at the right edge (like the desktop's)
@@ -360,6 +364,10 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
             if (edge && !wide) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
                 ShortcutDock(state, vm, view, vertical = false)
             }
+            if (filamentObjects.isNotEmpty()) FilamentRow(state, vm, filamentObjects,
+                // On a wide layout beside Slice, or above it where the two don't fit side by side.
+                Modifier.padding(bottom = if (wide && (stripWithSlice || filamentRowWidth(state.device.filaments.size) + 264.dp > with(density) { containerSize.width.toDp() })) 72.dp else 0.dp),
+                rowFocus, toStart = backToTools) { sliceFocus.requestFocus(FocusDirection.Enter) }
             // Capped (the card's body scrolls): on a narrow portrait view it covered the lower part of the 3D view.
             ToolPanel(state, vm, with(density) { ToolCardDefaults.floatingMaxHeight(containerSize.width.toDp(), containerSize.height.toDp()) }
                 .takeIf { containerSize.height > 0 } ?: androidx.compose.ui.unit.Dp.Unspecified, onHeight = { cardH = it })
@@ -369,8 +377,8 @@ fun PrepareOverlay(state: UiState, vm: AppViewModel, view: PlateView?, wide: Boo
         if (edge && wide && !editing) ShortcutDock(state, vm, view, vertical = true,
             Modifier.align(Alignment.BottomEnd).padding(bottom = if (sculpt != null) 136.dp else 72.dp, end = if (state.chrome.edgeMenuLeft) 0.dp
                 else ViewDefaults.edgeHandleTouch(state.chrome.edgeHandleWidth, state.chrome.edgeHandleHeight).first.dp))
-        if (ViewDefaults.SLICE_FLOATING) FloatingSlice(state, vm, containerSize, sliceFocus, backToTools)
-        else if (!stripWithSlice && !sliceOnGrip) SliceButton(state, vm, Modifier.align(Alignment.BottomEnd), sliceFocus, backToTools)
+        if (ViewDefaults.SLICE_FLOATING) FloatingSlice(state, vm, containerSize, sliceFocus, leftOfSlice)
+        else if (!stripWithSlice && !sliceOnGrip) SliceButton(state, vm, Modifier.align(Alignment.BottomEnd), sliceFocus, leftOfSlice)
         // Setup problems (first case: a filament slot of the wrong type): tap opens the panel at the offending setting.
         val problems = state.setupProblems()
         if (problems.isNotEmpty() && !rightPanel) {

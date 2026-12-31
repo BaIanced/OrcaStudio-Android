@@ -9,6 +9,8 @@
     <string name="adaptive">Adaptive</string>
     <string name="add">Add</string>
     <string name="add_entry">Add entry</string>
+    <string name="filament_add">Add a filament</string>
+    <string name="filament_add_to_paint">Add a filament to paint with</string>
     <string name="add_filament">Filament</string>
     <string name="add_gcode_at_layer">Pause / color change at %.2f mm</string>
     <string name="add_modifier">Add modifier</string>
