@@ -265,19 +265,28 @@ fun NumberField(
     var focused by remember { mutableStateOf(false) }
     // Only real edits count: the field shows a rounded value, which must not be written back.
     val commit = { if (text != formatted) parseNumber(text)?.let { if (it != value) { sent = true; onCommit(it) } } }
+    // A tap on Slice does not take the focus: it asks for what is typed here (OpenField). Handed on once, not again when the focus leaves.
+    var handed by remember { mutableStateOf<String?>(null) }
+    val hand by androidx.compose.runtime.rememberUpdatedState { if (text != handed) { handed = text; commit() } }
+    val field = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.orcaandroid.ui.settings.OpenField.closed(field) } }
     KeyboardOnOk { keyboardOnOk, done ->
         OutlinedTextField(
             value = text,
             // live: every valid edit is committed at once, for dialogs whose confirm button reads the
             // value (a tap on it does not reliably move the focus first).
-            onValueChange = { text = it; if (live) commit() },
+            onValueChange = { text = it; handed = null; if (live) commit() },
             label = label?.let { { Text(it, maxLines = 1, color = labelColor) } },
             suffix = suffix?.let { { Text(it) } },
             singleLine = true,
             isError = parseNumber(text) == null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit(); done() }),
-            modifier = modifier.then(keyboardOnOk).rowKeys().onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused },
+            modifier = modifier.then(keyboardOnOk).rowKeys().onFocusChanged {
+                if (focused && !it.isFocused) { app.orcaandroid.ui.settings.OpenField.closed(field); hand() }
+                if (!focused && it.isFocused) { handed = null; app.orcaandroid.ui.settings.OpenField.opened(field) { hand() } }
+                focused = it.isFocused
+            },
         )
     }
 }
