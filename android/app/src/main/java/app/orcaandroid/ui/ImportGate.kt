@@ -24,9 +24,11 @@ class ImportGate {
 
     /** Runs [block] after every earlier caller's and once nothing holds the gate. Not reentrant. */
     suspend fun <T> enter(block: suspend () -> T): T = queue.withLock {
-        holds.first { it == 0 }
-        // Lets the holder's own cleanup (the busy dialog) run first, so it does not undo what [block] shows.
-        yield()
+        do {
+            holds.first { it == 0 }
+            // Lets the holder's own cleanup (the busy dialog) run first, so it does not undo what [block] shows.
+            yield()
+        } while (holds.value != 0) // a project opened just then holds the gate again
         block()
     }
 }

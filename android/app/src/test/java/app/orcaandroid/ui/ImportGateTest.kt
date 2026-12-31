@@ -35,6 +35,7 @@ class ImportGateTest {
         val log = mutableListOf<String>()
         launch { gate.enter { gate.hold { answer.await() }; log += "first" } }
         launch { gate.enter { log += "second" } }
+        settle() // the first import is under way
         val holder = launch { gate.hold { CompletableDeferred<Unit>().await() } }
         settle()
         answer.complete(Unit)
@@ -80,5 +81,20 @@ class ImportGateTest {
         answer.complete(Unit)
         joinAll(tool, gone, kept)
         assertEquals(listOf("kept"), log)
+    }
+
+    /** The import had found the gate free and only let others go first; the project it let go first must still hold it. */
+    @Test
+    fun aProjectOpenedInTheSameMomentHoldsTheImportBack() = runBlocking {
+        val gate = ImportGate()
+        val answer = CompletableDeferred<Unit>()
+        val log = mutableListOf<String>()
+        launch { gate.enter { log += "import" } }
+        launch { gate.hold { answer.await(); log += "project" } }
+        settle()
+        assertEquals(emptyList<String>(), log)
+        answer.complete(Unit)
+        settle()
+        assertEquals(listOf("project", "import"), log)
     }
 }
