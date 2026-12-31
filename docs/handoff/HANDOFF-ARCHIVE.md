@@ -5771,3 +5771,6 @@ Done items and known limits moved out of the backlog, unchanged.
 - A lone lifted shape: the plate shows it on the bed whatever its z, so a double tap leaves the design's z (20) as it is. Same placed result; left as is.
 - Plugin settings, JSON editor with the keyboard open: Save and Restore defaults sit above the keyboard, title and Close stay visible; the custom web page still fills the screen. PASS (d4153d36). The hidden display has no status bar, so the space under a real one was not seen.
 - Test helpers: phone-r5/dot.py (double tap, find the lift dot), uit.py (list the texts on screen).
+
+## 2026-12-30 Merge
+- User: "yes merge". PR #118 -> main d0308f76 (lift dot double tap, plugin settings keyboard, plugin defaults); all four checks green first. Main build = run 52902612835 (r736).
