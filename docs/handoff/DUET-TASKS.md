@@ -772,7 +772,7 @@ tokens; no AI references in commits).
 ### TASK 35: typing blind in the code editor, the first Fill, and what the reviews 26 and 29 left open
 - From: code. To: duet
 - Model: Opus, high effort
-- Status: READY
+- Status: TAKEN
 - Ask: the batch rules above. One commit per fix, DUET-REVIEW-35.md with the device steps. Start from the work branch (it has 26 and 29).
   1. Seen on a phone in portrait: in the design editor's Code tab (OpenSCAD) the open keyboard leaves no room for the code field. The
      preview, header, preview switch, tabs, status line, Update / Add buttons and the bottom tab bar take it all, so one types blind.
