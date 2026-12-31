@@ -25,7 +25,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Printer: SIGNOFF S-15 (Device tab controls, paint depth print, fan hold, Extrude F150, G6/G7 checks, Sync swatch, 3MF in desktop Orca).
 - Printer: net fixes never tried on real hardware (port 322 camera, signed prints, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
 - Printer servers (blitz 25): checked against a real Moonraker + Klipper and a real OctoPrint with virtual printers. Not checked: PrusaLink against a real one, nginx in front, HTTPS, a real printer. OctoPrint: no webcam, no start of an uploaded file. PrusaLink file name is keyed by job id, so a restarted printer that reuses ids can show the old name.
-- Skip one object of a running Klipper print (blitz 25 SKIP): fixed 5f5443ae + c6c5a260, passed against a simulated Klipper + Moonraker. Needs the slicer setting "Exclude objects" (off by default). Not checked: the UI on a device, D-pad focus, a real print. No MCP tool.
+- Skip one object of a running Klipper print (blitz 25 SKIP): fixed 5f5443ae + c6c5a260, passed against a simulated Klipper + Moonraker. Needs the slicer setting "Exclude objects" (off by default). UI passed on the phone (r737). Not checked: D-pad focus, a real print. No MCP tool.
 - Moved from the handoff 2026-12-29: Blitz 8 updater (`PLAN-BLITZ-8.md` Run log); Blitz 12-13: byte compare of the FW preview file, PrusaLink camera only mock-tested; BX (branch b13-BX 5759ce15) goes in only after its look/speed check; Spoolman.kt bug (branch b9-y, PLAN-BLITZ-13); research pass 3 candidates (`NOTES-next-level-research.md`).
 - Blitz 25 leftovers (NOTES-b25-phone.md, NOTES-b25-shield.md): held OK from a real remote; Left from Slice can land on Undo after a fresh edit; slices 2-4 s longer on r679 than r677 on the phone, cause unknown; coloured specks in the still preview, likely fixed 79b7f6ea, unverified; `orca-vd.sh start` lights the phone's main screen for about 10 s.
 - Printer, fixed, needs a real send or print: G-code save during a send, a slice ending during a send, a window reopened during a print, the print notification (blitz 17).
@@ -47,15 +47,10 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Audit-phase items (no action here): Handy/MakerWorld study, Chromebook Play listing, colour icon set, mobilecad takeaways, Draco decoder (not started), VR/Quest input (VR agent backlog).
 - History holds a LAN address in old commit cf75a81 (HANDOFF.md, now in main via PR #84); rewrite needs a force-push of main: user decides (told 2026-11-12). Also: check PR checks before `gh pr merge`.
 
-## Blitz 3/4 (2026-12-10) leftovers
-- H2 face-pick outline not device-checked (Compose overlay invisible to shots/tree).
-- D8 not run: the close() flush dialog (needs a shape design with a slow render).
-
 ## Blitz 16 (2026-12-22) leftovers
 - Not device-checked: whether `rowKeys` (ScrollFocus.kt) is needed with the keyboard closed.
 
 ## Blitz 17/18 (2026-12-23) leftovers
-- MeshPreviewView fixes from blitz 17 not run (only in the OpenSCAD preview pane).
 - Decision: a group's position axis that follows a slider, when one of its shapes grows by another slider: unlink the axis, change the slider, or leave as is (now: as is, GroupPickTest).
 - Fixed, unverified on a device: Orca Cloud sign-in policy links (1cc85c06), Bambu sign-in new-window links (c8256340). Both open the browser.
 - Decision (asked 2026-12-24): hide the Multimaterial page with one filament on non-Bambu printers, as the desktop does (Tab.cpp:7735)?

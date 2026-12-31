@@ -634,7 +634,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
         LaunchedEffect(pushPick, editSel) { while (true) androidx.compose.runtime.withFrameNanos { frame.longValue = it } }
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val labelStyle = MaterialTheme.typography.labelLarge.copy(color = Color.White)
-        val color = scheme.primary
+        // White on a dark edge: the theme colour was lost on a model in a filament of that colour (orange on orange, r735).
+        val color = Color.White
         val typedMm by vm.scene.meshEditReading.collectAsState()
         typedMm?.takeIf { editSel != null }?.let { mm ->
             frame.longValue
@@ -654,8 +655,8 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             fun seg(p: Vec3, q: Vec3) {
                 val a = at(p) ?: return
                 val b = at(q) ?: return
-                drawLine(Color.Black.copy(alpha = 0.5f), a, b, 5f)
-                drawLine(color, a, b, 2.5f)
+                drawLine(Color.Black.copy(alpha = 0.6f), a, b, 3.5f.dp.toPx())
+                drawLine(color, a, b, 1.5f.dp.toPx())
             }
             pushPick?.outline?.forEach { loop -> for (i in loop.indices) seg(loop[i], loop[(i + 1) % loop.size]) }
             editSel?.let { e ->
@@ -673,11 +674,12 @@ fun Viewport(state: UiState, vm: AppViewModel, onView: (PlateView) -> Unit, modi
             val dir = (tip - base) / (tip - base).getDistance()
             val side = androidx.compose.ui.geometry.Offset(-dir.y, dir.x)
             val head = 10.dp.toPx()
-            for ((w, c) in listOf(6f to Color.Black.copy(alpha = 0.5f), 3f to color)) {
+            for ((w, c) in listOf(4.dp.toPx() to Color.Black.copy(alpha = 0.6f), 2.dp.toPx() to color)) {
                 drawLine(c, base, tip, w)
                 drawLine(c, tip, tip - dir * head + side * head * 0.6f, w)
                 drawLine(c, tip, tip - dir * head - side * head * 0.6f, w)
             }
+            drawCircle(Color.Black.copy(alpha = 0.6f), 5.dp.toPx(), base)
             drawCircle(color, 4.dp.toPx(), base)
             // A typed Move shows its own label (below, a node of its own).
             if (typedMm != null) return@Canvas

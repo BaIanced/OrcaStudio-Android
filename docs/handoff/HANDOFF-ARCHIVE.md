@@ -5771,3 +5771,29 @@ Done items and known limits moved out of the backlog, unchanged.
 - A lone lifted shape: the plate shows it on the bed whatever its z, so a double tap leaves the design's z (20) as it is. Same placed result; left as is.
 - Plugin settings, JSON editor with the keyboard open: Save and Restore defaults sit above the keyboard, title and Close stay visible; the custom web page still fills the screen. PASS (d4153d36). The hidden display has no status bar, so the space under a real one was not seen.
 - Test helpers: phone-r5/dot.py (double tap, find the lift dot), uit.py (list the texts on screen).
+
+## 2026-12-30 Merge
+- User: "yes merge". PR #118 -> main d0308f76 (lift dot double tap, plugin settings keyboard, plugin defaults); all four checks green first. Main build = run 52902612835 (r736).
+
+## 2026-12-30 Push / pull pick checked on the phone (r735, hidden display)
+- 20 mm cube mesh (MCP `mesh_add`), "Push / pull a face" on: a tap on a flat face shows its outline, arrow and "0.0 mm". A change to another
+  shape keeps the pick; moving its own shape clears it; an arrow drag pushed 7.5 mm and the pick followed; undo restored 20 mm and cleared it. PASS.
+- Found: the outline and arrow used the theme orange and were lost on an orange model. Now white on a dark edge, also for mesh edit (37897c56).
+- MeshPreviewView (blitz 17 fixes ee64a93a, a85234bc): shape designs always show on the plate, the pane is only for code designs, which have no
+  handles or selection. Those two fixes cannot be reached; 298023cd (three-finger pan) can.
+
+## 2026-12-30 Push / pull colour and code design pan checked on the phone (r737, hidden display)
+- Push / pull outline, arrow and base dot in white on a dark edge: clear on an orange model (37897c56). PASS.
+- Code design preview pane (MeshPreviewView, 298023cd): two fingers + a third that lifts first. Without movement the view stays identical; with a
+  150 x 80 px pan the model follows by about that much, no jump. PASS. That closes both open lines (blitz 3/4 H2, blitz 17/18 MeshPreviewView).
+
+## 2026-12-30 D8: closing the shape builder during a slow render (r737, phone hidden display)
+- Move + Done at once on a 380k-triangle design: the last edit is on the plate (pieces are cached, so a move needs no render). PASS.
+- Render process held (SIGSTOP `:scad`), new shape, Done: "Placing your last change..." with Cancel; released: dialog and builder close, shape on the plate. PASS.
+- Same, Cancel: builder closes, plate keeps the last finished build, held process is gone; the design opened again renders in a new process. PASS.
+
+## 2026-12-30 Skip one object of a running Klipper print (r737, phone hidden display, simulated Klipper + Moonraker)
+- Button only while printing; list with names, centers and "Printing now"; a very long name wraps. Cancel and a tap outside send nothing; confirming
+  excludes exactly that object, the list shows it as "Skipped". With one object left the list says so and ignores taps; after the job ends button and list go away. PASS.
+- Found: next to six icons the status text was cut to "Printing", without temperatures and progress. On narrow screens it now has its own line while a job runs.
+- r738 on the phone: "Printing", both temperatures, percent and file name are all readable on their own line; after the job is cancelled the bar is back to one row. PASS.
