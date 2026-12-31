@@ -115,8 +115,9 @@ json diff_options(const DynamicPrintConfig &project, const DynamicPrintConfig &b
         if (key == "plugins" || key == "printer_plugins" || !project.has(key) || !base.has(key))
             continue;
         const std::string a = value_at(project, key, index), b = value_at(base, key, 0);
+        // Texts go back in quotes, as the settings parse them: a G-code was cut at its first ';', an empty one refused.
         if (a != b)
-            out[key] = a;
+            out[key] = project.option(key)->type() == coStrings ? escape_strings_cstyle({a}) : a;
     }
     return out;
 }
