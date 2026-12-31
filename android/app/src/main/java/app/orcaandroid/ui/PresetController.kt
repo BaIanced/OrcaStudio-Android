@@ -245,12 +245,22 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
     fun addFilament() = updateFilaments { list -> list + FilamentSlot(list.last().preset, nextColor(list.size)) }
     /** Sets the number of filament slots: new ones copy the last preset with the next colour, extra ones go from the end (at least one stays). */
-    suspend fun setFilamentCountNow(count: Int) = updateFilamentsNow { list ->
+    suspend fun setFilamentCountNow(count: Int) {
+        val size = store.value.device.filaments.size
         val c = count.coerceAtLeast(1)
-        if (c > list.size) list + (list.size until c).map { FilamentSlot(list.last().preset, nextColor(it)) } else list.take(c)
+        if (c < size) removeFilamentsNow(size - 1 downTo c)
+        else updateFilamentsNow { list -> list + (list.size until c).map { FilamentSlot(list.last().preset, nextColor(it)) } }
     }
-    suspend fun removeFilamentNow(slot: Int) = updateFilamentsNow { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
-    fun removeFilament(slot: Int) = updateFilaments { list -> if (list.size <= 1) list else list.filterIndexed { i, _ -> i != slot } }
+    suspend fun removeFilamentNow(slot: Int) = removeFilamentsNow(slot..slot)
+    fun removeFilament(slot: Int) = store.launch { removeFilamentNow(slot) }
+
+    /** Removes filament slots one after the other, in the order of [slots]. */
+    private suspend fun removeFilamentsNow(slots: Iterable<Int>) {
+        val printer = store.value.device.printer ?: return
+        store.update { s -> slots.fold(s) { st, i -> st.withoutFilament(i) } }
+        settings.setLastFilaments(printer, store.value.device.filaments)
+        refreshPresetValues(listOf(PresetType.FILAMENT))
+    }
     fun setFilamentColor(slot: Int, color: String) = store.launch { setFilamentColorNow(slot, color) }
     /** [setFilamentColor], waiting until the engine has the colour (the next slice or save reads it from there). */
     suspend fun setFilamentColorNow(slot: Int, color: String) = updateFilamentsNow { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = color) else f } }
@@ -267,17 +277,11 @@ class PresetController(private val store: Store, private val device: DeviceContr
     }
 
     private suspend fun setMixNow(slot: Int, parts: List<Pair<Int, Float>>?, sublayers: Boolean) {
-        val keys = setOf(Mix.IS_MIXED, Mix.COMPONENTS, Mix.RATIOS)
         if (parts != null) {
             val colors = parts.map { (c, _) -> store.value.device.filaments.getOrNull(c - 1)?.color }
             updateFilamentsNow { list -> list.mapIndexed { i, f -> if (i == slot) f.copy(color = Mix.blend(colors, parts.map { it.second })) else f } }
         }
-        editOverridesNow(PresetType.FILAMENT, slot) { cur ->
-            if (parts == null) cur - keys else cur + mapOf(
-                Mix.IS_MIXED to "1",
-                Mix.COMPONENTS to parts.joinToString(",") { it.first.toString() },
-                Mix.RATIOS to parts.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it.second) })
-        }
+        editOverridesNow(PresetType.FILAMENT, slot) { cur -> if (parts == null) cur - Mix.KEYS else cur + mixRecipe(parts) }
         store.value.device.printer?.let { settings.setLastFilaments(it, store.value.device.filaments) }
         if (parts != null) editOverridesNow(PresetType.PRINT, slot) { it + ("enable_mixed_color_sublayer" to if (sublayers) "1" else "0") }
     }
@@ -739,6 +743,61 @@ internal fun DeviceState.withSetup(setup: PrinterSetup): DeviceState {
 /** The slots after filament preset [name] was deleted: every slot that used it (not only the active one) gets [fallback]. */
 internal fun List<FilamentSlot>.withoutPreset(name: String, fallback: String): List<FilamentSlot> =
     map { f -> if (f.preset == name) FilamentSlot(fallback, f.color, source = f.source) else f }
+
+/** The per-slot options of a mix of the given (1-based slot, share) [parts]. */
+private fun mixRecipe(parts: List<Pair<Int, Float>>) = mapOf(
+    Mix.IS_MIXED to "1",
+    Mix.COMPONENTS to parts.joinToString(",") { it.first.toString() },
+    Mix.RATIOS to parts.joinToString(",") { "%.3f".format(java.util.Locale.ROOT, it.second) },
+)
+
+/**
+ * The slots without [slot]. A mix names its parts by slot number, so the numbers above it move down, as on the desktop
+ * (src-orca src/libslic3r/FilamentMixer.cpp, remap_mixed_components_on_delete). A mix that used the removed slot keeps its
+ * other parts; with one part left it is a plain filament again (the desktop marks it broken and won't slice; here it would print
+ * as a filament that isn't loaded).
+ */
+internal fun List<FilamentSlot>.withoutSlot(slot: Int): List<FilamentSlot> {
+    if (size <= 1 || slot !in indices) return this
+    val number = slot + 1
+    return filterIndexed { i, _ -> i != slot }.map { f ->
+        val parts = Mix.parts(f)
+        val left = parts.filter { it.first != number }
+        val moved = left.map { (c, share) -> (if (c > number) c - 1 else c) to share }
+        when {
+            moved == parts -> f
+            left.size == parts.size -> f.copy(overrides = f.overrides + (Mix.COMPONENTS to moved.joinToString(",") { it.first.toString() }))
+            left.size < 2 -> f.copy(overrides = f.overrides - Mix.KEYS)
+            else -> {
+                val total = moved.sumOf { it.second.toDouble() }.toFloat()
+                val shares = moved.map { (c, share) -> c to if (total > 0f) share / total else 1f / moved.size }
+                f.copy(color = Mix.blend(left.map { (c, _) -> getOrNull(c - 1)?.color }, shares.map { it.second }), overrides = f.overrides + mixRecipe(shares))
+            }
+        }
+    }
+}
+
+/** Process options that name a filament slot by its number, 0 = none (Plater::on_filaments_delete, and feature_filament_keys in FilamentMixer.hpp). */
+private val FILAMENT_NUMBER_KEYS = listOf("support_filament", "support_interface_filament", "brim_filament_id", "wipe_tower_filament",
+    "outer_wall_filament_id", "inner_wall_filament_id", "sparse_infill_filament_id", "internal_solid_filament_id",
+    "top_surface_filament_id", "bottom_surface_filament_id")
+
+/** The state without filament slot [slot] (the last one stays): mixes and process options that name a slot by its number follow. */
+internal fun UiState.withoutFilament(slot: Int): UiState {
+    val count = device.filaments.size
+    if (count <= 1 || slot !in 0 until count) return this
+    val preset = device.presetValues[PresetType.PRINT].orEmpty()
+    val active = if (device.activeFilament > slot) device.activeFilament - 1 else device.activeFilament
+    return withFilaments(device.filaments.withoutSlot(slot)).let { it.copy(device = it.device.copy(activeFilament = active.coerceAtMost(count - 2))) }
+        .withOverrides(PresetType.PRINT, 0) { edits ->
+            FILAMENT_NUMBER_KEYS.fold(edits) { out, key ->
+                val n = (out[key] ?: preset[key])?.toIntOrNull()
+                if (n == null || n <= slot || n > count) return@fold out
+                val now = if (n == slot + 1) "0" else (n - 1).toString()
+                if (preset[key] == now) out - key else out + (key to now)
+            }
+        }
+}
 
 /** The slices after the settings went from [before] to [after]: they stay only if nothing that a slice is made with changed. */
 private fun SliceState.forSettings(before: DeviceState, after: DeviceState): SliceState =
