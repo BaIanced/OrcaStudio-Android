@@ -289,6 +289,9 @@ object MeshConvert {
         return -1
     }
 
+    /** How C and C++ print a number that is none, on Linux and on Windows. */
+    private val PRINTED_NAN = Regex("^[+-]?(nan|inf|1\\.#)", RegexOption.IGNORE_CASE)
+
     private fun isSpace(b: Byte) = b == ' '.code.toByte() || (b >= 9 && b <= 13)
 
     private fun readPly(file: File): Tris {
@@ -316,7 +319,7 @@ object MeshConvert {
         }
         fun size(t: String) = when (t) { "char", "uchar", "int8", "uint8" -> 1; "short", "ushort", "int16", "uint16" -> 2; "double", "float64" -> 8; else -> 4 }
         fun read(t: String): Double {
-            if (ascii) return word().toDouble()
+            if (ascii) return word().let { it.toDoubleOrNull() ?: if (PRINTED_NAN.containsMatchIn(it)) Double.NaN else error("PLY number") }
             return when (t) {
                 "char", "int8" -> buf.get().toDouble(); "uchar", "uint8" -> (buf.get().toInt() and 255).toDouble()
                 "short", "int16" -> buf.short.toDouble(); "ushort", "uint16" -> (buf.short.toInt() and 0xffff).toDouble()
