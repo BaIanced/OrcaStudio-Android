@@ -393,4 +393,12 @@ class ColladaReaderTest {
         assertEquals(2, ColladaReader.read(dae(text)).second.size)
         assertEquals(2, ColladaReader.read(dae(named.replace("url=\"#scene\"", "url=\"#gone\""))).second.size)
     }
+
+    /** 50,000 empty face lists times 150,000 instances: a few MB that took minutes. */
+    @Test(timeout = 60_000) fun emptyFaceListsCostNothingPerInstance() {
+        val none = """<triangles count="0"><input semantic="VERTEX" source="#geom-verts" offset="0"/><p/></triangles>"""
+        val (_, colours) = ColladaReader.read(dae(doc(geoms = triGeometry("geom", none.repeat(50_000)),
+            scene = "<node>" + "<instance_geometry url=\"#geom\"/>".repeat(150_000) + "</node>")))
+        assertEquals(150_000, colours.size)
+    }
 }
