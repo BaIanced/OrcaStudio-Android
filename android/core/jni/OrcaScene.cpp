@@ -2055,6 +2055,7 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
     if (parts.empty())
         throw std::runtime_error("The cut left nothing");
     push_undo(); // after the cut (it works on its own copy): a failed one must not leave an empty undo step
+    const Transform3d baked = obj.instances[size_t(instance)]->get_transformation().get_matrix_no_offset();
     // The other copies are cut too: the pieces of each stay on its plate, instead of all coming to this one's.
     const int plate = std::max(0, plate_at(obj.instance_bounding_box(size_t(instance)).center(), m_plates.size(), bed_rect()));
     std::vector<int> plate_of_copy;
@@ -2074,6 +2075,9 @@ json OrcaEngine::cut(int object, int instance, double z, bool keep_upper, bool k
             copy->auto_drop = false;
         first = false;
         drop_to_bed(*copy);
+        // The cut puts the copy's turn and size into the meshes, so the ears, kept in the object's frame, take them too.
+        for (BrimPoint &ear : copy->brim_points)
+            ear.set_transform(baked);
         for (size_t i = 0; i < copy->instances.size(); ++i)
             added[plate_of_copy[i]].emplace_back(copy, i);
     }
