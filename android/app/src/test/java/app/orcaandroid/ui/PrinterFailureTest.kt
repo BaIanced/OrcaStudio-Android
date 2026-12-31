@@ -1,5 +1,6 @@
 package app.orcaandroid.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,5 +40,11 @@ class PrinterFailureTest {
         // Not unreachable, but raw: the plain "Sending to the printer failed." sentence with the text under Details.
         assertFalse(PrinterFailure(IOException("Sending to the printer failed (obn -3)")).unreachable)
         assertFalse(PrinterFailure(IOException("HTTP 401")).unreachable)
+    }
+
+    /** A printer that is off or refuses the access code is not asked to log in every second. */
+    @Test
+    fun pollsSlowDownWhileNothingAnswers() {
+        assertEquals(listOf(1_000L, 1_000L, 1_000L, 5_000L, 5_000L), listOf(0, 1, 2, 3, 100).map(::pollDelayMs))
     }
 }

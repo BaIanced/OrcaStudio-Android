@@ -394,9 +394,10 @@ class DeviceController(private val store: Store) {
      */
     suspend fun pollStatus() {
         container.liveHost.hold {
+            var misses = 0
             while (true) {
-                refreshNow()
-                delay(POLL_MS)
+                misses = if (refreshNow()) 0 else misses + 1
+                delay(pollDelayMs(misses))
             }
         }
     }
@@ -404,18 +405,20 @@ class DeviceController(private val store: Store) {
     /** When the shown printer last answered a status poll ([SystemClock.elapsedRealtime]). */
     private var answeredAt: Long? = null
 
-    private suspend fun refreshNow() {
-        val connection = store.value.device.connection ?: return
+    /** False when the printer did not answer. */
+    private suspend fun refreshNow(): Boolean {
+        val connection = store.value.device.connection ?: return true
         val result = withHost(connection) { host -> runCatching { host.status()?.let { HmsCatalog.describe(store.app, connection.serial, it) } } }
         // A late answer of the printer shown before: its state and job buttons must not appear under this one.
-        if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return
+        if (!PrintMonitorRules.showsInDeviceTab(connection, store.value.device.connection)) return true
         val now = SystemClock.elapsedRealtime()
         val error = result.exceptionOrNull()
         // Display only: a print reads its own full report (see dispatch).
-        if (error != null && store.container.printerStatus.value != null && keepsLastStatus(error, answeredAt?.let { now - it })) return
+        if (error != null && store.container.printerStatus.value != null && keepsLastStatus(error, answeredAt?.let { now - it })) return false
         if (error == null) answeredAt = now
         store.container.printerStatus.value = result.getOrNull()
         store.update { it.copy(device = it.device.copy(printerStatusError = error?.let { e -> e.message ?: e.toString() })) }
+        return error == null
     }
 
     /** The filaments loaded in the connected printer (AMS slots, external spool), from a full report. */
@@ -429,7 +432,6 @@ class DeviceController(private val store: Store) {
 
     private companion object {
         const val DISCOVERY_MS = 20_000L
-        const val POLL_MS = 1_000L
     }
 }
 
@@ -460,6 +462,9 @@ internal fun keepsLastStatus(error: Throwable, sinceAnswerMs: Long?): Boolean =
     sinceAnswerMs != null && sinceAnswerMs < STATUS_KEPT_MS && !accessRefused(error)
 
 private const val STATUS_KEPT_MS = 15_000L
+
+/** The wait before the next status poll after [misses] failed ones in a row: without a connection each is a whole login, also with a refused access code. */
+internal fun pollDelayMs(misses: Int): Long = if (misses < 3) 1_000 else 5_000
 
 /** Whether [e] says that the printer answered and refused the access code, password or API key. */
 internal fun accessRefused(e: Throwable): Boolean =
