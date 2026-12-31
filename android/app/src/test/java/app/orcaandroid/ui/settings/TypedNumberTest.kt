@@ -55,4 +55,16 @@ class TypedNumberTest {
         assertEquals("20%", typedNumber(def("percent"), "15%", "20"))
         assertEquals("nil", typedNumber(def("percents"), "15%", "nil"))
     }
+
+    /** A list without an entry stops the slice with "Assigning from an empty vector". */
+    @Test fun aClearedListKeepsAnEntry() {
+        for (type in listOf("floats", "ints", "percents", "floats_or_percents", "bools", "enums")) assertEquals(type, "1,0", clearedValue(def(type), "1,0"))
+        assertEquals("\"\"", clearedValue(def("strings"), "Generic"))
+        assertEquals("\"\"", clearedValue(def("strings"), "A;B"))
+        assertEquals("", clearedValue(def("strings"), ""))
+        assertEquals("", clearedValue(def("string"), "text"))
+        assertEquals("", clearedValue(def("points"), "0x0,18x0,18x28"))
+        assertEquals("0x0,180x0,180x180", clearedValue(def("points").copy(key = "printable_area"), "0x0,180x0,180x180"))
+        assertEquals("5x5", clearedValue(def("point"), "5x5"))
+    }
 }

@@ -639,6 +639,13 @@ DynamicPrintConfig OrcaEngine::selection_config()
             } catch (const std::exception &ex) {
                 throw std::runtime_error("Invalid value for " + key + ": " + ex.what());
             }
+            // A list cleared in the editor by an earlier version: no text for a list of texts, else the preset's value.
+            if (static_cast<const ConfigOptionVectorBase *>(tmp.option(key))->empty()) {
+                auto *texts = tmp.option<ConfigOptionStrings>(key);
+                if (texts == nullptr)
+                    continue;
+                texts->values.emplace_back();
+            }
             auto *vec = static_cast<ConfigOptionVectorBase *>(opt);
             if (vec->size() <= i)
                 vec->resize(i + 1, static_cast<const ConfigOptionVectorBase *>(tmp.option(key)));
