@@ -64,4 +64,16 @@ class ObnHostTest {
         assertTrue(s.connected)
         assertFalse(s.synced)
     }
+
+    @Test
+    fun aCloudChannelThatCameBackAsksForACompleteReport() {
+        val s = ObnSession().apply { serial = "A"; cloud = true; connected = true; synced = true }
+        s.events("""{"kind":"server","dev":"","status":0,"text":""}""")
+        assertTrue(s.connected)
+        assertFalse(s.synced)
+        // On the LAN the cloud channel does not matter.
+        val lan = ObnSession().apply { serial = "A"; connected = true; synced = true }
+        lan.events("""{"kind":"server","dev":"","status":0,"text":""}""")
+        assertTrue(lan.synced)
+    }
 }

@@ -317,6 +317,7 @@ internal class ObnSession {
                     1 -> { connected = false; lastError = "Printer refused the connection: ${e.optString("text")}" }
                     else -> connected = false
                 }
+                "server" -> if (cloud) up()
                 "message" -> report.apply(e.optString("text"))
             }
         }

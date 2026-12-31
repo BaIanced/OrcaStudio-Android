@@ -26,7 +26,7 @@ internal object ObnNative {
     external fun send(devId: String, json: String): Int
     /** Certificate exchange with the printer; true once the printer has answered with its own. */
     external fun installCert(devId: String, timeoutMs: Int): Boolean
-    /** Queued events as a JSON array of {kind: "connect"|"message", dev, status, text}. */
+    /** Queued events as a JSON array of {kind: "connect"|"server"|"message", dev, status, text}; "server": the cloud channel is up (again). */
     external fun poll(): String
     external fun cancelPrint()
     external fun print(
