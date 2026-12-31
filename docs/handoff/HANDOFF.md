@@ -69,4 +69,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: nothing workable without the user, a real printer or the TV; ask whether a collision should only warn (backlog "Print block") -> SONNET (medium)
+Next step: nothing workable without the user, a real printer or the TV -> SONNET (medium)

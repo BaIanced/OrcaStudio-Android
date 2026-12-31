@@ -5800,3 +5800,6 @@ Done items and known limits moved out of the backlog, unchanged.
 
 ## 2026-12-30 Merge PR #119 (73da7991, user: "yes merge")
 - Device status line on narrow screens (f2564146), white push / pull outline (37897c56).
+
+## 2026-12-31 Decision: collisions block Print
+- User: "keep print blocked on collisions". No change needed; unlike the desktop, which only warns.
