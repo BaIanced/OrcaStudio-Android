@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -350,12 +352,12 @@ private fun SculptOptions(vm: AppViewModel, tool: Tool.Sculpt) {
         vm.scene.setTool(tool.copy(radius = kotlin.math.exp(it).coerceIn(SCULPT_MIN_MM, SCULPT_MAX_MM)))
     }
     // Grab moves what is under the finger by the drag, so it has no strength or direction.
-    if (tool.brush != "grab") Row(verticalAlignment = Alignment.CenterVertically) {
+    if (tool.brush != "grab") SliderFlow {
         ScrubLabel("sculpt_strength", { stringResource(R.string.sculpt_strength, (it * 100).roundToInt()) }, tool.strength, 0.05f..1f, 0.01f) {
             vm.scene.setTool(tool.copy(strength = it))
         }
         Slider(tool.strength, { vm.scene.setTool(tool.copy(strength = it)) }, valueRange = 0.05f..1f,
-            modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(stringResource(R.string.sculpt_strength, (tool.strength * 100).roundToInt())))
+            modifier = Modifier.weight(1f).widthIn(min = SLIDER_MIN).padding(start = 8.dp).sliderNamed(stringResource(R.string.sculpt_strength, (tool.strength * 100).roundToInt())))
         if (tool.brush != "smooth")
             FilterChip(tool.invert, { vm.scene.setTool(tool.copy(invert = !tool.invert)) }, label = { Text(stringResource(R.string.sculpt_invert)) },
                 modifier = Modifier.padding(start = 6.dp))
@@ -698,15 +700,23 @@ private fun LayerMenu(state: UiState, i: Int, open: Boolean, percent: Int?, flag
     }
 }
 
+/** Narrower than this the slider of a [SliderFlow] goes to the next line: large text left it no width at all. */
+private val SLIDER_MIN = 56.dp
+
+/** A row of a chip or button, a value and its slider, on two lines when they don't fit side by side. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SliderFlow(content: @Composable FlowRowScope.() -> Unit) = FlowRow(itemVerticalAlignment = Alignment.CenterVertically, content = content)
+
 /** Clean specks = the desktop's gap fill: painted patches under the area take the state that borders them most. */
 @Composable
 private fun CleanSpecks(vm: AppViewModel, tool: Tool.Paint) {
     var gapArea by rememberSaveable { mutableFloatStateOf(1f) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SliderFlow {
         FilledTonalButton(onClick = { vm.scene.paintGapFill(tool.kind, gapArea, tool.locked) }) { Text(stringResource(R.string.paint_clean_specks)) }
         ScrubLabel("paint_gap_area", { stringResource(R.string.paint_gap_area, it) }, gapArea, 0.1f..5f, 0.1f, Modifier.padding(start = 8.dp)) { gapArea = it }
         Slider(gapArea, { gapArea = it }, valueRange = 0.1f..5f,
-            modifier = Modifier.weight(1f).padding(start = 8.dp).sliderNamed(stringResource(R.string.paint_gap_area, gapArea)))
+            modifier = Modifier.weight(1f).widthIn(min = SLIDER_MIN).padding(start = 8.dp).sliderNamed(stringResource(R.string.paint_gap_area, gapArea)))
     }
 }
 
@@ -756,14 +766,14 @@ private fun RegionEdits(state: UiState, vm: AppViewModel) {
 @Composable
 private fun EdgeRow(vm: AppViewModel, tool: Tool.Paint) {
     var edgeAngle by rememberSaveable { mutableFloatStateOf(30f) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SliderFlow {
         FilterChip(tool.edgeAngle > 0f, { vm.scene.setTool(tool.copy(edgeAngle = if (tool.edgeAngle > 0f) 0f else edgeAngle)) },
             label = { Text(stringResource(R.string.paint_stop_at_edges)) })
         if (tool.edgeAngle > 0f) {
             ScrubLabel("paint_edge", { stringResource(R.string.paint_edge_angle, it.roundToInt()) }, tool.edgeAngle, 5f..89f, 1f,
                 Modifier.padding(start = 8.dp)) { edgeAngle = it; vm.scene.setTool(tool.copy(edgeAngle = it)) }
             Slider(tool.edgeAngle, { edgeAngle = it; vm.scene.setTool(tool.copy(edgeAngle = it)) }, valueRange = 5f..89f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                modifier = Modifier.weight(1f).widthIn(min = SLIDER_MIN).padding(start = 8.dp)
                     .sliderNamed(stringResource(R.string.paint_stop_at_edges) + " " + stringResource(R.string.paint_edge_angle, tool.edgeAngle.roundToInt())))
         }
     }
@@ -778,7 +788,7 @@ private fun OverColours(vm: AppViewModel, tool: Tool.Paint) =
 @Composable
 private fun GuardRow(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
     val inst = state.workspace.selectedObject?.instances?.getOrNull(state.workspace.selection?.instance ?: 0) ?: return
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SliderFlow {
         val range = inst.min.z..(inst.min.z + inst.size.z)
         FilterChip(tool.guardOn, {
             vm.scene.setTool(tool.copy(guardOn = !tool.guardOn, guardZ = if (tool.guardZ in range) tool.guardZ else inst.min.z + inst.size.z / 2))
@@ -787,7 +797,7 @@ private fun GuardRow(state: UiState, vm: AppViewModel, tool: Tool.Paint) {
             ScrubLabel("paint_guard", { stringResource(R.string.paint_guard_z, it) }, tool.guardZ.coerceIn(range), range, 0.1f,
                 Modifier.padding(start = 8.dp)) { vm.scene.setTool(tool.copy(guardZ = it)) }
             Slider(tool.guardZ.coerceIn(range), { vm.scene.setTool(tool.copy(guardZ = it)) }, valueRange = range,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                modifier = Modifier.weight(1f).widthIn(min = SLIDER_MIN).padding(start = 8.dp)
                     .sliderNamed(stringResource(R.string.paint_guard) + " " + stringResource(R.string.paint_guard_z, tool.guardZ.coerceIn(range))))
         }
     }
