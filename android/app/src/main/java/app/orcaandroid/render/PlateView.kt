@@ -640,7 +640,8 @@ class PlateView(context: Context) : GLSurfaceView(context) {
                     if (!multiTouch && liftBox == null && !faceDrag && event.pointerCount == 1 && mode == InteractionMode.NAVIGATE && !rightButton && !middleButton && !rectangle &&
                         !penOrbit && penInstant == null && (startCut(downX, downY, event.x, event.y) || startResize(downX, downY) || startRotate(downX, downY, event.x, event.y))) {
                         dragCheckId++
-                        dragging = false; dragStart = null
+                        // A tower under the handle or ring: without this the next drag of the object moved the tower.
+                        dragging = false; dragStart = null; towerPlate = -1
                         queueEvent { renderer.dragOffset = floatArrayOf(0f, 0f, 0f) }
                     }
                 }
