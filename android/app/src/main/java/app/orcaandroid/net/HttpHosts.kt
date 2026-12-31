@@ -291,6 +291,12 @@ internal class Http(private val headers: Map<String, String> = emptyMap(), priva
     }
 }
 
+/** The [answer] to an upload; a web page with HTTP 200 comes from another server or from a path the printer does not have, so nobody took the file. */
+private fun taken(answer: String): String {
+    if (answer.trimStart().startsWith("<")) throw IOException("The printer did not take the file (got a web page instead of an answer)")
+    return answer
+}
+
 private fun keyHeaders(c: PrinterConnection) = if (c.apiKey.isBlank()) emptyMap() else mapOf("X-Api-Key" to c.apiKey)
 
 // --- Klipper / Moonraker -------------------------------------------------------------------------------
@@ -406,7 +412,7 @@ internal class MoonrakerHost(
         val fields = linkedMapOf("root" to "gcodes", "print" to startPrint.toString(), "checksum" to sha256(file))
         if (dir.isNotEmpty()) fields["path"] = dir
         val body = try {
-            authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) }
+            taken(authed { http.multipart("$base/server/files/upload", file, name, fields, onProgress = onProgress) })
         } catch (e: HttpStatusException) {
             // Moonraker answers 403 for the file that is printing, which is not about the key.
             if (e.code == 403 && isPrinting(remoteName.trim('/'))) throw IOException("The printer is printing a file with this name. Upload under another name.")
@@ -520,7 +526,7 @@ internal class OctoPrintHost(private val c: PrinterConnection) : PrintHost {
     override fun test() = "OctoPrint ${http.getJson("$base/api/version").optString("server")}"
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        val body = http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress)
+        val body = taken(http.multipart("$base/api/files/local", file, remoteName, mapOf("select" to startPrint.toString(), "print" to startPrint.toString()), onProgress = onProgress))
         // OctoPrint accepts the file but does not print it while it is printing or not connected to the printer, or
         // for a user who may upload and not print. The reply does not say which.
         val started = runCatching { JSONObject(body).opt("effectivePrint") }.getOrNull()
@@ -614,7 +620,7 @@ internal class PrusaLinkHost(private val c: PrinterConnection) : PrintHost {
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val headers = mutableMapOf("Overwrite" to "?1")
         if (startPrint) headers["Print-After-Upload"] = "?1"
-        http.raw("$base/api/v1/files/${storage()}/${Http.enc(remoteName)}", "PUT", file, "text/x.gcode", headers, onProgress)
+        taken(http.raw("$base/api/v1/files/${storage()}/${Http.enc(remoteName)}", "PUT", file, "text/x.gcode", headers, onProgress))
     }
 
     /** Where uploads go: the USB drive when it is usable, else the first other storage (PrusaLink on a Raspberry Pi has "local"). */
@@ -870,8 +876,8 @@ internal class Esp3dHost(private val c: PrinterConnection) : PrintHost {
     }
 
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
-        http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "/${remoteName}S" to file.length().toString()),
-            fileField = "myfile[]", onProgress = onProgress)
+        taken(http.multipart("$base/upload", file, remoteName, mapOf("path" to "/", "/${remoteName}S" to file.length().toString()),
+            fileField = "myfile[]", onProgress = onProgress))
         if (startPrint) {
             Thread.sleep(START_DELAY_MS)
             http.cancel.check()
@@ -907,6 +913,7 @@ internal class MksHost(private val c: PrinterConnection) : PrintHost {
     override fun upload(file: File, remoteName: String, startPrint: Boolean, ams: AmsMapping?, onProgress: (Float) -> Unit) {
         val body = http.raw("http://${c.baseUrl().substringAfter("://").substringBefore('/')}/upload?X-Filename=${Http.enc(remoteName)}", "POST", file, "application/octet-stream", onProgress = onProgress)
         // A failed upload is also answered with HTTP 200 (MKS.cpp).
+        taken(body)
         val err = runCatching { JSONObject(body).optInt("err", 0) }.getOrDefault(0)
         if (err != 0) throw IOException("Upload rejected by the printer (error $err)")
         if (startPrint) {
