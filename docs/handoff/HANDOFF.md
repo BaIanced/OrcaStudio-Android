@@ -1,6 +1,6 @@
 # Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2027-01-01)
 
-Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
+Read this first. Use no title for the user.
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
 - `HANDOFF-BACKLOG.md`: pending / untested / ideas / user decisions waiting. Grep it; don't read it up front.
 - `SIGNOFF-CHECKLIST.md`: short list of user feel checks for when user testing resumes.
@@ -28,9 +28,9 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **User 2026-12-31: test on the other devices, not the phone**: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`, wireless debugging off since 2027-01-01: the user must switch it on; unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps): the release app takes keys only; **touches work in the `.proto` copy**: `a11y/p.sh`, `a11y/build-proto.sh` (archive "Touches on the SHIELD's hidden display"). **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps): the release app takes keys only; **touches work in the `.proto` copy**: `a11y/p.sh`, `a11y/build-proto.sh` (archive "Touches on the SHIELD's hidden display"). **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen).
 - Old builds and test G-code: `D:/build/c-drive-moved/{builds,g}`. CI symbols/mapping: `gh run download`, delete after use.
-- Gotcha: no `git commit -a` while src-orca shows M.
+- No `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
 - **Duet is out of credits (user, 2026-12-31): send no mail.** TASK 30-35 are done in code; TASK 27 = prototypes, take over only what the user picks.
 - Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
@@ -39,7 +39,7 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
 ## Safety gotchas
-- **Any test print needs the user's OK, and ask which plate is on the printer before slicing** (2026-12-31: a cube was started without asking; SuperTack is on it). User's AMS lite: A1 yellow, A2 matte black, A3 white, A4 PETG.
+- **Any test print needs the user's OK, and ask which plate is on the printer before slicing** (SuperTack on 2026-12-31). User's AMS lite: A1 yellow, A2 matte black, A3 white, A4 PETG.
 - 3D Filament Profiles (3dfilamentprofiles.com) is built in (Models tab site + "Log print"): **never press Subtract** in tests.
 - **User 2026-10-15: all plates/objects on the devices are throwaway tests: move, reassign, delete freely.** Verify the selection before deleting by list position. (Prints still need the user's OK.)
 - **Never `cat missing > target`** (the redirect empties the target first).
