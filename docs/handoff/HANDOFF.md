@@ -1,4 +1,4 @@
-# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2026-12-30)
+# Handoff: OrcaStudio-Android + OrcaStudio aarch64 Flatpak (hot file, 2027-01-01)
 
 Read this first. Don't use any title for the user ("Supreme Master" was a joke; never use it).
 - `HANDOFF-REFERENCE.md`: devices, tools, build commands, recipes. **Read its device section before driving a device.**
@@ -25,11 +25,11 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): mcpao.sh for app state, adb for installs/taps, `phone-ui.py layout` for UI, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Phone has r752, SHIELD 762 (run 53044119006: tasks 30-35, layout fixes). **Next to install: the build after it** (Slice takes a value still typed on the Prepare panel). Task 31 layouts: `.proto` test copy of the same code on the second phone (`-Porca.debugIdSuffix=.proto :app:assembleDebug`, `op.sh`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
-- **User 2026-12-31: test on the other devices, not the phone**: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`, unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
+- Phone has r752. SHIELD has r764. **Next to install: the build after r764** (object filament picked during an AI client's slot removal). Task 31 layouts: `.proto` test copy of the same code on the second phone (`-Porca.debugIdSuffix=.proto :app:assembleDebug`, `op.sh`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
+- **User 2026-12-31: test on the other devices, not the phone**: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`, wireless debugging off since 2027-01-01: the user must switch it on; unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
 - **User 2026-12-31: autocompact is at 120k again; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
-- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps) ignores taps, keys work. **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
+- SHIELD hidden display (`TARGET=shield orca-vd.sh`, only while the TV sleeps): the release app takes keys only; **touches work in the `.proto` copy**: `a11y/p.sh`, `a11y/build-proto.sh` (archive "Touches on the SHIELD's hidden display"). **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen). `orca-vd.sh start` can light it for ~10 s.
 - Old builds and test G-code are in `D:/build/c-drive-moved/{builds,g}` (moved off C: 2026-12-30). Old CI downloads were deleted 2026-12-30: fetch symbols/mapping again with `gh run download`; delete them after use.
 - Gotcha: no `git commit -a` while src-orca shows M.
 - Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
@@ -70,4 +70,4 @@ Read this first. Don't use any title for the user ("Supreme Master" was a joke; 
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: 33.5 and 34.4 with a slow slice (`huge.3mf` in the second phone's `.proto` copy, `opmcp.py`), then the r752 steps of reviews 29, 26, 25, 23 -> OPUS (low)
+Next step: 34.4 on the SHIELD `.proto` copy (risky temperature question, Slice all during a background slice, hole between two shapes), then the r752 steps of reviews 29, 26, 25, 23 -> OPUS (low)
