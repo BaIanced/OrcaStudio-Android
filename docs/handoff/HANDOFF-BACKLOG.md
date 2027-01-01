@@ -26,6 +26,7 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 ## For outside testers (needs a real printer, TV, phone or pen device)
 - Printer: SIGNOFF S-15, left after the real print of 2026-12-31: moving the axes, Extrude F150, setting temperatures and the fan by hand, paint depth print, G6/G7 checks, 3MF in desktop Orca.
 - Printer: net fixes never tried on real hardware (port 322 camera, Moonraker 7125 probe, Duet cancel). A not confirmed command makes polls wait up to 20 s, a slow Duet pause up to 3 min; a cancelled upload can leave a partial file on the printer.
+- Printer screen froze after the 2026-12-31 cube print (user; archive "Printer screen frozen"): waiting for the power cycle result; before the next real print, ask, and watch the screen during pause / speed.
 - Printer servers (blitz 25): not checked: PrusaLink against a real one, nginx in front, HTTPS, a real printer (limits: archive "Backlog trim 2026-12-31, second").
 - Skip one object of a running Klipper print (blitz 25): not checked: D-pad focus, a real print (same archive heading).
 - Blitz 25 leftovers (NOTES-b25-phone.md, NOTES-b25-shield.md): held OK from a real remote; Undo focus after Left from Slice; slower slices on r679; coloured specks (same archive heading).

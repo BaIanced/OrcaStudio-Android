@@ -6025,3 +6025,14 @@ Commands reach the `.proto` copy through `orca-android-tools/opmcp.py` (`from op
 - 33.2 PASS: design with shapes on filaments 1-4 in the editor, builder closed, slot 2 removed: 1,1,2,3; project Undo: 1,2,3,4; Redo and Undo again the same. Not checked: after an app restart.
 - 33.3 PASS: builder open, slot 2 removed: all shapes follow; the builder's Undo and Redo go through every step with the right numbers, also over an edit made after the removal; project Undo right after the removal brings slots and all numbers back, and the builder's steps then have the original numbers. (Each builder step is a project step too, so a removal further back needs that many project Undos.)
 - Open of 33.5 and 34.4: edits during a slice that takes long enough (use `huge.3mf`), the risky temperature question, the hole between two selected shapes.
+
+## 2026-12-31 Printer screen frozen (user report, cause open)
+- User: screen stuck with misaligned letters; "it was the test you ran when you cancelled mid print i believe".
+- Checked: the printer still answered ping and accepted TLS on its control, file and camera ports. The transcripts of the last 3 days show no cancel on the real printer: the cube print was paused at 0 % during its start, sent a speed change, resumed, and finished. The cancels went to fake printers. A link to the pause or speed change is neither shown nor ruled out. Result of a power cycle: not known yet.
+
+## 2027-01-01 Touches on the SHIELD's hidden display
+Android 11 drops injected touch, mouse and accessibility clicks there while the TV sleeps. Way around it: a debug-only receiver inside a local `.proto` test copy. Sources `orca-android-tools/a11y/debugsrc` (copy into `android/app/src/debug`, build with `-Porca.debugIdSuffix=.proto`, remove again; never commit), use `a11y/p.sh "dump|tap=Slice|xy=x,y[,x2,y2,ms]|text=LABEL=>V|until=TEXT"`, seed data with `a11y/seed.sh`; `phone-r5/lib.py` takes the package from `PKGX`. Second phone: wireless debugging is off (2027-01-01), the user has to switch it on.
+
+## 2027-01-01 Task 33.5 on the SHIELD, `.proto` copy, fixture `huge4.3mf` (slice about 40 s)
+- Found and fixed: a slot removal by an AI client was not on the store's list of edits (`Store.editNow` now), so an object's filament picked on the screen while it waited behind a slice kept the old number (picked 3, slot 1 removed: ended on 3 instead of 2). Before -> after the fix: 3 -> 2. The app's own remove button always was on the list.
+- PASS in the same run: a filament change at 5 mm to filament 4 ends on 3, colours follow. Script `orca-android-tools/a11y/a335.py`; build and install: `a11y/build-proto.sh` (TV storage is short: uninstall the old copy first, then `seed.sh`).

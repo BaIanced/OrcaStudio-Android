@@ -16,6 +16,7 @@ import app.orcaandroid.ui.prepare.Shortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -454,6 +455,17 @@ class Store(val app: Application, val scope: CoroutineScope) {
     /** [launch] for an edit of the scene or the settings: a later one, or a slice, can wait for its scene ([afterEarlierEdits]). */
     fun edit(busy: String? = null, cancel: (() -> Unit)? = null, block: suspend () -> Unit) = launch(busy, cancel) {
         val own = currentCoroutineContext().job
+        edits += own
+        try {
+            block()
+        } finally {
+            edits -= own
+        }
+    }
+
+    /** [edit] for a caller that waits for it and takes its errors (an AI client). Main thread only. */
+    suspend fun <T> editNow(block: suspend () -> T): T = coroutineScope {
+        val own = coroutineContext.job
         edits += own
         try {
             block()

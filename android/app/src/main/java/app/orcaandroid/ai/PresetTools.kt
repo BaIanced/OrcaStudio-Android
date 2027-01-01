@@ -267,11 +267,11 @@ internal class PresetTools(
             if (before <= 1) throw McpTools.ToolError("The last slot can't be removed")
             if (i !in 0 until before) throw McpTools.ToolError("No filament slot ${i + 1} (1..$before)")
             removed = i
-            change { presets.removeFilamentNow(i) }
+            change { store.editNow { presets.removeFilamentNow(i) } }
         } else {
             val c = args.optInt("count")
             if (c !in 1..64) throw McpTools.ToolError("count must be 1..64")
-            change { presets.setFilamentCountNow(c) }
+            change { store.editNow { presets.setFilamentCountNow(c) } }
         }
         val s = store.value
         store.toast(store.str(R.string.ai_edit, "filament slots $before -> ${s.device.filaments.size}"))
