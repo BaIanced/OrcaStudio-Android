@@ -6037,3 +6037,9 @@ Android 11 drops injected touch, mouse and accessibility clicks there while the 
 - Found and fixed: a slot removal by an AI client was not on the store's list of edits (`Store.editNow` now), so an object's filament picked on the screen while it waited behind a slice kept the old number (picked 3, slot 1 removed: ended on 3 instead of 2). Before -> after the fix: 3 -> 2. The app's own remove button always was on the list.
 - PASS in the same run: a filament change at 5 mm to filament 4 ends on 3, colours follow. Script `orca-android-tools/a11y/a335.py`; build and install: `a11y/build-proto.sh` (TV storage is short: uninstall the old copy first, then `seed.sh`).
 - 33.5 PASS, rest: plate 1 deleted while it is sliced, then plate 3: the old 2 and 4 stay, active plate right (`b1.py`). Two settings of one layer range changed during a slice: both saved (`r5.py`). "Turn into filament 4" in Paint while the removal of slot 1 waits: ends on 3 (`s4.py`); the two-way swap itself only in `SlotRemovalTest` (same function). No crash in any run. 33.5 is done.
+
+## 2027-01-01 Task 34.4 on the SHIELD, `.proto` copy
+- Risky temperature PASS (`q9.py`, `q10.py`): 315 typed with real keys in the filament settings, field still open, slice requested: the question comes and nothing slices; "Allow once", slice again: G-code has 315 for the first layer. The request came through the MCP `slice` tool (the same `SliceController.slice`), not the button: in landscape the settings page covers it.
+- Slice all during a background slice PASS (`q14.py`, fixture `slow4.3mf`, 240k triangles; more than 300k never slices by itself): background slice at 35 %, 0.16 typed, Slice all: all four plates with 0.16, no crash.
+- `p.sh text=` sets a value without the focus, so it tests no open field: use `input -d <display> text` after a tap.
+- Left of 34.4: the hole between two selected shapes.
