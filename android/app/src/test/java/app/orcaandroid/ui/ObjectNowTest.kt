@@ -54,6 +54,16 @@ class ObjectNowTest {
         assertEquals(1, objectNow(1, three, known("1:11:21", "9:12:22", "3:15:25")))
     }
 
+    /** An AI client's edit that waited behind a delete. */
+    @Test fun aCopyNamedBeforeADeleteIsFoundOrGone() {
+        val fewer = known("2:12,14:23,24", "3:15:25")
+        assertEquals(1 to 0, copyNow(2, 0, three, fewer))
+        assertEquals(0 to 1, copyNow(1, 2, three, fewer))
+        assertNull(copyNow(1, 1, three, fewer))
+        assertNull(copyNow(0, 0, three, fewer))
+        assertEquals(1 to 2, copyNow(1, 2, three, three))
+    }
+
     @Test fun theSelectedCopyAndPartMoveUp() {
         val fewer = known("2:12,14:23,24", "3:15:25")
         assertEquals(Selection(0, 1), Selection(1, 2).after(three, fewer))

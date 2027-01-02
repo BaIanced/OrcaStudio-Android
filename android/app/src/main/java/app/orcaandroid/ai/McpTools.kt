@@ -27,6 +27,7 @@ import app.orcaandroid.ui.preview.ROLE_NAMES
 import app.orcaandroid.ui.preview.SCHEMES
 import app.orcaandroid.ui.SliceStillStopping
 import app.orcaandroid.ui.Store
+import app.orcaandroid.ui.copyNow
 import app.orcaandroid.ui.carriesDesign
 import java.io.File
 import java.security.MessageDigest
@@ -310,7 +311,7 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         Tool("object_select", "View: selects one copy of an object on the plate's 3D view, as a tap on it would (outline, box, " +
             "tool kept), or with clear true selects nothing. Nothing on the plate changes. Replies with the selection.",
             obj(emptyList(), *COPY, "clear" to p("boolean", "true = select nothing"))) { args ->
-            val sel = if (args.optBoolean("clear")) null else copyOf(args).let { (o, i) -> app.orcaandroid.ui.Selection(o, i.index) }
+            val sel = if (args.optBoolean("clear")) null else copyOf(args, wait = false).let { (o, i) -> app.orcaandroid.ui.Selection(o, i.index) }
             withContext(Dispatchers.Main.immediate) {
                 // As SceneController.select: the focus room keeps its object, its tools work on the selection.
                 if (store.value.workspace.focus != null) throw ToolError("An object is open on its own in the app (focus room) and stays selected until the user closes it")
@@ -925,12 +926,21 @@ class McpTools(private val store: Store, private val scad: ScadController, priva
         return scene.footprintCentre(i, p, store.value.device.setup?.bed)
     }
 
-    /** The 0-based object and copy that [args] name (1-based "object" / "copy"). */
-    private fun copyOf(args: JSONObject): Pair<Int, Instance> {
+    /**
+     * The 0-based object and copy that [args] name (1-based "object" / "copy") in the scene shown when the call came. An edit that
+     * still waits behind a slice, such as a delete, shifts the numbers: after it the same ones are found again, or the call ends. Without [wait]: as shown
+     * now, for the selection, which follows its object by itself.
+     */
+    private suspend fun copyOf(args: JSONObject, wait: Boolean = true): Pair<Int, Instance> = withContext(Dispatchers.Main.immediate) {
         val o = args.optInt("object", 0) - 1
-        val obj = store.value.workspace.scene.objects.getOrNull(o) ?: throw ToolError("No object ${o + 1} (see plate_describe)")
         val c = args.optInt("copy", 1) - 1
-        return o to (obj.instances.getOrNull(c) ?: throw ToolError("Object ${o + 1} has no copy ${c + 1}"))
+        val seen = store.value.workspace.scene
+        val obj = seen.objects.getOrNull(o) ?: throw ToolError("No object ${o + 1} (see plate_describe)")
+        if (c !in obj.instances.indices) throw ToolError("Object ${o + 1} has no copy ${c + 1}")
+        if (wait) store.afterEarlierEdits()
+        val now = store.value.workspace.scene
+        val (on, cn) = copyNow(o, c, seen, now) ?: throw ToolError("Object ${o + 1} copy ${c + 1} was removed meanwhile (see plate_describe)")
+        on to (now.objects.getOrNull(on)?.instances?.getOrNull(cn) ?: throw ToolError("Object ${o + 1} copy ${c + 1} was removed meanwhile (see plate_describe)"))
     }
 
     /** Runs engine operation [op] and adopts its scene (one undo step in the app); [commits] as in [Store.applyScene]. */

@@ -44,6 +44,17 @@ internal fun Selection.after(before: Scene, now: Scene): Selection? {
     return copy(obj = o, instance = number(instance, was!!.copies, ids.copies), volume = number(volume, was.parts, ids.parts))
 }
 
+/** The numbers that object [obj] and its copy [copy] of [before] have in [now]; null when either is gone. */
+internal fun copyNow(obj: Int, copy: Int, before: Scene, now: Scene): Pair<Int, Int>? {
+    if (now === before) return obj to copy
+    val sel = Selection(obj, copy).after(before, now) ?: return null
+    val was = before.ids.getOrNull(obj)
+    val ids = now.ids.getOrNull(sel.obj)
+    // An object made anew in its place has new copies: the number stays.
+    if (was != null && ids != null && ids.obj == was.obj && ids.copies.getOrNull(sel.instance) != was.copies.getOrNull(copy)) return null
+    return sel.obj to sel.instance
+}
+
 /**
  * The number in [now] of object [index] of [before]: a delete, an undo or a redo shifts the numbers. Null when the object is gone or
  * can't be told from another.
