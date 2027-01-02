@@ -413,8 +413,9 @@ class Store(val app: Application, val scope: CoroutineScope) {
     /**
      * Adopts a scene from the engine. Every slice result is stale afterwards, unless [commits] is set: the number of engine
      * commits of an edit that changed nothing the scene doesn't show, or [NO_COMMIT]; plates it left alone then keep theirs ([forScene]).
+     * [view]: the call only changed what the 3D view shows, not the model, so the results also stay with a mesh tool open.
      */
-    fun applyScene(scene: Scene, dirty: Boolean = true, commits: Int = 0) {
+    fun applyScene(scene: Scene, dirty: Boolean = true, commits: Int = 0, view: Boolean = false) {
         // A later edit's scene, which has this edit too, was faster: the AI tools read theirs on another thread than the UI.
         if (scene.olderThan(value.workspace.scene)) {
             if (dirty) update { it.copy(workspace = it.workspace.copy(projectDirty = true)) }
@@ -422,7 +423,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
         }
         if (addedPlate?.lives(scene) == false) addedPlate = null
         val slots = value.slotsMove(scene)
-        adoptScene(scene, dirty, commits)
+        adoptScene(scene, dirty, commits, view)
         if (slots != null) slotsJob = slotsMoved?.invoke(slots)
     }
 
@@ -442,7 +443,7 @@ class Store(val app: Application, val scope: CoroutineScope) {
     /** For a change of the model that no scene tells of (yet): a sculpt or mesh edit step under way. */
     fun dropResults() = update { if (it.slicing.results.isEmpty()) it else it.copy(slicing = it.slicing.copy(results = emptyMap())) }
 
-    private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int) = update { old ->
+    private fun adoptScene(scene: Scene, dirty: Boolean, commits: Int, view: Boolean) = update { old ->
         val s = old.withRemovedSlots(scene)
         // The focus room keeps its own object and closes when that one is gone.
         fun Selection.now() = if (s.workspace.focus != null) this else after(s.workspace.scene, scene)
@@ -451,7 +452,8 @@ class Store(val app: Application, val scope: CoroutineScope) {
             // samePlates is about this step alone.
             workspace = s.workspace.copy(scene = if (scene.samePlates == null) scene else scene.copy(samePlates = null), activePlate = s.workspace.activePlate.coerceIn(0, (scene.plates.size - 1).coerceAtLeast(0)), selection = s.workspace.selection?.now()?.within(scene) ?: multi.singleOrNull(), multiSelection = multi.takeIf { it.size > 1 }.orEmpty(), projectDirty = s.workspace.projectDirty || dirty),
             // With these tools open the engine may hold mesh changes it has not committed: the edit's commit would take them along.
-            slicing = (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit).let { mesh ->
+            // A [view] call commits nothing, and each such change dropped the results itself ([dropResults]).
+            slicing = (!view && (s.workspace.tool is Tool.Sculpt || s.workspace.tool is Tool.MeshEdit)).let { mesh ->
                 s.slicing.forScene(s.workspace.scene, scene, if (mesh) 0 else commits, shaping = mesh || s.workspace.tool is Tool.Paint)
             },
         )

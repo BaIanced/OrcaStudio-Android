@@ -1407,7 +1407,7 @@ class ScadController(private val store: Store) {
         buildShown = o
         // Leaving the builder: does the design fit the printer in its print pose? (Notices offers a fix.)
         if (o < 0) store.checkFit(left)
-        store.launch { store.applyScene(engine.setBuildObject(o), dirty = false, commits = 1) }
+        store.launch { store.applyScene(engine.setBuildObject(o), dirty = false, commits = 1, view = true) }
         if (o >= 0 && opened && ScadDesign.of(store.value.workspace.scene.objects.getOrNull(o))?.shapes != st?.shapes) pushBuild()
         if (o < 0 && st?.shapes != null && !store.value.design.scadOnPlate) preview()
     }
