@@ -6076,3 +6076,6 @@ Android 11 drops injected touch, mouse and accessibility clicks there while the 
 - Step 16 PASS (phone, 1080x2340 at 480 dpi = 360 dp): Paint shows "t054-cu..." of `t054-cube.stl`, about 7 letters, next to View, Undo, Redo and Done. Paint is in the tool rail, below the fold: scroll the rail (`xy=100,1400,100,500,400`).
 - Steps 13 and 14 PASS (SHIELD, D-pad keys on the hidden display): More > Controls (not Misc): down and up walk over both zoom sliders, values stay 60 % and 100 %. Prepare: right from "Filaments" reaches the list / tiles button, OK switches, focus stays. Focus is read with `a11y/tvf.py` `foc()` (uiautomator, about 2 s a call).
 - Review 26 is done.
+
+## Review 25 on the phone, r752 (2027-01-02)
+PASS: 1b (builder box on filament 3, slot 1 removed: design and object both on 2, still 2 after a move and "Update on plate"), 3 (four slots, one-filament project, Keep mine: four slots), 4 (red, green, mix of 1 and 2 + white project, Both: the mix in slot 4 is made of 2 and 3, read from the saved session), 5 (Use project's: the mix of slot 3 is back; also with the same colours, where no question is asked). 1a and 1c passed on build 756. Step 2 (old file in `files/history`) is optional and not run. **Review 25 is done.** Tooling: MCP `design_describe` / `shape_update` open the builder by themselves.

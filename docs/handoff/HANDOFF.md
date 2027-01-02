@@ -66,4 +66,4 @@ Read this first. Use no title for the user.
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: review 25 (section 4), then 23 (section 2), on the SHIELD or phone `.proto` copy -> OPUS (low)
+Next step: review 23 (section 2), on the phone or SHIELD `.proto` copy -> OPUS (low)
