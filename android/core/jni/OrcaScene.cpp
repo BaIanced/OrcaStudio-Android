@@ -26,6 +26,8 @@
 #include <unistd.h>
 
 #include <boost/log/trivial.hpp>
+#include <tbb/blocked_range.h>
+#include <tbb/parallel_for.h>
 
 #include "libslic3r/AABBMesh.hpp"
 #include "libslic3r/AABBTreeIndirect.hpp"
@@ -141,8 +143,6 @@ json config_json(const ModelConfig &config)
 json vec_json(const Vec3d &v) { return {v.x(), v.y(), v.z()}; }
 
 Vec3d vec_from(const json &j) { return Vec3d(j.at(0).get<double>(), j.at(1).get<double>(), j.at(2).get<double>()); }
-
-template<class T> void write_raw(std::ofstream &f, const T &v) { f.write(reinterpret_cast<const char *>(&v), sizeof(T)); }
 
 } // namespace
 
@@ -970,19 +970,32 @@ void OrcaEngine::write_mesh()
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     if (!f)
         throw std::runtime_error("Cannot write " + m_mesh_path);
-    auto emit = [&f](const TriangleMesh &mesh, float obj_code, float type_code) {
+    // In blocks filled by all cores: a full plate has millions of triangles, and a write per number made a move of one copy take seconds.
+    constexpr size_t BLOCK = 1 << 16, FLOATS = 3 * 8; // triangles; position, normal, object and type of each corner
+    std::vector<float> block;
+    auto emit = [&f, &block](const TriangleMesh &mesh, float obj_code, float type_code) {
         const indexed_triangle_set &its = mesh.its;
-        for (const Vec3i32 &tri : its.indices) {
-            const Vec3f &a = its.vertices[tri[0]], &b = its.vertices[tri[1]], &c = its.vertices[tri[2]];
-            Vec3f n = (b - a).cross(c - a);
-            const float len = n.norm();
-            n = len > 0.f ? Vec3f(n / len) : Vec3f(0.f, 0.f, 1.f);
-            for (const Vec3f *v : {&a, &b, &c}) {
-                for (int k = 0; k < 3; ++k) write_raw(f, (*v)[k]);
-                for (int k = 0; k < 3; ++k) write_raw(f, n[k]);
-                write_raw(f, obj_code);
-                write_raw(f, type_code);
-            }
+        for (size_t from = 0; from < its.indices.size(); from += BLOCK) {
+            const size_t count = std::min(BLOCK, its.indices.size() - from);
+            if (block.size() < count * FLOATS)
+                block.resize(count * FLOATS);
+            tbb::parallel_for(tbb::blocked_range<size_t>(0, count, 4096), [&](const tbb::blocked_range<size_t> &range) {
+                float *out = block.data() + range.begin() * FLOATS;
+                for (size_t t = range.begin(); t < range.end(); ++t) {
+                    const Vec3i32 &tri = its.indices[from + t];
+                    const Vec3f &a = its.vertices[tri[0]], &b = its.vertices[tri[1]], &c = its.vertices[tri[2]];
+                    Vec3f n = (b - a).cross(c - a);
+                    const float len = n.norm();
+                    n = len > 0.f ? Vec3f(n / len) : Vec3f(0.f, 0.f, 1.f);
+                    for (const Vec3f *v : {&a, &b, &c}) {
+                        for (int k = 0; k < 3; ++k) *out++ = (*v)[k];
+                        for (int k = 0; k < 3; ++k) *out++ = n[k];
+                        *out++ = obj_code;
+                        *out++ = type_code;
+                    }
+                }
+            });
+            f.write(reinterpret_cast<const char *>(block.data()), std::streamsize(count * FLOATS * sizeof(float)));
         }
     };
     std::map<const void *, std::shared_ptr<CutPreview>> cuts;
