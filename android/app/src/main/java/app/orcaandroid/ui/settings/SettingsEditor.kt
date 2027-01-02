@@ -67,6 +67,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -571,10 +572,12 @@ private fun OptionRow(
             val own = !isUnset(value)
             val ownLabel = stringResource(R.string.filament_own_value, text)
             Checkbox(own, { onChange(entriesLike(value, if (it) inherited else "nil")) }, Modifier.semantics { contentDescription = ownLabel }, enabled = enabled)
-            Box(Modifier.weight(1f)) { OptionEditor(def, if (own) value else entriesLike(value, inherited), enabled && own, tr, onChange = {
-                // Unticked while its value was being typed: the greyed field loses the focus and would tick it again.
-                if (own) onChange(it)
-            }) }
+            val ownNow by rememberUpdatedState(own)
+            // A new field per tick, else the greyed one keeps what was typed when that was never handed on.
+            Box(Modifier.weight(1f)) { key(own) { OptionEditor(def, if (own) value else entriesLike(value, inherited), enabled && own, tr, onChange = {
+                // Unticked while its value was being typed: the field that goes away would tick it again.
+                if (ownNow) onChange(it)
+            }) } }
         }
     }
     if (wide) {
