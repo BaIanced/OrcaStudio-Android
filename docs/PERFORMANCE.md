@@ -52,6 +52,8 @@ Record a missing baseline the first time a change touches that area (same device
 
 ## Done
 
+- 2027-01-02 display mesh written in blocks filled by all cores (`write_mesh()`, f7fb667d + e75124fc, r767), phone,
+  24 copies of a 1.08M-triangle object, letting go of a moved copy -> committed: 7.45 -> 2.71 s (mean of 3 each). Output byte-identical.
 - 2026-10-31 vendor profiles: 67 deflated zips -> stored zips inside xz (`pack_resources.py`, `org.tukaani:xz`),
   assets/vendors 28.3 -> 17.25 MB in the APK. One solid archive would be only 0.4 MB smaller but must be decoded
   whole per vendor install. BBL + Creality + filament library (5,305 files) extract in ~2 s on WSA.
