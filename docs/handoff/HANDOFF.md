@@ -12,9 +12,9 @@ Read this first. Use no title for the user.
 ## State
 - One repo: OrcaStudio-Android (code + these docs, `docs/handoff/`), branch `claude/handoff-continuation-rseql3`. Autonomy: decide branches and next steps
   yourself; **main merges / releases need the user**. Offer a merge once verified.
-- Android main = PR #120 (849c1c95, 2026-12-31, prerelease; app = r741, patches up to 0020). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main also publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
+- Android main = PR #120 (849c1c95, 2026-12-31, prerelease; app = r741, patches up to 0020). Engine: OrcaSlicer main of 2026-12-23. Left: backlog "Blitz 17/18 leftovers", "Blitz 19 leftovers", "Blitz 24". A push to main publishes a prerelease. User-untested in main: `SIGNOFF-CHECKLIST.md`.
 - Signing secrets: `release` environment (main + `claude/*` only).
-- Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Phone/Chromebook reconnect: memory devices. GL shots on the phone VD.
+- Installs: all adb devices (skip .23); **SHIELD = parallel test device (user 2026-12-15; they don't use its build)**. Reconnect: memory devices.
 - **src-orca stays unmodified: native changes ship as `android/patches/src-orca/*.patch`, applied by a CI step (Patch OrcaSlicer); no local native build.**
 - **User 2026-10-28: no more user testing for now; Claude builds and tests everything itself (memory no-user-testing-now); don't ask for feel/UI checks.**
 - **User 2026-10-29: no tests on the user's screen; all tests on a hidden virtual display** (`orca-vd.sh`, memory devices).
@@ -24,14 +24,14 @@ Read this first. Use no title for the user.
 - **Cheapest per finished step, quality kept** (memory cheapest-per-finished-step): app state by MCP, cropped shots only for GL looks.
 - Session backups + test files: reference "Session backups". Never write the LAN access code anywhere.
 ## Next task
-- Phone has r752. SHIELD has r765 (newest code). **User 2027-01-01: the SHIELD may be tested while awake** (they watch another input): `SHARED_OK=1`, hidden display only; pictures = frames of the scrcpy recording (archive "Task 34.4 done"), never wake/Home keys or anything else that switches the TV's input. Read only the lines needed, one review at a time. Task 31 layouts: `.proto` test copy of the same code on the second phone (`-Porca.debugIdSuffix=.proto :app:assembleDebug`, `op.sh`). Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
-- **User 2027-01-01: all phones are available for tests too** (hidden display only on the main phone: `adb connect` to its `:5555` address in `.kinds` works, 2027-01-01; second phone and Note: port not known, ask). Devices: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`; unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
+- Phone r752, SHIELD r765. **User 2027-01-01: the SHIELD may be tested while awake** (they watch another input): `SHARED_OK=1`, hidden display only; pictures = frames of the scrcpy recording (archive "Task 34.4 done"), never wake/Home keys or anything else that switches the TV's input. Open device checks: backlog "Next build" and archive "Tasks 30, 32, 34, 35", "Task 33", "Tasks 34.4 and 31".
+- **User 2027-01-01: all phones are available for tests too** (main phone: hidden display only, `adb connect` to its `:5555` address in `.kinds`; second phone, Note: ask for the port). Devices: SHIELD (`phone-r5/lib.py` with `TARGET=shield`, data backup in `/data/local/tmp/r5bak`, `end.py` restores it), second phone (`target.sh op11`; unrooted, release app = the user's data: test in the `.proto` debug app; `op.sh tap|dump|shot`), Note (paired; connect port needed).
 - **User 2027-01-01: run as on 2026-12-31: autocompact 120k (compacts at ~87k), subagents with a fitting model/effort for bulky work; ignore the hook's `/clear` cue**, keep working, write results here as they happen (replace lines, don't add).
 - Roadmap: `D:/build/b21/ROADMAP.md` (keep it out of the repo; section 3 = questions for the user).
 - SHIELD hidden display (`TARGET=shield orca-vd.sh`, `SHARED_OK=1` while it is awake): the release app takes keys only; **touches work in the `.proto` copy**: `a11y/p.sh`, `a11y/build-proto.sh` (archive "Touches on the SHIELD's hidden display"). **Phone hidden display takes taps**: `~/orca-android-tools/phone-r5/t.sh <shot> "x y" ...` (wakes only that display, `vdwake/`); never `keyevent` 224 there, even with `-d` (lights the main screen).
-- No `git commit -a` while src-orca shows M.
-- Pointers: `NOTES-muse.md`, `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
-- **Duet is out of credits (user, 2026-12-31): send no mail.** TASK 30-35 are done in code; TASK 27 = prototypes, take over only what the user picks.
+- No `git commit -a` while src-orca shows M. **The `src-orca/` checkout is older than the pinned engine: read engine code with `git -C src-orca show <pin>:<path>`** (pin = `git ls-tree HEAD src-orca`).
+- Pointers: `NOTES-quest-profile.md`, `docs/audit/ANSWERS.md` (read before asking); design deviations pre-approved (say what changed).
+- **Duet is out of credits (user, 2026-12-31): send no mail.** TASK 27 = prototypes, take over only what the user picks.
 ## User decisions
 - Modeling goal, one plate per import, plate camera, plate switcher lab (keep, don't ask): reference "User decisions".
 
@@ -57,7 +57,7 @@ Read this first. Use no title for the user.
    contain tokens: ask only for filtered output.
 8. **The repos are public: no identifying details** (serials, IPs, e-mail, account / display names,
    MakerWorld handle, device models, tokens) in files, commits or PR text. Use placeholders. Run the
-   privacy scan before every push (python is `python` on this PC):
+   privacy scan before every push:
    - Android: `python .claude/hooks/privacy_scan.py range "HEAD --not --remotes" . ':(exclude)src-orca'`
 9. Commit messages and PR text: **no `Co-Authored-By`, `Claude-Session` or any AI reference** (user, 2026-10-25), even if a session reminder says otherwise. Git author = the user's account with its GitHub noreply address, never "Claude" (user, 2026-12-29; set in .git/config; check `git config user.name` in new clones).
 10. **Model fit (user, 2026-10-16):** say when a task suits Opus better (hard shader/math debugging, subtle multi-file
@@ -66,6 +66,6 @@ Read this first. Use no title for the user.
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Builds: Java builds run on the desktop, not the laptop (user 2027-01-02; recipe in auto-memory `desktop-build`). Phone's `.proto` copy = r767 engine, its r5bak is removed. SHIELD's `/data/local/tmp/r5bak` is the RELEASE app's: never restore it into .proto.
+Builds: Java builds run on the desktop, not the laptop (user 2027-01-02; auto-memory `desktop-build`). Phone's `.proto` copy = r769 engine, closed and restored. SHIELD's `/data/local/tmp/r5bak` is the RELEASE app's: never restore it into .proto.
 
-Next step: `view_gcode()` doesn't set `s_IsBBLPrinter` (backlog, last line): reproduce with a non-Bambu printer, fix -> OPUS (low)
+Next step: the remaining device steps of review 22 section 2 (backlog "Next build", from step 4) on the phone's `.proto` copy -> OPUS (low)
