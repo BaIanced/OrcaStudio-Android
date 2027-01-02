@@ -1112,6 +1112,16 @@ json OrcaEngine::slice(int plate, const std::string &gcode_out, const std::strin
     json warnings = json::array();
     for (const auto &w : validate_warnings)
         warnings.push_back(w.string);
+    // Two notes the desktop asks about when sending (SelectMachine.cpp, texts of Plater::get_slice_warning_string).
+    // Left out: the bed note (any PLA on a warm bed, the desktop shows it nowhere) and the traditional timelapse one.
+    for (const auto &w : result.warnings) {
+        if (w.msg == NOZZLE_HRC_CHECKER)
+            warnings.push_back("The nozzle hardness required by the filament is higher than the default nozzle hardness of the printer. Please "
+                               "replace the hardened nozzle or filament, otherwise, the nozzle will be worn down or damaged.");
+        else if (w.msg == SMOOTH_TIMELAPSE_WITHOUT_PRIME_TOWER)
+            warnings.push_back("Smooth mode for timelapse is enabled, but the prime tower is off, which may cause print defects. Please enable the "
+                               "prime tower, re-slice and print again.");
+    }
     json blockers = json::array();
     add_gcode_problems(blockers, result, *model, m_bundle->is_bbl_vendor());
     warnings.insert(warnings.end(), blockers.begin(), blockers.end());
