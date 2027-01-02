@@ -971,7 +971,7 @@ void OrcaEngine::write_mesh()
     if (!f)
         throw std::runtime_error("Cannot write " + m_mesh_path);
     // In blocks filled by all cores: a full plate has millions of triangles, and a write per number made a move of one copy take seconds.
-    constexpr size_t BLOCK = 1 << 16, FLOATS = 3 * 8; // triangles; position, normal, object and type of each corner
+    static constexpr size_t BLOCK = 1 << 16, FLOATS = 3 * 8; // triangles; position, normal, object and type of each corner
     std::vector<float> block;
     auto emit = [&f, &block](const TriangleMesh &mesh, float obj_code, float type_code) {
         const indexed_triangle_set &its = mesh.its;
