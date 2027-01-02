@@ -6088,3 +6088,8 @@ PASS: 1b (builder box on filament 3, slot 1 removed: design and object both on 2
 - 4 PASS: excluded area 1e9 (set over MCP, not typed): the app answers in 0.1 s, no crash, no hatch flood from above.
 - 7 PASS: realistic look, PLA Translucent in slot 2 unused: no "clear filaments" pass; cube on filament 2: see-through, pass back (0.22 ms median).
 - 8 PASS: `huge.3mf`, the 1.08M-triangle object dragged and the small one tapped in the list 0.25 s later, twice: positions sampled every 0.1 s change once, nothing jumps.
+- 1 PASS: 24 copies of the 1.08M-triangle object: the card shows, closed it stays closed after three moves that really committed.
+- 2 PASS: 100 cubes of 12 mm: all highlighted, all move by the same (11.1, 27.4) mm; copy 29 deselected: 99 move, it stays. At 20 mm they split 72 / 28 over two plates and "Select all" takes the active plate's 72.
+- 3 PASS (by eye): 36 plates, orthographic, yaw -45 and 135, pitch 3 and 10: no plate cut off.
+- **Review 23's device steps are done**; section 3 (preset with unsaved edits) waits for the user. Finding: on the 24-copy plate a move is committed 7.5 to 7.8 s after letting go (3 of 3, view right at once; 100 small cubes: under 0.05 s).
+- 2027-01-02: cause of the 7.5 s move, profiled on the phone (simpleperf, CPU samples, build r764): `write_mesh()` 54%, mostly one stream write per number; the project autosave after it (`save_project`) 24%. Baseline of `a11y/perf24.py`: 7.41 / 7.50 / 7.43 s, 8.35 s while profiling. By reading the code: Slice waits for the move and Undo queues behind it, so it is slowness only.

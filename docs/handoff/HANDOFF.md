@@ -66,4 +66,6 @@ Read this first. Use no title for the user.
     write code with Edit, never python heredocs (they eat backslashes); python scripts via Write, then run.
 12. **Perf/size (user, 2026-10-31): `docs/PERFORMANCE.md`**: commit names metric before -> after; the CI size report shows the APK delta (no budgets, dropped 2026-11-04).
 
-Next step: review 23 (section 2), steps 1-3 on the phone `.proto` copy, the rest is done (archive) -> OPUS (low)
+Mesh writing in blocks (f7fb667d) is on CI run 53266741211: put its liborca_jni.so in `~/build/orca-android/jniLibs/arm64-v8a`, build the .proto copy, phone: `a11y/perf24.py new` + `perf24.py sums` (set PKGX to .proto!) against `perf24-old.txt` and `perf24-sums-old.txt` (checksums must match). SHIELD's `/data/local/tmp/r5bak` is the RELEASE app's: never restore it into .proto.
+
+Next step: measure f7fb667d on the phone, log it, clean up the phone with end.py -> OPUS (low)
