@@ -629,7 +629,7 @@ json OrcaEngine::view_gcode(const std::string &gcode, const std::string &preview
     // As the desktop (Plater::load_gcode): the tags to look for follow the selected printer, else another
     // slicer's file is read with the last slice's tags and shows as one layer.
     processor.init_filament_maps_and_nozzle_type_when_import_only_gcode();
-    GCodeProcessor::s_IsBBLPrinter = m_bundle->is_bbl_vendor();
+    processor.set_machine(Machine::from_bambu_flag(m_bundle->is_bbl_vendor()));
     processor.process_file(gcode, [this] {
         if (m_interrupt)
             throw std::runtime_error("Slicing cancelled");
