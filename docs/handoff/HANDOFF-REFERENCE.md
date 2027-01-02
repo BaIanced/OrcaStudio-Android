@@ -184,3 +184,4 @@ Run `vd-health.sh` first: it force-stops both app packages, starts the WSA virtu
 
 ## Session backups
 - Phone `/data/local/tmp/phone-session-backup.{3mf,json}`, WSA `/data/local/tmp/session-backup.{3mf,json}`. `scadzip-test.zip` stays in `/sdcard/Download` (phone, Chromebook).
+- Old builds and test G-code: `D:/build/c-drive-moved/{builds,g}`. CI symbols/mapping: `gh run download`, delete after use.

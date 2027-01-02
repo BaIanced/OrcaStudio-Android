@@ -64,3 +64,5 @@ Tags: [Opus] = hard native/math/design; untagged = Sonnet is fine. User 2026-10-
 - Print block (r730): a collision blocks Print on the phone; G-code outside the plate not provoked. Collisions keep blocking (user, 2026-12-31).
 - Duet review 5: the fixes that hold by reading and still lack their one device step need touch, a second app or a real printer (2-12 passed; 1 can't be provoked): table in `DUET-REVIEW-5.md`.
 - 3D view, seen once (2026-12-31, second phone, hidden display): after Done in the Shapes room with a shape, a black strip under the view: view and buffer 1080x1681, but the SurfaceView layer clip stayed at 1062x1322 (a size in between). 6 repeats fine; a panel drag repairs it. Check: `orca-android-tools/bounds.sh`.
+- Open for the user: `gh variable set RELEASE_CERT_SHA256` (T-006); maybe delete the r580 prerelease; C-12 TLS pinning needs the user at the printer.
+- GitHub: #96, #97, #100 wait for the reporters (2026-12-27).

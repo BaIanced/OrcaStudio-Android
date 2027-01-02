@@ -6043,3 +6043,9 @@ Android 11 drops injected touch, mouse and accessibility clicks there while the 
 - Slice all during a background slice PASS (`q14.py`, fixture `slow4.3mf`, 240k triangles; more than 300k never slices by itself): background slice at 35 %, 0.16 typed, Slice all: all four plates with 0.16, no crash.
 - `p.sh text=` sets a value without the focus, so it tests no open field: use `input -d <display> text` after a tap.
 - Left of 34.4: the hole between two selected shapes.
+
+## 2027-01-01 Task 34.4 done: hole between two selected shapes, SHIELD `.proto` copy
+- PASS: box, hole, box in Make a part, both boxes selected, dragged 6 s: the hole stays unlit and in place during the whole drag and after it; both boxes moved by the same (26, -13), the hole stayed at 0,0. `a11y/h4.py` (opens Make a part), `h5.py` (adds the shapes), `h7.py` (drag).
+- Pictures of the hidden display: `orca-vd.sh shot` can't on Android 11; take frames from the scrcpy recording `%TEMP%/eche-cap/vd-shield.mkv` (copy it, decode all with ffmpeg `-vsync vfr`, tile the last ones). `-sseof` gives old or wrong frames while it still records.
+- Touches work on the hidden display while the TV is awake (`SHARED_OK=1`); the SHIELD stayed off the TV's active input.
+- User 2027-01-01: "tv doesn't need to be asleep, i'm on a different input so shield doesn't matter, just dont switch to that input if possible"; "all my phones are available too".
