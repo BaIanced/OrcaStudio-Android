@@ -68,4 +68,4 @@ Read this first. Use no title for the user.
 
 Builds: Java builds run on the desktop, not the laptop (user 2027-01-02; auto-memory `desktop-build`). Phone's `.proto` copy = r769 engine, closed and restored. SHIELD's `/data/local/tmp/r5bak` is the RELEASE app's: never restore it into .proto.
 
-Next step: the remaining device steps of review 22 section 2 (backlog "Next build", from step 4) on the phone's `.proto` copy -> OPUS (low)
+Next step: the device steps of review 25 section 4 (DUET-REVIEW-25.md; backlog "Next build") on the phone's `.proto` copy -> OPUS (low)
