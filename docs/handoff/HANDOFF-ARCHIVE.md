@@ -6079,3 +6079,12 @@ Android 11 drops injected touch, mouse and accessibility clicks there while the 
 
 ## Review 25 on the phone, r752 (2027-01-02)
 PASS: 1b (builder box on filament 3, slot 1 removed: design and object both on 2, still 2 after a move and "Update on plate"), 3 (four slots, one-filament project, Keep mine: four slots), 4 (red, green, mix of 1 and 2 + white project, Both: the mix in slot 4 is made of 2 and 3, read from the saved session), 5 (Use project's: the mix of slot 3 is back; also with the same colours, where no question is asked). 1a and 1c passed on build 756. Step 2 (old file in `files/history`) is optional and not run. **Review 25 is done.** Tooling: MCP `design_describe` / `shape_update` open the builder by themselves.
+
+## Review 23 section 2 on the phone (2027-01-02, `.proto` copy, build of 00:16)
+- 10: bug found and fixed (3bdc53dd): an override unticked while its field was still open kept showing the typed value in grey. Now it shows the printer's 0.8 again. Tick, 1.2, Done, untick and "type, then Back" pass too.
+- 11 PASS: the doctor names filament 2; Stringing suggests Length 1.5 -> 1.9 and 220 -> 215; Apply changed only filament 2.
+- 9 PASS: 0.28 typed with the keyboard open, Slice: 72 layers, 20.08 mm.
+- 6 PASS: layer 1, travels and seams on: at 28 % only the travels up to there, at 5 % or less none.
+- 4 PASS: excluded area 1e9 (set over MCP, not typed): the app answers in 0.1 s, no crash, no hatch flood from above.
+- 7 PASS: realistic look, PLA Translucent in slot 2 unused: no "clear filaments" pass; cube on filament 2: see-through, pass back (0.22 ms median).
+- 8 PASS: `huge.3mf`, the 1.08M-triangle object dragged and the small one tapped in the list 0.25 s later, twice: positions sampled every 0.1 s change once, nothing jumps.
